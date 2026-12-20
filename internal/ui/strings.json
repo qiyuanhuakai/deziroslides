@@ -1514,5 +1514,149 @@
   "loading": [
     "正在载入…",
     "Loading…"
+  ],
+  "formatFile": [
+    "文件格式",
+    "File format"
+  ],
+  "pageRanges": [
+    "正文页码",
+    "Page numbers"
+  ],
+  "rangeHint": [
+    "留空为全部，例 1,3-5",
+    "All pages or e.g. 1,3-5"
+  ],
+  "stateChoice": [
+    "画面选择",
+    "States"
+  ],
+  "finalState": [
+    "每页末态",
+    "Final state of each page"
+  ],
+  "baseState": [
+    "每页初始画面",
+    "Base of each page"
+  ],
+  "allStates": [
+    "全部停驻点",
+    "Every stop"
+  ],
+  "chosenState": [
+    "指定页步",
+    "Specific stop"
+  ],
+  "exportNotes": [
+    "包含演讲备注",
+    "Include speaker notes"
+  ],
+  "exportHidden": [
+    "包含隐藏页",
+    "Include hidden pages"
+  ],
+  "extraScenes": [
+    "追加补充场景",
+    "Append supplements"
+  ],
+  "scaleOutput": [
+    "PNG 倍率",
+    "PNG scale"
+  ],
+  "exporting": [
+    "正在导出…",
+    "Exporting…"
+  ],
+  "exported": [
+    "已导出",
+    "Export complete"
+  ],
+  "filesSaved": [
+    "个文件",
+    "files written"
+  ],
+  "outputPreview": [
+    "导出预览",
+    "Export preview"
+  ],
+  "chooseOutput": [
+    "选择位置并导出",
+    "Choose location and export"
+  ],
+  "exportRoute": [
+    "放映路线",
+    "Route"
+  ],
+  "routeHint": [
+    "按放映顺序、页号和步骤命名批量图片，遇到重名文件会停止。",
+    "Batch images use route, page and step numbers. Existing files will be kept."
+  ],
+  "fontSubstitution": [
+    "缺失字体，将使用替代字体",
+    "Missing fonts will be substituted"
+  ],
+  "projectedEffect": [
+    "透视效果可能局部栅格化",
+    "Some perspective effects may be rasterized"
+  ],
+  "staticNotes": [
+    "PDF 和 PNG 只包含投影画面。",
+    "Only the projected image is included in PDF and PNG."
+  ],
+  "selectDefault": [
+    "默认顺序",
+    "Reading order"
+  ],
+  "exportPrivate": [
+    "包含备注会将备注写入文件，请仅向可信任的收件人发送。",
+    "This file includes speaker notes. Share only with intended recipients."
+  ],
+  "stopInput": [
+    "页号.步号",
+    "Page.step"
+  ],
+  "exportIssue": [
+    "导出检查",
+    "Export checks"
+  ],
+  "pagesUnit": [
+    "页",
+    "pages"
+  ],
+  "exportResult": [
+    "输出结果",
+    "Output"
+  ],
+  "MISSING_ASSET": [
+    "缺少资源",
+    "Missing asset"
+  ],
+  "CONTENT_OVERFLOW": [
+    "内容超出文本框",
+    "Content overflows its box"
+  ],
+  "OUTSIDE_PAGE": [
+    "对象超出页面",
+    "Object extends beyond the page"
+  ],
+  "FONT_MISSING": [
+    "字体缺失",
+    "Missing font"
+  ],
+  "INVALID_STATES": [
+    "找不到指定页步",
+    "Requested stop unavailable"
+  ],
+  "OUTPUT_EXISTS": [
+    "目标文件已存在，请选择其他文件名。",
+    "File exists. Choose another name."
+  ],
+  "UNPLACED_CONTENT": [
+    "请先处理待安置的内容。",
+    "Resolve unplaced content before exporting."
+  ],
+  "INVALID_PAGES": [
+    "请检查正文页码范围。",
+    "Check the requested page range."
   ]
 }

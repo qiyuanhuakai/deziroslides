@@ -286,6 +286,7 @@ func main() {
 	mygo.SetFrontend(frontend)
 	mygo.App.SetName("DeziroSlides")
 	mygo.Bind(&Bridge{h})
+	mygo.Bind(printer)
 	if len(args) > 0 && args[0] == "--bindings" {
 		if e := mygo.WriteTypeScript("frontend/generated.ts"); e != nil {
 			log.Fatal(e)

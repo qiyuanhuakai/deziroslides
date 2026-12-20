@@ -5,6 +5,7 @@ import type { Obj } from "../engine/plan";
 import { parseCells } from "../engine/data";
 import { importImage, type Request, type ToolProps } from "./authoring";
 import { Insert } from "./insert";
+import { Deliver } from "./deliver";
 import "./author.css";
 
 export function Author({ view }: { view: View }) {
@@ -92,5 +93,7 @@ export function Author({ view }: { view: View }) {
     t: translate(view.prefs.language),
     close: () => show(undefined),
   };
+  if (open.request.kind === "deliver")
+    return <Deliver key={count.current} {...props} />;
   return <Insert key={count.current} {...props} />;
 }

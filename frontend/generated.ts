@@ -195,6 +195,7 @@ export const Bridge = {
   action: bind<[string, string], void>("Bridge.Action", (arg0: string, arg1: string) => [arg0, arg1]),
   authoring: bind<[string, number], Record<string, unknown>>("Bridge.Authoring", (arg0: string, arg1: number) => [arg0, arg1]),
   clock: bind<[], number>("Bridge.Clock", () => []),
+  delivery: bind<[number, string, string, boolean], Record<string, unknown>>("Bridge.Delivery", (arg0: number, arg1: string, arg2: string, arg3: boolean) => [arg0, arg1, arg2, arg3]),
   drafts: bind<[], Draft[]>("Bridge.Drafts", () => []),
   importAsset: bind<[string, string, string, string], Record<string, unknown>>("Bridge.ImportAsset", (arg0: string, arg1: string, arg2: string, arg3: string) => [arg0, arg1, arg2, arg3]),
   input: bind<[string, Input], void>("Bridge.Input", (arg0: string, arg1: Input) => [arg0, arg1]),
@@ -207,6 +208,11 @@ export const Bridge = {
   sync: bind<[], Record<string, unknown>>("Bridge.Sync", () => []),
   thumbnail: bind<[string, number], Plan | null>("Bridge.Thumbnail", (arg0: string, arg1: number) => [arg0, arg1]),
   view: bind<[], CanvasView>("Bridge.View", () => []),
+} as const;
+
+export const Printer = {
+  job: bind<[string], Record<string, unknown>>("Printer.Job", (arg0: string) => [arg0]),
+  ready: bind<[string, string], void>("Printer.Ready", (arg0: string, arg1: string) => [arg0, arg1]),
 } as const;
 
 // ---- Events ----

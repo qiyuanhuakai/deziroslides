@@ -292,7 +292,7 @@ func (p *Plan) Route(id string, includeHidden bool) (*Plan, error) {
 		}
 	} else {
 		for _, page := range b.Pages {
-			if includeHidden || !page.Hidden() {
+			if page.Slide["private"] != true && (includeHidden || !page.Hidden()) {
 				pages = append(pages, page)
 			}
 		}

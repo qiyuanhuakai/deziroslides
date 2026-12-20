@@ -111,3 +111,29 @@
     align-self: center;
   }
 }
+.dialog-body fieldset.fields {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.file-types button:enabled {
+  flex: 1;
+  gap: 6px;
+}
+.stop-strip {
+  display: flex;
+  gap: 6px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.stop-strip span {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  border-radius: 5px;
+  padding: 5px 7px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.editor-dialog button.primary {
+  gap: 6px;
+}

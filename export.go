@@ -1,64 +1,141 @@
 package main
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
+	"flag"
+	"fmt"
+	"io/fs"
+	"log"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+
 	"github.com/egoist/mygo"
 	"github.com/qiyuanhuakai/deziroslides/internal/exporter"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
-	"log"
-	"os"
-	"strings"
 )
 
 func init() {
 	ready = append(ready, func(h *host) {
-		h.actions["export"] = func() error {
-			if h.readonly {
-				return errors.New(h.prefs.T("readonly"))
-			}
-			path, e := mygo.Dialog.Save(mygo.SaveDialogOptions{Parent: h.win, Title: h.prefs.T("export"), DefaultPath: "Slides.html", Filters: []mygo.FileFilter{{Name: "HTML", Extensions: []string{"html"}}}})
-			if e != nil || path == "" {
-				return e
-			}
-			if !strings.HasSuffix(strings.ToLower(path), ".html") {
-				path += ".html"
-			}
-			data, e := exporter.Export(h.doc.Read().Plan, h.prefs.Strip, h.prefs.Language, h.prefs.Keep)
-			if e != nil {
-				return e
-			}
-			return store.AtomicWrite(path, data)
-		}
+		h.actions["export"] = func() error { return h.author("deliver", nil) }
 	})
 	cli = append(cli, func(args []string) bool {
 		if len(args) == 0 || args[0] != "export" && args[0] != "validate" {
 			return false
 		}
-		if len(args) < 2 || args[0] == "export" && len(args) < 3 {
-			log.Fatal("validate project.deziro.json | export project.deziro.json out.html [--notes]")
-		}
-		raw, e := os.ReadFile(args[1])
-		if e != nil {
-			log.Fatal(e)
-		}
-		d, e := store.Parse(raw)
-		if e != nil {
-			log.Fatal(e)
-		}
-		p, e := store.Compile(d)
-		if e != nil {
-			log.Fatal(e)
-		}
-		if args[0] == "validate" {
-			return true
-		}
-		data, e := exporter.Export(p, len(args) < 4 || args[3] != "--notes", "zh", false)
-		if e != nil {
-			log.Fatal(e)
-		}
-		if e = store.AtomicWrite(args[2], data); e != nil {
-			log.Fatal(e)
+		if err := exportCLI(args); err != nil {
+			log.Fatal(err)
 		}
 		return true
 	})
+}
+
+func parseExport(args []string) (exporter.Options, bool, bool, error) {
+	var o exporter.Options
+	f := flag.NewFlagSet("export", flag.ContinueOnError)
+	f.StringVar(&o.Pages, "pages", "", "page numbers or ranges (1,3-5)")
+	f.StringVar(&o.States, "states", "final", "base, final, all, step ID, or page.step")
+	f.StringVar(&o.Route, "route", "", "route ID")
+	f.StringVar(&o.Stage, "stage", "", "comparison stage ID")
+	f.StringVar(&o.SceneID, "scene", "", "scene ID")
+	f.BoolVar(&o.IncludeHidden, "include-hidden", false, "include hidden pages in reading order")
+	f.BoolVar(&o.Supplements, "supplements", false, "append public supplementary scenes")
+	f.BoolVar(&o.Notes, "notes", false, "include notes in HTML")
+	f.Float64Var(&o.Scale, "scale", 1, "PNG pixel scale")
+	f.IntVar(&o.Width, "width", 0, "PNG width")
+	f.IntVar(&o.Height, "height", 0, "PNG height")
+	f.Func("camera", "JSON camera override", func(s string) error { return json.Unmarshal([]byte(s), &o.Camera) })
+	f.Func("position-ms", "elapsed milliseconds", func(s string) error { v, e := strconv.ParseFloat(s, 64); o.Position = &v; return e })
+	f.Func("progress", "normalized comparison progress", func(s string) error { v, e := strconv.ParseFloat(s, 64); o.Progress = &v; return e })
+	overwrite := f.Bool("overwrite", false, "replace an existing single output")
+	planOnly := f.Bool("preflight", false, "show page selection and warnings without writing")
+	err := f.Parse(args)
+	if err == nil && f.NArg() != 0 {
+		err = errors.New("INVALID_ARGUMENT")
+	}
+	if err == nil && (o.Scale <= 0 || o.Width < 0 || o.Height < 0) {
+		err = errors.New("INVALID_SIZE")
+	}
+	return o, *overwrite, *planOnly, err
+}
+
+func exportCLI(args []string) error {
+	if len(args) < 2 || args[0] == "export" && len(args) < 3 {
+		return errors.New("validate file.deziro.json | export file.deziro.json out.html|out.pdf|out.png [--pages 1-3] [--states base|final|all] [--route ID] [--scale N] [--notes]")
+	}
+	raw, err := os.ReadFile(args[1])
+	if err != nil {
+		return err
+	}
+	doc, err := store.Parse(raw)
+	if err != nil {
+		return err
+	}
+	plan, err := store.Compile(doc)
+	if err != nil {
+		return err
+	}
+	if args[0] == "validate" {
+		if plan.Book != nil && len(plan.Book.Warnings) > 0 {
+			return json.NewEncoder(os.Stdout).Encode(O{"warnings": plan.Book.Warnings})
+		}
+		return nil
+	}
+	path := args[2]
+	extension := strings.ToLower(filepath.Ext(path))
+	if extension != ".html" && extension != ".png" && extension != ".pdf" {
+		return outputProblem("UNSUPPORTED_FORMAT")
+	}
+	opt, overwrite, preview, err := parseExport(args[3:])
+	if err != nil {
+		return err
+	}
+	if preview {
+		d, e := exporter.PlanDelivery(plan, extension, opt)
+		if e != nil {
+			return e
+		}
+		return json.NewEncoder(os.Stdout).Encode(O{"pages": len(d.States), "width": d.Width, "height": d.Height, "states": d.States, "warnings": d.Warnings, "files": d.Names(filepath.Base(path))})
+	}
+	run := func() error {
+		result, err := deliver(context.Background(), filepath.Dir(path), filepath.Base(path), plan, opt, "zh", false, overwrite || extension == ".html")
+		if err != nil {
+			return err
+		}
+		if extension != ".html" {
+			return json.NewEncoder(os.Stdout).Encode(result)
+		}
+		return nil
+	}
+	if extension == ".html" {
+		return run()
+	}
+	// Command-line static exports need the same system web engine as the GUI,
+	// without loading the editor, user settings, updates or a project window.
+	frontend, err := fs.Sub(assets, "frontend/dist")
+	if err != nil {
+		return err
+	}
+	mygo.SetFrontend(frontend)
+	mygo.App.SetName("DeziroSlides")
+	mygo.Bind(printer)
+	// Rendering can finish before the worker has published staged files.
+	// Keep the CLI alive until the worker explicitly reports completion.
+	mygo.App.OnWindowAllClosed(func() {})
+	done := make(chan error, 1)
+	mygo.App.WhenReady(func() {
+		go func() { done <- run(); mygo.RunOnMain(mygo.App.Quit) }()
+	})
+	if err = mygo.App.Run(); err != nil {
+		return err
+	}
+	select {
+	case e := <-done:
+		return e
+	default:
+		return fmt.Errorf("RENDER_INTERRUPTED")
+	}
 }

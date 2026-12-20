@@ -17,6 +17,10 @@ func LowerObject(o O) {
 	if o == nil {
 		return
 	}
+	if Has(o, "private") {
+		o["x-private"] = o["private"]
+		delete(o, "private")
+	}
 	for _, key := range extendedFields {
 		if Has(o, key) {
 			o["x-"+key] = o[key]

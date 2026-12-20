@@ -7,7 +7,12 @@ import "maps"
 // The source plan and all documents it references are immutable.
 func (p *Plan) Playback(notes bool) (*Plan, error) {
 	out := *p
-	meta := maps.Clone(Obj(p.Doc["meta"]))
+	meta := O{}
+	for _, k := range []string{"title", "viewport", "fps", "x-background"} {
+		if value, ok := Obj(p.Doc["meta"])[k]; ok {
+			meta[k] = value
+		}
+	}
 	defs := make([]any, 0, len(p.Steps))
 	if p.Book == nil {
 		for _, v := range List(p.Doc["steps"]) {
@@ -27,6 +32,9 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 	book := p.Book
 	allowed := map[string]bool{}
 	for _, stop := range p.Stops {
+		if book.Get("slides", stop.SlideID)["private"] == true {
+			return nil, issue("PRIVATE_SLIDE", "/slides", stop.SlideID)
+		}
 		allowed[stop.SlideID] = true
 	}
 	assets, runtime, aux := O{}, O{}, O{}
@@ -40,6 +48,9 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 			return issue("EXCLUDED_TARGET", "/scenes", id)
 		}
 		local := book.Scenes[id]
+		if err := book.checkPublic(id); err != nil {
+			return err
+		}
 		if child && aux[id] == nil {
 			sub, err := local.Playback(notes)
 			if err != nil {
@@ -137,4 +148,52 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 	out.Doc = O{"meta": meta, "steps": defs}
 	out.Book = nil
 	return &out, nil
+}
+
+func (b *Book) checkPublic(sceneID string) error {
+	for _, e := range allObjects(b.Get("scenes", sceneID)) {
+		if e["private"] == true || e["x-private"] == true {
+			return issue("PRIVATE_CONTENT", "/scenes", sceneID, Str(e["id"]))
+		}
+	}
+	for _, obj := range b.Scenes[sceneID].Base.Elements {
+		if Obj(obj["x-dataset"])["private"] == true {
+			return issue("PRIVATE_DATASET", "/datasets", sceneID, Str(obj["id"]))
+		}
+	}
+	for _, s := range b.Scenes[sceneID].Steps {
+		for _, tr := range s.Tracks {
+			if Obj(tr.Patch["x-dataset"])["private"] == true {
+				return issue("PRIVATE_DATASET", "/datasets", sceneID, tr.ID)
+			}
+		}
+	}
+	return nil
+}
+func (p *Plan) Supplement(id string) (*Plan, error) {
+	b := p.Book
+	s := b.Get("scenes", id)
+	if s == nil || s["supplement"] != true || s["private"] == true || b.Roots[id] != nil {
+		return nil, issue("EXCLUDED_TARGET", "/scenes", id)
+	}
+	if err := b.checkPublic(id); err != nil {
+		return nil, err
+	}
+	out, err := b.Scenes[id].Playback(false)
+	if err != nil {
+		return nil, err
+	}
+	assets := maps.Clone(Obj(Obj(b.Scenes[id].Doc["meta"])["x-assets"]))
+	for key := range assets {
+		if b.Get("assets", key)["private"] == true {
+			return nil, issue("PRIVATE_ASSET", "/assets", key, id)
+		}
+	}
+	for _, w := range b.Warnings {
+		if w.Code == "MISSING_ASSET" && len(w.IDs) > 0 && w.IDs[0] == id {
+			return nil, &w
+		}
+	}
+	Obj(out.Doc["meta"])["x-assets"] = assets
+	return out, nil
 }

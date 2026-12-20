@@ -26,17 +26,25 @@ func Export(p *store.Plan, strip bool, language string, keep bool) ([]byte, erro
 	if err != nil {
 		return nil, err
 	}
+	if err:=checkResources(p,out);err!=nil{return nil,err}
+	return HTML(out,language,keep)
+}
+func checkResources(p,out *store.Plan)error{
 	if p.Book == nil {
 		if e := check(p.Doc, ""); e != nil {
-			return nil, e
+			return e
 		}
 	} else {
 		for _, v := range store.Obj(store.Obj(out.Doc["meta"])["x-scenes"]) {
 			if e := check(p.Book.Scenes[store.Str(store.Obj(v)["id"])].Doc, ""); e != nil {
-				return nil, e
+				return e
 			}
 		}
 	}
+	return nil
+}
+func HTML(out *store.Plan,language string,keep bool)([]byte,error){
+	if bytes.Count(player, []byte(marker)) != 1 {return nil,fmt.Errorf("invalid player template")}
 	// encoding/json escapes '<', '>' and '&', including </script>.
 	raw, e := json.Marshal(store.O{"plan": out, "prefs": store.O{"language": language, "keep": keep}})
 	if e != nil {

@@ -1,0 +1,168 @@
+import { Deck, type Plan, type Obj } from "../engine/plan";
+import { Scene } from "../engine/scene";
+import { diagnostics } from "../engine/diagnostics";
+import { ensureFonts } from "../engine/media";
+
+type Stop = {
+  index: number;
+  page: number;
+  route: number;
+  step: number;
+  scene?: string;
+  subplan?: boolean;
+};
+type Job = {
+  format: "pdf" | "png";
+  width: number;
+  height: number;
+  states: Stop[];
+  options: Obj;
+  plan: Plan;
+};
+const notify = (id: string, report: Obj) =>
+  window.mygo!.call("Printer.Ready", id, JSON.stringify(report));
+const wait = (ms: number) =>
+  new Promise<void>((done) => window.setTimeout(done, ms));
+async function settle(root: HTMLElement) {
+  void root.offsetWidth;
+  await Promise.all([
+    document.fonts.ready,
+    ...Array.from(root.querySelectorAll("img"), (i) =>
+      i.decode().catch(() => {}),
+    ),
+  ]);
+  void root.offsetHeight;
+  // Hidden WebView2 windows can withhold requestAnimationFrame.
+  await Promise.race([
+    new Promise<void>((done) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => done())),
+    ),
+    wait(85),
+  ]);
+}
+function vectorTransform(scene: Scene) {
+  for (const [id, node] of scene.nodes) {
+    const p = scene.geo.get(id);
+    if (!p || !p.alpha) continue;
+    const [a, b, c, d] = p.corners;
+    if (
+      Math.abs(a[0] + c[0] - b[0] - d[0]) +
+        Math.abs(a[1] + c[1] - b[1] - d[1]) >
+      1e-7
+    )
+      continue;
+    const w = parseFloat(node.style.width),
+      h = parseFloat(node.style.height);
+    const m = [
+      (b[0] - a[0]) / w,
+      (b[1] - a[1]) / w,
+      (d[0] - a[0]) / h,
+      (d[1] - a[1]) / h,
+      a[0] + p.offset[0],
+      a[1] + p.offset[1],
+    ];
+    if (m.every(Number.isFinite))
+      node.style.transform = "matrix(" + m.join(",") + ")";
+  }
+}
+export async function staticRender(id: string) {
+  const app = document.getElementById("app")!;
+  try {
+    const job = (await window.mygo!.call("Printer.Job", id)) as Job;
+    const deck = new Deck(job.plan),
+      { options } = job;
+    await ensureFonts(job.plan.document.meta);
+    const print = job.format === "pdf";
+    document.body.className = "delivery";
+    const style = document.createElement("style");
+    style.textContent =
+      "@page{size:" +
+      deck.width +
+      "px " +
+      deck.height +
+      "px;margin:0}" +
+      "html:has(.delivery),.delivery,.delivery #app{background:#fff;width:100%;height:" +
+      (print ? "auto" : "100vh") +
+      ";margin:0;padding:0;overflow:" +
+      (print ? "visible" : "hidden") +
+      ";print-color-adjust:exact;-webkit-print-color-adjust:exact}" +
+      ".sheet{position:relative;overflow:hidden;margin:0;padding:0;break-inside:avoid;page-break-inside:avoid;transform-origin:0 0;background:#fff}" +
+      ".sheet+.sheet{break-before:page;page-break-before:always}";
+    document.head.append(style);
+    const render = async (first: number) => {
+      app.replaceChildren();
+      const scenes = job.states
+        .slice(first, print ? undefined : first + 1)
+        .map((still) => {
+          const local = still.subplan
+            ? new Deck(job.plan.document.meta["x-subplans"][still.scene!])
+            : deck;
+          const holder = document.createElement("div");
+          holder.className = "sheet";
+          app.append(holder);
+          holder.style.width = local.width + "px";
+          holder.style.height = local.height + "px";
+          const scene = new Scene(local, holder);
+          if (!print) {
+            const k = Math.min(
+              innerWidth / local.width,
+              innerHeight / local.height,
+            );
+            holder.style.transform =
+              "translate(" +
+              (innerWidth - local.width * k) / 2 +
+              "px," +
+              (innerHeight - local.height * k) / 2 +
+              "px) scale(" +
+              k +
+              ")";
+          }
+          function draw() {
+            const j = still.index;
+            const f = local.sample(
+              j,
+              options.position_ms ?? local.plan.steps[j - 1]?.durationMs ?? 0,
+            );
+            if (options.camera)
+              f.state = {
+                ...f.state,
+                camera: { ...f.state.camera, ...options.camera },
+              };
+            scene.draw(f, j);
+            if (print) vectorTransform(scene);
+            return f.state;
+          }
+          draw();
+          return { scene, still, draw };
+        });
+      await settle(app);
+      const issues: Obj[] = [];
+      for (const { scene, draw, still } of scenes) {
+        const { fonts, layout } = diagnostics(scene, draw());
+        for (const problem of [...fonts, ...layout])
+          issues.push({
+            ...problem,
+            page: still.page,
+            scene: still.scene,
+            step: still.step,
+          });
+      }
+      await settle(app);
+      if (!print) await wait(45);
+      await notify(id, {
+        index: first,
+        width: innerWidth,
+        height: innerHeight,
+        count: scenes.length,
+        issues,
+      });
+    };
+    const fail = () => notify(id, { error: "RENDER_FAILED" });
+    Object.assign(window, {
+      renderStill: (n: number) => void render(n).catch(fail),
+    });
+    await render(0);
+  } catch {
+    await notify(id, { error: "RENDER_FAILED" });
+  }
+}
