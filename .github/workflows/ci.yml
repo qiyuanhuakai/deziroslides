@@ -51,7 +51,8 @@ jobs:
           .tmp/dev$(go env GOEXE) --bindings
           git diff --exit-code -- frontend/generated.ts
           if [[ "$RUNNER_OS" == "Linux" ]]; then
-            SLIDES_SMOKE=.tmp timeout 60s xvfb-run -a dbus-run-session -- .tmp/dev
+            # GitHub Ubuntu runners restrict unprivileged user namespaces. Limit this to the local, embedded smoke fixture.
+            timeout 60s xvfb-run -a dbus-run-session -- env SLIDES_SMOKE=.tmp GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 .tmp/dev
           else
             SLIDES_SMOKE=.tmp .tmp/dev.exe
             node scripts/mcp-smoke.mjs .tmp/dev.exe
@@ -74,4 +75,5 @@ jobs:
             .tmp/preview.png
             frontend/test-results/**/trace.zip
           include-hidden-files: true
+
 
