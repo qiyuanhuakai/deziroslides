@@ -13,10 +13,12 @@ import {
   toCells,
   datasetFrom,
   parseCells,
+  cellKey,
 } from "../engine/data";
 import type { Obj } from "../engine/plan";
 import { IconButton } from "./toolbar";
 import { uid, reorder } from "./authoring";
+import { Field, Pick } from "./controls";
 
 export function Check({
   label,
@@ -84,6 +86,17 @@ export function Sheet({
   function change(i: number, j: number, value: string) {
     rows[i][j] = value;
     setData(datasetFrom(rows, data.id, data));
+  }
+  const format = config.cellStyles?.[cellKey(data, r, c)] ?? {};
+  function formatCells(attrs?: Obj) {
+    const cellStyles = { ...config.cellStyles };
+    for (let i = region.row; i < region.row + region.rows; i++)
+      for (let j = region.column; j < region.column + region.cols; j++) {
+        const id = cellKey(data, i, j);
+        if (attrs) cellStyles[id] = { ...cellStyles[id], ...attrs };
+        else delete cellStyles[id];
+      }
+    update({ cellStyles });
   }
   const setCol = (index: number, patch: Obj) =>
     setData({
@@ -339,6 +352,79 @@ export function Sheet({
               }}
             />
           </label>
+          <details>
+            <summary>
+              {t("cellFormat")} · {String.fromCharCode(65 + c)}
+              {r}
+            </summary>
+            <div className="fields">
+              <label>
+                {t("cellWrap")}
+                <textarea
+                  rows={2}
+                  value={rows[r]?.[c] ?? ""}
+                  onChange={(e) => change(r, c, e.target.value)}
+                />
+              </label>
+              <div className="pair">
+                <Field
+                  type="color"
+                  label={t("cellInk")}
+                  value={format.color || "#17223b"}
+                  change={(color) => formatCells({ color })}
+                />
+                <Field
+                  type="color"
+                  label={t("cellFill")}
+                  value={format.bg || "#ffffff"}
+                  change={(bg) => formatCells({ bg })}
+                />
+              </div>
+              <div className="pair">
+                <Field
+                  type="number"
+                  label={t("fontSize")}
+                  min={1}
+                  max={200}
+                  value={format.fontSize}
+                  change={(fontSize) => formatCells({ fontSize })}
+                />
+                <Field
+                  type="number"
+                  label={t("cellSubtitle")}
+                  min={1}
+                  max={200}
+                  value={format.secondarySize}
+                  change={(secondarySize) => formatCells({ secondarySize })}
+                />
+              </div>
+              <div className="pair">
+                <Pick
+                  label={t("cellAlign")}
+                  options={["left", "center", "right"].map((k) => [
+                    k,
+                    t("cell-" + k),
+                  ])}
+                  value={format.align ?? "left"}
+                  change={(align) => formatCells({ align })}
+                />
+                <Check
+                  label={t("bold")}
+                  value={format.bold ?? !r}
+                  change={(bold) => formatCells({ bold })}
+                />
+              </div>
+              <div className="panel-line">
+                <Field
+                  type="color"
+                  label={t("tableLineColor")}
+                  value={config.gridColor || "#a4abb8"}
+                  change={(gridColor) => update({ gridColor })}
+                />
+                <button onClick={() => formatCells()}>{t("reset")}</button>
+              </div>
+            </div>
+          </details>
         </>
       ) : (
         <>

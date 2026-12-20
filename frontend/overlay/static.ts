@@ -104,18 +104,19 @@ export async function staticRender(id: string) {
           holder.style.height = local.height + "px";
           const scene = new Scene(local, holder);
           if (!print) {
+            // Letterbox against the requested pixels, then compensate for
+            // fractional DPI rounding of the hidden WebView. The native
+            // encoder resamples its backing surface to the requested size.
             const k = Math.min(
-              innerWidth / local.width,
-              innerHeight / local.height,
+              job.width / local.width,
+              job.height / local.height,
             );
-            holder.style.transform =
-              "translate(" +
-              (innerWidth - local.width * k) / 2 +
-              "px," +
-              (innerHeight - local.height * k) / 2 +
-              "px) scale(" +
-              k +
-              ")";
+            const viewport = app.getBoundingClientRect();
+            const sx = viewport.width / job.width,
+              sy = viewport.height / job.height;
+            const dx = ((job.width - local.width * k) * sx) / 2,
+              dy = ((job.height - local.height * k) * sy) / 2;
+            holder.style.transform = `translate(${dx}px,${dy}px) scale(${k * sx},${k * sy})`;
           }
           function draw() {
             const j = still.index;
@@ -130,6 +131,10 @@ export async function staticRender(id: string) {
               };
             scene.draw(f, j);
             if (print) vectorTransform(scene);
+            else {
+              holder.style.backgroundColor = scene.stage.style.backgroundColor;
+              app.style.backgroundColor = scene.stage.style.backgroundColor;
+            }
             return f.state;
           }
           draw();

@@ -97,6 +97,40 @@ export function asTSV(data: Dataset) {
     )
     .join("\n");
 }
+export function cellKey(data: Dataset, r: number, c: number) {
+  return JSON.stringify([
+    r === 0 ? null : data.rows[r - 1]?.id,
+    data.columns[c]?.id,
+  ]);
+}
+function formatCell(
+  cell: HTMLElement,
+  value: string,
+  options: Obj,
+  style: Obj,
+) {
+  if (options.gridColor && !options.threeLine)
+    cell.style.borderColor = options.gridColor;
+  if (style.color) cell.style.color = style.color;
+  if (style.bg) cell.style.backgroundColor = style.bg;
+  if (style.fontSize > 0) cell.style.fontSize = style.fontSize + "px";
+  if (style.align) cell.style.textAlign = style.align;
+  if (typeof style.bold === "boolean")
+    cell.style.fontWeight = style.bold ? "700" : "400";
+  if (options.paddingX >= 0) cell.style.paddingInline = options.paddingX + "px";
+  if (options.paddingY >= 0) cell.style.paddingBlock = options.paddingY + "px";
+  if (!value.includes("\n") || !style.secondarySize) {
+    cell.textContent = value;
+    return;
+  }
+  const [first, ...other] = value.split("\n"),
+    desc = document.createElement("div");
+  desc.style.fontWeight = "400";
+  desc.style.fontSize = style.secondarySize + "px";
+  if (style.secondaryColor) desc.style.color = style.secondaryColor;
+  desc.textContent = other.join("\n");
+  cell.append(first, desc);
+}
 export function renderTable(data: Dataset, settings: Obj) {
   const table = document.createElement("table");
   table.className = "data-table" + (settings.threeLine ? " three-line" : "");
@@ -118,7 +152,12 @@ export function renderTable(data: Dataset, settings: Obj) {
       if (taken.has(r + "/" + c)) return;
       const cell = document.createElement(!r ? "th" : "td");
       row.append(cell);
-      cell.textContent = value;
+      formatCell(
+        cell,
+        value,
+        settings,
+        settings.cellStyles?.[cellKey(data, r, c)] ?? {},
+      );
       const merged = merges.find((m) => m.row === r && m.column === c);
       if (merged) {
         cell.rowSpan = Math.min(merged.rows, rows.length - r);

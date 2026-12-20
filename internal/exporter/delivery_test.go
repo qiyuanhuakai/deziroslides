@@ -133,7 +133,7 @@ func TestNativeDelivery(t *testing.T) {
 		if img.Bounds().Dx() != 1600 || img.Bounds().Dy() != 900 {
 			t.Fatalf("unexpected frame %v", img.Bounds())
 		}
-		for _, point := range [][2]int{{10, 10}, {1590, 10}, {10, 890}, {1590, 890}} {
+		for _, point := range [][2]int{{10, 10}, {1590, 10}, {10, 890}, {1590, 890}, {0, 0}, {1599, 0}, {0, 899}, {1599, 899}} {
 			r, _, b, a := img.At(point[0], point[1]).RGBA()
 			if r > 17000 || b < 39000 || a < 60000 {
 				t.Fatalf("clipped %s at %v: %d,%d", name, point, r, b)

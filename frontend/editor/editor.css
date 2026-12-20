@@ -225,7 +225,7 @@ input {
 .float.advanced-format {
   left: 0;
   flex-wrap: wrap;
-  width: 265px;
+  width: min(360px, 80vw);
 }
 .format-url {
   display: flex;

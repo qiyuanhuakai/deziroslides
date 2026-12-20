@@ -2758,5 +2758,53 @@
   "VIDEO_POSTER": [
     "静态文件仅包含视频封面",
     "Static files include the poster only"
+  ],
+  "spaceAfter": [
+    "段后间距（像素）",
+    "Space after paragraph (px)"
+  ],
+  "cellFormat": [
+    "设置选中单元格的格式",
+    "Format selected cells"
+  ],
+  "cellInk": [
+    "文字颜色",
+    "Text colour"
+  ],
+  "cellFill": [
+    "底色",
+    "Background colour"
+  ],
+  "cellSubtitle": [
+    "次行字号",
+    "Secondary line size"
+  ],
+  "tableLineColor": [
+    "表格边框",
+    "Grid colour"
+  ],
+  "cellWrap": [
+    "单元格内容",
+    "Cell content"
+  ],
+  "cellAlign": [
+    "单元格对齐",
+    "Alignment"
+  ],
+  "cell-left": [
+    "左对齐",
+    "Left"
+  ],
+  "cell-center": [
+    "居中",
+    "Centre"
+  ],
+  "cell-right": [
+    "右对齐",
+    "Right"
+  ],
+  "balanceLines": [
+    "均衡换行",
+    "Balance lines"
   ]
 }

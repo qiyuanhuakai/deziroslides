@@ -14,7 +14,9 @@ const plan = JSON.parse(
 // Intercept every URL in this embedded-editor fixture. File exports stay offline.
 test.use({ offline: false });
 
-async function openEditor(page: Page) {
+async function openEditor(page: Page, setup?: (p: Obj) => void) {
+  const initial = structuredClone(plan);
+  setup?.(initial);
   const errors: string[] = [];
   page.on("pageerror", (e) => {
     console.log(e.message);
@@ -93,7 +95,7 @@ async function openEditor(page: Page) {
         }
       },
     };
-  }, plan);
+  }, initial);
   await page.goto("http://editor.test/index.html");
   const a = page.locator(".atom[data-id=A]");
   await expect(a).toBeVisible();
@@ -104,6 +106,50 @@ async function openEditor(page: Page) {
   await expect(page.locator(".workspace")).toHaveCSS("--radius", "11px");
   return { a, errors };
 }
+
+test("dark slides keep their visible background and formatted paragraphs while editing", async ({
+  page,
+}) => {
+  const { errors } = await openEditor(page, (p) => {
+    p.document.meta["x-background"] = "#101620";
+    const title = p.base.elements.title;
+    Object.assign(title.style, {
+      color: "#ffffff",
+      lineHeight: 1.35,
+      verticalAlign: "top",
+      fontSize: 24,
+    });
+    title.content =
+      '<p style="text-wrap:balance;line-height:1.45;color:#edeff1;font-size:22px;font-weight:700;margin-bottom:12px">One</p><p>二</p>';
+  });
+  const title = page.locator(".atom[data-id=title]");
+  await title.dblclick();
+  await expect(title.locator(".face")).toBeHidden();
+  await expect(page.locator(".inline")).toHaveCSS(
+    "background-color",
+    "rgba(0, 0, 0, 0)",
+  );
+  await expect(page.locator(".tiptap p").first()).toHaveCSS(
+    "margin-bottom",
+    "12px",
+  );
+  await page.keyboard.press("Control+End");
+  await page.keyboard.insertText("三");
+  await page.keyboard.press("Control+Enter");
+  await expect(title.locator(".face")).toBeVisible();
+  await expect(title.locator("p").last()).toHaveText("二三");
+  await expect(title.locator("p").first()).toHaveCSS("font-weight", "700");
+  await expect(title.locator("p").first()).toHaveCSS("margin-bottom", "12px");
+  await expect(title.locator("p").first()).toHaveCSS(
+    "text-wrap-style",
+    "balance",
+  );
+  await expect(title.locator("p").first()).toHaveCSS(
+    "color",
+    "rgb(237, 239, 241)",
+  );
+  expect(errors).toEqual([]);
+});
 
 test("drag gestures are single transactions and text is edited in-place", async ({
   page,

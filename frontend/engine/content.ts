@@ -42,6 +42,7 @@ const allowed = new Set([
   "text-align",
   "letter-spacing",
   "line-height",
+  "margin-bottom",
   "vertical-align",
 ]);
 DOMPurify.addHook("uponSanitizeAttribute", (_node, attr) => {
@@ -52,6 +53,10 @@ DOMPurify.addHook("uponSanitizeAttribute", (_node, attr) => {
       .split(";")
       .filter((part) => {
         const [name, v] = part.split(":");
+        if (name.trim().toLowerCase() === "text-wrap")
+          return !!v && /^(?:balance|wrap|pretty)$/i.test(v.trim());
+        if (name.trim().toLowerCase() === "margin-bottom")
+          return !!v && /^(?:0|\d{1,3}(?:\.\d+)?px)$/i.test(v.trim());
         return (
           allowed.has(name.trim().toLowerCase()) &&
           v &&

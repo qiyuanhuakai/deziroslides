@@ -1,4 +1,5 @@
 import { useEditor, useEditorState, EditorContent } from "@tiptap/react";
+import { Extension } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { TextStyleKit } from "@tiptap/extension-text-style";
 import Subscript from "@tiptap/extension-subscript";
@@ -14,6 +15,7 @@ import {
   List,
   ListOrdered,
   Link2,
+  AlignCenter,
 } from "lucide-react";
 import { sanitize, fromMarkdown } from "../engine/content";
 import { fontStack } from "../engine/scene";
@@ -21,6 +23,40 @@ import { Obj } from "../engine/plan";
 import { useEffect, useRef, useState } from "react";
 import { send } from "../bridge";
 import { IconButton, colorHex } from "./toolbar";
+
+// Block formatting stays with the paragraph when authors edit spans or
+// paste new text. Limit the attributes to the same properties as rich().
+const ParagraphFormat = Extension.create({
+  name: "paragraphFormat",
+  addGlobalAttributes() {
+    const attributes = Object.fromEntries(
+      [
+        "margin-bottom",
+        "text-align",
+        "text-wrap",
+        "line-height",
+        "font-size",
+        "font-family",
+        "font-weight",
+        "font-style",
+        "color",
+      ].map((property) => {
+        const id = "block-" + property;
+        return [
+          id,
+          {
+            default: null,
+            parseHTML: (el: HTMLElement) =>
+              el.style.getPropertyValue(property) || null,
+            renderHTML: (a: Obj) =>
+              a[id] ? { style: property + ":" + a[id] } : {},
+          },
+        ];
+      }),
+    );
+    return [{ types: ["paragraph"], attributes }];
+  },
+});
 
 export function Inline({
   obj,
@@ -50,6 +86,7 @@ export function Inline({
         },
       }),
       TextStyleKit,
+      ParagraphFormat,
       Subscript,
       Superscript,
     ],
@@ -81,14 +118,26 @@ export function Inline({
     selector: ({ editor }) => ({
       bold: editor?.isActive("bold"),
       italic: editor?.isActive("italic"),
-      size: editor?.getAttributes("textStyle").fontSize,
-      color: editor?.getAttributes("textStyle").color,
+      size:
+        editor?.getAttributes("textStyle").fontSize ??
+        editor?.getAttributes("paragraph")["block-font-size"],
+      color:
+        editor?.getAttributes("textStyle").color ??
+        editor?.getAttributes("paragraph")["block-color"],
       sup: editor?.isActive("superscript"),
       sub: editor?.isActive("subscript"),
       bullets: editor?.isActive("bulletList"),
       numbers: editor?.isActive("orderedList"),
+      balanced:
+        editor?.getAttributes("paragraph")["block-text-wrap"] === "balance",
       link: editor?.getAttributes("link").href,
-      spacing: editor?.getAttributes("textStyle").lineHeight,
+      spacing:
+        editor?.getAttributes("paragraph")["block-line-height"] ??
+        editor?.getAttributes("textStyle").lineHeight,
+      gap:
+        parseFloat(
+          editor?.getAttributes("paragraph")["block-margin-bottom"] ?? "0",
+        ) || 0,
     }),
   });
   async function commit(cancel = false, after?: string) {
@@ -123,7 +172,7 @@ export function Inline({
     const input = sizeInput.current;
     if (input && input !== document.activeElement) input.value = String(size);
   }, [size]);
-  const scale = Math.max(w / obj.w, 12 / baseSize);
+  const scale = Math.max(w / obj.w, 0.12);
   return (
     <div
       ref={ref}
@@ -131,16 +180,33 @@ export function Inline({
       style={{
         left: x,
         top: y,
-        width: Math.max(w, 90),
+        width: Math.max(w, 1),
         minHeight: h,
         textAlign:
           obj.style?.textAlign ?? (obj.type === "shape" ? "center" : "left"),
         fontFamily: fontStack(obj.style?.fontFamily),
         fontWeight: obj.style?.fontWeight,
         fontSize: baseSize,
-        color: obj.style?.color,
-        backgroundColor:
-          obj.style?.bg || (obj.type === "shape" ? "#e6edff" : "white"),
+        color: obj.style?.color ?? "#17223b",
+        backgroundColor: "transparent",
+        alignItems:
+          obj.style?.verticalAlign === "top"
+            ? "flex-start"
+            : obj.style?.verticalAlign === "bottom"
+              ? "flex-end"
+              : "center",
+        letterSpacing: (obj.style?.letterSpacing ?? 0) * scale,
+        fontStyle: obj.style?.italic ? "italic" : "normal",
+        textDecoration: obj.style?.underline ? "underline" : "none",
+        boxSizing: "border-box",
+        padding: ["Top", "Right", "Bottom", "Left"]
+          .map(
+            (side) =>
+              (obj.style?.["padding" + side] ?? obj.style?.padding ?? 0) *
+                scale +
+              "px",
+          )
+          .join(" "),
       }}
       onKeyDownCapture={(e) => {
         if (e.nativeEvent.isComposing || e.keyCode === 229) return;
@@ -286,6 +352,21 @@ export function Inline({
               <ListOrdered />
             </IconButton>
             <IconButton
+              label={t("balanceLines")}
+              active={marks?.balanced}
+              onClick={() =>
+                editor
+                  ?.chain()
+                  .focus()
+                  .updateAttributes("paragraph", {
+                    "block-text-wrap": marks?.balanced ? null : "balance",
+                  })
+                  .run()
+              }
+            >
+              <AlignCenter />
+            </IconButton>
+            <IconButton
               label={t("link")}
               active={!!marks?.link}
               onClick={() =>
@@ -304,7 +385,30 @@ export function Inline({
               value={marks?.spacing ?? obj.style?.lineHeight ?? 1.2}
               onChange={(e) => {
                 if (e.target.value && e.target.validity.valid)
-                  editor?.chain().setLineHeight(e.target.value).run();
+                  editor
+                    ?.chain()
+                    .updateAttributes("paragraph", {
+                      "block-line-height": e.target.value,
+                    })
+                    .run();
+              }}
+            />
+            <input
+              type="number"
+              min={0}
+              max={320}
+              step="any"
+              title={t("spaceAfter")}
+              aria-label={t("spaceAfter")}
+              value={marks?.gap ?? 0}
+              onChange={(e) => {
+                if (e.target.value && e.target.validity.valid)
+                  editor
+                    ?.chain()
+                    .updateAttributes("paragraph", {
+                      "block-margin-bottom": Number(e.target.value) + "px",
+                    })
+                    .run();
               }}
             />
             {url !== undefined && (
@@ -348,7 +452,10 @@ export function Inline({
           <Check />
         </IconButton>
       </div>
-      <EditorContent editor={editor} style={{ zoom: scale, lineHeight: 1.2 }} />
+      <EditorContent
+        editor={editor}
+        style={{ zoom: scale, lineHeight: obj.style?.lineHeight ?? 1.2 }}
+      />
     </div>
   );
 }

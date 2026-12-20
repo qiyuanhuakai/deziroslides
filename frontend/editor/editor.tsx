@@ -583,6 +583,19 @@ function Workspace({ view: v }: { view: View }) {
   }
   const b = boxes[0],
     obj = s.elements[editing];
+  useLayoutEffect(() => {
+    const face =
+      editing &&
+      b &&
+      (surface.current?.nodes.get(editing)?.firstElementChild as
+        HTMLElement | undefined);
+    if (!face) return;
+    const old = face.style.visibility;
+    face.style.visibility = "hidden";
+    return () => {
+      face.style.visibility = old;
+    };
+  }, [editing, epoch, b]);
   return (
     <main
       ref={workspace}

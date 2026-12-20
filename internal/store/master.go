@@ -22,7 +22,7 @@ func (b *Book) masterElements(doc, slide, master O) []any {
 	pos := slices.Index(List(sec["slideIds"]), any(page.ID())) + 1
 	count := len(List(sec["slideIds"]))
 	progress := fmt.Sprintf("%d / %d", pos, count)
-	tokens := strings.NewReplacer("{page}", strconv.Itoa(page.Number), "{pages}", strconv.Itoa(len(b.Pages)), "{section}", Str(sec["title"]), "{progress}", progress, "{title}", page.Title(), "{document}", Str(Obj(doc["meta"])["title"]))
+	tokens := strings.NewReplacer("{page}", strconv.Itoa(page.Number), "{page:02}", fmt.Sprintf("%02d", page.Number), "{pages}", strconv.Itoa(len(b.Pages)), "{section}", Str(sec["title"]), "{progress}", progress, "{title}", page.Title(), "{document}", Str(Obj(doc["meta"])["title"]))
 	out := []any{}
 	add := func(key string, item O) {
 		item["x-master"] = master["id"]

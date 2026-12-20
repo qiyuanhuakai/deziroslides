@@ -2,6 +2,7 @@ package exporter
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"path/filepath"
 	"slices"
@@ -164,7 +165,8 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 	}
 	if format != "html" {
 		assets := store.Obj(store.Obj(d.Plan.Doc["meta"])["x-assets"])
-		for key, asset := range assets {
+		for _, key := range slices.Sorted(maps.Keys(assets)) {
+			asset := assets[key]
 			if store.Obj(asset)["mediaType"] == "video/mp4" {
 				delete(assets, key)
 				d.Warnings = append(d.Warnings, store.Problem{Code: "VIDEO_POSTER", Path: "/assets/" + key, IDs: []string{key}})
