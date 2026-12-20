@@ -50,6 +50,9 @@ func recompile(d O, old *Plan) (*Plan, error) {
 	if err := Validate(d); err != nil {
 		return nil, err
 	}
+	if d["schemaVersion"] == PresentationVersion {
+		return compileBook(d, old)
+	}
 	w, h := Viewport(d)
 	base := Obj(d["base"])
 	c := O{"x": w / 2, "y": h / 2, "perspective": 1200., "zoom": 1., "tiltX": 0., "tiltY": 0., "roll": 0.}
@@ -71,7 +74,7 @@ func recompile(d O, old *Plan) (*Plan, error) {
 			return nil, err
 		}
 	}
-	plan := &Plan{d, b, []Step{}}
+	plan := &Plan{Doc: d, Base: b, Steps: []Step{}}
 	stepIDs, ops := map[string]bool{}, map[string]bool{}
 	reuse := old != nil && reflect.DeepEqual(b, old.Base)
 	for i, v := range List(d["steps"]) {

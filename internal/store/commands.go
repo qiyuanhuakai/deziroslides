@@ -14,26 +14,40 @@ type Skip struct {
 	Reason  string   `json:"reason"`
 }
 type Result struct {
-	Revision uint64 `json:"revision"`
-	Applied  int    `json:"applied"`
-	Skipped  []Skip `json:"skipped"`
+	Revision uint64    `json:"revision"`
+	Applied  int       `json:"applied"`
+	Skipped  []Skip    `json:"skipped"`
+	Affected []string  `json:"affected,omitempty"`
+	Warnings []Problem `json:"warnings,omitempty"`
 }
 
 func (s *Store) Commands(expected uint64, commands []any, respect, check bool) (Result, error) {
 	result := Result{Skipped: []Skip{}}
 	index := 0
-	revision, err := s.Change(expected, check, func(d O, p *Plan) error {
+	guards := map[string]map[string]bool{}
+	revision, err := s.change(expected, check, func(d O, p *Plan) error {
 		if len(commands) == 0 {
 			return issue("INVALID_COMMAND", "/commands")
 		}
-		guards := map[string]bool{}
 		if respect {
-			guards = locked(p)
+			if p.Book == nil {
+				guards[""] = locked(p)
+			} else {
+				for id, local := range p.Book.Scenes {
+					guards[id] = locked(local)
+				}
+			}
 		}
 		for i, x := range commands {
 			index = i
 			cmd := Copy(Obj(x))
-			applied, e := execute(d, cmd, i, guards, &result)
+			var applied bool
+			var e error
+			if p.Book != nil {
+				applied, e = executeBook(d, cmd, i, guards, &result)
+			} else {
+				applied, e = execute(d, cmd, i, guards[""], &result)
+			}
 			if e != nil {
 				return e
 			}
@@ -41,12 +55,23 @@ func (s *Store) Commands(expected uint64, commands []any, respect, check bool) (
 				result.Applied++
 			}
 		}
-		if len(guards) > 0 {
-			next, err := recompile(d, p)
-			if err != nil {
-				return err
+		return nil
+	}, func(p, next *Plan) error {
+		if next.Book != nil {
+			result.Warnings = next.Book.Warnings
+		}
+		for id, guard := range guards {
+			if len(guard) == 0 {
+				continue
 			}
-			if err := protect(p, next, guards); err != nil {
+			before, after := p, next
+			if p.Book != nil {
+				before, after = p.Book.Scenes[id], next.Book.Scenes[id]
+				if after == nil {
+					return issue("USER_LAYOUT_LOCKED", "/scenes", id)
+				}
+			}
+			if err := protect(before, after, guard); err != nil {
 				return err
 			}
 		}

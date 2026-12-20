@@ -1,0 +1,376 @@
+package store
+
+import (
+	"cmp"
+	"fmt"
+	"slices"
+	"strings"
+)
+
+const sceneOps = "create_base_element delete_base_element update_base_element insert_step delete_step reorder_steps update_step_meta insert_op update_op delete_op set_camera"
+
+var localCollections = strings.Fields("events views stages layers planes variables containers")
+var documentOps = strings.Fields("insert_slide update_slide delete_slide duplicate_slide move_slide insert_section update_section delete_section move_section set_meta resize apply_layout set_scene upsert_record delete_record upsert_scene_item delete_scene_item update_content reorder_elements reset_style")
+
+func CommandNames() []string { return append(strings.Fields(sceneOps), documentOps...) }
+
+func SlideScene(d O, slide string) string { return Str(Find(d, "slides", slide)["sceneId"]) }
+func idsAt(d O, id string) (O, int) {
+	for _, v := range List(d["sections"]) {
+		s := Obj(v)
+		if j := slices.Index(List(s["slideIds"]), any(id)); j >= 0 {
+			return s, j
+		}
+	}
+	return nil, -1
+}
+
+// after_slide_id absent means append; explicit null means first.
+func PlacePage(d O, id string, section string, c O) error {
+	parent, old := idsAt(d, id)
+	if parent != nil {
+		if c["after_slide_id"] == id {
+			return nil
+		}
+		parent["slideIds"] = slices.Delete(List(parent["slideIds"]), old, old+1)
+	}
+	index := -1
+	if after := Str(c["after_slide_id"]); after != "" {
+		s, j := idsAt(d, after)
+		if s == nil || section != "" && section != s["id"] {
+			return issue("NOT_FOUND", "/after_slide_id", after)
+		}
+		section = Str(s["id"])
+		index = j + 1
+	} else if Has(c, "after_slide_id") {
+		index = 0
+	}
+	if section == "" {
+		section = Str(parent["id"])
+	}
+	if section == "" && len(List(d["sections"])) > 0 {
+		section = Str(Obj(List(d["sections"])[0])["id"])
+	}
+	s := Find(d, "sections", section)
+	if s == nil {
+		return issue("NOT_FOUND", "/section_id", section)
+	}
+	ids := List(s["slideIds"])
+	if index < 0 {
+		index = len(ids)
+	}
+	s["slideIds"] = slices.Insert(ids, index, any(id))
+	return nil
+}
+
+func AddPage(d, slide, scene, c O) error {
+	if slide == nil || scene == nil {
+		return issue("INVALID_COMMAND", "/slide")
+	}
+	id, sid := Str(slide["id"]), Str(scene["id"])
+	if id == "" || sid == "" {
+		return issue("INVALID_ID", "/slide")
+	}
+	if existing := Str(slide["sceneId"]); existing != "" && sid != existing {
+		return issue("DANGLING_SCENE", "/sceneId", existing)
+	}
+	if Find(d, "slides", id) != nil || Find(d, "scenes", sid) != nil {
+		return issue("DUPLICATE_ID", "/slides", id, sid)
+	}
+	slide["sceneId"] = sid
+	d["slides"] = append(List(d["slides"]), slide)
+	d["scenes"] = append(List(d["scenes"]), scene)
+	return PlacePage(d, id, Str(c["section_id"]), c)
+}
+func DropPage(d O, id string) error {
+	s, j := idsAt(d, id)
+	if s == nil {
+		return issue("NOT_FOUND", "/slide_id", id)
+	}
+	s["slideIds"] = slices.Delete(List(s["slideIds"]), j, j+1)
+	sid := SlideScene(d, id)
+	if err := removeRecord(d, "slides", id); err != nil {
+		return err
+	}
+	if err := removeRecord(d, "scenes", sid); err != nil {
+		return err
+	}
+	for _, v := range List(d["routes"]) {
+		o := Obj(v)
+		o["slideIds"] = slices.DeleteFunc(List(o["slideIds"]), func(x any) bool { return x == id })
+	}
+	return nil
+}
+func removeRecord(o O, key, id string) error {
+	a := List(o[key])
+	i := indexOf(a, "id", id)
+	if i < 0 {
+		return issue("NOT_FOUND", "/"+key, id)
+	}
+	o[key] = slices.Delete(a, i, i+1)
+	return nil
+}
+func putRecord(o O, key string, record O) error {
+	id := Str(record["id"])
+	if id == "" {
+		return issue("INVALID_ID", "/"+key)
+	}
+	a := List(o[key])
+	if i := indexOf(a, "id", id); i >= 0 {
+		a[i] = record
+	} else {
+		a = append(a, record)
+	}
+	o[key] = a
+	return nil
+}
+func allObjects(scene O) []O {
+	var result []O
+	for _, v := range List(Obj(scene["base"])["elements"]) {
+		result = append(result, Obj(v))
+	}
+	for _, v := range List(scene["steps"]) {
+		for _, op := range List(Obj(v)["ops"]) {
+			if elem := Obj(Obj(op)["element"]); elem != nil {
+				result = append(result, elem)
+			}
+		}
+	}
+	return result
+}
+func rewriteRefs(x any, slides, scenes map[string]string) {
+	switch v := x.(type) {
+	case O:
+		for k, item := range v {
+			switch k {
+			case "slideId":
+				if next := slides[Str(item)]; next != "" {
+					v[k] = next
+				}
+			case "sceneId":
+				if next := scenes[Str(item)]; next != "" {
+					v[k] = next
+				}
+			default:
+				rewriteRefs(item, slides, scenes)
+			}
+		}
+	case []any:
+		for _, u := range v {
+			rewriteRefs(u, slides, scenes)
+		}
+	}
+}
+func DuplicatePage(d O, id, next, sid string, continuity bool, c O) error {
+	src := Find(d, "slides", id)
+	if src == nil {
+		return issue("NOT_FOUND", "/slide_id", id)
+	}
+	source := Find(d, "scenes", Str(src["sceneId"]))
+	if source == nil {
+		return issue("DANGLING_SCENE", "/slides", id)
+	}
+	if continuity {
+		for _, o := range allObjects(source) {
+			if Str(o["continuityId"]) == "" {
+				o["continuityId"] = Unique("link")
+			}
+		}
+	}
+	page, scene := Copy(src), Copy(source)
+	if !continuity {
+		for _, o := range allObjects(scene) {
+			delete(o, "continuityId")
+			delete(o, "x-continuityId")
+		}
+	}
+	page["id"], scene["id"] = next, sid
+	rewriteRefs([]any{page, scene}, map[string]string{id: next}, map[string]string{Str(source["id"]): sid})
+	if !Has(c, "after_slide_id") && Str(c["section_id"]) == "" {
+		c["after_slide_id"] = id
+	}
+	return AddPage(d, page, scene, c)
+}
+
+func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result) (bool, error) {
+	k := Str(c["type"])
+	page, scene, section := Str(c["slide_id"]), Str(c["scene_id"]), Str(c["section_id"])
+	bad := func(key string) error { return issue("INVALID_COMMAND", fmt.Sprintf("/commands/%d/%s", i, key), k) }
+	patch := Obj(c["patch"])
+	affect := func(id string) {
+		if id != "" && !slices.Contains(r.Affected, id) {
+			r.Affected = append(r.Affected, id)
+		}
+	}
+	var err error
+	switch k {
+	case "set_meta":
+		if len(patch) == 0 {
+			return false, bad("patch")
+		}
+		deepMerge(Ensure(d, "meta"), patch)
+		affect("meta")
+	case "insert_slide":
+		slide, sc := Obj(c["slide"]), Obj(c["scene"])
+		if slide == nil {
+			return false, bad("slide")
+		}
+		page = Str(slide["id"])
+		if sc == nil {
+			sc = O{"id": cmp.Or(Str(slide["sceneId"]), Unique("scene")), "base": O{"elements": []any{}}, "steps": []any{}}
+		}
+		err = AddPage(d, slide, sc, c)
+		if err == nil && Str(slide["layoutId"]) != "" {
+			err = ApplyLayout(d, page, Str(slide["layoutId"]), Str(c["language"]))
+		}
+	case "duplicate_slide":
+		next, sid := cmp.Or(Str(c["new_slide_id"]), Unique("page")), cmp.Or(Str(c["new_scene_id"]), Unique("scene"))
+		err = DuplicatePage(d, page, next, sid, c["continuity"] == true, c)
+		page = next
+	case "delete_slide":
+		err = DropPage(d, page)
+	case "move_slide":
+		if Find(d, "slides", page) == nil {
+			return false, issue("NOT_FOUND", "/slide_id", page)
+		}
+		err = PlacePage(d, page, section, c)
+	case "insert_section", "move_section":
+		entry := Obj(c["section"])
+		a := List(d["sections"])
+		if k == "move_section" {
+			n := indexOf(a, "id", section)
+			if n < 0 {
+				return false, issue("NOT_FOUND", "/section_id", section)
+			}
+			entry = Obj(a[n])
+			a = slices.Delete(a, n, n+1)
+		}
+		if entry == nil {
+			return false, bad("section")
+		}
+		section = Str(entry["id"])
+		if !Has(entry, "slideIds") {
+			entry["slideIds"] = []any{}
+		}
+		n := len(a)
+		if Has(c, "after_section_id") {
+			n = 0
+			if after := Str(c["after_section_id"]); after != "" {
+				n = indexOf(a, "id", after) + 1
+				if n == 0 {
+					return false, issue("NOT_FOUND", "/after_section_id", after)
+				}
+			}
+		}
+		d["sections"] = slices.Insert(a, n, any(entry))
+	case "delete_section":
+		s := Find(d, "sections", section)
+		if len(List(s["slideIds"])) > 0 {
+			if c["delete_slides"] != true {
+				return false, issue("SECTION_NOT_EMPTY", "/section_id", section)
+			}
+			for _, id := range slices.Clone(List(s["slideIds"])) {
+				if err := DropPage(d, Str(id)); err != nil {
+					return false, err
+				}
+			}
+		}
+		err = removeRecord(d, "sections", section)
+	case "update_slide", "update_section", "set_scene":
+		which, id := "slides", page
+		if k == "update_section" {
+			which, id = "sections", section
+		}
+		if k == "set_scene" {
+			which, id = "scenes", scene
+		}
+		node := Find(d, which, id)
+		if node == nil {
+			return false, issue("NOT_FOUND", "/"+which, id)
+		}
+		if len(patch) == 0 || Has(patch, "id") {
+			return false, bad("patch")
+		}
+		deepMerge(node, patch)
+	case "upsert_record", "delete_record", "upsert_scene_item", "delete_scene_item":
+		root, allowed := d, collections[2:]
+		if strings.HasSuffix(k, "scene_item") {
+			if scene == "" {
+				scene = SlideScene(d, page)
+			}
+			root = Find(d, "scenes", scene)
+			if root == nil {
+				return false, issue("NOT_FOUND", "/scene_id", scene)
+			}
+			allowed = localCollections
+		}
+		key := Str(c["collection"])
+		if !slices.Contains(allowed, key) {
+			return false, bad("collection")
+		}
+		if strings.HasPrefix(k, "upsert") {
+			err = putRecord(root, key, Obj(c["record"]))
+			affect(Str(Obj(c["record"])["id"]))
+		} else {
+			err = removeRecord(root, key, Str(c["id"]))
+			affect(Str(c["id"]))
+		}
+	case "apply_layout":
+		err = ApplyLayout(d, page, Str(c["layout_id"]), Str(c["language"]))
+	case "resize":
+		err = Resize(d, Num(c["width"], 0), Num(c["height"], 0), Str(c["mode"]))
+	default:
+		if scene == "" {
+			scene = SlideScene(d, page)
+		}
+		if scene == "" && len(List(d["slides"])) == 1 {
+			scene = Str(Obj(List(d["slides"])[0])["sceneId"])
+		}
+		guard := guards[scene]
+		applied := true
+		err = EditLocal(d, page, scene, func(local O) error {
+			switch k {
+			case "update_content", "reset_style":
+				id := Str(c["element_id"])
+				node := Definition(local, id)
+				if node == nil {
+					return issue("NOT_FOUND", "/element_id", id)
+				}
+				if k == "reset_style" {
+					delete(Obj(node["style"]), Str(c["key"]))
+					return nil
+				}
+				if len(patch) == 0 || Has(patch, "id") || Has(patch, "type") {
+					return bad("patch")
+				}
+				deepMerge(node, patch)
+				return nil
+			case "reorder_elements":
+				base := Obj(local["base"])
+				elements := List(base["elements"])
+				order := List(c["element_ids"])
+				if len(order) != len(elements) {
+					return bad("element_ids")
+				}
+				sorted := make([]any, 0, len(order))
+				for _, id := range order {
+					j := indexOf(elements, "id", Str(id))
+					if j < 0 {
+						return issue("NOT_FOUND", "/element_ids", Str(id))
+					}
+					sorted = append(sorted, elements[j])
+				}
+				base["elements"] = sorted
+				return nil
+			}
+			var e error
+			applied, e = execute(local, c, i, guard, r)
+			return e
+		})
+		if !applied {
+			return false, err
+		}
+	}
+	affect(cmp.Or(scene, page, section))
+	return err == nil, err
+}

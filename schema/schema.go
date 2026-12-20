@@ -5,3 +5,6 @@ import _ "embed"
 
 //go:embed deziro.schema.json
 var Document []byte
+
+//go:embed deziro-v2.schema.json
+var Presentation []byte

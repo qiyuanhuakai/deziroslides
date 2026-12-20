@@ -50,6 +50,9 @@ func (s *Store) Load(d O, path string) error {
 	return nil
 }
 func (s *Store) Change(rev uint64, preview bool, edit func(O, *Plan) error) (uint64, error) {
+	return s.change(rev, preview, edit, nil)
+}
+func (s *Store) change(rev uint64, preview bool, edit func(O, *Plan) error, check func(*Plan, *Plan) error) (uint64, error) {
 	r := s.Read()
 	if r.Revision != rev {
 		return r.Revision, issue("CONFLICT", "/expected_revision")
@@ -64,6 +67,11 @@ func (s *Store) Change(rev uint64, preview bool, edit func(O, *Plan) error) (uin
 	p, err := recompile(d, r.Plan)
 	if err != nil {
 		return rev, err
+	}
+	if check != nil {
+		if err = check(r.Plan, p); err != nil {
+			return rev, err
+		}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

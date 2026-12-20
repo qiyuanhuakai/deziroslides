@@ -80,24 +80,32 @@ func Parse(b []byte) (O, error) {
 	return d, nil
 }
 
-var contract = sync.OnceValue(func() *js.Schema {
-	doc, err := js.UnmarshalJSON(bytes.NewReader(schema.Document))
-	if err != nil {
-		panic(err)
-	}
+func schemaFor(name string) *js.Schema {
 	c := js.NewCompiler()
-	if err = c.AddResource("deziro.json", doc); err != nil {
-		panic(err)
+	for file, src := range map[string][]byte{"deziro.schema.json": schema.Document, "deziro-v2.schema.json": schema.Presentation} {
+		doc, err := js.UnmarshalJSON(bytes.NewReader(src))
+		if err != nil {
+			panic(err)
+		}
+		if err = c.AddResource(file, doc); err != nil {
+			panic(err)
+		}
 	}
-	return c.MustCompile("deziro.json")
-})
+	return c.MustCompile(name)
+}
+
+var contract = sync.OnceValue(func() *js.Schema { return schemaFor("deziro.schema.json") })
+var presentationContract = sync.OnceValue(func() *js.Schema { return schemaFor("deziro-v2.schema.json") })
 
 func pointer(k string) string { return strings.ReplaceAll(strings.ReplaceAll(k, "~", "~0"), "/", "~1") }
 func Validate(d O) error {
-	if v := Str(d["schemaVersion"]); v != "" && v != "1.0.0" {
+	validate := contract
+	if v := Str(d["schemaVersion"]); v == PresentationVersion {
+		validate = presentationContract
+	} else if v != "" && v != "1.0.0" {
 		return issue("READ_ONLY_VERSION", "/schemaVersion", v)
 	}
-	if err := contract().Validate(d); err != nil {
+	if err := validate().Validate(d); err != nil {
 		v := err.(*js.ValidationError)
 		best := v
 		var visit func(*js.ValidationError)
@@ -224,14 +232,17 @@ type Track struct {
 	path   string
 }
 type Step struct {
-	Duration int      `json:"durationMs"`
-	Tracks   []*Track `json:"tracks"`
-	P, S     State    `json:"-"`
+	Duration   int         `json:"durationMs"`
+	Tracks     []*Track    `json:"tracks"`
+	Transition *Transition `json:"transition,omitempty"`
+	P, S       State       `json:"-"`
 }
 type Plan struct {
 	Doc   O      `json:"document"`
 	Base  State  `json:"base"`
 	Steps []Step `json:"steps"`
+	Stops []Stop `json:"stops,omitempty"`
+	Book  *Book  `json:"-"`
 }
 
 func (p *Plan) At(i int) Step {
@@ -244,6 +255,14 @@ func (p *Plan) Index(id string) int {
 	if id == "" {
 		return 0
 	}
+	if len(p.Stops) > 0 {
+		for i, stop := range p.Stops {
+			if stop.Key == id {
+				return i
+			}
+		}
+		return -1
+	}
 	for i, v := range List(p.Doc["steps"]) {
 		if Obj(v)["id"] == id {
 			return i + 1
@@ -254,6 +273,9 @@ func (p *Plan) Index(id string) int {
 func (p *Plan) ID(i int) string {
 	if i <= 0 || i > len(p.Steps) {
 		return ""
+	}
+	if len(p.Stops) > 0 {
+		return p.Stops[i].Key
 	}
 	return Str(Obj(List(p.Doc["steps"])[i-1])["id"])
 }

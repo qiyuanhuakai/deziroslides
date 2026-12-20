@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DeziroSlides 2.0.0",
+  "description": "A presentation with independent root scenes. Section slideIds define reading order. Timeline operations compile against the v1 contract after layout and content resolution.",
+  "type": "object",
+  "required": ["schemaVersion", "meta", "sections", "slides", "scenes"],
+  "properties": {
+    "schemaVersion": {"const":"2.0.0"},
+    "meta": {"type":"object", "properties":{
+      "title":{"type":"string"}, "viewport":{"$ref":"deziro.schema.json#/$defs/meta/properties/viewport"},
+      "fps":{"type":"number","exclusiveMinimum":0}, "themeId":{"$ref":"#/$defs/id"}, "masterId":{"$ref":"#/$defs/id"}
+    }},
+    "sections":{"type":"array","minItems":1,"items":{"$ref":"#/$defs/section"}},
+    "slides":{"type":"array","minItems":1,"items":{"$ref":"#/$defs/slide"}},
+    "scenes":{"type":"array","minItems":1,"items":{"$ref":"#/$defs/scene"}},
+    "themes":{"$ref":"#/$defs/collection"},
+    "masters":{"$ref":"#/$defs/collection"},
+    "layouts":{"$ref":"#/$defs/collection"},
+    "assets":{"type":"array","items":{"$ref":"#/$defs/asset"}},
+    "datasets":{"$ref":"#/$defs/collection"},
+    "references":{"$ref":"#/$defs/collection"},
+    "routes":{"type":"array","items":{"allOf":[{"$ref":"#/$defs/named"},{"required":["slideIds"],"properties":{"slideIds":{"type":"array","minItems":1,"items":{"$ref":"#/$defs/id"}}}}]}},
+    "variables":{"$ref":"#/$defs/collection"},
+    "links":{"$ref":"#/$defs/collection"}
+  },
+  "patternProperties":{"^x-":{}},
+  "additionalProperties":false,
+  "$defs":{
+    "id":{"type":"string","minLength":1},
+    "named":{"type":"object","required":["id"],"properties":{"id":{"$ref":"#/$defs/id"},"title":{"type":"string"}}},
+    "collection":{"type":"array","items":{"$ref":"#/$defs/named"}},
+    "section":{"allOf":[{"$ref":"#/$defs/named"},{"required":["slideIds"],"properties":{
+      "slideIds":{"type":"array","items":{"$ref":"#/$defs/id"}},
+      "hidden":{"type":"boolean"},"collapsed":{"type":"boolean"}
+    }}]},
+    "slide":{"allOf":[{"$ref":"#/$defs/named"},{"required":["sceneId"],"properties":{
+      "sceneId":{"$ref":"#/$defs/id"}, "masterId":{"$ref":"#/$defs/id"}, "layoutId":{"$ref":"#/$defs/id"},
+      "hidden":{"type":"boolean"}, "private":{"type":"boolean"}, "note":{"type":"string"}, "background":{"type":"string"},
+      "transition":{"type":"object","properties":{
+        "type":{"enum":["cut","fade","slide","morph"]},"duration":{"type":"integer","minimum":0,"maximum":600000},
+        "direction":{"enum":["left","right","up","down"]}
+      }},
+      "unplaced":{"type":"array","items":{"$ref":"#/$defs/id"}}
+    }}]},
+    "scene":{"allOf":[{"$ref":"#/$defs/named"},{"required":["base","steps"],"properties":{
+      "base":{"type":"object","required":["elements"],"properties":{
+        "elements":{"type":"array","items":{"$ref":"#/$defs/element"}},"camera":{"$ref":"deziro.schema.json#/$defs/camera"}
+      }},
+      "steps":{"type":"array","items":{"type":"object","required":["id","ops"],"properties":{
+        "id":{"$ref":"#/$defs/id"},"title":{"type":"string"},"note":{"type":"string"},
+        "ops":{"type":"array","items":{"type":"object","required":["op_id","action"]}}
+      }}},
+      "planes":{"$ref":"#/$defs/collection"},"layers":{"$ref":"#/$defs/collection"},
+      "views":{"$ref":"#/$defs/collection"},"stages":{"$ref":"#/$defs/collection"},
+      "events":{"type":"array","items":{"$ref":"#/$defs/event"}},
+      "bindings":{"type":"array","items":{"type":"object","required":["targetId","property","expr"]}},
+      "variables":{"$ref":"#/$defs/collection"},"containers":{"$ref":"#/$defs/collection"}
+    }}]},
+    "element":{"allOf":[{"$ref":"#/$defs/named"},{"required":["type"],"properties":{
+      "type":{"enum":["text","shape","edge","group","markdown","equation","code","image","svg","table","chart","citation","reference","figure"]},
+      "continuityId":{"$ref":"#/$defs/id"},"assetId":{"$ref":"#/$defs/id"},"planeId":{"$ref":"#/$defs/id"},
+      "slotId":{"$ref":"#/$defs/id"},"role":{"type":"string"},"data":{"type":"object"},"style":{"type":"object"}
+    }}]},
+    "asset":{"allOf":[{"$ref":"#/$defs/named"},{"required":["mediaType","digest","data"],"properties":{
+      "mediaType":{"type":"string","minLength":1},"digest":{"type":"string","pattern":"^(sha256:)?[a-fA-F0-9]{64}$"},
+      "data":{"type":"string","contentEncoding":"base64"},"filename":{"type":"string"},"alt":{"type":"string"}
+    }}]},
+    "event":{"allOf":[{"$ref":"#/$defs/named"},{"required":["on","actions"],"properties":{
+      "on":{"type":"object","required":["type"],"properties":{"type":{"enum":["activate","click","key","hover","drag","selection","enter","stop"]},"elementId":{"$ref":"#/$defs/id"}}},
+      "actions":{"type":"array","minItems":1,"items":{"type":"object","required":["type"]}}
+    }}]}
+  }
+}
