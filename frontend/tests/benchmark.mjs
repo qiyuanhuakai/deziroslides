@@ -5,10 +5,14 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { cpus, totalmem, platform, release } from "node:os";
+import { performance } from "node:perf_hooks";
 const app = resolve(process.argv[2]),
-  root = resolve("../.tmp");
+  root = resolve(process.env.BENCH_OUT ?? "../.tmp");
 mkdirSync(root, { recursive: true });
 const count = Number(process.argv[3] ?? 3);
+if (!Number.isInteger(count) || count < 1)
+  throw Error("expected positive round count");
 const elements = [],
   steps = [];
 for (let i = 0; i < 80; i++)
@@ -81,9 +85,13 @@ writeFileSync(
     steps,
   }),
 );
-execFileSync(app, ["export", input, output]);
+execFileSync(app, ["export", input, output, "--overwrite"], {
+  windowsHide: true,
+});
+const boot = performance.now();
 const browser = await chromium.launch({
   channel: process.env.BENCH_BROWSER || undefined,
+  args: ["--enable-precise-memory-info"],
 });
 try {
   const page = await browser.newPage({
@@ -92,8 +100,16 @@ try {
     offline: true,
   });
   page.on("pageerror", (e) => console.error(e.message));
+  const open = performance.now();
   await page.goto(pathToFileURL(output).href);
   await page.waitForSelector("[data-id=a0]");
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise((r) =>
+      requestAnimationFrame(() => requestAnimationFrame(r)),
+    );
+  });
+  const now = performance.now();
   const env = await page.evaluate(() => {
     const gl = document.createElement("canvas").getContext("webgl"),
       dbg = gl?.getExtension("WEBGL_debug_renderer_info");
@@ -101,7 +117,18 @@ try {
       agent: navigator.userAgent,
       renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : "unknown",
       ratio: devicePixelRatio,
+      viewport: [innerWidth, innerHeight],
+      fonts: getComputedStyle(document.querySelector("[data-id=t0]"))
+        .fontFamily,
     };
+  });
+  Object.assign(env, {
+    os: platform() + " " + release(),
+    processor: cpus()[0]?.model,
+    ramGiB: totalmem() / 2 ** 30,
+    version: browser.version(),
+    launchAndLoadMs: now - boot,
+    loadMs: now - open,
   });
   const rounds = [];
   console.log(env);
@@ -121,7 +148,8 @@ try {
         before = sample.style.transform;
       const painted = document.querySelector("#screen .frame").dataset;
       let total = 0,
-        elapsed = 0;
+        elapsed = 0,
+        peakUsedJSHeapBytes = 0;
       for (let j = 0; j < 100; j++) {
         const start = performance.now();
         key("ArrowRight");
@@ -139,6 +167,10 @@ try {
         }
         if (last !== 800) throw Error("frame did not settle");
         elapsed += performance.now() - start;
+        peakUsedJSHeapBytes = Math.max(
+          peakUsedJSHeapBytes,
+          performance.memory?.usedJSHeapSize ?? 0,
+        );
       }
       const seeks = [];
       for (let j = 0; j < 100; j++) {
@@ -159,12 +191,17 @@ try {
       return {
         fps: (total * 1000) / elapsed,
         maxSeekMs: Math.max(...seeks),
+        p95SeekMs: [...seeks].sort((a, b) => a - b)[
+          Math.ceil(seeks.length * 0.95) - 1
+        ],
+        peakUsedJSHeapBytes: peakUsedJSHeapBytes || null,
         frames: total,
         elapsed,
         baseRestored: true,
       };
     });
     console.log(i === 0 ? "warmup" : "round " + i, run);
+    if (i > 0 && (run.maxSeekMs > 100 || run.fps < 60)) process.exitCode = 1;
     rounds.push(run);
     writeFileSync(
       resolve(root, "benchmark.json"),
