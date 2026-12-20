@@ -127,6 +127,14 @@ func testWindows(h *host, until func(*mygo.Page, string)) {
 	a, b := s.audience.Page(), s.speaker.Page()
 	until(a, `document.querySelector('#screen [data-id="slot0"]')?.textContent==="A"`)
 	until(b, `document.querySelector("#counter")?.textContent==="0 / 5"`)
+	until(b, `(() => {
+		const viewport = document.querySelector("#next").getBoundingClientRect();
+		const preview = document.querySelector("#next .frame")?.getBoundingClientRect();
+		return document.querySelector("#next [data-id=slot0]")?.textContent === "B" &&
+			preview?.width > 0 && preview.height > 0 &&
+			preview.left >= viewport.left - 1 && preview.right <= viewport.right + 1 &&
+			preview.top >= viewport.top - 1 && preview.bottom <= viewport.bottom + 1;
+	})()`)
 	press := func(page *mygo.Page, key string) {
 		if _, err := page.Eval(`window.dispatchEvent(new KeyboardEvent('keydown',{key:'` + key + `'}))`); err != nil {
 			log.Fatal(err)

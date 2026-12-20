@@ -35,14 +35,22 @@ test("offline dual display, speaker controls, reverse, seek and annotations", as
   await page.locator("[data-cmd=presenter]").click();
   const partner = await next;
   await expect(partner.locator("#counter")).toHaveText("0 / 5");
+  const preview = partner.locator("#next .frame");
+  await expect(preview.locator("[data-id=slot0]")).toHaveText("B");
+  // A populated frame can still be clipped entirely by the preview viewport.
+  await expect(preview).toBeInViewport({ ratio: 0.98 });
   await partner.keyboard.press("ArrowRight");
   await expect(partner.locator("#notes")).toContainText("两条出边");
   await expect(page.locator("[data-id=slot0]")).toHaveText("B");
+  await expect(preview.locator("[data-id=slot0]")).toHaveText("C");
+  await expect(preview).toBeInViewport({ ratio: 0.98 });
   await partner.keyboard.press("ArrowLeft");
   await expect(page.locator("[data-id=slot0]")).toHaveText("A");
   await partner.keyboard.press("3");
   await partner.keyboard.press("Enter");
   await expect(partner.locator("#counter")).toHaveText("3 / 5");
+  await partner.setViewportSize({ width: 780, height: 540 });
+  await expect(preview).toBeInViewport({ ratio: 0.98 });
   await expect(page.locator("[data-id=slot1]")).toHaveText("E");
   await partner.keyboard.press("b");
   await expect(page.locator("#mask")).toBeVisible();

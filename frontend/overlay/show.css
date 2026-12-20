@@ -58,6 +58,8 @@ button.primary {
 .frame {
   overflow: hidden;
   position: absolute;
+  /* Surface.fit() already centers the frame, including in the speaker grid. */
+  inset: 0 auto auto 0;
   transform-origin: 0 0;
 }
 .view,
