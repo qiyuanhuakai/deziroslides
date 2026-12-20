@@ -1,0 +1,140 @@
+package store
+
+import "maps"
+
+// Playback keeps source operations and unused assets out of the transport.
+// It builds the same seekable timeline for native windows and offline files.
+// The source plan and all documents it references are immutable.
+func (p *Plan) Playback(notes bool) (*Plan, error) {
+	out := *p
+	meta := maps.Clone(Obj(p.Doc["meta"]))
+	defs := make([]any, 0, len(p.Steps))
+	if p.Book == nil {
+		for _, v := range List(p.Doc["steps"]) {
+			step := Obj(v)
+			o := O{"id": step["id"], "title": Str(step["title"])}
+			if notes {
+				o["note"] = Str(step["note"])
+			}
+			defs = append(defs, o)
+		}
+		out.Doc = O{"meta": meta, "steps": defs}
+		return &out, nil
+	}
+	if len(p.Stops) == 0 {
+		return nil, issue("EMPTY_ROUTE", "/sections")
+	}
+	book := p.Book
+	allowed := map[string]bool{}
+	for _, stop := range p.Stops {
+		allowed[stop.SlideID] = true
+	}
+	assets, runtime, aux := O{}, O{}, O{}
+	var add func(string, bool) error
+	add = func(id string, child bool) error {
+		scene := book.Get("scenes", id)
+		if scene == nil || scene["private"] == true {
+			return issue("PRIVATE_SCENE", "/scenes", id)
+		}
+		if root := book.Roots[id]; root != nil && !allowed[Str(root["id"])] {
+			return issue("EXCLUDED_TARGET", "/scenes", id)
+		}
+		local := book.Scenes[id]
+		if child && aux[id] == nil {
+			sub, err := local.Playback(notes)
+			if err != nil {
+				return err
+			}
+			delete(Obj(sub.Doc["meta"]), "x-assets")
+			aux[id] = sub
+		}
+		if runtime[id] != nil {
+			return nil
+		}
+		info := O{"id": id}
+		runtime[id] = info
+		for _, k := range []string{"events", "bindings", "variables", "layers", "stages", "views", "title", "planes", "spatial", "description"} {
+			if Has(scene, k) {
+				info[k] = scene[k]
+			}
+		}
+		for key, data := range Obj(Obj(local.Doc["meta"])["x-assets"]) {
+			if book.Get("assets", key)["private"] == true {
+				return issue("PRIVATE_ASSET", "/assets", key, id)
+			}
+			assets[key] = data
+		}
+		for _, v := range List(scene["events"]) {
+			for _, item := range List(Obj(v)["actions"]) {
+				a := Obj(item)
+				if a["type"] == "openScene" {
+					if err := add(Str(a["sceneId"]), true); err != nil {
+						return err
+					}
+				}
+				if a["type"] == "jump" && !allowed[Str(a["slideId"])] {
+					return issue("EXCLUDED_TARGET", "/slides", Str(a["slideId"]))
+				}
+			}
+		}
+		for _, v := range List(scene["views"]) {
+			if err := add(Str(Obj(v)["sceneId"]), true); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	for n, stop := range p.Stops {
+		if err := add(stop.SceneID, false); err != nil {
+			return nil, err
+		}
+		page := book.Roots[stop.SceneID]
+		source := page
+		if stop.Index > 0 {
+			source = Obj(List(book.Get("scenes", stop.SceneID)["steps"])[stop.Index-1])
+		}
+		def := O{"id": stop.Key, "title": Str(source["title"])}
+		if notes {
+			def["note"] = Str(source["note"])
+		}
+		if Has(source, "advanceMs") {
+			def["advanceMs"] = source["advanceMs"]
+		}
+		if n == 0 {
+			if notes {
+				meta["x-baseNote"] = def["note"]
+			}
+			if Has(def, "advanceMs") {
+				meta["x-advanceMs"] = def["advanceMs"]
+			}
+		} else {
+			defs = append(defs, def)
+		}
+	}
+	for _, w := range book.Warnings {
+		if len(w.IDs) > 0 && runtime[w.IDs[0]] != nil && (w.Code == "MISSING_ASSET" || w.Code == "UNPLACED_CONTENT") {
+			return nil, &w
+		}
+	}
+	for _, key := range []string{"links", "variables"} {
+		var public []any
+		for _, v := range List(p.Doc[key]) {
+			if Obj(v)["private"] != true {
+				public = append(public, v)
+			}
+		}
+		if len(public) > 0 {
+			meta["x-"+key] = public
+		}
+	}
+	meta["x-scenes"] = runtime
+	if len(assets) > 0 {
+		meta["x-assets"] = assets
+	}
+	if len(aux) > 0 {
+		meta["x-subplans"] = aux
+	}
+	out.Doc = O{"meta": meta, "steps": defs}
+	out.Book = nil
+	return &out, nil
+}

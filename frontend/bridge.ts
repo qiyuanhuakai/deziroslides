@@ -1,4 +1,4 @@
-import { Bridge, type CanvasTheme } from "./generated";
+import { Bridge, type CanvasTheme, type Navigator } from "./generated";
 import type { Obj, Plan } from "./engine/plan";
 export interface View {
   plan: Plan;
@@ -10,6 +10,7 @@ export interface View {
   revision: number;
   scope: string;
   readOnly: boolean;
+  navigator?: Navigator;
 }
 export const call = <T = any>(name: string, ...args: any[]): Promise<T> =>
   window.mygo!.call("Bridge." + name, ...args);

@@ -187,7 +187,11 @@ export class Show {
       for (let i = 0; i < deck.states.length; i++) {
         const b = make("button", $("steps"));
         b.dataset.step = String(i);
-        b.textContent = i ? i + "  " + this.title(i) : t("base");
+        b.textContent = this.multi
+          ? this.title(i)
+          : i
+            ? i + "  " + this.title(i)
+            : t("base");
         b.onclick = () => this.go("jump", i);
       }
     }
@@ -200,7 +204,20 @@ export class Show {
     this.pointing();
     requestAnimationFrame(this.draw);
   }
+  get multi() {
+    return !!this.deck.plan.stops?.at(-1)?.routeIndex;
+  }
   title(i: number) {
+    const p = this.deck.plan.stops?.[i];
+    if (p && this.multi)
+      return (
+        p.number +
+        (p.stepIndex ? "." + p.stepIndex : "") +
+        "  " +
+        ((p.stepIndex && this.deck.plan.document.steps[i - 1]?.title) ||
+          p.title ||
+          this.t("page") + " " + p.number)
+      );
     return i
       ? this.deck.plan.document.steps[i - 1].title || this.t("step") + " " + i
       : this.t("base");
@@ -247,13 +264,32 @@ export class Show {
       this.dest = dest;
       const notes =
         this.deck.plan.document.steps[dest - 1]?.note ??
-        (dest ? "" : this.deck.plan.document.meta.title || this.title(1));
+        (dest
+          ? ""
+          : (this.deck.plan.document.meta["x-baseNote"] ??
+            (this.deck.plan.document.meta.title || this.title(1))));
       const el = $(this.presenter ? "notes" : "floating");
       el.innerHTML = rich(notes, true);
       el.scrollTop = 0;
       if (this.presenter) {
-        $("counter").textContent = dest + " / " + this.deck.plan.steps.length;
-        $("heading").textContent = this.title(dest);
+        const p = this.deck.plan.stops?.[dest];
+        $("counter").textContent =
+          p && this.multi
+            ? p.routeIndex +
+              1 +
+              " / " +
+              (1 + this.deck.plan.stops!.at(-1)!.routeIndex) +
+              (p.stepCount
+                ? "   ·   " +
+                  this.t("step") +
+                  " " +
+                  p.stepIndex +
+                  " / " +
+                  p.stepCount
+                : "")
+            : dest + " / " + this.deck.plan.steps.length;
+        $("heading").textContent =
+          (p?.section ? p.section + "   /   " : "") + this.title(dest);
         for (const b of document.querySelectorAll<HTMLElement>("[data-step]")) {
           const cur = b.dataset.step === String(dest);
           b.classList.toggle("on", cur);
@@ -309,13 +345,22 @@ export class Show {
       grid.replaceChildren();
       return;
     }
+    let section = "";
     for (let i = 0; i < this.deck.states.length; i++) {
+      const p = this.deck.plan.stops?.[i];
+      if (p && this.multi) {
+        if (p.stepIndex) continue;
+        if (section !== p.section) {
+          section = p.section;
+          make("h3", grid).textContent = section;
+        }
+      }
       const b = make("button", grid),
         thumb = make("div", b, "thumb");
       const surface = new Surface(thumb, this.deck);
       surface.scene.show(i);
       this.views.push(surface);
-      b.append(i + "  " + this.title(i));
+      b.append(this.multi ? this.title(i) : i + "  " + this.title(i));
       b.onclick = () => {
         this.go("jump", i);
         this.grid();
@@ -374,15 +419,40 @@ export class Show {
     )
       return;
     const k = e.key.toLowerCase();
-    if (/^[0-9]$/.test(k)) {
-      this.jump = (this.jump + k).slice(-5);
+    if (
+      /^[0-9]$/.test(k) ||
+      (this.multi && k === "." && this.jump && !this.jump.includes("."))
+    ) {
+      this.jump = (this.jump + k).slice(0, 11);
       this.tip(this.jump);
       return;
     }
-    if (k === "enter" && this.jump) {
-      this.go("jump", +this.jump);
+    if (k === "backspace" && this.jump) {
+      this.jump = this.jump.slice(0, -1);
+      this.tip(this.jump);
+      e.preventDefault();
+      return;
+    }
+    if (k === "escape" && this.jump) {
       this.jump = "";
       $("tip").hidden = true;
+      return;
+    }
+    if (k === "enter" && this.jump) {
+      const [page, step = 0] = this.jump.split(".").map(Number);
+      const idx = this.multi
+        ? this.deck.plan.stops!.findIndex(
+            (p) => p.number === page && p.stepIndex === step,
+          )
+        : page;
+      if (idx < 0 || idx >= this.deck.states.length)
+        this.tip(this.t("offRoute"));
+      else {
+        this.go("jump", idx);
+        $("tip").hidden = true;
+        if (!$("overview").hidden) this.grid();
+      }
+      this.jump = "";
       e.preventDefault();
       return;
     }

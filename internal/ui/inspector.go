@@ -41,7 +41,30 @@ func (p panel) inspector() {
 					return
 				}
 			}
-			p.heading("scene")
+			if p.PageID != "" {
+				p.heading("page")
+				p.property("pageTitle", p.PageTitle, "pageTitle")
+				p.choice("pageLayout", store.Layouts, p.Layout, func(k string) { p.Do("page.layout", k) })
+				for _, id := range p.Unplaced {
+					p.button(p.T("placeAgain")+" · "+id, false, func() { p.Do("page.restore", id) }).Disabled(p.ReadOnly)
+				}
+				p.property("background", p.Background, "background")
+				ui.Row().Style(row).Children(func() {
+					p.caption("transition")
+					p.choice("transition", []string{"cut", "fade", "slide", "morph"}, p.Transition, func(k string) { p.Do("transition", k) })
+				})
+				ui.Divider()
+				p.heading("presentation")
+				ui.Row().Style(row).Children(func() {
+					p.caption("documentTheme")
+					p.choice("documentTheme", []string{"academic", "jade", "night", "print"}, cmp.Or(p.ThemeID, "academic"), func(k string) { p.Do("page.theme", k) })
+				})
+				if len(p.Routes) > 0 {
+					p.choice("route", append([]string{"defaultRoute"}, p.Routes...), cmp.Or(p.RouteID, "defaultRoute"), func(k string) { p.Do("page.route", k) })
+				}
+			} else {
+				p.heading("scene")
+			}
 			p.property("title", p.Title, "title")
 			p.pair(Object{"w": p.Width, "h": p.Height}, "viewport.", "w", "h")
 			if p.Index > 0 {

@@ -14,12 +14,23 @@ import (
 
 func (h *host) flushNote() error {
 	if id, text := h.shell.PendingNote(); id != "" {
+		if id == pageNoteKey {
+			return h.act("pageNote", text)
+		}
 		return h.act("note."+id, text)
 	}
 	return nil
 }
 
 func (h *host) act(k, v string) error {
+	if strings.HasPrefix(k, "page.") || k == "pageNote" || k == "pageTitle" || k == "background" || k == "transition" {
+		if k != "pageNote" {
+			if err := h.flushNote(); err != nil {
+				return err
+			}
+		}
+		return h.pageAction(k, v)
+	}
 	switch k {
 	case "save", "saveAs", "export", "play", "current", "reopen", "install", "seek", "add", "delStep", "reorder":
 		if err := h.flushNote(); err != nil {
@@ -100,7 +111,7 @@ func (h *host) act(k, v string) error {
 	if h.readonly {
 		return errors.New(t("readonly"))
 	}
-	r := h.doc.Read()
+	r := h.local(h.doc.Read())
 	switch k {
 	case "undo", "redo":
 		h.doc.History(k == "redo")
@@ -120,7 +131,7 @@ func (h *host) act(k, v string) error {
 	i, ids := h.index, h.selection
 	scene := r.At(i).S
 	next, sel, scope := i, ids, h.scope
-	_, err := h.doc.Change(r.Revision, false, func(d O, plan *store.Plan) error {
+	_, err := h.changeScene(r.Revision, h.sceneID, func(d O, plan *store.Plan) error {
 		ed := store.Edit{Doc: d, Plan: plan, I: i, Scope: scope, IDs: ids}
 		steps := store.List(d["steps"])
 		meta := store.Obj(d["meta"])

@@ -32,7 +32,8 @@ func init() {
 	ready = append(ready, func(h *host) {
 		h.connections = connections{map[string]*preview{}, map[string]chan string{}}
 		h.actions["layout"] = func() error {
-			r := h.doc.Read()
+			r := h.local(h.doc.Read())
+			sceneID := h.sceneID
 			i, scope := h.index, h.scope
 			if h.readonly {
 				return fmt.Errorf("%s", h.prefs.T("readonly"))
@@ -65,7 +66,7 @@ func init() {
 						h.report(err)
 						return
 					}
-					_, e := h.doc.Change(r.Revision, false, func(d O, p *store.Plan) error {
+					_, e := h.changeScene(r.Revision, sceneID, func(d O, p *store.Plan) error {
 						ed := store.Edit{Doc: d, Plan: p, I: i, Scope: scope}
 						for _, pos := range coords {
 							id := store.Str(pos["id"])

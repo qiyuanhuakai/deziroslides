@@ -1,4 +1,5 @@
 import { eases } from "animejs";
+import type { Stop } from "../generated";
 export type Obj = Record<string, any>;
 export type ElementData = Obj & {
   id: string;
@@ -19,7 +20,12 @@ export type Track = {
   patch?: Obj;
   anim?: Obj;
 };
-export type Timeline = { durationMs: number; tracks: Track[] };
+export type Transition = { type: string; direction?: string; base: State };
+export type Timeline = {
+  durationMs: number;
+  tracks: Track[];
+  transition?: Transition;
+};
 export type Plan = {
   base: State;
   document: {
@@ -27,6 +33,7 @@ export type Plan = {
     steps: { id: string; title?: string; note?: string; ops: Obj[] }[];
   };
   steps: Timeline[];
+  stops?: Stop[];
 };
 export type Snapshot = { S: State; P: State };
 export type Effects = {
@@ -38,7 +45,21 @@ export type Effects = {
   spawn?: Track;
   progress?: number;
 };
-export type Frame = { state: State; fx: Map<string, Effects> };
+export type Mix = {
+  from: State;
+  to: State;
+  prev: Map<string, string>;
+  pairs: Map<string, string>;
+  ratio: number;
+  dx: number;
+  dy: number;
+};
+export type Frame = {
+  state: State;
+  fx: Map<string, Effects>;
+  mix?: Mix;
+  background?: string;
+};
 export const emptyFrame = (state: State): Frame => ({ state, fx: new Map() });
 export const size = (p: Plan) =>
   p.document.meta.viewport ?? { width: 1280, height: 720 };
@@ -183,6 +204,101 @@ function animate(frame: Frame, t: Track, ms: number) {
   }
   fx.set(t.id, v);
 }
+// ID scope ends at a scene boundary. Give outgoing nodes temporary unique
+// keys, even if a slide has been duplicated with identical local IDs.
+function crossPage(
+  deck: Deck,
+  i: number,
+  transition: Transition,
+  ms: number,
+): Frame {
+  const a = deck.states[i - 1].S,
+    b = transition.base,
+    stops = deck.plan.stops;
+  if (ms <= 0)
+    return {
+      ...emptyFrame(a),
+      background: stops?.[i - 1].background ?? "#ffffff",
+    };
+  const ratio = eases.inOutQuad(ms / deck.plan.steps[i - 1].durationMs);
+  const state = fork(b);
+  state.order = [];
+  const prev = new Map<string, string>(),
+    pairs = new Map<string, string>(),
+    map = new Map<string, string>();
+  if (transition.type === "morph") {
+    const continuity = new Map<string, string>();
+    for (const id of b.order) {
+      const cid = b.elements[id]["x-continuityId"];
+      if (cid) continuity.set(cid, id);
+    }
+    for (const id of a.order) {
+      const el = a.elements[id],
+        to = continuity.get(el["x-continuityId"]);
+      if (!to) continue;
+      const dest = b.elements[to];
+      if (
+        el.type === "edge" ||
+        dest.type !== el.type ||
+        dest.shape !== el.shape ||
+        [
+          "x-kind",
+          "x-assetId",
+          "x-cells",
+          "x-dataset",
+          "content",
+          "text",
+          "backContent",
+        ].some((k) => el[k] !== dest[k])
+      )
+        continue;
+      pairs.set(to, id);
+      map.set(id, to);
+      state.elements[to] = {
+        ...dest,
+        ...interpolate(el, dest, ratio),
+        style: {
+          ...dest.style,
+          ...interpolate(el.style ?? {}, dest.style ?? {}, ratio, true),
+        },
+      };
+    }
+  }
+  for (const id of a.order) {
+    if (map.has(id)) continue;
+    let tmp = "@" + id;
+    while (Object.hasOwn(state.elements, tmp) || prev.has(tmp)) tmp = "@" + tmp;
+    prev.set(tmp, id);
+    map.set(id, tmp);
+  }
+  for (const [key, id] of prev) {
+    const o: ElementData = { ...a.elements[id], id: key };
+    for (const k of ["parentId", "from", "to"] as const)
+      if (o[k]) o[k] = map.get(o[k]);
+    state.order.push(key);
+    state.elements[key] = o;
+  }
+  state.order.push(...b.order);
+  const slide = transition.type === "slide",
+    dir = transition.direction ?? "left";
+  const dx = slide
+    ? deck.width * (dir === "left" ? -1 : dir === "right" ? 1 : 0)
+    : 0;
+  const dy = slide
+    ? deck.height * (dir === "up" ? -1 : dir === "down" ? 1 : 0)
+    : 0;
+  const frame = emptyFrame(state);
+  for (const id of state.order)
+    if (state.elements[id].type === "edge")
+      frame.fx.set(id, { alpha: slide ? 1 : prev.has(id) ? 1 - ratio : ratio });
+  const from = stops?.[i - 1]?.background || "#ffffff",
+    to = stops?.[i]?.background || "#ffffff";
+  frame.background =
+    interpolate({ fill: from }, { fill: to }, ratio, true).fill ??
+    (ratio < 0.5 ? from : to);
+  frame.mix = { from: a, to: b, prev, pairs, ratio, dx, dy };
+  return frame;
+}
 // Lower the Go compiler's absolute tracks into independent, seekable JS
 // timelines. The same evaluator runs in the editor and the offline file.
 export class Deck {
@@ -196,6 +312,12 @@ export class Deck {
     this.height = height;
     this.states.push({ P: plan.base, S: plan.base });
     for (const step of plan.steps) {
+      if (step.transition) {
+        const base = step.transition.base;
+        this.states.push({ P: base, S: base });
+        this.tracks.push([]);
+        continue;
+      }
       const prev = this.states.at(-1)!,
         P = fork(prev.P),
         S = fork(prev.S);
@@ -211,6 +333,8 @@ export class Deck {
   sample(i: number, ms: number, before?: Track): Frame {
     if (!i || (!before && ms >= this.plan.steps[i - 1].durationMs))
       return emptyFrame(this.states[i].S);
+    const transition = this.plan.steps[i - 1].transition;
+    if (transition) return crossPage(this, i, transition, ms);
     const prev = this.states[i - 1],
       state = fork(prev.S),
       frame = emptyFrame(state);

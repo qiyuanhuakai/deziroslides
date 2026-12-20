@@ -44,9 +44,12 @@ func init() {
 
 type O = store.O
 type host struct {
+	workspace
 	connections
 	show              *show
 	doc               *store.Store
+	drafts            *store.Drafts
+	recovered         string
 	win               *mygo.Window
 	shell             *desktop.Shell
 	prefs             desktop.Prefs
@@ -59,6 +62,7 @@ type host struct {
 }
 type Bridge struct{ h *host }
 type CanvasView struct {
+	Navigator Navigator           `json:"navigator"`
 	Plan      *store.Plan         `json:"plan"`
 	Index     int                 `json:"index"`
 	Revision  uint64              `json:"revision"`
@@ -81,8 +85,9 @@ func (b *Bridge) View() CanvasView {
 	return view
 }
 func (h *host) canvas() CanvasView {
-	r := h.doc.Read()
-	return CanvasView{Plan: r.Plan, Index: min(h.index, len(r.Steps)), Revision: r.Revision, Prefs: h.prefs, Theme: h.prefs.CanvasTheme(), ReadOnly: h.readonly, Ortho: h.ortho, Scope: h.scope, Selection: slices.Clone(h.selection)}
+	root := h.doc.Read()
+	r := h.local(root)
+	return CanvasView{Navigator: h.navigator(root), Plan: r.Plan, Index: min(h.index, len(r.Steps)), Revision: r.Revision, Prefs: h.prefs, Theme: h.prefs.CanvasTheme(), ReadOnly: h.readonly, Ortho: h.ortho, Scope: h.scope, Selection: slices.Clone(h.selection)}
 }
 func (b *Bridge) Action(name, value string) error {
 	var err error
@@ -90,14 +95,19 @@ func (b *Bridge) Action(name, value string) error {
 	return err
 }
 func (h *host) model() *desktop.Model {
-	r := h.doc.Read()
+	root := h.doc.Read()
+	r := h.local(root)
 	h.index = min(max(0, h.index), len(r.Steps))
 	scene := r.At(h.index).S
+	if h.index == 0 {
+		h.scope = "global"
+	}
 	h.selection = slices.DeleteFunc(slices.Clone(h.selection), func(id string) bool { return scene.Elements[id] == nil })
 	w, ht := store.Viewport(r.Doc)
 	m := &desktop.Model{Prefs: h.prefs, Version: "v" + version, Title: store.Str(store.Obj(r.Doc["meta"])["title"]), Scope: h.scope, Index: h.index, Objects: scene.Objects(), Camera: scene.Camera, Selected: h.selection, Width: w, Height: ht, Dirty: r.Dirty, Undo: r.Undo, Redo: r.Redo, ReadOnly: h.readonly, Ortho: h.ortho, Fonts: h.fonts, Update: h.update}
 	m.Available = h.available
 	m.Cards = []desktop.Card{{}}
+	h.pageModel(root, m)
 	for i, v := range store.List(r.Doc["steps"]) {
 		o := store.Obj(v)
 		c := desktop.Card{ID: store.Str(o["id"]), Title: store.Str(o["title"]), Note: store.Str(o["note"]), Duration: r.Steps[i].Duration}
@@ -115,6 +125,7 @@ func (h *host) model() *desktop.Model {
 	return m
 }
 func (h *host) refresh() {
+	h.drafts.Schedule(h.doc.Read())
 	h.shell.Model.Set(h.model())
 	if h.win != nil {
 		viewEvent.Emit(h.win, h.canvas())
@@ -172,7 +183,7 @@ func (h *host) load(kind, path string) error {
 			return err
 		}
 	case "new":
-		raw, _ = json.Marshal(store.Blank())
+		raw, _ = json.Marshal(store.NewPresentation())
 	default:
 		raw = example
 	}
@@ -180,22 +191,29 @@ func (h *host) load(kind, path string) error {
 	if err != nil {
 		return err
 	}
+	legacy := d["schemaVersion"] != store.PresentationVersion
+	d, err = store.Migrate(d)
+	if err != nil {
+		return err
+	}
 	if !h.discard() {
 		return nil
 	}
-	readOnly := false
-	if v := store.Str(d["schemaVersion"]); v != "" && v != "1.0.0" {
-		d["schemaVersion"] = "1.0.0"
-		readOnly = true
-		mygo.Dialog.Message(mygo.MessageOptions{Parent: h.win, Title: "DeziroSlides · " + v, Message: h.prefs.T("readonly")})
+	// Never overwrite the original v1 file on the first Save.
+	suggest := ""
+	if legacy && path != "" {
+		suggest = strings.TrimSuffix(strings.TrimSuffix(path, ".json"), ".deziro") + "-v2.deziro.json"
+		path = ""
 	}
 	if err = h.doc.Load(d, path); err != nil {
 		return err
 	}
+	h.clearRecovered()
 	h.selection = nil
 	h.index = 0
 	h.scope = "global"
-	h.readonly = readOnly
+	h.workspace = workspace{suggest: suggest}
+	h.readonly = false
 	h.refresh()
 	return nil
 }
@@ -203,7 +221,10 @@ func (h *host) save(as bool) error {
 	path := h.doc.Read().Path
 	if path == "" || as {
 		if path == "" {
-			path = "Slides.deziro.json"
+			path = h.suggest
+			if path == "" {
+				path = "Slides.deziro.json"
+			}
 		}
 		p, e := mygo.Dialog.Save(mygo.SaveDialogOptions{Parent: h.win, DefaultPath: path, Title: h.prefs.T("saveAs"), Filters: projects})
 		if e != nil || p == "" {
@@ -230,6 +251,7 @@ func (h *host) save(as bool) error {
 	if err := h.doc.Save(path); err != nil {
 		return err
 	}
+	h.clearRecovered()
 	h.refresh()
 	return nil
 }
@@ -245,6 +267,10 @@ func main() {
 		}
 	}
 	d, err := store.Parse(example)
+	if err != nil {
+		log.Fatal(err)
+	}
+	d, err = store.Migrate(d)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -267,6 +293,7 @@ func main() {
 		return
 	}
 	mygo.App.WhenReady(func() {
+		h.initRecovery()
 		h.shell = desktop.New(h.model(), h.do)
 		// Windows only supports live changes on a window created with a
 		// backdrop. Reserve compositing even when starting in FlatWhite.
@@ -284,7 +311,7 @@ func main() {
 				e.PreventDefault()
 			}
 		})
-		h.win.OnClosed(func() { mygo.App.Quit() })
+		h.win.OnClosed(func() { h.drafts.Close(); h.clearRecovered(); mygo.App.Quit() })
 		h.win.OnFileDrop(func(event *mygo.FileDropEvent) {
 			paths := event.Paths
 			if len(paths) > 0 {

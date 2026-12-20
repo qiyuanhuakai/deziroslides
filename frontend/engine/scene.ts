@@ -49,6 +49,10 @@ export class Scene {
     public flat = false,
   ) {
     this.stage.className = "stage";
+    this.stage.style.backgroundColor = color(
+      deck.plan.document.meta["x-background"],
+      "#fff",
+    );
     this.stage.style.width = px(deck.width);
     this.stage.style.height = px(deck.height);
     this.wires.classList.add("wires");
@@ -102,13 +106,22 @@ export class Scene {
   }
   draw(frame: Frame, i: number) {
     const { elements, order } = frame.state;
+    this.stage.style.backgroundColor = color(
+      frame.background ??
+        this.deck.plan.stops?.[i]?.background ??
+        this.deck.plan.document.meta["x-background"],
+      "#fff",
+    );
     for (const [id, node] of this.nodes)
-      if (!Object.hasOwn(elements, id)) {
+      if (
+        !Object.hasOwn(elements, id) ||
+        ["edge", "group"].includes(elements[id].type)
+      ) {
         node.remove();
         this.nodes.delete(id);
       }
     for (const [id, node] of this.lines)
-      if (!Object.hasOwn(elements, id)) {
+      if (!Object.hasOwn(elements, id) || elements[id].type !== "edge") {
         node.remove();
         this.lines.delete(id);
       }
@@ -229,6 +242,7 @@ export class Scene {
         this.contents.set(node, content);
       }
       const key = [
+        o.type,
         o.w,
         o.h,
         o.shape,

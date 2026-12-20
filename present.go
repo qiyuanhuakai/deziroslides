@@ -20,10 +20,10 @@ type show struct {
 func init() {
 	ready = append(ready, func(h *host) {
 		h.actions["play"] = func() error { return h.present(0) }
-		h.actions["current"] = func() error { return h.present(h.index) }
+		h.actions["current"] = func() error { return h.present(-1) }
 		h.actions["reopen"] = func() error {
 			if h.show == nil {
-				return h.present(h.index)
+				return h.present(-1)
 			}
 			h.speaker()
 			return nil
@@ -32,8 +32,26 @@ func init() {
 	})
 }
 func (h *host) present(index int) error {
+	r := h.doc.Read()
+	route, err := r.Route(h.routeID, false)
+	if err != nil {
+		return err
+	}
+	if index < 0 {
+		index = h.index
+		if route.Book != nil {
+			index = route.Locate(h.slideID, h.index)
+			if index < 0 {
+				return fmt.Errorf("%s", h.prefs.T("offRoute"))
+			}
+		}
+	}
+	r.Plan, err = route.Playback(true)
+	if err != nil {
+		return err
+	}
 	h.stopShow()
-	s := &show{leader: presenter.New(h.doc.Read(), index, h.prefs.Keep), start: time.Now(), stop: make(chan struct{}), release: mygo.Power.KeepAwake("DeziroSlides", true)}
+	s := &show{leader: presenter.New(r, index, h.prefs.Keep), start: time.Now(), stop: make(chan struct{}), release: mygo.Power.KeepAwake("DeziroSlides", true)}
 	h.show = s
 	ds := mygo.Screen.Displays()
 	s.audience = mygo.NewWindow(mygo.WindowOptions{Title: h.prefs.T("audience"), Width: 1200, Height: 720, URL: "/?mode=audience", BackgroundColor: "#000000", Hidden: true})

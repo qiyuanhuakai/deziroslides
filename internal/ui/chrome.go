@@ -85,6 +85,11 @@ func (w *Shell) View() {
 		ui.Shortcut(ui.Cmd, key, func() { w.Do(name, "") })
 	}
 	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyS, func() { w.Do("saveAs", "") })
+	ui.Shortcut(ui.Cmd, ui.KeyM, func() {
+		if m := w.Model.Peek(); m.PageID != "" && !m.ReadOnly {
+			w.Do("page.add", "")
+		}
+	})
 	ui.Shortcut(0, ui.KeyF5, func() { w.Do("play", "") })
 	ui.Shortcut(ui.Shift, ui.KeyF5, func() { w.Do("current", "") })
 	look := ui.NewMemo(func() *appearance { return w.Model.Get().appearance() })
@@ -178,6 +183,11 @@ func (p panel) header() {
 	ui.Divider()
 }
 func (p panel) bottom() {
+	if p.PageID != "" && (p.timelinePage != p.PageID || p.hadSteps != (len(p.Cards) > 1)) {
+		p.timelinePage, p.hadSteps = p.PageID, len(p.Cards) > 1
+		p.compactTimeline = ui.NewSignal(!p.hadSteps)
+		p.lastIndex = -1
+	}
 	compact := p.compactTimeline.Get()
 	height := float32(151)
 	if compact {
@@ -195,18 +205,31 @@ func (p panel) bottom() {
 					toggle = "expandTimeline"
 				}
 				p.iconButton(toggle, false, false, func() { p.lastIndex = -1; p.compactTimeline.Set(!compact) })
-				p.heading("timeline")
+				if p.PageID != "" && len(p.Cards) == 1 {
+					p.heading("notes")
+					p.caption(fmt.Sprintf("%d / %d", p.PageNumber, p.PageCount))
+				} else {
+					p.heading("timeline")
+				}
 				if len(p.Cards) > 1 {
 					p.caption(fmt.Sprintf("%d / %d", p.Index, len(p.Cards)-1))
 				}
 				if compact {
 					title := p.stepName(p.Index)
+					if p.PageID != "" && len(p.Cards) == 1 {
+						title = card.Note
+						if title == "" {
+							title = p.T("addNote")
+						}
+					}
 					ui.Text(title).Style(flex, s.SingleLine(true), s.FontWeight(s.Bold)).Tooltip(title)
 				}
 				ui.Spacer()
-				p.iconButton("prev", false, p.Index == 0, func() { p.Do("seek", str(p.Index-1)) })
-				p.iconButton("next", false, p.Index >= len(p.Cards)-1, func() { p.Do("seek", str(p.Index+1)) })
-				p.iconButton("delStep", false, p.ReadOnly || p.Index == 0, p.run("delStep"))
+				if len(p.Cards) > 1 {
+					p.iconButton("prev", false, p.Index == 0, func() { p.Do("seek", str(p.Index-1)) })
+					p.iconButton("next", false, p.Index >= len(p.Cards)-1, func() { p.Do("seek", str(p.Index+1)) })
+					p.iconButton("delStep", false, p.ReadOnly || p.Index == 0, p.run("delStep"))
+				}
 				p.action("add", p.ReadOnly)
 			})
 			if compact {
@@ -254,12 +277,16 @@ func (p panel) bottom() {
 			ui.Row().Style(row, s.Height(24)).Children(func() { icon("notes"); p.heading("notes"); ui.Spacer(); p.caption("Markdown") })
 			note := p.note
 			hint := p.T("addNote")
-			if p.Index == 0 {
+			if p.Index == 0 && p.PageID == "" {
 				hint = p.T("base") + " · " + p.T("needStep")
 			}
-			p.appearance().inputs.TextArea(ui.Current(), note, p.T("notes")).Placeholder(hint).ReadOnly(p.Index == 0 || p.ReadOnly).Style(flex, s.Padding(9), s.FontSize(13)).OnFocus(func(on bool) {
+			p.appearance().inputs.TextArea(ui.Current(), note, p.T("notes")).Placeholder(hint).ReadOnly((p.Index == 0 && p.PageID == "") || p.ReadOnly).Style(flex, s.Padding(9), s.FontSize(13)).OnFocus(func(on bool) {
 				if !on && p.note == note && note.Peek() != card.Note {
-					p.Do("note."+card.ID, note.Peek())
+					if p.Index == 0 {
+						p.Do("pageNote", note.Peek())
+					} else {
+						p.Do("note."+card.ID, note.Peek())
+					}
 				}
 			})
 		})

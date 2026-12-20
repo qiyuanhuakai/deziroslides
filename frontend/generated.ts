@@ -22,6 +22,7 @@ export interface CanvasTheme {
 }
 
 export interface CanvasView {
+  navigator: Navigator;
   plan: Plan | null;
   index: number;
   revision: number;
@@ -31,6 +32,12 @@ export interface CanvasView {
   ortho: boolean;
   scope: string;
   selection: string[];
+}
+
+export interface Draft {
+  id: string;
+  modified: number;
+  bytes: number;
 }
 
 export interface Input {
@@ -47,10 +54,29 @@ export interface Laser {
   active: boolean;
 }
 
+export interface Navigator {
+  current: string;
+  scene: string;
+  sections: Section[];
+  scenes: string[];
+  warnings?: Problem[];
+}
+
+export interface PageInfo {
+  id: string;
+  title: string;
+  number: number;
+  steps: number;
+  hidden: boolean;
+  interactive: boolean;
+  warning: boolean;
+}
+
 export interface Plan {
   document: Record<string, unknown>;
   base: State;
   steps: Step[];
+  stops?: Stop[];
 }
 
 export type Point = number[];
@@ -83,6 +109,22 @@ export interface PresenterState {
   tool: string;
 }
 
+export interface Problem {
+  code: string;
+  path: string;
+  ids?: string[];
+  detail?: string;
+  command_index?: number;
+}
+
+export interface Section {
+  id: string;
+  title: string;
+  pages: PageInfo[];
+  collapsed: boolean;
+  hidden: boolean;
+}
+
 export interface State {
   camera: Record<string, unknown>;
   elements: Record<string, Record<string, unknown>>;
@@ -92,6 +134,25 @@ export interface State {
 export interface Step {
   durationMs: number;
   tracks: (Track | null)[];
+  transition?: Transition;
+}
+
+/**
+ * Stop is a stable page/step address. Key is the timeline's unique wire ID,
+ * including the route occurrence when a page occurs more than once.
+ */
+export interface Stop {
+  key: string;
+  slideId: string;
+  sceneId: string;
+  stepId: string;
+  number: number;
+  stepIndex: number;
+  routeIndex: number;
+  stepCount: number;
+  section: string;
+  title: string;
+  background?: string;
 }
 
 export interface Stroke {
@@ -117,6 +178,12 @@ export interface Track {
   opId?: string;
 }
 
+export interface Transition {
+  type: string;
+  direction?: string;
+  base: State;
+}
+
 export interface View {
   zoom: number;
   center: Point;
@@ -127,11 +194,15 @@ export interface View {
 export const Bridge = {
   action: bind<[string, string], void>("Bridge.Action", (arg0: string, arg1: string) => [arg0, arg1]),
   clock: bind<[], number>("Bridge.Clock", () => []),
+  drafts: bind<[], Draft[]>("Bridge.Drafts", () => []),
   input: bind<[string, Input], void>("Bridge.Input", (arg0: string, arg1: Input) => [arg0, arg1]),
+  inspectDraft: bind<[string], Record<string, unknown>>("Bridge.InspectDraft", (arg0: string) => [arg0]),
   layoutDone: bind<[string, string], void>("Bridge.LayoutDone", (arg0: string, arg1: string) => [arg0, arg1]),
   preview: bind<[string], Record<string, unknown>>("Bridge.Preview", (arg0: string) => [arg0]),
+  recoverDraft: bind<[string, boolean], boolean>("Bridge.RecoverDraft", (arg0: string, arg1: boolean) => [arg0, arg1]),
   settled: bind<[string], void>("Bridge.Settled", (arg0: string) => [arg0]),
   sync: bind<[], Record<string, unknown>>("Bridge.Sync", () => []),
+  thumbnail: bind<[string, number], Plan | null>("Bridge.Thumbnail", (arg0: string, arg1: number) => [arg0, arg1]),
   view: bind<[], CanvasView>("Bridge.View", () => []),
 } as const;
 

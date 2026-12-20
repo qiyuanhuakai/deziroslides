@@ -22,22 +22,23 @@ func Export(p *store.Plan, strip bool, language string, keep bool) ([]byte, erro
 	if bytes.Count(player, []byte(marker)) != 1 {
 		return nil, fmt.Errorf("invalid player template")
 	}
-	if e := check(p.Doc, ""); e != nil {
-		return nil, e
+	out, err := p.Playback(!strip)
+	if err != nil {
+		return nil, err
 	}
-	steps := []store.O{}
-	for _, v := range store.List(p.Doc["steps"]) {
-		s := store.Obj(v)
-		step := store.O{"id": s["id"], "title": store.Str(s["title"])}
-		if !strip {
-			step["note"] = store.Str(s["note"])
+	if p.Book == nil {
+		if e := check(p.Doc, ""); e != nil {
+			return nil, e
 		}
-		steps = append(steps, step)
+	} else {
+		for _, v := range store.Obj(store.Obj(out.Doc["meta"])["x-scenes"]) {
+			if e := check(p.Book.Scenes[store.Str(store.Obj(v)["id"])].Doc, ""); e != nil {
+				return nil, e
+			}
+		}
 	}
-	out := *p
-	out.Doc = store.O{"meta": p.Doc["meta"], "steps": steps}
 	// encoding/json escapes '<', '>' and '&', including </script>.
-	raw, e := json.Marshal(store.O{"plan": &out, "prefs": store.O{"language": language, "keep": keep}})
+	raw, e := json.Marshal(store.O{"plan": out, "prefs": store.O{"language": language, "keep": keep}})
 	if e != nil {
 		return nil, e
 	}

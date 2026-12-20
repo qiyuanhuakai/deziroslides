@@ -838,5 +838,269 @@
   "toggleVisibility": [
     "显示或隐藏",
     "Toggle visibility"
+  ],
+  "page": [
+    "页面",
+    "Slide"
+  ],
+  "pageTitle": [
+    "页标题",
+    "Slide title"
+  ],
+  "pageLayout": [
+    "版式",
+    "Layout"
+  ],
+  "presentation": [
+    "文稿",
+    "Presentation"
+  ],
+  "documentTheme": [
+    "文稿主题",
+    "Theme"
+  ],
+  "background": [
+    "背景",
+    "Background"
+  ],
+  "transition": [
+    "页面切换",
+    "Transition"
+  ],
+  "cut": [
+    "直接切换",
+    "Cut"
+  ],
+  "route": [
+    "放映路线",
+    "Route"
+  ],
+  "defaultRoute": [
+    "正文顺序",
+    "Page order"
+  ],
+  "offRoute": [
+    "当前页不在放映路线中",
+    "Slide is outside the active route"
+  ],
+  "blank": [
+    "空白页",
+    "Blank"
+  ],
+  "cover": [
+    "封面",
+    "Cover"
+  ],
+  "agenda": [
+    "目录",
+    "Contents"
+  ],
+  "section": [
+    "章节过渡",
+    "Section divider"
+  ],
+  "content": [
+    "标题正文",
+    "Title and body"
+  ],
+  "split": [
+    "左图右文",
+    "Figure and text"
+  ],
+  "compare": [
+    "左右对比",
+    "Comparison"
+  ],
+  "cards": [
+    "三列卡片",
+    "Three columns"
+  ],
+  "fullImage": [
+    "全幅图片",
+    "Full-bleed image"
+  ],
+  "chartConclusion": [
+    "图表结论",
+    "Chart and findings"
+  ],
+  "method": [
+    "方法流程",
+    "Process"
+  ],
+  "summary": [
+    "总结展望",
+    "Summary"
+  ],
+  "thanks": [
+    "致谢",
+    "Acknowledgements"
+  ],
+  "references": [
+    "参考文献",
+    "References"
+  ],
+  "academic": [
+    "学术蓝",
+    "Academic"
+  ],
+  "jade": [
+    "青绿",
+    "Jade"
+  ],
+  "night": [
+    "深夜",
+    "Night"
+  ],
+  "print": [
+    "印刷",
+    "Print"
+  ],
+  "placeAgain": [
+    "重新放置",
+    "Restore"
+  ],
+  "sectionName": [
+    "章节",
+    "Section"
+  ],
+  "keepPage": [
+    "文稿至少保留一页",
+    "Keep at least one slide"
+  ],
+  "newSlide": [
+    "新建页面",
+    "New slide"
+  ],
+  "newSection": [
+    "新建章节",
+    "New section"
+  ],
+  "pages": [
+    "页面列表",
+    "Slides"
+  ],
+  "more": [
+    "更多操作",
+    "More actions"
+  ],
+  "rename": [
+    "重命名",
+    "Rename"
+  ],
+  "cutPage": [
+    "剪切",
+    "Cut"
+  ],
+  "continueCopy": [
+    "复制并延续对象",
+    "Duplicate with continuity"
+  ],
+  "collapsePages": [
+    "收起页面列表",
+    "Collapse slides"
+  ],
+  "expandPages": [
+    "展开页面列表",
+    "Expand slides"
+  ],
+  "showPage": [
+    "取消隐藏",
+    "Unhide"
+  ],
+  "hiddenPage": [
+    "隐藏页面",
+    "Hide slide"
+  ],
+  "hiddenMark": [
+    "已隐藏",
+    "Hidden"
+  ],
+  "interactive": [
+    "含交互",
+    "Interactive"
+  ],
+  "warning": [
+    "需要检查",
+    "Check slide"
+  ],
+  "collapseSection": [
+    "折叠章节",
+    "Collapse section"
+  ],
+  "expandSection": [
+    "展开章节",
+    "Expand section"
+  ],
+  "sectionDelete": [
+    "删除章节及页面",
+    "Delete section and slides"
+  ],
+  "sectionRename": [
+    "重命名章节",
+    "Rename section"
+  ],
+  "returnPage": [
+    "返回页面",
+    "Back to slide"
+  ],
+  "newSectionPage": [
+    "在本章新建页",
+    "New slide here"
+  ],
+  "duplicateSection": [
+    "复制章节",
+    "Duplicate section"
+  ],
+  "showSection": [
+    "显示章节",
+    "Show section"
+  ],
+  "hideSection": [
+    "隐藏章节",
+    "Hide section"
+  ],
+  "sectionMoveUp": [
+    "上移章节",
+    "Move section up"
+  ],
+  "sectionMoveDown": [
+    "下移章节",
+    "Move section down"
+  ],
+  "editPageTitle": [
+    "双击重命名",
+    "Double-click to rename"
+  ],
+  "lostDraft": [
+    "发现未保存的文稿",
+    "Recover unsaved work"
+  ],
+  "recovered": [
+    "恢复为新文稿",
+    "Recover as a new file"
+  ],
+  "removeDraft": [
+    "放弃草稿",
+    "Discard draft"
+  ],
+  "confirmDraft": [
+    "确认永久删除草稿",
+    "Permanently delete draft"
+  ],
+  "later": [
+    "稍后",
+    "Later"
+  ],
+  "corrupt": [
+    "草稿已损坏，无法预览",
+    "This draft cannot be previewed"
+  ],
+  "loadingPreview": [
+    "正在载入预览…",
+    "Opening preview…"
+  ],
+  "apply": [
+    "应用",
+    "Apply"
   ]
 }

@@ -6,6 +6,7 @@ export type Projection = {
   mat: DOMMatrix;
   alpha: number;
   box: Box;
+  corners: Point[];
   depth: number;
   back: boolean;
   css: string;
@@ -28,6 +29,11 @@ export function geometry(
       .rotateSelf(0, c.tiltY, 0);
   cam.translateSelf(-c.x, -c.y);
   const result = new Map<string, Projection>();
+  const mix = frame.mix;
+  const project = (state: Frame["state"]) =>
+    geometry({ state, fx: new Map() }, width, height, flat);
+  const prev: Map<string, Projection> | undefined = mix && project(mix.from);
+  const incoming: Map<string, Projection> | undefined = mix && project(mix.to);
   function element(id: string): Projection {
     const done = result.get(id);
     if (done) return done;
@@ -61,12 +67,30 @@ export function geometry(
         height / 2 + z * (a.m12 * u + a.m22 * v + a.m42),
       ];
     };
-    const [tl, tr, br, bl] = [
-      point(0, 0),
-      point(w, 0),
-      point(w, h),
-      point(0, h),
-    ];
+    let corners = [point(0, 0), point(w, 0), point(w, h), point(0, h)];
+    let opacity: number | undefined, depth: number | undefined;
+    if (mix) {
+      // Project each end with its own camera and hierarchy. Interpolate in
+      // common viewport coordinates, including perspective and pivot changes.
+      const src = prev!.get(mix.prev.get(id) ?? mix.pairs.get(id) ?? "");
+      const dest = incoming!.get(id);
+      const { ratio: r, dx, dy } = mix;
+      if (src && dest) {
+        corners = src.corners.map(([x, y], n) => [
+          x + (dest.corners[n][0] - x) * r,
+          y + (dest.corners[n][1] - y) * r,
+        ]);
+        opacity = src.alpha + (dest.alpha - src.alpha) * r;
+        depth = src.depth + (dest.depth - src.depth) * r;
+      } else if (src || dest) {
+        const g = src ?? dest!,
+          t = src ? r : r - 1;
+        corners = g.corners.map(([x, y]) => [x + dx * t, y + dy * t]);
+        opacity = g.alpha * (dx || dy ? 1 : src ? 1 - r : r);
+        depth = g.depth;
+      }
+    }
+    const [tl, tr, br, bl] = corners;
     const l = Math.min(tl[0], tr[0], br[0], bl[0]),
       t = Math.min(tl[1], tr[1], br[1], bl[1]);
     const box: Box = [
@@ -83,11 +107,13 @@ export function geometry(
       world: m,
       mat: a,
       alpha:
-        o.visible === false
+        opacity ??
+        (o.visible === false
           ? 0
-          : (o.opacity ?? 1) * (p?.alpha ?? 1) * (f?.alpha ?? 1),
+          : (o.opacity ?? 1) * (p?.alpha ?? 1) * (f?.alpha ?? 1)),
       box,
-      depth: a.m13 * x + a.m23 * y + a.m43,
+      corners,
+      depth: depth ?? a.m13 * x + a.m23 * y + a.m43,
       back:
         (tr[0] - tl[0]) * (bl[1] - tl[1]) < (tr[1] - tl[1]) * (bl[0] - tl[0]),
       css: "",

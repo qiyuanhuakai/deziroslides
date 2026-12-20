@@ -1,0 +1,348 @@
+package main
+
+import (
+	"cmp"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/egoist/mygo"
+	"github.com/qiyuanhuakai/deziroslides/internal/store"
+	desktop "github.com/qiyuanhuakai/deziroslides/internal/ui"
+)
+
+const pageNoteKey = "\x00page"
+
+type pagePosition struct {
+	index     int
+	scope     string
+	selection []string
+}
+type workspace struct {
+	slideID, sceneID, routeID, suggest string
+	positions                          map[string]pagePosition
+}
+type Navigator struct {
+	Current  string          `json:"current"`
+	Scene    string          `json:"scene"`
+	Sections []Section       `json:"sections"`
+	Scenes   []string        `json:"scenes"`
+	Warnings []store.Problem `json:"warnings,omitempty"`
+}
+type Section struct {
+	ID        string     `json:"id"`
+	Title     string     `json:"title"`
+	Pages     []PageInfo `json:"pages"`
+	Collapsed bool       `json:"collapsed"`
+	Hidden    bool       `json:"hidden"`
+}
+type PageInfo struct {
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	Number      int    `json:"number"`
+	Steps       int    `json:"steps"`
+	Hidden      bool   `json:"hidden"`
+	Interactive bool   `json:"interactive"`
+	Warning     bool   `json:"warning"`
+}
+
+func (h *host) navigator(r store.Snapshot) Navigator {
+	b := r.Book
+	if b == nil {
+		return Navigator{}
+	}
+	nav := Navigator{Current: h.slideID, Scene: h.sceneID, Warnings: b.Warnings}
+	for _, item := range store.List(r.Doc["scenes"]) {
+		nav.Scenes = append(nav.Scenes, store.Str(store.Obj(item)["id"]))
+	}
+	n := 0
+	for _, v := range store.List(r.Doc["sections"]) {
+		s := store.Obj(v)
+		section := Section{ID: store.Str(s["id"]), Title: store.Str(s["title"]), Hidden: s["hidden"] == true, Collapsed: s["collapsed"] == true, Pages: []PageInfo{}}
+		for range store.List(s["slideIds"]) {
+			p := b.Pages[n]
+			n++
+			o := b.Get("scenes", p.SceneID())
+			issue := slices.ContainsFunc(b.Warnings, func(w store.Problem) bool { return slices.Contains(w.IDs, p.SceneID()) })
+			section.Pages = append(section.Pages, PageInfo{ID: p.ID(), Title: p.Title(), Number: n, Steps: len(b.Scenes[p.SceneID()].Steps), Hidden: p.Hidden(), Interactive: len(store.List(o["events"]))+len(store.List(o["views"])) > 0, Warning: issue})
+		}
+		nav.Sections = append(nav.Sections, section)
+	}
+	return nav
+}
+
+func (h *host) local(r store.Snapshot) store.Snapshot {
+	if r.Book == nil {
+		return r
+	}
+	b := r.Book
+	page, ok := b.Page(h.slideID)
+	if !ok {
+		page = b.Pages[0]
+		h.slideID = page.ID()
+		h.sceneID = page.SceneID()
+		h.selection = nil
+		h.index = 0
+		h.scope = "global"
+	}
+	if b.Scenes[h.sceneID] == nil || b.Roots[h.sceneID] != nil && h.sceneID != page.SceneID() {
+		h.sceneID = page.SceneID()
+	}
+	r.Plan = b.Scenes[h.sceneID]
+	return r
+}
+
+func (h *host) changeScene(rev uint64, sceneID string, edit func(O, *store.Plan) error) (uint64, error) {
+	return h.doc.Change(rev, false, func(d O, plan *store.Plan) error {
+		local, err := plan.Local("", sceneID)
+		if err != nil {
+			return err
+		}
+		return store.EditLocal(d, "", sceneID, func(doc O) error { return edit(doc, local) })
+	})
+}
+
+func (h *host) pageModel(root store.Snapshot, m *desktop.Model) {
+	if root.Book == nil {
+		return
+	}
+	b := root.Book
+	page, _ := b.Page(h.slideID)
+	o := page.Slide
+	m.PageID, m.PageTitle, m.PageNumber, m.PageCount = page.ID(), page.Title(), page.Number, len(b.Pages)
+	m.Layout = cmp.Or(store.Str(o["layoutId"]), "blank")
+	m.Background = cmp.Or(store.Str(store.Obj(b.Scenes[h.sceneID].Doc["meta"])["x-background"]), "#ffffff")
+	m.Transition = cmp.Or(store.Str(store.Obj(o["transition"])["type"]), "cut")
+	m.Cards[0] = desktop.Card{ID: pageNoteKey, Note: store.Str(o["note"])}
+	m.ThemeID = store.Str(store.Obj(root.Doc["meta"])["themeId"])
+	m.RouteID = h.routeID
+	for _, v := range store.List(root.Doc["routes"]) {
+		m.Routes = append(m.Routes, store.Str(store.Obj(v)["id"]))
+	}
+	for _, id := range store.List(o["unplaced"]) {
+		m.Unplaced = append(m.Unplaced, store.Str(id))
+	}
+}
+
+func (h *host) switchPage(id, scene string) error {
+	r := h.doc.Read()
+	page, ok := r.Book.Page(id)
+	if !ok {
+		return fmt.Errorf("NOT_FOUND /slide_id %s", id)
+	}
+	if scene == "" {
+		scene = page.SceneID()
+	}
+	local := r.Book.Scenes[scene]
+	if local == nil {
+		return fmt.Errorf("NOT_FOUND /scene_id %s", scene)
+	}
+	if h.positions == nil {
+		h.positions = map[string]pagePosition{}
+	}
+	h.positions[h.sceneID] = pagePosition{h.index, h.scope, slices.Clone(h.selection)}
+	pos := h.positions[scene]
+	h.slideID, h.sceneID = id, scene
+	h.index, h.scope, h.selection = min(pos.index, len(local.Steps)), cmp.Or(pos.scope, "global"), slices.Clone(pos.selection)
+	return nil
+}
+
+// Thumbnail never changes the active scene, timeline, selection or revision.
+// A separate read-only renderer in the editor mounts only visible previews.
+func (b *Bridge) Thumbnail(slide string, revision uint64) (*store.Plan, error) {
+	r := b.h.doc.Read()
+	if r.Revision != revision {
+		return nil, errors.New("CONFLICT")
+	}
+	p, err := r.Local(slide, "")
+	if err != nil {
+		return nil, err
+	}
+	return &store.Plan{Base: p.Base, Steps: []store.Step{}, Doc: O{"meta": p.Doc["meta"], "steps": []any{}}}, nil
+}
+
+const pageClip = "DeziroSlides/pages.v2:"
+
+func (h *host) pageAction(k, v string) error {
+	r := h.doc.Read()
+	b := r.Book
+	if b == nil {
+		return errors.New("LEGACY_DOCUMENT")
+	}
+	page, _ := b.Page(h.slideID)
+	req := O{}
+	if strings.HasPrefix(v, "{") && strings.HasPrefix(k, "page.") {
+		if err := json.Unmarshal([]byte(v), &req); err != nil {
+			return err
+		}
+	}
+	id := cmp.Or(store.Str(req["id"]), h.slideID)
+	switch k {
+	case "page.select", "page.scene":
+		target, scene := v, ""
+		if k == "page.scene" {
+			target, scene = h.slideID, v
+		}
+		if err := h.switchPage(target, scene); err != nil {
+			return err
+		}
+		h.refresh()
+		return nil
+	case "page.route":
+		if v == "defaultRoute" {
+			v = ""
+		}
+		if _, err := r.Route(v, false); err != nil {
+			return err
+		}
+		h.routeID = v
+		h.refresh()
+		return nil
+	}
+	if h.readonly {
+		return errors.New(h.prefs.T("readonly"))
+	}
+	ids := store.List(req["ids"])
+	if len(ids) == 0 {
+		ids = []any{id}
+	}
+	commands := []any{}
+	add := func(c O) { commands = append(commands, c) }
+	next := ""
+	switch k {
+	case "page.add":
+		next = store.Unique("page")
+		record := O{"id": next, "title": h.prefs.T("page") + " " + fmt.Sprint(len(b.Pages)+1)}
+		if layout := store.Str(req["layout"]); layout != "" {
+			record["layoutId"] = layout
+		}
+		cmd := O{"type": "insert_slide", "slide": record, "after_slide_id": id, "language": h.prefs.Language}
+		if key := store.Str(req["section"]); key != "" {
+			cmd["section_id"] = key
+			delete(cmd, "after_slide_id")
+		}
+		add(cmd)
+	case "page.section":
+		key := store.Unique("sec")
+		add(O{"type": "insert_section", "section": O{"id": key, "title": h.prefs.T("sectionName") + " " + fmt.Sprint(len(store.List(r.Doc["sections"]))+1)}, "after_section_id": page.Section["id"]})
+		next = store.Unique("page")
+		add(O{"type": "insert_slide", "slide": O{"id": next}, "section_id": key})
+	case "page.duplicate", "page.continue":
+		prev := store.Str(ids[len(ids)-1])
+		for _, x := range ids {
+			fresh := store.Unique("page")
+			add(O{"type": "duplicate_slide", "slide_id": x, "new_slide_id": fresh, "after_slide_id": prev, "continuity": k == "page.continue"})
+			if next == "" {
+				next = fresh
+			}
+			prev = fresh
+		}
+	case "page.copy", "page.cut", "page.delete":
+		if k != "page.delete" {
+			clip, err := store.CopyPages(r.Plan, ids)
+			if err != nil {
+				return err
+			}
+			data, err := json.Marshal(clip)
+			if err != nil {
+				return err
+			}
+			mygo.Clipboard.WriteText(pageClip + string(data))
+			if k == "page.copy" {
+				return nil
+			}
+		}
+		if len(ids) >= len(b.Pages) {
+			return errors.New(h.prefs.T("keepPage"))
+		}
+		for _, x := range ids {
+			add(O{"type": "delete_slide", "slide_id": x})
+		}
+		if slices.Contains(ids, any(h.slideID)) {
+			for i := 0; i < len(b.Pages); i++ {
+				p := b.Pages[(page.Number+i)%len(b.Pages)]
+				if !slices.Contains(ids, any(p.ID())) {
+					next = p.ID()
+					break
+				}
+			}
+		}
+	case "page.paste":
+		text, ok := strings.CutPrefix(mygo.Clipboard.ReadText(), pageClip)
+		if !ok {
+			return nil
+		}
+		clip, err := store.Parse([]byte(text))
+		if err != nil {
+			return err
+		}
+		_, err = h.doc.Change(r.Revision, false, func(d O, _ *store.Plan) error {
+			var e error
+			next, e = store.PastePages(d, clip, id)
+			return e
+		})
+		if err != nil {
+			return err
+		}
+	case "page.move":
+		after := req["after"]
+		if slices.Contains(ids, after) {
+			return nil
+		}
+		for _, x := range ids {
+			add(O{"type": "move_slide", "slide_id": x, "section_id": req["section"], "after_slide_id": after})
+			after = x
+		}
+	case "page.sectionMove":
+		add(O{"type": "move_section", "section_id": id, "after_section_id": req["after"]})
+	case "page.sectionDelete":
+		add(O{"type": "delete_section", "section_id": id, "delete_slides": true})
+	case "page.sectionEdit":
+		add(O{"type": "update_section", "section_id": id, "patch": req["patch"]})
+	case "page.edit":
+		for _, x := range ids {
+			add(O{"type": "update_slide", "slide_id": x, "patch": req["patch"]})
+		}
+	case "pageTitle", "background", "pageNote", "transition":
+		key := map[string]string{"pageTitle": "title", "pageNote": "note", "background": "background", "transition": "transition"}[k]
+		var val any = v
+		if k == "transition" {
+			val = O{"type": v}
+		}
+		add(O{"type": "update_slide", "slide_id": id, "patch": O{key: val}})
+	case "page.layout":
+		for _, x := range ids {
+			add(O{"type": "apply_layout", "slide_id": x, "layout_id": cmp.Or(store.Str(req["layout"]), v), "language": h.prefs.Language})
+		}
+	case "page.theme":
+		if b.Get("themes", v) == nil {
+			add(O{"type": "upsert_record", "collection": "themes", "record": store.Theme(v)})
+		}
+		add(O{"type": "set_meta", "patch": O{"themeId": v}})
+	case "page.restore":
+		unplaced := slices.DeleteFunc(slices.Clone(store.List(page.Slide["unplaced"])), func(x any) bool { return x == v })
+		add(O{"type": "update_slide", "slide_id": id, "patch": O{"unplaced": unplaced}})
+	case "page.commands":
+		if store.Num(req["revision"], -1) != float64(r.Revision) {
+			return errors.New("CONFLICT")
+		}
+		commands = store.List(req["commands"])
+		next = store.Str(req["focus"])
+	default:
+		return errors.New("INVALID_COMMAND")
+	}
+	if len(commands) > 0 {
+		if _, err := h.doc.Commands(r.Revision, commands, false, false); err != nil {
+			return err
+		}
+	}
+	if next != "" {
+		if err := h.switchPage(next, ""); err != nil {
+			return err
+		}
+	}
+	h.refresh()
+	return nil
+}

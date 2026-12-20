@@ -26,6 +26,7 @@ import { Scene } from "../engine/scene";
 import { View, send, on, call } from "../bridge";
 import { theme, translate } from "../i18n";
 import { Inline } from "./rich";
+import { SlideList } from "./pages";
 import { IconButton, colorHex } from "./toolbar";
 import { suggest } from "./layout";
 import "./editor.css";
@@ -59,6 +60,7 @@ function command(e: KeyboardEvent) {
           : "";
   return id;
 }
+import { Recovery } from "./recovery";
 export function Editor() {
   const [view, set] = useState<View>();
   useEffect(() => {
@@ -72,12 +74,20 @@ export function Editor() {
     });
     call<View>("View").then(set);
   }, []);
-  return view ? <Workspace view={view} /> : null;
+  if (!view) return null;
+  return (
+    <div className="editor" style={theme(view.theme) as React.CSSProperties}>
+      <Workspace view={view} />
+      {!!view.navigator?.sections?.length && <SlideList view={view} />}
+      {!!view.navigator?.sections?.length && <Recovery view={view} />}
+    </div>
+  );
 }
 function Workspace({ view: v }: { view: View }) {
   const { index, prefs, revision, ortho, readOnly } = v,
     t = translate(prefs.language);
-  const deck = useMemo(() => new Deck(v.plan), [revision]),
+  const sceneId = v.navigator?.scene ?? "";
+  const deck = useMemo(() => new Deck(v.plan), [revision, sceneId]),
     s = deck.states[index].S;
   const host = useRef<HTMLDivElement>(null),
     surface = useRef<Scene>(null),
@@ -91,6 +101,23 @@ function Workspace({ view: v }: { view: View }) {
   const [epoch, changed] = useState(0),
     [playing, play] = useState(false);
   const space = useRef(false);
+  const workspace = useRef<HTMLElement>(null);
+  const positions = useRef(new Map<string, number[]>());
+  useLayoutEffect(() => {
+    setPan(positions.current.get(sceneId) ?? [0, 0, 1]);
+    play(false);
+  }, [sceneId]);
+  useLayoutEffect(() => {
+    positions.current.set(sceneId, pan);
+  }, [pan]);
+  useLayoutEffect(() => {
+    const node = workspace.current!;
+    const measure = () => resize([node.clientWidth, node.clientHeight]);
+    const ro = new ResizeObserver(measure);
+    ro.observe(node);
+    measure();
+    return () => ro.disconnect();
+  }, []);
   const ids = selection.filter((id) => Object.hasOwn(s.elements, id));
   const fit = Math.max(
       0.01,
@@ -113,7 +140,7 @@ function Workspace({ view: v }: { view: View }) {
   useLayoutEffect(() => {
     select(v.selection ?? []);
     edit("");
-  }, [JSON.stringify(v.selection), index, revision]);
+  }, [JSON.stringify(v.selection), index, revision, sceneId]);
   useLayoutEffect(() => {
     const scene = (surface.current = new Scene(deck, host.current!, ortho));
     scene.show(index);
@@ -146,7 +173,7 @@ function Workspace({ view: v }: { view: View }) {
   useLayoutEffect(() => {
     nudging.current = null;
     draft.current = {};
-  }, [index, revision, ortho, readOnly]);
+  }, [index, revision, ortho, readOnly, sceneId]);
   const commitNudge = useEffectEvent(() => {
     if (!nudging.current) return;
     nudging.current = null;
@@ -159,7 +186,9 @@ function Workspace({ view: v }: { view: View }) {
       e.defaultPrevented ||
       e.keyCode === 229 ||
       (e.target instanceof Element &&
-        e.target.closest("input,textarea,select,[contenteditable=true]"))
+        e.target.closest(
+          ".slide-list,.editor-dialog,input,textarea,select,[contenteditable=true]",
+        ))
     )
       return;
     const ctrl = e.ctrlKey || e.metaKey;
@@ -242,8 +271,6 @@ function Workspace({ view: v }: { view: View }) {
     send(id);
   });
   useEffect(() => {
-    const fn = () => resize([innerWidth, innerHeight]);
-    window.addEventListener("resize", fn);
     const up = (e: KeyboardEvent) => {
       if (e.code === "Space") space.current = false;
       if (e.key.startsWith("Arrow")) commitNudge();
@@ -256,7 +283,6 @@ function Workspace({ view: v }: { view: View }) {
     window.addEventListener("keyup", up);
     window.addEventListener("blur", blur);
     return () => {
-      window.removeEventListener("resize", fn);
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", blur);
@@ -386,6 +412,7 @@ function Workspace({ view: v }: { view: View }) {
       return;
     }
     const { clientX: x, clientY: y } = e;
+    const rect = workspace.current!.getBoundingClientRect();
     let r: Box | undefined;
     function move(evt: PointerEvent) {
       const dx = evt.clientX - x,
@@ -395,8 +422,8 @@ function Workspace({ view: v }: { view: View }) {
         return;
       }
       r = [
-        Math.min(x, evt.clientX),
-        Math.min(y, evt.clientY),
+        Math.min(x, evt.clientX) - rect.left,
+        Math.min(y, evt.clientY) - rect.top,
         Math.abs(dx),
         Math.abs(dy),
       ];
@@ -440,6 +467,7 @@ function Workspace({ view: v }: { view: View }) {
     obj = s.elements[editing];
   return (
     <main
+      ref={workspace}
       className={readOnly ? "workspace readonly" : "workspace"}
       style={theme(v.theme) as React.CSSProperties}
       onMouseDown={pointer}
@@ -453,7 +481,13 @@ function Workspace({ view: v }: { view: View }) {
         }
       }}
       onWheel={(e) => {
-        if (!editing) zoom(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY);
+        const rect = e.currentTarget.getBoundingClientRect();
+        if (!editing)
+          zoom(
+            Math.exp(-e.deltaY * 0.0015),
+            e.clientX - rect.left,
+            e.clientY - rect.top,
+          );
       }}
     >
       <div

@@ -142,7 +142,13 @@ func init() {
 // GTK allocates a zero-size viewport for unmapped WebKit windows. Map them on
 // the test display so that resize observers run against the real layout.
 func testWindows(h *host, until func(*mygo.Page, string)) {
-	s := &show{leader: presenter.New(h.doc.Read(), 0, true), start: time.Now(), stop: make(chan struct{}), release: func() {}}
+	r := h.doc.Read()
+	plan, err := r.Playback(true)
+	if err != nil {
+		log.Fatal(err)
+	}
+	r.Plan = plan
+	s := &show{leader: presenter.New(r, 0, true), start: time.Now(), stop: make(chan struct{}), release: func() {}}
 	makeWindow := func(role string) *mygo.Window {
 		return mygo.NewWindow(mygo.WindowOptions{Title: role, Width: 1100, Height: 720, Hidden: runtime.GOOS != "linux", SkipTaskbar: true, DisableFocus: true, URL: "/?mode=" + role})
 	}

@@ -71,15 +71,18 @@ type Card struct {
 }
 type Model struct {
 	Prefs
-	Title, Scope, Version, Update, Available string
-	Index                                    int
-	Cards                                    []Card // 0 is always Base
-	Objects                                  []Object
-	Selected                                 []string
-	Camera                                   Object
-	Fonts                                    []string
-	Width, Height                            float64
-	Dirty, Undo, Redo, Ortho, ReadOnly       bool
+	PageID, PageTitle, Layout, Background, Transition, ThemeID, RouteID string
+	PageNumber, PageCount                                               int
+	Routes, Unplaced                                                    []string
+	Title, Scope, Version, Update, Available                            string
+	Index                                                               int
+	Cards                                                               []Card // 0 is always Base
+	Objects                                                             []Object
+	Selected                                                            []string
+	Camera                                                              Object
+	Fonts                                                               []string
+	Width, Height                                                       float64
+	Dirty, Undo, Redo, Ortho, ReadOnly                                  bool
 }
 type Action func(name, value string)
 type Shell struct {
@@ -91,6 +94,8 @@ type Shell struct {
 	settings                  *ui.Signal[bool]
 	spatial, camera           *ui.Signal[bool]
 	compactTimeline           *ui.Signal[bool]
+	timelinePage              string
+	hadSteps                  bool
 	selectedEffects           *ui.Signal[bool]
 	openEffect                *ui.Signal[string]
 	effectContext             string
