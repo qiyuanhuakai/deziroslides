@@ -1,0 +1,102 @@
+import {getBoxToBoxArrow} from 'perfect-arrows'
+import {Deck,Frame,Obj,Track,emptyFrame} from './plan'
+import {geometry,Point,Projection} from './project'
+import {rich,textRange} from './content'
+import './scene.css'
+const svg=<K extends keyof SVGElementTagNameMap>(tag:K)=>document.createElementNS('http://www.w3.org/2000/svg',tag)
+const attr=(e:Element,k:string,v:string|number)=>{const x=String(v);if(e.getAttribute(k)!==x)e.setAttribute(k,x)}
+const px=(n:number)=>n+'px'
+const cache=new WeakMap<Track,Point>()
+const color=(v:unknown,def:string)=>typeof v==='string'&&CSS.supports('color',v)&&!v.includes('('+'--')?v:def
+const radius=(o:Obj)=>o.shape==='ellipse'?'50%':o.shape==='pill'?'999px':px(o.style?.radius??(o.type==='text'?0:14))
+export class Scene{
+ readonly stage=document.createElement('div')
+ readonly wires=svg('svg')
+ readonly nodes=new Map<string,HTMLElement>()
+ readonly lines=new Map<string,SVGGElement>()
+ private paintKeys=new WeakMap<HTMLElement,string>()
+ private contents=new WeakMap<HTMLElement,string>()
+ geo=new Map<string,Projection>()
+ constructor(readonly deck:Deck,host:HTMLElement,public flat=false){
+  this.stage.className='stage'
+  this.stage.style.width=px(deck.width);this.stage.style.height=px(deck.height)
+  this.wires.classList.add('wires');this.stage.append(this.wires);host.append(this.stage)
+ }
+ destroy(){this.stage.remove()}
+ show(i:number,ms?:number){this.draw(ms===undefined?emptyFrame(this.deck.states[i].S):this.deck.sample(i,ms),i)}
+ private origin(t:Track,i:number):Point{
+  const hit=cache.get(t);if(hit)return hit
+  const {source}=t.anim!
+  const scratch=document.createElement('div')
+  Object.assign(scratch.style,{visibility:'hidden',position:'fixed',left:'0',top:'0',pointerEvents:'none'})
+  document.body.append(scratch)
+  const scene=new Scene(this.deck,scratch)
+  try{
+   scene.draw(this.deck.sample(i,t.start,t),i)
+   const n=scene.nodes.get(source.elementId)
+   const range=n&&source.range?textRange(n,source.range)?.getBoundingClientRect():null
+   const box=range?.width?range:n?.getBoundingClientRect()
+   const point:Point=box?[box.x+box.width/2,box.y+box.height/2]:[scene.geo.get(source.elementId)?.box[0]??0,scene.geo.get(source.elementId)?.box[1]??0]
+   if(document.fonts.status==='loaded')cache.set(t,point)
+   return point
+  }finally{scratch.remove()}
+ }
+ draw(frame:Frame,i:number){
+  const {elements,order}=frame.state
+  for(const [id,node] of this.nodes)if(!Object.hasOwn(elements,id)){node.remove();this.nodes.delete(id)}
+  for(const [id,node] of this.lines)if(!Object.hasOwn(elements,id)){node.remove();this.lines.delete(id)}
+  const geo=this.geo=geometry(frame,this.deck.width,this.deck.height,this.flat,id=>this.origin(frame.fx.get(id)!.spawn!,i))
+  let orderNo=0
+  for(const id of order){
+   const o=elements[id],style=o.style??{},f=frame.fx.get(id)
+   if(o.type==='group')continue
+   if(o.type==='edge'){
+    let g=this.lines.get(id)
+    if(!g){g=svg('g');g.append(svg('path'),svg('path'),svg('text'));this.wires.append(g);g.dataset.id=id;this.lines.set(id,g)}
+    const a=geo.get(o.from),b=geo.get(o.to)
+    const alpha=o.visible===false||!a?.alpha||!b?.alpha?0:(o.opacity??1)*(f?.alpha??1)
+    g.style.display=alpha?'':'none'
+    if(!alpha||!a||!b)continue
+    g.style.opacity=String(alpha)
+    const [path,tip,label]=g.children
+    const stroke=color(style.color??style.stroke,'#6981ab'),sw=(style.strokeWidth??3)*(f?.scale??1),curve=Number(o.curve)||0
+    let [x,y,c,d,u,v,r]=getBoxToBoxArrow(...a.box,...b.box,{bow:Math.abs(curve),stretch:0,padStart:5,padEnd:9,flip:curve<0})
+    if(o.from===o.to){const [l,t,w]=a.box;x=l+w*.2;y=t;u=l+w*.8;v=t;c=l+w/2;d=t-100;r=Math.atan2(v-d,u-c)}
+    if(!Number.isFinite(x+y+c+d+u+v+r)){g.style.display='none';continue}
+    attr(path,'d','M'+x+' '+y+' Q'+c+' '+d+' '+u+' '+v)
+    attr(path,'stroke',stroke);attr(path,'stroke-width',sw);attr(path,'stroke-linecap','round');attr(path,'fill','none')
+    attr(path,'pathLength',1);attr(path,'stroke-dasharray',(f?.draw??1)+' 1')
+    attr(tip,'d','M6 0L-8 -6L-6 0L-8 6Z');attr(tip,'transform','translate('+u+' '+v+') rotate('+r*180/Math.PI+')')
+    attr(tip,'fill',stroke);attr(tip,'opacity',Math.max(0,10*(f?.draw??1)-9))
+    if(label.textContent!==(o.label||''))label.textContent=o.label||''
+    if(o.label){attr(label,'x',(x+2*c+u)/4);attr(label,'y',(y+2*d+v)/4-12);attr(label,'fill',stroke);attr(label,'font-size',style.fontSize??19)}
+    continue
+   }
+   let node=this.nodes.get(id)
+   if(!node){node=document.createElement('div');node.className='atom';node.dataset.id=id
+    const inner=document.createElement('div');inner.className='face';node.append(inner);this.nodes.set(id,node);this.stage.append(node)}
+   const face=node.firstElementChild as HTMLElement
+   const p=geo.get(id)!
+   node.style.display=p.alpha>0?'':'none'
+   if(p.alpha<=0)continue
+   node.style.transform=p.css
+   node.style.opacity=String(p.alpha)
+   node.style.zIndex=String(Math.min(2100000000,Math.max(0,1000000000+Math.round(p.depth*10000)+orderNo++)))
+   const content=p.back?o.backContent||'':o.content??o.text??''
+   if(this.contents.get(node)!==content){face.innerHTML=rich(content);this.contents.set(node,content)}
+   const key=[o.w,o.h,o.shape,p.back,p.mat.m22<0,JSON.stringify(style)].join('|')
+   if(this.paintKeys.get(node)===key)continue
+   this.paintKeys.set(node,key)
+   face.style.transform=p.back?(p.mat.m22<0?'scaleY(-1)':'scaleX(-1)'):''
+   Object.assign(node.style,{
+    width:px(o.w),height:px(o.h),borderRadius:radius(o),clipPath:o.shape==='diamond'?'polygon(50% 0,100% 50%,50% 100%,0 50%)':'',
+    backgroundColor:color(style.bg,o.type==='text'?'transparent':'#e6edff'),color:color(style.color,'#17223b'),
+    border:style.border?px(style.borderWidth??2)+' solid '+color(style.border,'transparent'):'none',
+    fontFamily:(style.fontFamily||'Segoe UI')+', "Microsoft YaHei UI", system-ui, sans-serif',
+    fontSize:px(style.fontSize??26),fontWeight:String(style.fontWeight??400),
+    letterSpacing:px(style.letterSpacing??0),textAlign:style.textAlign??(o.type==='shape'?'center':'left'),
+    boxShadow:style.shadow==='lg'?'0 14px 28px #1c386726':style.shadow?'0 5px 12px #1426461a':'none'
+   })
+  }
+ }
+}

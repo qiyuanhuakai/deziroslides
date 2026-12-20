@@ -1,0 +1,255 @@
+// DeziroSlides is a native MyGo editor with an embedded, offline web renderer.
+package main
+
+import (
+	"embed"
+	"encoding/json"
+	"github.com/adrg/sysfont"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+	"github.com/qiyuanhuakai/deziroslides/internal/store"
+	desktop "github.com/qiyuanhuakai/deziroslides/internal/ui"
+	"io/fs"
+	"log"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
+//go:embed all:frontend/dist
+var assets embed.FS
+
+//go:embed examples/traversal.deziro.json
+var example []byte
+
+var version = "0.0.1"
+
+type O = store.O
+type host struct {
+	doc              *store.Store
+	win              *mygo.Window
+	shell            *desktop.Shell
+	prefs            desktop.Prefs
+	index            int
+	scope            string
+	selection, fonts []string
+	ortho, readonly  bool
+	update           string
+	actions          map[string]func() error
+}
+type Bridge struct{ h *host }
+type CanvasView struct {
+	Plan      *store.Plan   `json:"plan"`
+	Index     int           `json:"index"`
+	Revision  uint64        `json:"revision"`
+	Prefs     desktop.Prefs `json:"prefs"`
+	Ortho     bool          `json:"ortho"`
+	Scope     string        `json:"scope"`
+	Selection []string      `json:"selection"`
+}
+
+var viewEvent = mygo.NewEvent[CanvasView]("view")
+var previewEvent = mygo.NewEvent[bool]("preview")
+
+func (b *Bridge) View() CanvasView {
+	h := b.h
+	r := h.doc.Read()
+	return CanvasView{r.Plan, h.index, r.Revision, h.prefs, h.ortho, h.scope, h.selection}
+}
+func (b *Bridge) Action(name, value string) error { return b.h.act(name, value) }
+func (h *host) model() *desktop.Model {
+	r := h.doc.Read()
+	h.index = min(max(0, h.index), len(r.Steps))
+	scene := r.At(h.index).S
+	h.selection = slices.DeleteFunc(slices.Clone(h.selection), func(id string) bool { return scene.Elements[id] == nil })
+	w, ht := store.Viewport(r.Doc)
+	m := &desktop.Model{Prefs: h.prefs, Version: "v" + version, Title: store.Str(store.Obj(r.Doc["meta"])["title"]), Scope: h.scope, Index: h.index, Objects: scene.Objects(), Camera: scene.Camera, Selected: h.selection, Width: w, Height: ht, Dirty: r.Dirty, Undo: r.Undo, Redo: r.Redo, ReadOnly: h.readonly, Ortho: h.ortho, Fonts: h.fonts, Update: h.update}
+	m.Cards = []desktop.Card{{}}
+	for i, v := range store.List(r.Doc["steps"]) {
+		o := store.Obj(v)
+		c := desktop.Card{Title: store.Str(o["title"]), Note: store.Str(o["note"]), Duration: r.Steps[i].Duration}
+		for _, u := range store.List(o["ops"]) {
+			c.Ops = append(c.Ops, store.Obj(u))
+		}
+		m.Cards = append(m.Cards, c)
+	}
+	return m
+}
+func (h *host) refresh() {
+	h.shell.Model.Set(h.model())
+	viewEvent.Broadcast((&Bridge{h}).View())
+}
+func (h *host) do(k, v string) {
+	if err := h.act(k, v); err != nil {
+		h.report(err)
+	}
+}
+func (h *host) report(err error) { mygo.Dialog.Error(h.prefs.T("error"), err.Error()) }
+func prefsPath() string {
+	dir, e := os.UserConfigDir()
+	if e != nil {
+		return ""
+	}
+	return filepath.Join(dir, "DeziroSlides", "settings.json")
+}
+func (h *host) writePrefs() error {
+	if err := os.MkdirAll(filepath.Dir(prefsPath()), 0700); err != nil {
+		return err
+	}
+	data, _ := json.MarshalIndent(h.prefs, "", "  ")
+	return store.AtomicWrite(prefsPath(), data)
+}
+func (h *host) discard() bool {
+	if !h.doc.Read().Dirty {
+		return true
+	}
+	t := h.prefs.T
+	result, e := mygo.Dialog.Message(mygo.MessageOptions{Parent: h.win, Type: mygo.MessageWarning, Title: "DeziroSlides", Message: t("discard"), Buttons: []string{t("cancel"), t("yes")}, DestructiveButtons: []int{1}})
+	return e == nil && result.Button == 1
+}
+
+var projects = []mygo.FileFilter{{Name: "DeziroSlides", Extensions: []string{"json"}}}
+
+func (h *host) load(kind, path string) error {
+	var raw []byte
+	var err error
+	switch kind {
+	case "open":
+		if path == "" {
+			files, e := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: h.win, Title: h.prefs.T("open"), Filters: projects})
+			if e != nil || len(files) == 0 {
+				return e
+			}
+			path = files[0]
+		}
+		raw, err = os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+	case "new":
+		raw, _ = json.Marshal(store.Blank())
+	default:
+		raw = example
+	}
+	d, err := store.Parse(raw)
+	if err != nil {
+		return err
+	}
+	if !h.discard() {
+		return nil
+	}
+	readOnly := false
+	if v := store.Str(d["schemaVersion"]); v != "" && v != "1.0.0" {
+		d["schemaVersion"] = "1.0.0"
+		readOnly = true
+		mygo.Dialog.Message(mygo.MessageOptions{Parent: h.win, Title: "DeziroSlides · " + v, Message: h.prefs.T("readonly")})
+	}
+	if err = h.doc.Load(d, path); err != nil {
+		return err
+	}
+	h.selection = nil
+	h.index = 0
+	h.scope = "global"
+	h.readonly = readOnly
+	h.refresh()
+	return nil
+}
+func (h *host) save(as bool) error {
+	path := h.doc.Read().Path
+	if path == "" || as {
+		if path == "" {
+			path = "Slides.deziro.json"
+		}
+		p, e := mygo.Dialog.Save(mygo.SaveDialogOptions{Parent: h.win, DefaultPath: path, Title: h.prefs.T("saveAs"), Filters: projects})
+		if e != nil || p == "" {
+			return e
+		}
+		path = p
+		if !strings.HasSuffix(strings.ToLower(path), ".deziro.json") {
+			path = strings.TrimSuffix(path, ".json") + ".deziro.json"
+		}
+	}
+	if err := h.doc.Save(path); err != nil {
+		return err
+	}
+	h.refresh()
+	return nil
+}
+
+var ready []func(*host)
+var cli []func([]string) bool
+
+func main() {
+	args := os.Args[1:]
+	for _, f := range cli {
+		if f(args) {
+			return
+		}
+	}
+	d, err := store.Parse(example)
+	if err != nil {
+		log.Fatal(err)
+	}
+	doc, err := store.New(d, "")
+	if err != nil {
+		log.Fatal(err)
+	}
+	h := &host{doc: doc, scope: "global", prefs: desktop.Prefs{Language: "zh", Material: "mica", Strip: true, Auto: true}, actions: map[string]func() error{}}
+	if data, e := os.ReadFile(prefsPath()); e == nil {
+		json.Unmarshal(data, &h.prefs)
+	}
+	frontend, _ := fs.Sub(assets, "frontend/dist")
+	mygo.SetFrontend(frontend)
+	mygo.Bind(&Bridge{h})
+	if len(args) > 0 && args[0] == "--bindings" {
+		if e := mygo.WriteTypeScript("frontend/generated.ts"); e != nil {
+			log.Fatal(e)
+		}
+		return
+	}
+	mygo.App.WhenReady(func() {
+		h.shell = desktop.New(h.model(), h.do)
+		h.win = mygo.NewWindow(mygo.WindowOptions{Title: "DeziroSlides", Width: 1380, Height: 874, MinWidth: 1090, MinHeight: 670, Vibrancy: h.prefs.Vibrancy(), Content: ui.View(h.shell.View)})
+		h.win.OnClose(func(e *mygo.CloseEvent) {
+			if !h.discard() {
+				e.PreventDefault()
+			}
+		})
+		h.win.OnClosed(func() { mygo.App.Quit() })
+		h.win.OnFileDrop(func(event *mygo.FileDropEvent) {
+			paths := event.Paths
+			if len(paths) > 0 {
+				if err := h.load("open", paths[0]); err != nil {
+					h.report(err)
+				}
+			}
+		})
+		web, e := h.win.NewWebView(mygo.WebViewOptions{URL: "/index.html"})
+		if e != nil {
+			log.Fatal(e)
+		}
+		h.shell.Web.Set(web)
+		for _, f := range ready {
+			f(h)
+		}
+		if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+			if e = h.load("open", args[0]); e != nil {
+				h.report(e)
+			}
+		}
+		go func() {
+			var fonts []string
+			for _, f := range sysfont.NewFinder(nil).List() {
+				if f.Family != "" {
+					fonts = append(fonts, f.Family)
+				}
+			}
+			slices.Sort(fonts)
+			mygo.RunOnMain(func() { h.fonts = slices.Compact(fonts); h.shell.Model.Set(h.model()) })
+		}()
+	})
+	if err = mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}

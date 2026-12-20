@@ -79,7 +79,7 @@ func (w *Shell) View() {
 			ui.Column().Style(flex).Children(func() {
 				ui.Dynamic(func() {
 					if v := w.Web.Get(); v != nil {
-						ui.WebView(v).Style(flex)
+						w.Surface = ui.WebView(v).Style(flex)
 					} else {
 						ui.Spacer()
 					}

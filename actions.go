@@ -1,0 +1,301 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"github.com/egoist/mygo"
+	"github.com/qiyuanhuakai/deziroslides/internal/store"
+	"math"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+func (h *host) act(k, v string) error {
+	if fn := h.actions[k]; fn != nil {
+		return fn()
+	}
+	p := &h.prefs
+	t := p.T
+	switch k {
+	case "dark", "language", "material", "private", "keep", "auto":
+		switch k {
+		case "dark":
+			p.Dark = !p.Dark
+		case "language":
+			p.Language = "zh"
+			if v == "English" {
+				p.Language = "en"
+			}
+		case "material":
+			p.Material = v
+			h.win.SetVibrancy(p.Vibrancy())
+		case "private":
+			p.Strip = !p.Strip
+		case "keep":
+			p.Keep = !p.Keep
+		case "auto":
+			p.Auto = !p.Auto
+		}
+		h.refresh()
+		return h.writePrefs()
+	case "open", "new", "example":
+		return h.load(k, "")
+	case "preview":
+		previewEvent.Broadcast(true)
+		return nil
+	case "selection":
+		var ids []string
+		if err := json.Unmarshal([]byte(v), &ids); err != nil {
+			return err
+		}
+		h.selection = ids
+		h.shell.Model.Set(h.model())
+		return nil
+	case "select":
+		h.selection = []string{v}
+		h.refresh()
+		return nil
+	case "ortho":
+		h.ortho = !h.ortho
+		h.refresh()
+		return nil
+	case "scope":
+		if h.index == 0 && v != "global" {
+			return errors.New(t("needStep"))
+		}
+		h.scope = v
+		h.refresh()
+		return nil
+	case "seek":
+		i, e := strconv.Atoi(v)
+		if e != nil {
+			return e
+		}
+		h.index = i
+		if i == 0 {
+			h.scope = "global"
+		} else if h.scope == "global" {
+			h.scope = "from-step"
+		}
+		h.refresh()
+		return nil
+	}
+	if h.readonly {
+		return errors.New(t("readonly"))
+	}
+	r := h.doc.Read()
+	switch k {
+	case "undo", "redo":
+		h.doc.History(k == "redo")
+		h.refresh()
+		return nil
+	case "save", "saveAs":
+		return h.save(k == "saveAs")
+	case "copy":
+		var data []O
+		for _, id := range h.selection {
+			data = append(data, r.At(h.index).S.Elements[id])
+		}
+		b, _ := json.Marshal(data)
+		mygo.Clipboard.WriteText("DeziroSlides:" + string(b))
+		return nil
+	}
+	i, ids := h.index, h.selection
+	scene := r.At(i).S
+	next, sel, scope := i, ids, h.scope
+	_, err := h.doc.Change(r.Revision, false, func(d O, plan *store.Plan) error {
+		ed := store.Edit{Doc: d, Plan: plan, I: i, Scope: scope, IDs: ids}
+		steps := store.List(d["steps"])
+		meta := store.Obj(d["meta"])
+		w, height := store.Viewport(d)
+		if scope == "step-only" && slices.Contains([]string{"group", "ungroup", "shape", "text", "edge", "duplicate", "paste"}, k) {
+			return errors.New(t("tempCreate"))
+		}
+		switch k {
+		case "title":
+			meta["title"] = v
+		case "stepTitle":
+			if i > 0 {
+				ed.Step()["title"] = v
+			}
+		case "add":
+			next = i + 1
+			scope = "from-step"
+			d["steps"] = slices.Insert(steps, i, any(O{"id": store.Unique("step"), "title": t("step") + " " + strconv.Itoa(next), "ops": []any{}}))
+		case "delStep":
+			if i > 0 {
+				d["steps"] = slices.Delete(steps, i-1, i)
+				next = i - 1
+				if next == 0 {
+					scope = "global"
+				}
+			}
+		case "reorder":
+			var a, b int
+			if _, e := fmt.Sscanf(v, "%d,%d", &a, &b); e != nil || a < 1 || b < 1 || a > len(steps) || b > len(steps) {
+				return errors.New(t("invalid"))
+			}
+			move := steps[a-1]
+			steps = slices.Delete(steps, a-1, a)
+			d["steps"] = slices.Insert(steps, b-1, move)
+			next = b
+		case "text", "shape", "edge":
+			id := store.Unique(k)
+			o := O{"id": id, "type": k}
+			if k == "edge" {
+				if len(ids) != 2 {
+					return errors.New(t("pair"))
+				}
+				o["from"] = ids[0]
+				o["to"] = ids[1]
+				o["style"] = O{"color": "#385CDD", "strokeWidth": 3}
+			} else {
+				offset := float64((len(scene.Elements) % 6) * 14)
+				o["x"] = w/2 - 120 + offset
+				o["y"] = height/2 - 60 + offset
+				o["w"] = 240.
+				o["h"] = 90.
+				o["style"] = O{"color": "#17284D", "fontSize": 32, "fontFamily": "Segoe UI"}
+				if k == "text" {
+					o["content"] = t("text")
+				} else {
+					o["shape"] = "rect"
+					o["text"] = t("shape")
+					store.Obj(o["style"])["bg"] = "#D7E4FF"
+				}
+			}
+			ed.Add(o)
+			sel = []string{id}
+		case "copy", "duplicate", "paste":
+			var list []O
+			if k == "paste" {
+				data, ok := strings.CutPrefix(mygo.Clipboard.ReadText(), "DeziroSlides:")
+				if !ok {
+					return nil
+				}
+				if e := json.Unmarshal([]byte(data), &list); e != nil {
+					return e
+				}
+			} else {
+				for _, id := range ids {
+					list = append(list, store.Copy(scene.Elements[id]))
+				}
+			}
+			sel = nil
+			for _, o := range list {
+				id := store.Unique(store.Str(o["type"]))
+				o["id"] = id
+				if o["type"] != "edge" {
+					o["x"] = store.Num(o["x"], 0) + 24
+					o["y"] = store.Num(o["y"], 0) + 24
+				}
+				ed.Add(o)
+				sel = append(sel, id)
+			}
+		case "group", "ungroup":
+			var e error
+			sel, e = ed.Group(k == "ungroup")
+			return e
+		case "delete":
+			ed.Delete()
+			sel = nil
+		case "effect":
+			if i == 0 {
+				return errors.New(t("needStep"))
+			}
+			ed.Effect(v)
+		case "patch":
+			var data struct {
+				Revision uint64
+				Patches  map[string]O
+				Lock     bool
+			}
+			if e := json.Unmarshal([]byte(v), &data); e != nil {
+				return e
+			}
+			if data.Revision != r.Revision {
+				return errors.New("CONFLICT")
+			}
+			for id, patch := range data.Patches {
+				for key := range patch {
+					if !store.Editable(store.Str(scene.Elements[id]["type"]), key) {
+						return errors.New(t("invalid"))
+					}
+				}
+				if e := ed.Patch(id, patch, data.Lock); e != nil {
+					return e
+				}
+			}
+		case "visible", "lockedLayout":
+			for _, id := range ids {
+				if k == "lockedLayout" {
+					o := store.Ensure(store.Definition(d, id), "meta")
+					o[k] = o[k] != true
+				} else if err := ed.Patch(id, O{k: scene.Elements[id][k] == false}, false); err != nil {
+					return err
+				}
+			}
+		default:
+			a, key, _ := strings.Cut(k, ".")
+			switch a {
+			case "note":
+				n, _ := strconv.Atoi(key)
+				if n > 0 && n <= len(steps) {
+					store.Obj(steps[n-1])["note"] = v
+				}
+			case "op":
+				pos, field, _ := strings.Cut(key, ".")
+				n, _ := strconv.Atoi(pos)
+				return ed.EditOp(n, field, v)
+			case "prop", "style", "camera", "viewport":
+				var val any = v
+				if store.Geometric(key) || key == "opacity" || key == "fontSize" || a == "camera" || a == "viewport" || key == "curve" {
+					f, e := strconv.ParseFloat(v, 64)
+					if e != nil || math.IsNaN(f) || math.IsInf(f, 0) {
+						return errors.New(t("invalid"))
+					}
+					val = f
+				}
+				if a == "viewport" {
+					vp := store.Ensure(meta, "viewport")
+					vp["width"] = w
+					vp["height"] = height
+					if key == "w" {
+						vp["width"] = val
+					} else {
+						vp["height"] = val
+					}
+					return nil
+				}
+				if a == "camera" {
+					ed.Camera(O{key: val})
+					return nil
+				}
+				for _, id := range ids {
+					patch := O{key: val}
+					if a == "style" {
+						if val == "" {
+							patch[key] = nil
+						}
+						patch = O{"style": patch}
+					}
+					if e := ed.Patch(id, patch, store.Geometric(key)); e != nil {
+						return e
+					}
+				}
+			default:
+				return fmt.Errorf("%s (%s)", t("invalid"), k)
+			}
+		}
+		return nil
+	})
+	if err == nil {
+		h.index = next
+		h.selection = sel
+		h.scope = scope
+	}
+	h.refresh()
+	return err
+}

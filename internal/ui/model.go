@@ -106,6 +106,7 @@ type Model struct {
 }
 type Action func(name, value string)
 type Shell struct {
+	Surface  ui.Element
 	Model    *ui.Signal[*Model]
 	Web      *ui.Signal[*mygo.WebView]
 	Do       Action
@@ -114,7 +115,7 @@ type Shell struct {
 }
 
 func New(m *Model, do Action) *Shell {
-	return &Shell{ui.NewSignal(m), ui.NewSignal[*mygo.WebView](nil), do, ui.NewSignal("properties"), ui.NewSignal(false)}
+	return &Shell{ui.Element{}, ui.NewSignal(m), ui.NewSignal[*mygo.WebView](nil), do, ui.NewSignal("properties"), ui.NewSignal(false)}
 }
 
 type panel struct {
