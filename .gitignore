@@ -1,0 +1,13 @@
+/dist/
+/build/
+/.tmp/
+node_modules/
+frontend/dist/
+internal/exporter/player.html
+*.exe
+*.key
+.env*
+coverage.*
+playwright-report/
+test-results/
+*.log

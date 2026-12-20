@@ -1,0 +1,574 @@
+{
+  "file": [
+    "文件",
+    "File"
+  ],
+  "new": [
+    "新建空白演示",
+    "New presentation"
+  ],
+  "open": [
+    "打开项目",
+    "Open project"
+  ],
+  "save": [
+    "保存",
+    "Save"
+  ],
+  "saveAs": [
+    "另存为",
+    "Save as"
+  ],
+  "export": [
+    "导出离线网页",
+    "Export offline HTML"
+  ],
+  "private": [
+    "剥离演讲备注",
+    "Remove speaker notes"
+  ],
+  "example": [
+    "打开示例",
+    "Open example"
+  ],
+  "undo": [
+    "撤销",
+    "Undo"
+  ],
+  "redo": [
+    "重做",
+    "Redo"
+  ],
+  "play": [
+    "放映",
+    "Present"
+  ],
+  "current": [
+    "从当前步放映",
+    "Present from here"
+  ],
+  "preview": [
+    "试播",
+    "Preview"
+  ],
+  "text": [
+    "文本",
+    "Text"
+  ],
+  "shape": [
+    "形状",
+    "Shape"
+  ],
+  "edge": [
+    "连线",
+    "Connect"
+  ],
+  "group": [
+    "组合",
+    "Group"
+  ],
+  "ungroup": [
+    "取消组合",
+    "Ungroup"
+  ],
+  "hide": [
+    "隐藏",
+    "Hide"
+  ],
+  "show": [
+    "显示",
+    "Show"
+  ],
+  "delete": [
+    "删除",
+    "Delete"
+  ],
+  "duplicate": [
+    "复制副本",
+    "Duplicate"
+  ],
+  "global": [
+    "全局",
+    "Global"
+  ],
+  "from-step": [
+    "从本步",
+    "From here"
+  ],
+  "step-only": [
+    "仅本步",
+    "This step"
+  ],
+  "ortho": [
+    "正交编辑",
+    "Orthographic"
+  ],
+  "camera": [
+    "相机",
+    "Camera"
+  ],
+  "scene": [
+    "画布",
+    "Canvas"
+  ],
+  "properties": [
+    "属性",
+    "Design"
+  ],
+  "motion": [
+    "动画",
+    "Motion"
+  ],
+  "layers": [
+    "图层",
+    "Layers"
+  ],
+  "geometry": [
+    "位置与大小",
+    "Position and size"
+  ],
+  "spatial": [
+    "空间变换",
+    "Transform"
+  ],
+  "lockedLayout": [
+    "锁定自动布局",
+    "Lock auto-layout"
+  ],
+  "style": [
+    "外观",
+    "Appearance"
+  ],
+  "fontFamily": [
+    "字体",
+    "Font"
+  ],
+  "fontSize": [
+    "字号",
+    "Size"
+  ],
+  "color": [
+    "文字颜色",
+    "Text color"
+  ],
+  "bg": [
+    "填充",
+    "Fill"
+  ],
+  "border": [
+    "描边",
+    "Stroke"
+  ],
+  "opacity": [
+    "不透明度",
+    "Opacity"
+  ],
+  "visible": [
+    "显示图层",
+    "Visible"
+  ],
+  "label": [
+    "标签",
+    "Label"
+  ],
+  "curve": [
+    "曲率",
+    "Curve"
+  ],
+  "backContent": [
+    "背面内容",
+    "Back face"
+  ],
+  "title": [
+    "标题",
+    "Title"
+  ],
+  "notes": [
+    "演讲备注",
+    "Speaker notes"
+  ],
+  "addNote": [
+    "添加本步备注…",
+    "Add a note for this step…"
+  ],
+  "step": [
+    "步骤",
+    "Step"
+  ],
+  "base": [
+    "初始画面",
+    "Base"
+  ],
+  "timeline": [
+    "时间轴",
+    "Timeline"
+  ],
+  "add": [
+    "添加步骤",
+    "Add step"
+  ],
+  "delStep": [
+    "删除步骤",
+    "Delete step"
+  ],
+  "duration": [
+    "时长",
+    "Duration"
+  ],
+  "at": [
+    "起点",
+    "Start"
+  ],
+  "anim": [
+    "动效",
+    "Animation"
+  ],
+  "ease": [
+    "缓动",
+    "Easing"
+  ],
+  "none": [
+    "即时",
+    "Instant"
+  ],
+  "noMotion": [
+    "此步暂无动画",
+    "No effects on this step"
+  ],
+  "addMotion": [
+    "添加动画",
+    "Add effect"
+  ],
+  "removeOp": [
+    "移除操作",
+    "Remove operation"
+  ],
+  "settings": [
+    "设置",
+    "Settings"
+  ],
+  "material": [
+    "材质",
+    "Material"
+  ],
+  "mica": [
+    "云母",
+    "Mica"
+  ],
+  "acrylic": [
+    "亚克力",
+    "Acrylic"
+  ],
+  "glass": [
+    "液态玻璃",
+    "Liquid glass"
+  ],
+  "flat": [
+    "平白",
+    "Flat white"
+  ],
+  "dark": [
+    "深色模式",
+    "Dark mode"
+  ],
+  "language": [
+    "语言",
+    "Language"
+  ],
+  "updates": [
+    "软件更新",
+    "Software updates"
+  ],
+  "check": [
+    "检查更新",
+    "Check for updates"
+  ],
+  "auto": [
+    "启动时检查更新",
+    "Check at launch"
+  ],
+  "install": [
+    "安装并重启",
+    "Install and restart"
+  ],
+  "checking": [
+    "正在检查…",
+    "Checking…"
+  ],
+  "latest": [
+    "已是最新版本",
+    "Up to date"
+  ],
+  "downloading": [
+    "正在下载…",
+    "Downloading…"
+  ],
+  "disabled": [
+    "当前安装不支持自动更新",
+    "Updates unavailable for this build"
+  ],
+  "error": [
+    "操作失败",
+    "Operation failed"
+  ],
+  "saveFirst": [
+    "请先保存项目",
+    "Save your project first"
+  ],
+  "dirty": [
+    "未保存",
+    "Unsaved"
+  ],
+  "saved": [
+    "已保存",
+    "Saved"
+  ],
+  "discard": [
+    "放弃未保存的更改？",
+    "Discard unsaved changes?"
+  ],
+  "yes": [
+    "确定",
+    "OK"
+  ],
+  "cancel": [
+    "取消",
+    "Cancel"
+  ],
+  "close": [
+    "关闭",
+    "Close"
+  ],
+  "keep": [
+    "切换步骤时保留批注",
+    "Keep ink between steps"
+  ],
+  "presenter": [
+    "演讲者视图",
+    "Presenter view"
+  ],
+  "audience": [
+    "观众窗口",
+    "Audience"
+  ],
+  "next": [
+    "下一步",
+    "Next"
+  ],
+  "prev": [
+    "上一步",
+    "Previous"
+  ],
+  "end": [
+    "演示结束",
+    "End of presentation"
+  ],
+  "down": [
+    "倒计时",
+    "Countdown"
+  ],
+  "up": [
+    "正计时",
+    "Stopwatch"
+  ],
+  "pause": [
+    "暂停",
+    "Pause"
+  ],
+  "resume": [
+    "继续",
+    "Resume"
+  ],
+  "reset": [
+    "重置",
+    "Reset"
+  ],
+  "grid": [
+    "步骤总览",
+    "Overview"
+  ],
+  "fit": [
+    "适应画布",
+    "Fit to window"
+  ],
+  "laser": [
+    "激光笔",
+    "Laser"
+  ],
+  "pen": [
+    "画笔",
+    "Pen"
+  ],
+  "highlighter": [
+    "荧光笔",
+    "Highlighter"
+  ],
+  "clear": [
+    "清屏",
+    "Clear"
+  ],
+  "black": [
+    "黑屏",
+    "Black"
+  ],
+  "white": [
+    "白屏",
+    "White"
+  ],
+  "start": [
+    "开始放映",
+    "Start presenting"
+  ],
+  "popup": [
+    "弹窗被阻止，按N查看备注",
+    "Pop-up blocked. Press N for notes."
+  ],
+  "wake": [
+    "离线文件无法阻止屏幕休眠。",
+    "Local files cannot keep the screen awake."
+  ],
+  "newTitle": [
+    "未命名演示",
+    "Untitled presentation"
+  ],
+  "empty": [
+    "选择图元以编辑属性",
+    "Select an object to edit it"
+  ],
+  "pair": [
+    "请先选中两个文本或形状",
+    "Select two text or shape objects"
+  ],
+  "needStep": [
+    "请先添加或选择一个步骤",
+    "Add or choose a step first"
+  ],
+  "tempCreate": [
+    "临时作用域不支持增删图元",
+    "Change scope to add or delete objects"
+  ],
+  "invalid": [
+    "输入无效",
+    "Invalid value"
+  ],
+  "width": [
+    "宽度",
+    "Width"
+  ],
+  "height": [
+    "高度",
+    "Height"
+  ],
+  "scale": [
+    "缩放",
+    "Scale"
+  ],
+  "zoom": [
+    "倍率",
+    "Zoom"
+  ],
+  "perspective": [
+    "透视",
+    "Perspective"
+  ],
+  "roll": [
+    "横滚",
+    "Roll"
+  ],
+  "tiltX": [
+    "俯仰",
+    "Tilt X"
+  ],
+  "tiltY": [
+    "偏转",
+    "Tilt Y"
+  ],
+  "rect": [
+    "矩形",
+    "Rectangle"
+  ],
+  "pill": [
+    "胶囊",
+    "Pill"
+  ],
+  "ellipse": [
+    "椭圆",
+    "Ellipse"
+  ],
+  "diamond": [
+    "菱形",
+    "Diamond"
+  ],
+  "source": [
+    "来源",
+    "Source"
+  ],
+  "range": [
+    "字符区间",
+    "Character range"
+  ],
+  "direction": [
+    "方向",
+    "Direction"
+  ],
+  "axis": [
+    "翻转轴",
+    "Flip axis"
+  ],
+  "edit": [
+    "双击编辑文字",
+    "Double-click to edit text"
+  ],
+  "pan": [
+    "空格拖动画布",
+    "Hold Space to pan"
+  ],
+  "readonly": [
+    "未知文件版本，已以只读模式打开。",
+    "Unknown version. Opened read-only."
+  ],
+  "reopen": [
+    "重新打开演讲者视图",
+    "Reopen presenter"
+  ],
+  "copy": [
+    "复制",
+    "Copy"
+  ],
+  "paste": [
+    "粘贴",
+    "Paste"
+  ],
+  "layout": [
+    "自动布局",
+    "Auto layout"
+  ],
+  "emptyLayers": [
+    "画布暂无图元",
+    "No objects yet"
+  ],
+  "available": [
+    "有新版本",
+    "Update available"
+  ],
+  "fontColor": [
+    "颜色",
+    "Color"
+  ],
+  "bold": [
+    "加粗",
+    "Bold"
+  ],
+  "italic": [
+    "斜体",
+    "Italic"
+  ],
+  "align": [
+    "对齐",
+    "Alignment"
+  ],
+  "exit": [
+    "退出放映",
+    "End show"
+  ]
+}

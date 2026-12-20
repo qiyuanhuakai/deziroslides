@@ -1,0 +1,43 @@
+{
+  "name": "deziroslides",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build && vite build --mode player",
+    "dev": "vite",
+    "test": "tsx --test tests/*.test.ts",
+    "e2e": "playwright test",
+    "format": "prettier --write editor engine overlay tests *.ts *.tsx"
+  },
+  "dependencies": {
+    "@dagrejs/dagre": "^3.1.5",
+    "@tiptap/extension-text-style": "^3.35.3",
+    "@tiptap/react": "^3.35.3",
+    "@tiptap/starter-kit": "^3.35.3",
+    "animejs": "^4.5.0",
+    "d3-force": "^3.0.1",
+    "dompurify": "^3.5.1",
+    "katex": "^0.19.1",
+    "lucide-react": "^1.94.0",
+    "markdown-it": "^15.1.1",
+    "perfect-arrows": "^0.3.7",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-moveable": "^0.56.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/d3-force": "^3.0.10",
+    "@types/katex": "^0.16.8",
+    "@types/markdown-it": "^14.2.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}
