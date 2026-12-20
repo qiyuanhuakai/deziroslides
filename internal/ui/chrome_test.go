@@ -109,3 +109,56 @@ func TestStaticSlideUsesAuthoringTools(t *testing.T) {
 		}
 	}
 }
+
+func TestSwitchUpdatesNotesTitleAndTools(t *testing.T) {
+	first := Model{Prefs: Prefs{Material: "flat", Language: "en"}, PageID: "p1", PageTitle: "North", PageNumber: 1, PageCount: 3, Title: "Travel", Layout: "blank", Scope: "global", Cards: []Card{{ID: "page", Note: "One"}}, Width: 1280, Height: 720}
+	var got string
+	shell := New(&first, func(k, v string) { got = k })
+	test := ui.NewTester(shell.View, 1074, 630)
+	defer test.Close()
+	test.Frame()
+	if err := test.Click("One"); err != nil {
+		t.Fatal(err)
+	}
+	test.Frame()
+	value := func(title string) bool {
+		for _, entry := range test.Access().Nodes {
+			if entry.Label == first.T("pageTitle") && entry.Value == title {
+				return true
+			}
+		}
+		return false
+	}
+	second := first
+	second.PageID, second.PageNumber, second.PageTitle = "p2", 2, "South"
+	shell.Model.Set(&second)
+	test.Frame()
+	if shell.compactTimeline.Peek() || !test.HasText("2 / 3") || !value("South") || value("North") {
+		t.Fatal(test.Texts())
+	}
+	third := second
+	third.PageID, third.PageNumber, third.PageTitle = "p3", 3, "East"
+	third.Undo = true
+	third.Cards = []Card{{ID: "page", Note: "New notes"}}
+	shell.Model.Set(&third)
+	test.Frame()
+	if shell.compactTimeline.Peek() || !test.HasText("3 / 3") || !value("East") || shell.note.Peek() != "New notes" {
+		t.Fatal("stale notes", test.Texts())
+	}
+	if err := test.Click(first.T("undo")); err != nil || got != "undo" {
+		t.Fatal(err, got)
+	}
+	fourth := third
+	fourth.Objects = []Object{{"id": "u", "type": "shape", "x": 10., "y": 20., "w": 24., "h": 32.}, {"id": "v", "type": "shape", "x": 36., "y": 20., "w": 24., "h": 32.}}
+	fourth.Selected = []string{"u", "v"}
+	shell.Model.Set(&fourth)
+	test.Frame()
+	if err := test.Click(first.T("edge")); err != nil || got != "edge" {
+		t.Fatal(err, got)
+	}
+	shell.Model.Set(&first)
+	test.Frame()
+	if !value("North") || !test.HasText("1 / 3") || shell.note.Peek() != "One" {
+		t.Fatal(test.Texts())
+	}
+}

@@ -80,7 +80,9 @@ func (p panel) selectedKinds(kinds ...string) bool {
 	return true
 }
 func (w *Shell) panel() panel {
-	m := w.Model.Get()
+	return w.panelFor(w.Model.Get())
+}
+func (w *Shell) panelFor(m *Model) panel {
 	a := m.appearance()
 	return panel{w, m, a.kit, a.tokens}
 }
@@ -111,8 +113,41 @@ func (w *Shell) View() {
 		look.Get().window(c).Style(fill).Children(w.content)
 	})
 }
+
+// Keep menu and toolbar ownership stable while navigating a document.
+// In particular, do not remount native button animations on every page.
+type menuState struct {
+	Prefs
+	title, available            string
+	dirty, undo, redo, readOnly bool
+}
+type toolState struct {
+	Prefs
+	scope                                      string
+	static, base, readOnly, ortho, pair, group bool
+}
+
+func ordinary(m *Model) bool { return m != nil && m.PageID != "" && len(m.Cards) == 1 }
+
+// On plain slides the count is bound independently. Keep a notes field open
+// between pages, but always replace its contents when the source note changes.
+func sameBottom(a, b *Model) bool {
+	return a == b || ordinary(a) && ordinary(b) && a.Prefs == b.Prefs && a.ReadOnly == b.ReadOnly && a.Cards[0].ID == b.Cards[0].ID && a.Cards[0].Note == b.Cards[0].Note
+}
+
+func (p panel) tools() toolState {
+	return toolState{p.Prefs, p.Model.Scope, p.PageID != "" && len(p.Cards) == 1, p.Index == 0, p.ReadOnly, p.Ortho,
+		len(p.Selected) == 2 && p.selectedKinds("shape", "text"),
+		p.selectedKinds("shape", "text", "group")}
+}
 func (w *Shell) content() {
-	ui.Dynamic(func() { w.panel().header() })
+	menu := ui.NewMemo(func() menuState {
+		m := w.Model.Get()
+		return menuState{m.Prefs, m.Title, m.Available, m.Dirty, m.Undo, m.Redo, m.ReadOnly}
+	})
+	tools := ui.NewMemo(func() toolState { return w.panel().tools() })
+	ui.Dynamic(func() { menu.Get(); w.panelFor(w.Model.Peek()).header() })
+	ui.Dynamic(func() { w.panelFor(w.Model.Peek()).toolBar(tools.Get()) })
 	ui.Row().Style(flex, s.Align(s.Stretch)).Children(func() {
 		ui.Column().Style(flex).Children(func() {
 			ui.Dynamic(func() {
@@ -123,11 +158,15 @@ func (w *Shell) content() {
 				}
 			})
 			ui.Divider()
-			ui.Dynamic(func() { w.panel().bottom() })
+			bottom := ui.NewMemoFunc(w.Model.Get, sameBottom)
+			ui.Dynamic(func() { w.panelFor(bottom.Get()).bottom() })
 		})
 		ui.Divider()
 		ui.Column().Style(s.Width(284), s.NoShrink(true), w.Model.Peek().appearance().chrome(ui.Current())).Children(func() {
-			ui.Dynamic(func() { w.panel().inspector() })
+			inspector := ui.NewMemoFunc(func() inspectorView {
+				return inspectorView{w.tab.Get(), w.Model.Get()}
+			}, sameInspector)
+			ui.Dynamic(func() { w.panelFor(inspector.Get().model).inspector() })
 		})
 	})
 	ui.Dialog(w.settings, func(dialog ui.Element) {
@@ -190,31 +229,33 @@ func (p panel) header() {
 		p.button("play", true, p.run("play")).Tooltip("F5")
 	})
 	ui.Divider()
+}
+func (p panel) toolBar(state toolState) {
 	ui.Row().Style(row, s.Height(48), s.Padding(0, 14), s.Gap(4), p.appearance().chrome(ui.Current())).Children(func() {
-		blocked := p.ReadOnly || p.Model.Scope == "step-only"
+		blocked := state.readOnly || state.scope == "step-only"
 		p.action("text", blocked)
 		p.action("shape", blocked)
-		static := p.PageID != "" && len(p.Cards) == 1
+		static := state.static
 		if static {
 			for _, item := range []struct{ kind, label string }{{"image", "staticImage"}, {"table", "table"}, {"chart", "staticChart"}, {"equation", "equation"}} {
 				p.appearance().form.Action(ui.Current(), p.T(item.label), icons[item.kind], blocked).Style(s.Height(32), s.Disabled(s.Opacity(.42))).Tooltip(p.T(item.kind)).OnClick(func() { p.Do("author", item.kind) })
 			}
 		}
-		p.action("edge", blocked || len(p.Selected) != 2 || !p.selectedKinds("shape", "text")).Tooltip(p.T("pair"))
-		p.action("group", blocked || !p.selectedKinds("shape", "text", "group")).Tooltip(p.T("group") + "  Ctrl+G")
+		p.action("edge", blocked || !state.pair).Tooltip(p.T("pair"))
+		p.action("group", blocked || !state.group).Tooltip(p.T("group") + "  Ctrl+G")
 		ui.Spacer()
 		if !static {
 			ui.Column().Style(s.Width(296), s.Align(s.Stretch)).Children(func() {
-				p.segments("scope", p.Model.Scope, []string{"global", "from-step", "step-only"}, func(key string) { p.Do("scope", key) })
+				p.segments("scope", state.scope, []string{"global", "from-step", "step-only"}, func(key string) { p.Do("scope", key) })
 			})
 			ui.Spacer()
 		}
-		p.iconButton("ortho", p.Ortho, false, p.run("ortho"))
+		p.iconButton("ortho", state.ortho, false, p.run("ortho"))
 		if static {
 			p.appearance().form.Action(ui.Current(), p.T("preview"), icons["preview"], false).Style(s.Height(32)).Tooltip(p.T("pagePreview")).OnClick(func() { p.Do("author", "pagePreview") })
 			p.button("fromPage", false, p.run("current")).Tooltip("Shift + F5")
 		} else {
-			p.action("preview", p.Index == 0)
+			p.action("preview", state.base)
 			p.button("current", false, p.run("current")).Tooltip("Shift + F5")
 		}
 	})
@@ -227,7 +268,7 @@ func (p panel) bottom() {
 		p.lastIndex = -1
 		return
 	}
-	if p.PageID != "" && (p.timelinePage != p.PageID || p.hadSteps != (len(p.Cards) > 1)) {
+	if p.PageID != "" && (p.timelinePage == "" || (p.timelinePage != p.PageID && len(p.Cards) > 1) || p.hadSteps != (len(p.Cards) > 1)) {
 		p.timelinePage, p.hadSteps = p.PageID, len(p.Cards) > 1
 		p.compactTimeline = ui.NewSignal(!p.hadSteps)
 		p.lastIndex = -1
@@ -258,7 +299,10 @@ func (p panel) bottom() {
 				p.iconButton(toggle, false, false, func() { p.lastIndex = -1; p.compactTimeline.Set(!compact) })
 				if p.PageID != "" && len(p.Cards) == 1 {
 					p.heading("notes")
-					p.caption(fmt.Sprintf("%d / %d", p.PageNumber, p.PageCount))
+					ui.Text(func() string {
+						m := p.Shell.Model.Get()
+						return fmt.Sprintf("%d / %d", m.PageNumber, m.PageCount)
+					}).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 				} else {
 					p.heading("timeline")
 				}

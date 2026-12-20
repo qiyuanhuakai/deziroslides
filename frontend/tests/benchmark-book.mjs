@@ -17,6 +17,7 @@ const profile = mkdtempSync(resolve(root, "profile-"));
 const env = {
   ...process.env,
   APPDATA: profile,
+  WEBVIEW2_USER_DATA_FOLDER: resolve(profile, "webview"),
   XDG_CONFIG_HOME: profile,
   XDG_DATA_HOME: profile,
 };

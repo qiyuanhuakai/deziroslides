@@ -3,6 +3,8 @@ package ui
 import (
 	"cmp"
 	"fmt"
+	"maps"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -11,6 +13,32 @@ import (
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 	"golang.org/x/net/html"
 )
+
+type inspectorView struct {
+	tab   string
+	model *Model
+}
+
+// A page title has a separate binding below. Two ordinary pages with the
+// same design can keep the select controls and their open/scroll state.
+// Object, motion and layer panes track the complete document model.
+func sameInspector(old, next inspectorView) bool {
+	if old == next {
+		return true
+	}
+	a, b := old.model, next.model
+	if old.tab != "properties" || next.tab != old.tab || a == nil || b == nil ||
+		a.Subscene || b.Subscene || a.PageID == "" || b.PageID == "" || a.Index != 0 || b.Index != 0 ||
+		len(a.Selected) > 0 || len(b.Selected) > 0 {
+		return false
+	}
+	return a.Prefs == b.Prefs && a.ReadOnly == b.ReadOnly && a.Title == b.Title &&
+		a.Layout == b.Layout && a.Background == b.Background && a.Transition == b.Transition &&
+		a.ThemeID == b.ThemeID && a.RouteID == b.RouteID && a.Width == b.Width && a.Height == b.Height &&
+		(len(a.Objects) == 0) == (len(b.Objects) == 0) && slices.Equal(a.Routes, b.Routes) &&
+		slices.Equal(a.Unplaced, b.Unplaced) && slices.Equal(a.CustomLayouts, b.CustomLayouts) &&
+		maps.Equal(a.Labels, b.Labels) && reflect.DeepEqual(a.Camera, b.Camera)
+}
 
 func (p panel) inspector() {
 	tab := p.tab.Get()
@@ -54,7 +82,10 @@ func (p panel) inspector() {
 				p.button("subsceneLibrary", false, func() { p.Do("author", "subsceneLibrary") }).Disabled(p.ReadOnly)
 			} else if p.PageID != "" {
 				p.heading("page")
-				p.property("pageTitle", p.PageTitle, "pageTitle")
+				ui.Dynamic(func() {
+					current := p.Shell.panel()
+					current.property("pageTitle", current.PageTitle, "pageTitle")
+				})
 				p.choice("pageLayout", append(slices.Clone(store.Layouts), p.CustomLayouts...), p.Layout, func(k string) { p.Do("page.layout", k) })
 				for _, id := range p.Unplaced {
 					p.button(p.T("placeAgain")+" · "+id, false, func() { p.Do("page.restore", id) }).Disabled(p.ReadOnly)

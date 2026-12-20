@@ -25,7 +25,7 @@ func init() {
 		go func() {
 			defer mygo.App.Quit()
 			page := h.shell.Web.Peek().Page()
-			deadline := time.Now().Add(3 * time.Minute)
+			deadline := time.Now().Add(30 * time.Second)
 			active := false
 			var peak uint64
 			for time.Now().Before(deadline) {
@@ -36,6 +36,7 @@ func init() {
 							log.Fatal(e)
 						}
 						active = true
+						deadline = time.Now().Add(150 * time.Second)
 					}
 					time.Sleep(15 * time.Millisecond)
 					continue
@@ -59,6 +60,9 @@ func init() {
 					return
 				}
 				time.Sleep(150 * time.Millisecond)
+			}
+			if !active {
+				log.Fatal("editor failed to load the 100-page fixture")
 			}
 			log.Fatal("desktop benchmark did not settle")
 		}()
