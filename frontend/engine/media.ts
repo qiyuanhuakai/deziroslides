@@ -101,6 +101,15 @@ function codeBlock(o: Obj, source: string) {
 }
 
 const loaded = new Map<string, Promise<boolean>>();
+const faces = new Map<string, FontFace>();
+export function releaseFonts(keep?: Set<string>) {
+  for (const [key, face] of faces) {
+    if (keep?.has(key.split("|")[0])) continue;
+    document.fonts.delete(face);
+    faces.delete(key);
+    loaded.delete(key);
+  }
+}
 export function ensureFonts(meta: Obj) {
   const jobs = [];
   for (const asset of Object.values(meta["x-assets"] ?? {}) as Obj[]) {
@@ -112,7 +121,12 @@ export function ensureFonts(meta: Obj) {
         const face = new FontFace(
           JSON.stringify(asset.family),
           "url(data:" + asset.mediaType + ";base64," + asset.data + ")",
+          {
+            weight: String(asset.weight ?? 400),
+            style: asset.italic ? "italic" : "normal",
+          },
         );
+        faces.set(key, face);
         document.fonts.add(face);
         job = face.load().then(
           () => true,

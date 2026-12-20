@@ -143,7 +143,7 @@ func (p panel) header() {
 		}).Style(s.Height(30))
 		author := func(k string) { p.Do("author", k) }
 		p.menu("insertMenu", []string{"image", "table", "chart", "equation", "code", "markdown", "figure", "citation", "reference", "bibliography", "autoAgenda"}, author).Style(s.Height(30))
-		p.menu("designMenu", []string{"masters", "themeEditor", "styleOrigin", "pageSize", "batchLayout", "savedLayout", "changeTransition", "editRoutes"}, author).Style(s.Height(30))
+		p.menu("designMenu", []string{"masters", "themeEditor", "styleOrigin", "fontsAndAssets", "layoutProblems", "pageSize", "batchLayout", "savedLayout", "changeTransition", "editRoutes"}, author).Style(s.Height(30))
 		p.menu("arrangeMenu", []string{"alignObjects", "frameOrder", "layoutBox", "copyStyle", "pasteStyle", "lockObject", "editGuide"}, func(k string) {
 			switch k {
 			case "copyStyle", "pasteStyle", "lockObject":

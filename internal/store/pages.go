@@ -10,7 +10,7 @@ import (
 const sceneOps = "create_base_element delete_base_element update_base_element insert_step delete_step reorder_steps update_step_meta insert_op update_op delete_op set_camera"
 
 var localCollections = strings.Fields("events views stages layers planes variables containers")
-var documentOps = strings.Fields("insert_slide update_slide delete_slide duplicate_slide move_slide insert_section update_section delete_section move_section set_meta resize apply_layout set_scene upsert_record delete_record upsert_scene_item delete_scene_item update_content reorder_elements reset_style detach_references")
+var documentOps = strings.Fields("insert_slide update_slide delete_slide duplicate_slide move_slide insert_section update_section delete_section move_section set_meta resize apply_layout set_scene upsert_record delete_record upsert_scene_item delete_scene_item update_content reorder_elements reset_style detach_references replace_font replace_asset")
 
 func CommandNames() []string { return append(strings.Fields(sceneOps), documentOps...) }
 
@@ -229,6 +229,24 @@ func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result) (b
 		}
 	}
 	switch k {
+	case "replace_asset":
+		old, target := Str(c["id"]), Str(c["replacement"])
+		asset := Find(d, "assets", target)
+		if old == "" || target == "" || asset == nil || !strings.HasPrefix(Str(asset["mediaType"]), "image/") {
+			return false, bad("replacement")
+		}
+		for _, key := range []string{"scenes", "masters", "layouts"} {
+			for _, v := range List(d[key]) {
+				if replaceMedia(v, old, target) {
+					affect(Str(Obj(v)["id"]))
+				}
+			}
+		}
+	case "replace_font":
+		err = replaceFont(d, Str(c["family"]), Str(c["replacement"]))
+		for _, item := range List(d["scenes"]) {
+			affect(Str(Obj(item)["id"]))
+		}
 	case "set_meta":
 		if len(patch) == 0 && len(List(c["unset"])) == 0 {
 			return false, bad("patch")

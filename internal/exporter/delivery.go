@@ -245,6 +245,12 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 			return nil, fail("INVALID_STATES", "states", name)
 		}
 	}
+	for _, use := range d.Plan.FontReport() {
+		if use.Code == "" {
+			continue
+		}
+		d.Warnings = append(d.Warnings, store.Problem{Code: use.Code, Path: "/scenes/" + use.Scene + "/elements/" + use.ID + "/style/fontFamily", IDs: []string{use.Scene, use.ID, use.Family}})
+	}
 	return d, nil
 }
 func (d *Delivery) Names(filename string) []string {

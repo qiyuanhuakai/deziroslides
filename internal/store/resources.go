@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/xml"
 	"fmt"
+	"github.com/qiyuanhuakai/deziroslides/internal/fontlist"
 	_ "golang.org/x/image/webp"
 	"image"
 	_ "image/gif"
@@ -14,6 +15,7 @@ import (
 	_ "image/png"
 	"io"
 	"path/filepath"
+	"reflect"
 	"strings"
 )
 
@@ -39,6 +41,19 @@ func Resource(filename, media, alt string, data []byte) (O, error) {
 	return asset, nil
 }
 
+func EmbeddedFont(filename string, data []byte, confirmed bool) (O, error) {
+	m, err := fontlist.Inspect(data)
+	if err != nil {
+		return nil, issue("INVALID_FONT", "/assets")
+	}
+	if !confirmed || !m.Embeddable {
+		return nil, issue("FONT_EMBEDDING", "/assets", m.Family)
+	}
+	digest := fmt.Sprintf("%x", sha256.Sum256(data))
+	return O{"id": "a_" + digest, "mediaType": m.Media, "filename": filepath.Base(strings.ReplaceAll(filename, "\\", "/")), "digest": digest, "data": base64.StdEncoding.EncodeToString(data),
+		"embeddingAllowed": true, "family": m.Family, "weight": m.Weight, "italic": m.Italic}, nil
+}
+
 func checkAsset(a O, path string) error {
 	id := Str(a["id"])
 	data, err := base64.StdEncoding.DecodeString(Str(a["data"]))
@@ -60,7 +75,11 @@ func checkAsset(a O, path string) error {
 			return issue("INVALID_SVG", path, id)
 		}
 	case "font/ttf", "font/otf", "font/woff", "font/woff2":
-		if a["embeddingAllowed"] != true || len(data) < 12 {
+		m, err := fontlist.Inspect(data)
+		if err != nil || m.Media != typ || !strings.EqualFold(m.Family, Str(a["family"])) {
+			return issue("INVALID_FONT", path, id)
+		}
+		if a["embeddingAllowed"] != true || !m.Embeddable {
 			return issue("FONT_EMBEDDING", path, id)
 		}
 	default:
@@ -69,8 +88,13 @@ func checkAsset(a O, path string) error {
 	return nil
 }
 
-func (b *Book) validateResources(d O) error {
+func (b *Book) validateResources(d O, old *Plan) error {
 	for i, v := range List(d["assets"]) {
+		// Validated prior snapshots are immutable. In particular do not
+		// decode the entire media library on each text edit.
+		if old != nil && old.Book != nil && reflect.DeepEqual(v, old.Book.Get("assets", Str(Obj(v)["id"]))) {
+			continue
+		}
 		if err := checkAsset(Obj(v), fmt.Sprintf("/assets/%d", i)); err != nil {
 			return err
 		}
@@ -160,6 +184,28 @@ func SafeSVG(data []byte) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+func replaceMedia(value any, old, target string) bool {
+	changed := false
+	switch x := value.(type) {
+	case O:
+		for key, v := range x {
+			if (key == "assetId" || key == "logoId" || key == "x-assetId") && Str(v) == old {
+				x[key] = target
+				changed = true
+			} else if !strings.HasPrefix(key, "x-") && replaceMedia(v, old, target) {
+				changed = true
+			}
+		}
+	case []any:
+		for _, v := range x {
+			if replaceMedia(v, old, target) {
+				changed = true
+			}
+		}
+	}
+	return changed
+}
+
 func PublicAsset(a O) O {
 	data := Str(a["data"])
 	if a["mediaType"] == "image/svg+xml" {
@@ -167,5 +213,9 @@ func PublicAsset(a O) O {
 		safe, _ := SafeSVG(raw)
 		data = base64.StdEncoding.EncodeToString(safe)
 	}
-	return O{"id": a["id"], "alt": Str(a["alt"]), "mediaType": a["mediaType"], "data": data, "family": Str(a["family"])}
+	o := O{"id": a["id"], "alt": Str(a["alt"]), "mediaType": a["mediaType"], "data": data}
+	if strings.HasPrefix(Str(a["mediaType"]), "font/") {
+		o["family"], o["weight"], o["italic"] = Str(a["family"]), Num(a["weight"], 400), a["italic"] == true
+	}
+	return o
 }

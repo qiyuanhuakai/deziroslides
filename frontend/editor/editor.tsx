@@ -23,6 +23,7 @@ import {
 import { Deck, Obj, emptyFrame, fork } from "../engine/plan";
 import { localDelta, Box } from "../engine/project";
 import { Scene } from "../engine/scene";
+import { releaseFonts } from "../engine/media";
 import { View, send, on, call } from "../bridge";
 import { theme, translate } from "../i18n";
 import { Inline } from "./rich";
@@ -93,6 +94,7 @@ export function Editor() {
   );
 }
 function Workspace({ view: v }: { view: View }) {
+  useLayoutEffect(() => () => releaseFonts(), []);
   const { index, prefs, revision, ortho, readOnly } = v,
     t = translate(prefs.language);
   const sceneId = v.navigator?.scene ?? "";

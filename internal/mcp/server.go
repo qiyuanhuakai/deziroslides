@@ -273,6 +273,7 @@ func (s *Service) Call(ctx context.Context, name string, a O) (O, error) {
 		out["S"] = step.S
 	case "get_scene_summary":
 		maps.Copy(out, summary(r, i))
+		out["font_usage"] = r.Plan.FontReport()
 		return out, nil
 	case "auto_layout_graph":
 		if s.Layout == nil {
@@ -305,6 +306,7 @@ func (s *Service) Call(ctx context.Context, name string, a O) (O, error) {
 				return nil, invalid("position_ms")
 			}
 		}
+		out["font_usage"] = r.Plan.FontReport()
 		if root.Book != nil {
 			a["scene_id"] = out["scene_id"]
 			r = root

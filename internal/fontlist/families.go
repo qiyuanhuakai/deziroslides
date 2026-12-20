@@ -5,6 +5,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/adrg/sysfont"
 	"github.com/go-text/typesetting/font"
@@ -15,12 +16,20 @@ var extensions = []string{".ttf", ".otf", ".ttc", ".otc"}
 
 // Installed also checks the font's name table. A filename may be completely
 // unrelated to its family and one collection can contain several families.
-func Installed() []string {
+var systemFonts = sync.OnceValues(func() ([]string, map[string][]*face) {
 	files := sysfont.NewFinder(&sysfont.FinderOpts{Extensions: extensions}).List()
-	return families(append(files, linkedFonts()...))
-}
+	return catalog(append(files, linkedFonts()...))
+})
+
+func Installed() []string { names, _ := systemFonts(); return slices.Clone(names) }
 
 func families(files []*sysfont.Font) []string {
+	names, _ := catalog(files)
+	return names
+}
+func catalog(files []*sysfont.Font) ([]string, map[string][]*face) {
+	byName := map[string][]*face{}
+	sources := map[string][]*face{}
 	seen := make(map[string]bool)
 	names := make(map[string]string)
 	add := func(name string) {
@@ -47,10 +56,14 @@ func families(files []*sysfont.Font) []string {
 		}
 		loaders, err := opentype.NewLoaders(file)
 		if err == nil {
-			for _, loader := range loaders {
+			for i, loader := range loaders {
 				var desc font.Description
 				desc, scratch = font.Describe(loader, scratch)
 				add(desc.Family)
+				ref := &face{path: f.Filename, index: i, aspect: desc.Aspect}
+				sources[f.Filename] = append(sources[f.Filename], ref)
+				key := strings.ToLower(strings.TrimSpace(desc.Family))
+				byName[key] = append(byName[key], ref)
 			}
 		}
 		file.Close()
@@ -63,5 +76,11 @@ func families(files []*sysfont.Font) []string {
 	for i, key := range keys {
 		keys[i] = names[key]
 	}
-	return keys
+	for _, f := range files {
+		key := strings.ToLower(strings.TrimSpace(f.Family))
+		if len(byName[key]) == 0 && len(sources[f.Filename]) > 0 {
+			byName[key] = sources[f.Filename]
+		}
+	}
+	return keys, byName
 }

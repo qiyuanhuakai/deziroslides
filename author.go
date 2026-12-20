@@ -93,6 +93,20 @@ func (b *Bridge) ImportAsset(name, media, alt, encoded string) (O, error) {
 	}
 	return store.Resource(name, media, alt, raw)
 }
+func (b *Bridge) FontReport(revision uint64) ([]store.FontUse, error) {
+	r := b.h.doc.Read()
+	if r.Revision != revision {
+		return nil, fmt.Errorf("CONFLICT")
+	}
+	return r.Plan.FontReport(), nil
+}
+func (b *Bridge) FontFile(name, encoded string, confirmed bool) (O, error) {
+	raw, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil {
+		return nil, fmt.Errorf("INVALID_FONT")
+	}
+	return store.EmbeddedFont(name, raw, confirmed)
+}
 func imageType(path string) string {
 	return map[string]string{".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".gif": "image/gif"}[strings.ToLower(filepath.Ext(path))]
 }
@@ -115,6 +129,13 @@ func (h *host) dropImages(paths []string) error {
 	}
 	return h.author("image", O{"assets": assets})
 }
+func (b *Bridge) InspectScene(scene string, revision uint64) (*store.Plan, error) {
+	r := b.h.doc.Read()
+	if r.Revision != revision {
+		return nil, fmt.Errorf("CONFLICT")
+	}
+	return r.Plan.Local("", scene)
+}
 func (b *Bridge) PreviewChanges(raw string) (*store.Plan, error) {
 	var args struct {
 		Revision uint64
@@ -127,6 +148,9 @@ func (b *Bridge) PreviewChanges(raw string) (*store.Plan, error) {
 	r := b.h.doc.Read()
 	if r.Revision != args.Revision {
 		return nil, errors.New("CONFLICT")
+	}
+	if len(args.Commands) == 0 {
+		return r.Plan.Local("", args.Scene)
 	}
 	return store.PreviewCommands(r.Plan, args.Scene, args.Commands)
 }

@@ -62,8 +62,12 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 	// Only new role-bound elements use the fallback. Existing geometry and
 	// explicit styles on the original slide are left untouched.
 	roleTheme := theme
+	defaultFont := Str(global["x-defaultFont"])
 	if roleTheme == nil {
 		roleTheme = Theme("academic")
+		if defaultFont != "" {
+			Obj(Obj(roleTheme["styles"])["*"])["fontFamily"] = defaultFont
+		}
 	}
 	if masterID != "" && master == nil {
 		return nil, issue("DANGLING_MASTER", path, masterID)
@@ -176,6 +180,12 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 			o["style"] = style
 			o["x-styleSources"] = sources
 		}
+		if defaultFont != "" && o["type"] != "group" && Str(Obj(o["style"])["fontFamily"]) == "" {
+			Ensure(o, "style")["fontFamily"] = defaultFont
+			if sources := Obj(o["x-styleSources"]); sources != nil {
+				sources["fontFamily"] = "theme"
+			}
+		}
 		if slices.Contains(List(slide["unplaced"]), any(id)) {
 			o["visible"] = false
 		}
@@ -221,7 +231,7 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 		b.Warnings = append(b.Warnings, Problem{Code: "UNPLACED_CONTENT", Path: path, IDs: []string{sid}})
 	}
 	for id, a := range b.Collections["assets"] {
-		if strings.HasPrefix(Str(a["mediaType"]), "font/") && a["private"] != true {
+		if strings.HasPrefix(Str(a["mediaType"]), "font/") && a["private"] != true && needsFont(flat, Str(a["family"])) {
 			assets[id] = PublicAsset(a)
 		}
 	}

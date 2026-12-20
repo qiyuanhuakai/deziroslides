@@ -201,6 +201,27 @@ func init() {
 			wait(`!!document.querySelector(".editor-dialog .preview-card .atom")`)
 			accept()
 			wait(`document.querySelector(".paper")?.textContent.includes("2 / 2")`)
+			cancel := func() {
+				eval(`document.querySelector(".editor-dialog header button").click()`)
+				wait(`!document.querySelector(".editor-dialog[open]")`)
+			}
+			run("author", "fontsAndAssets")
+			wait(`!!document.querySelector(".editor-dialog .resource-use") && !!document.querySelector(".editor-dialog .preview-card .atom")`)
+			eval(`(() => {
+				const field=document.querySelector(".editor-dialog input[list]");
+				Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(field,"monospace");
+				field.dispatchEvent(new Event("input",{bubbles:true}));
+			})()`)
+			wait(`!!document.querySelector(".editor-dialog footer .primary:enabled") && [...document.querySelectorAll(".editor-dialog .preview-card .atom")].some(node=>node.style.fontFamily.includes("monospace"))`)
+			snapshot("fonts.png")
+			cancel()
+			run("author", "layoutProblems")
+			wait(`!!document.querySelector(".editor-dialog .panel-line button")`)
+			eval(`document.querySelectorAll(".editor-dialog .panel-line button")[1].click()`)
+			wait(`document.querySelector(".editor-dialog .panel-line .hint")?.textContent.includes("·")`)
+			wait(`!document.querySelector(".editor-dialog .resource-use")||!!document.querySelector(".editor-dialog .preview-card .stage")`)
+			snapshot("inspection.png")
+			cancel()
 			run("author", "pageSize")
 			wait(`!!document.querySelector(".editor-dialog .preview-card")`)
 			eval(`(() => {

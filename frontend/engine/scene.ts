@@ -11,6 +11,43 @@ const attr = (e: Element, k: string, v: string | number) => {
   if (e.getAttribute(k) !== x) e.setAttribute(k, x);
 };
 const px = (n: number) => n + "px";
+export function contentSize(node: HTMLElement) {
+  const face = node.firstElementChild as HTMLElement;
+  const css = getComputedStyle(node);
+  const padX = parseFloat(css.paddingLeft) + parseFloat(css.paddingRight),
+    padY = parseFloat(css.paddingTop) + parseFloat(css.paddingBottom);
+  return {
+    width:
+      Math.max(face.scrollWidth, face.offsetWidth) +
+      padX +
+      node.offsetWidth -
+      node.clientWidth,
+    height:
+      Math.max(face.scrollHeight, face.offsetHeight) +
+      padY +
+      node.offsetHeight -
+      node.clientHeight,
+  };
+}
+// Only an explicit author opt-in can change the displayed size.
+function fitContent(node: HTMLElement, maximum: number) {
+  if (!node.isConnected || !node.offsetWidth || !node.offsetHeight) return;
+  const fits = () => {
+    const v = contentSize(node);
+    return v.width <= node.offsetWidth + 1 && v.height <= node.offsetHeight + 1;
+  };
+  node.style.fontSize = px(maximum);
+  if (fits()) return;
+  let low = Math.min(6, maximum),
+    high = maximum;
+  for (let i = 0; i < 10 && high - low > 0.05; i++) {
+    const mid = (low + high) / 2;
+    node.style.fontSize = px(mid);
+    if (fits()) low = mid;
+    else high = mid;
+  }
+  node.style.fontSize = px(Math.floor(low * 10) / 10);
+}
 // Keep authored CSS stacks and generic families, but quote a single installed
 // face so names with punctuation, leading digits or spaces resolve reliably.
 export function fontStack(family?: unknown) {
@@ -49,7 +86,13 @@ export class Scene {
     host: HTMLElement,
     public flat = false,
   ) {
-    void ensureFonts(deck.plan.document.meta);
+    void ensureFonts(deck.plan.document.meta)
+      .then(() => document.fonts.ready)
+      .then(() => {
+        if (!this.stage.isConnected) return;
+        for (const node of this.nodes.values())
+          if (node.dataset.fit) fitContent(node, Number(node.dataset.fit));
+      });
     this.stage.className = "stage";
     this.stage.style.backgroundColor = color(
       deck.plan.document.meta["x-background"],
@@ -252,6 +295,8 @@ export class Scene {
         o.shape,
         p.back,
         p.mat.m22 < 0,
+        o["x-autoFit"] ? token : "",
+        !!o["x-autoFit"],
         JSON.stringify(style),
       ].join("|");
       if (this.paintKeys.get(node) === key) continue;
@@ -307,6 +352,10 @@ export class Scene {
               ? "0 5px 12px #1426461a"
               : "none",
       });
+      if (o["x-autoFit"] === true) {
+        node.dataset.fit = String(style.fontSize ?? 26);
+        fitContent(node, Number(node.dataset.fit));
+      } else delete node.dataset.fit;
     }
   }
 }

@@ -11,6 +11,8 @@ import (
 // The schema exposed through tools/list and get_capabilities is built from
 // the same command set as the transaction executor. Optional fields use ?.
 var arguments = map[string]string{
+	"replace_asset":       "id replacement",
+	"replace_font":        "family replacement",
 	"detach_references":   "element_id",
 	"create_base_element": "element", "delete_base_element": "element_id", "update_base_element": "element_id patch",
 	"insert_step": "step after_step_id", "delete_step": "step_id", "reorder_steps": "step_ids", "update_step_meta": "step_id patch",

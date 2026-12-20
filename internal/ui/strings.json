@@ -2530,5 +2530,201 @@
   "unlockFirst": [
     "请先解锁对象。",
     "Unlock the object first."
+  ],
+  "fontsAndAssets": [
+    "字体与资源",
+    "Fonts and media"
+  ],
+  "fontInventory": [
+    "文稿字体",
+    "Document fonts"
+  ],
+  "fontReplace": [
+    "替换为",
+    "Replace with"
+  ],
+  "fontPreview": [
+    "替换预览",
+    "Preview replacement"
+  ],
+  "fontEmbed": [
+    "嵌入字体文件",
+    "Embed a font"
+  ],
+  "fontCarry": [
+    "随文稿携带",
+    "Embedded"
+  ],
+  "fontConsent": [
+    "我已确认该字体许可允许在文稿和导出文件中嵌入。",
+    "I have permission to embed this font in this document and its exports."
+  ],
+  "fontHint": [
+    "可选择单字体的 TTF、OTF 或 WOFF 文件。嵌入时会检查 OpenType 权限。",
+    "Choose a single TTF, OTF or WOFF face. OpenType permissions are checked before embedding."
+  ],
+  "fontScope": [
+    "在整份文稿中替换该字体。页面和步骤保留各自的字号与颜色。",
+    "Replace this family throughout the document. Slide and step sizes and colors stay unchanged."
+  ],
+  "fontIssue": [
+    "字体检查",
+    "Font checks"
+  ],
+  "findUse": [
+    "定位对象",
+    "Locate object"
+  ],
+  "fontPresent": [
+    "本机可用",
+    "Installed"
+  ],
+  "charFallback": [
+    "以下字符会由备用字体绘制",
+    "Fallback characters"
+  ],
+  "GLYPH_MISSING": [
+    "指定字体缺少字形",
+    "Missing glyph in selected font"
+  ],
+  "INVALID_FONT": [
+    "无法读取这个字体文件。",
+    "Unable to read the font file."
+  ],
+  "FONT_EMBEDDING": [
+    "不允许在可编辑文稿中嵌入该字体。请选择替代字体。",
+    "Embedding is unavailable for this editable document. Choose a substitute."
+  ],
+  "removeEmbedded": [
+    "移除嵌入字体",
+    "Remove embedded font"
+  ],
+  "noFontUse": [
+    "文稿中还没有文字。",
+    "The document has no text yet."
+  ],
+  "fontScan": [
+    "正在检查字体和字形…",
+    "Checking fonts and glyphs…"
+  ],
+  "locateFiles": [
+    "修复缺失资源",
+    "Relink missing media"
+  ],
+  "replaceEverywhere": [
+    "替换所有使用位置",
+    "Replace all uses"
+  ],
+  "assetCount": [
+    "已嵌入的资源",
+    "Embedded assets"
+  ],
+  "assetHelp": [
+    "请选择替代文件。所有使用该资源的位置将同步更新。",
+    "Choose a replacement to update every use of this asset."
+  ],
+  "assetNoIssues": [
+    "没有缺失的图片。",
+    "No missing pictures."
+  ],
+  "formatAlert": [
+    "文件类型不受支持",
+    "Unsupported file type"
+  ],
+  "currentAppearance": [
+    "当前效果",
+    "Current appearance"
+  ],
+  "layoutProblems": [
+    "排版检查",
+    "Layout check"
+  ],
+  "showIssues": [
+    "查看问题",
+    "Review issues"
+  ],
+  "checkPage": [
+    "当前页与步骤",
+    "Current page and step"
+  ],
+  "fixSize": [
+    "扩展文本框",
+    "Expand text box"
+  ],
+  "keepInside": [
+    "移入页内",
+    "Move onto slide"
+  ],
+  "fitText": [
+    "允许自动适配字号",
+    "Allow text to shrink to fit"
+  ],
+  "startInspection": [
+    "检查所有页面",
+    "Check all slides"
+  ],
+  "noIssues": [
+    "未发现排版问题。",
+    "No layout issues found."
+  ],
+  "textSizePreview": [
+    "预览修改后的字号和位置",
+    "Preview size and position"
+  ],
+  "locateObject": [
+    "在画布上查看",
+    "Show on canvas"
+  ],
+  "issueCount": [
+    "问题数",
+    "Issues"
+  ],
+  "checkSubstitution": [
+    "检查替代字体",
+    "Review font substitution"
+  ],
+  "embeddedFiles": [
+    "资源文件",
+    "Media files"
+  ],
+  "applyPatch": [
+    "应用修复",
+    "Apply fix"
+  ],
+  "allFonts": [
+    "所有字体",
+    "All families"
+  ],
+  "fontAt": [
+    "出现位置",
+    "Used in"
+  ],
+  "cleanupUnused": [
+    "清理未使用资源",
+    "Remove unused media"
+  ],
+  "keepSize": [
+    "保持原字号",
+    "Keep font size"
+  ],
+  "missingList": [
+    "缺失的资源",
+    "Missing media"
+  ],
+  "noPictures": [
+    "没有可替换的图片。",
+    "No pictures to replace."
+  ],
+  "fitFix": [
+    "自动适配",
+    "Auto fit"
+  ],
+  "imageAlt": [
+    "替代文本",
+    "Alt text"
+  ],
+  "fontReady": [
+    "可嵌入",
+    "Ready to embed"
   ]
 }

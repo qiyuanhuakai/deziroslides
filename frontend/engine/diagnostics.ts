@@ -1,6 +1,6 @@
 import type { Scene } from "./scene";
 import type { Obj, State } from "./plan";
-import { fontStack } from "./scene";
+import { fontStack, contentSize } from "./scene";
 
 const generic =
   /^(system-ui|sans-serif|serif|monospace|cursive|math|emoji|fantasy|ui-monospace)$/i;
@@ -40,15 +40,16 @@ export function diagnostics(scene: Scene, state: State) {
     )
       layout.push({ id, code: "OUTSIDE_PAGE" });
     const face = node.firstElementChild as HTMLElement;
+    const needed = contentSize(node);
     if (
-      face.offsetHeight > node.clientHeight + 1 ||
-      face.scrollWidth > node.clientWidth + 1
+      needed.height > node.offsetHeight + 1 ||
+      needed.width > node.offsetWidth + 1
     )
       layout.push({
         id,
         code: "CONTENT_OVERFLOW",
-        width: face.scrollWidth,
-        height: face.scrollHeight,
+        width: needed.width,
+        height: needed.height,
         box: [o.w, o.h],
       });
     const names = new Set<string>();

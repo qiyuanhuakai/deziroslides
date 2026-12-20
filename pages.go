@@ -206,6 +206,29 @@ func (h *host) pageAction(k, v string) error {
 	}
 	id := cmp.Or(store.Str(req["id"]), h.slideID)
 	switch k {
+	case "page.locate":
+		sid := store.Str(req["scene"])
+		if page := b.Roots[sid]; page != nil {
+			id = store.Str(page["id"])
+		}
+		local := b.Scenes[sid]
+		idx := int(store.Num(req["step"], 0))
+		if local == nil || idx < 0 || idx > len(local.Steps) {
+			return errors.New("NOT_FOUND")
+		}
+		if err := h.switchPage(id, sid); err != nil {
+			return err
+		}
+		h.index = idx
+		h.selection = nil
+		if el := store.Str(req["element"]); local.At(idx).S.Elements[el] != nil {
+			h.selection = []string{el}
+		}
+		if idx > 0 {
+			h.scope = "from-step"
+		}
+		h.refresh()
+		return nil
 	case "page.select", "page.scene":
 		target, scene := v, ""
 		if k == "page.scene" {

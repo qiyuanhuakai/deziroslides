@@ -143,7 +143,7 @@ func compileBook(d O, old *Plan) (*Plan, error) {
 			}
 		}
 	}
-	if err := b.validateResources(d); err != nil {
+	if err := b.validateResources(d, old); err != nil {
 		return nil, err
 	}
 	if err := b.indexReferences(d); err != nil {

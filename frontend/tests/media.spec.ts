@@ -30,6 +30,15 @@ test("offline content, stable chart keys, shared data, sanitized SVG and code hi
     extra = {},
   ) => ({ id, type, x, y, w, h, ...extra });
   const media = [
+    el("exact", "text", 640, 602, 228, 48, {
+      content: "Readability is essential",
+      style: { fontSize: 40 },
+    }),
+    el("fitted", "text", 920, 602, 228, 48, {
+      content: "Readability is essential",
+      autoFit: true,
+      style: { fontSize: 40 },
+    }),
     el("math", "equation", 32, 22, 450, 110, {
       source: "x^{2} + y^{2} = r^{2}",
     }),
@@ -118,6 +127,16 @@ test("offline content, stable chart keys, shared data, sanitized SVG and code hi
   });
   await page.goto(pathToFileURL(html).href);
   await expect(page.locator(".katex")).toHaveCount(1);
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.locator("[data-id=exact]")).toHaveCSS("font-size", "40px");
+  const fitted = await page.locator("[data-id=fitted]").evaluate((e) => ({
+    size: parseFloat(getComputedStyle(e).fontSize),
+    height: e.firstElementChild!.scrollHeight,
+    width: e.firstElementChild!.scrollWidth,
+  }));
+  expect(fitted.size).toBeLessThan(40);
+  expect(fitted.height).toBeLessThanOrEqual(49);
+  expect(fitted.width).toBeLessThanOrEqual(229);
   await expect(page.locator(".face li")).toHaveCount(2);
   await expect(page.locator(".three-line td[colspan='2']")).toHaveText("12");
   await expect(page.locator(".three-line td").first()).toHaveText(

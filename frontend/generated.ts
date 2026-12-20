@@ -40,6 +40,16 @@ export interface Draft {
   bytes: number;
 }
 
+export interface FontUse {
+  scene: string;
+  id: string;
+  step: number;
+  family: string;
+  embedded: boolean;
+  code?: string;
+  glyphs?: string;
+}
+
 export interface Input {
   inputId: string;
   type: string;
@@ -198,10 +208,13 @@ export const Bridge = {
   clock: bind<[], number>("Bridge.Clock", () => []),
   delivery: bind<[number, string, string, boolean], Record<string, unknown>>("Bridge.Delivery", (arg0: number, arg1: string, arg2: string, arg3: boolean) => [arg0, arg1, arg2, arg3]),
   drafts: bind<[], Draft[]>("Bridge.Drafts", () => []),
+  fontFile: bind<[string, string, boolean], Record<string, unknown>>("Bridge.FontFile", (arg0: string, arg1: string, arg2: boolean) => [arg0, arg1, arg2]),
+  fontReport: bind<[number], FontUse[]>("Bridge.FontReport", (arg0: number) => [arg0]),
   importAsset: bind<[string, string, string, string], Record<string, unknown>>("Bridge.ImportAsset", (arg0: string, arg1: string, arg2: string, arg3: string) => [arg0, arg1, arg2, arg3]),
   importBibTeX: bind<[string], Record<string, unknown>[]>("Bridge.ImportBibTeX", (arg0: string) => [arg0]),
   input: bind<[string, Input], void>("Bridge.Input", (arg0: string, arg1: Input) => [arg0, arg1]),
   inspectDraft: bind<[string], Record<string, unknown>>("Bridge.InspectDraft", (arg0: string) => [arg0]),
+  inspectScene: bind<[string, number], Plan | null>("Bridge.InspectScene", (arg0: string, arg1: number) => [arg0, arg1]),
   layoutDone: bind<[string, string], void>("Bridge.LayoutDone", (arg0: string, arg1: string) => [arg0, arg1]),
   lookupDOI: bind<[string], Record<string, unknown>>("Bridge.LookupDOI", (arg0: string) => [arg0]),
   preview: bind<[string], Record<string, unknown>>("Bridge.Preview", (arg0: string) => [arg0]),

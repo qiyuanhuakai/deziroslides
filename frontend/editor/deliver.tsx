@@ -10,7 +10,6 @@ import { Dialog } from "./dialog";
 import { Check } from "./dataset";
 import type { ToolProps } from "./authoring";
 import { call } from "../bridge";
-import { available } from "../engine/diagnostics";
 import type { Obj } from "../engine/plan";
 
 export function Deliver({ view, doc, t, request, close }: ToolProps) {
@@ -78,7 +77,16 @@ export function Deliver({ view, doc, t, request, close }: ToolProps) {
       block(false);
     }
   }
-  const missing = (head?.fonts ?? []).filter((x: string) => !available(x));
+  const affected = (code: string) => [
+    ...new Set<string>(
+      (head?.warnings ?? [])
+        .filter((w: Obj) => w.code === code)
+        .map((w: Obj) => w.ids?.[2])
+        .filter(Boolean),
+    ),
+  ];
+  const missing = affected("FONT_MISSING"),
+    glyphs = affected("GLYPH_MISSING");
   return (
     <Dialog
       view={view}
@@ -262,6 +270,11 @@ export function Deliver({ view, doc, t, request, close }: ToolProps) {
                 <p>
                   <AlertTriangle size={14} /> {t("fontSubstitution")} ·{" "}
                   {missing.join(", ")}
+                </p>
+              )}
+              {glyphs.length > 0 && (
+                <p className="hint">
+                  {t("GLYPH_MISSING")} · {glyphs.join(", ")}
                 </p>
               )}
               {head.warnings?.some(

@@ -9,6 +9,7 @@ import { Deliver } from "./deliver";
 import { References } from "./references";
 import { Design, designTools } from "./design";
 import { Arrange, arrangeTools } from "./arrange";
+import { Resources, Inspection } from "./resources";
 import "./author.css";
 
 export function Author({ view }: { view: View }) {
@@ -110,6 +111,10 @@ export function Author({ view }: { view: View }) {
     return <Design key={count.current} {...props} />;
   if (arrangeTools.includes(open.request.kind))
     return <Arrange key={count.current} {...props} />;
+  if (open.request.kind === "fontsAndAssets")
+    return <Resources key={count.current} {...props} />;
+  if (open.request.kind === "layoutProblems")
+    return <Inspection key={count.current} {...props} />;
   if (
     ["reference", "citation", "autoAgenda", "bibliography", "unlink"].includes(
       open.request.kind,
