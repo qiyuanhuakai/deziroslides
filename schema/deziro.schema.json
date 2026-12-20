@@ -1,0 +1,473 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DeziroSlides 1.0.0",
+  "description": "项目文件的结构约束。引用、目标字段、动画适用性及时间语义另按 spec.md 第 4 至 6 节校验。",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {"const":"1.0.0"},
+    "meta": {"$ref":"#/$defs/meta"},
+    "base": {"$ref":"#/$defs/base"},
+    "steps": {"type":"array","items":{"$ref":"#/$defs/step"}}
+  },
+  "required": ["schemaVersion","meta","base","steps"],
+  "patternProperties": {"^x-":{}},
+  "additionalProperties": false,
+  "$defs": {
+    "id": {"type":"string","minLength":1},
+    "elementMeta": {
+      "type": "object",
+      "properties": {"lockedLayout":{"type":"boolean"}},
+      "patternProperties": {"^x-":{}},
+      "additionalProperties": false
+    },
+    "style": {"type":"object","additionalProperties":{"type":["string","number","boolean"]}},
+    "stylePatch": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {"type":["string","number","boolean","null"]}
+    },
+    "camera": {
+      "type": "object",
+      "properties": {
+        "x": {"type":"number"},
+        "y": {"type":"number"},
+        "zoom": {"type":"number","exclusiveMinimum":0},
+        "perspective": {"type":"number","exclusiveMinimum":100},
+        "tiltX": {"type":"number"},
+        "tiltY": {"type":"number"},
+        "roll": {"type":"number"}
+      },
+      "patternProperties": {"^x-":{}},
+      "additionalProperties": false
+    },
+    "cameraPatch": {
+      "type": "object",
+      "properties": {
+        "x": {"type":"number"},
+        "y": {"type":"number"},
+        "zoom": {"type":"number","exclusiveMinimum":0},
+        "perspective": {"type":"number","exclusiveMinimum":100},
+        "tiltX": {"type":"number"},
+        "tiltY": {"type":"number"},
+        "roll": {"type":"number"}
+      },
+      "patternProperties": {"^x-":{}},
+      "additionalProperties": false,
+      "anyOf": [
+        {"required":["x"]},
+        {"required":["y"]},
+        {"required":["zoom"]},
+        {"required":["perspective"]},
+        {"required":["tiltX"]},
+        {"required":["tiltY"]},
+        {"required":["roll"]}
+      ]
+    },
+    "text": {
+      "type": "object",
+      "properties": {
+        "id": {"$ref":"#/$defs/id"},
+        "opacity": {"type":"number","minimum":0,"maximum":1},
+        "visible": {"type":"boolean"},
+        "meta": {"$ref":"#/$defs/elementMeta"},
+        "parentId": {"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},
+        "x": {"type":"number"},
+        "y": {"type":"number"},
+        "z": {"type":"number"},
+        "scale": {"type":"number","exclusiveMinimum":0},
+        "rotateX": {"type":"number"},
+        "rotateY": {"type":"number"},
+        "rotateZ": {"type":"number"},
+        "w": {"type":"number","exclusiveMinimum":0},
+        "h": {"type":"number","exclusiveMinimum":0},
+        "style": {"$ref":"#/$defs/style"},
+        "backContent": {"type":"string"},
+        "type": {"const":"text"},
+        "content": {"type":"string"}
+      },
+      "required": ["id","type","x","y","w","h","content"],
+      "patternProperties": {"^x-":{}},
+      "additionalProperties": false
+    },
+    "shape": {
+      "type": "object",
+      "properties": {
+        "id": {"$ref":"#/$defs/id"},
+        "opacity": {"type":"number","minimum":0,"maximum":1},
+        "visible": {"type":"boolean"},
+        "meta": {"$ref":"#/$defs/elementMeta"},
+        "parentId": {"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},
+        "x": {"type":"number"},
+        "y": {"type":"number"},
+        "z": {"type":"number"},
+        "scale": {"type":"number","exclusiveMinimum":0},
+        "rotateX": {"type":"number"},
+        "rotateY": {"type":"number"},
+        "rotateZ": {"type":"number"},
+        "w": {"type":"number","exclusiveMinimum":0},
+        "h": {"type":"number","exclusiveMinimum":0},
+        "style": {"$ref":"#/$defs/style"},
+        "backContent": {"type":"string"},
+        "type": {"const":"shape"},
+        "shape": {"$ref":"#/$defs/id"},
+        "text": {"type":"string"}
+      },
+      "required": ["id","type","x","y","w","h","shape"],
+      "patternProperties": {"^x-":{}},
+      "additionalProperties": false
+    },
+    "group": {
+      "type": "object",
+      "properties": {
+        "id": {"$ref":"#/$defs/id"},
+        "opacity": {"type":"number","minimum":0,"maximum":1},
+        "visible": {"type":"boolean"},
+        "meta": {"$ref":"#/$defs/elementMeta"},
+        "parentId": {"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},
+        "x": {"type":"number"},
+        "y": {"type":"number"},
+        "z": {"type":"number"},
+        "scale": {"type":"number","exclusiveMinimum":0},
+        "rotateX": {"type":"number"},
+        "rotateY": {"type":"number"},
+        "rotateZ": {"type":"number"},
+        "type": {"const":"group"},
+        "pivotX": {"type":"number"},
+        "pivotY": {"type":"number"}
+      },
+      "required": ["id","type","x","y"],
+      "patternProperties": {"^x-":{}},
+      "additionalProperties": false
+    },
+    "edge": {
+      "type": "object",
+      "properties": {
+        "id": {"$ref":"#/$defs/id"},
+        "opacity": {"type":"number","minimum":0,"maximum":1},
+        "visible": {"type":"boolean"},
+        "meta": {"$ref":"#/$defs/elementMeta"},
+        "type": {"const":"edge"},
+        "from": {"$ref":"#/$defs/id"},
+        "to": {"$ref":"#/$defs/id"},
+        "curve": {"type":["string","number"]},
+        "label": {"type":"string"},
+        "style": {"$ref":"#/$defs/style"}
+      },
+      "required": ["id","type","from","to"],
+      "patternProperties": {"^x-":{}},
+      "additionalProperties": false
+    },
+    "element": {
+      "oneOf": [
+        {"$ref":"#/$defs/text"},
+        {"$ref":"#/$defs/shape"},
+        {"$ref":"#/$defs/group"},
+        {"$ref":"#/$defs/edge"}
+      ]
+    },
+    "patch": {
+      "type": "object",
+      "properties": {
+        "x": {"type":"number"},
+        "y": {"type":"number"},
+        "z": {"type":"number"},
+        "scale": {"type":"number","exclusiveMinimum":0},
+        "rotateX": {"type":"number"},
+        "rotateY": {"type":"number"},
+        "rotateZ": {"type":"number"},
+        "w": {"type":"number","exclusiveMinimum":0},
+        "h": {"type":"number","exclusiveMinimum":0},
+        "opacity": {"type":"number","minimum":0,"maximum":1},
+        "visible": {"type":"boolean"},
+        "pivotX": {"type":"number"},
+        "pivotY": {"type":"number"},
+        "style": {"$ref":"#/$defs/stylePatch"},
+        "content": {"type":"string"},
+        "backContent": {"type":"string"},
+        "text": {"type":"string"},
+        "shape": {"$ref":"#/$defs/id"},
+        "curve": {"type":["string","number"]},
+        "label": {"type":"string"}
+      },
+      "patternProperties": {"^x-":{}},
+      "additionalProperties": false,
+      "anyOf": [
+        {"required":["x"]},
+        {"required":["y"]},
+        {"required":["z"]},
+        {"required":["scale"]},
+        {"required":["rotateX"]},
+        {"required":["rotateY"]},
+        {"required":["rotateZ"]},
+        {"required":["w"]},
+        {"required":["h"]},
+        {"required":["opacity"]},
+        {"required":["visible"]},
+        {"required":["pivotX"]},
+        {"required":["pivotY"]},
+        {"required":["style"]},
+        {"required":["content"]},
+        {"required":["backContent"]},
+        {"required":["text"]},
+        {"required":["shape"]},
+        {"required":["curve"]},
+        {"required":["label"]}
+      ]
+    },
+    "source": {
+      "type": "object",
+      "properties": {
+        "elementId": {"$ref":"#/$defs/id"},
+        "anchor": {"const":"center"},
+        "range": {
+          "type": "array",
+          "items": {"type":"integer","minimum":0},
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "required": ["elementId"],
+      "patternProperties": {"^x-":{}},
+      "additionalProperties": false
+    },
+    "ease": {
+      "type": "string",
+      "pattern": "^(linear|(in|out|inOut|outIn)(Quad|Cubic|Quart|Quint|Sine|Expo|Circ|Bounce|Back(\\([0-9]+(\\.[0-9]+)?\\))?))$"
+    },
+    "at": {
+      "oneOf": [
+        {"type":"integer","minimum":0},
+        {"type":"string","pattern":"^(<|<<|(<<)?\\+=[0-9]+)$"}
+      ]
+    },
+    "enterExit": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {"enum":["fade","scale"]},
+            "duration": {"type":"integer","minimum":0},
+            "ease": {"$ref":"#/$defs/ease"}
+          },
+          "required": ["type"],
+          "patternProperties": {"^x-":{}},
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {"enum":["slide"]},
+            "duration": {"type":"integer","minimum":0},
+            "ease": {"$ref":"#/$defs/ease"},
+            "direction": {"enum":["left","right","up","down"]}
+          },
+          "required": ["type"],
+          "patternProperties": {"^x-":{}},
+          "additionalProperties": false
+        }
+      ]
+    },
+    "createAnim": {
+      "oneOf": [
+        {"$ref":"#/$defs/enterExit"},
+        {
+          "type": "object",
+          "properties": {
+            "type": {"enum":["draw"]},
+            "duration": {"type":"integer","minimum":0},
+            "ease": {"$ref":"#/$defs/ease"}
+          },
+          "required": ["type"],
+          "patternProperties": {"^x-":{}},
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {"enum":["spawnFrom"]},
+            "duration": {"type":"integer","minimum":0},
+            "ease": {"$ref":"#/$defs/ease"},
+            "source": {"$ref":"#/$defs/source"}
+          },
+          "required": ["type","source"],
+          "patternProperties": {"^x-":{}},
+          "additionalProperties": false
+        }
+      ]
+    },
+    "updateAnim": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {"enum":["morph","highlight","elevate","tilt3d"]},
+            "duration": {"type":"integer","minimum":0},
+            "ease": {"$ref":"#/$defs/ease"}
+          },
+          "required": ["type"],
+          "patternProperties": {"^x-":{}},
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {"enum":["flip3d"]},
+            "duration": {"type":"integer","minimum":0},
+            "ease": {"$ref":"#/$defs/ease"},
+            "axis": {"enum":["X","Y"]}
+          },
+          "required": ["type"],
+          "patternProperties": {"^x-":{}},
+          "additionalProperties": false
+        }
+      ]
+    },
+    "cameraAnim": {
+      "type": "object",
+      "properties": {
+        "type": {"enum":["camera3d"]},
+        "duration": {"type":"integer","minimum":0},
+        "ease": {"$ref":"#/$defs/ease"}
+      },
+      "required": ["type"],
+      "patternProperties": {"^x-":{}},
+      "additionalProperties": false
+    },
+    "create": {
+      "type": "object",
+      "properties": {
+        "op_id": {"$ref":"#/$defs/id"},
+        "action": {"const":"create"},
+        "scope": {"const":"from-step"},
+        "at": {"$ref":"#/$defs/at"},
+        "element": {"$ref":"#/$defs/element"},
+        "anim": {"$ref":"#/$defs/createAnim"}
+      },
+      "required": ["op_id","action","element"],
+      "patternProperties": {"^x-":{}},
+      "additionalProperties": false
+    },
+    "update": {
+      "type": "object",
+      "properties": {
+        "op_id": {"$ref":"#/$defs/id"},
+        "action": {"const":"update"},
+        "scope": {"enum":["from-step","step-only"]},
+        "at": {"$ref":"#/$defs/at"},
+        "targetId": {"$ref":"#/$defs/id"},
+        "set": {"$ref":"#/$defs/patch"},
+        "anim": {"$ref":"#/$defs/updateAnim"}
+      },
+      "required": ["op_id","action","targetId","set"],
+      "patternProperties": {"^x-":{}},
+      "additionalProperties": false
+    },
+    "delete": {
+      "type": "object",
+      "properties": {
+        "op_id": {"$ref":"#/$defs/id"},
+        "action": {"const":"delete"},
+        "scope": {"const":"from-step"},
+        "at": {"$ref":"#/$defs/at"},
+        "targetId": {"$ref":"#/$defs/id"},
+        "anim": {"$ref":"#/$defs/enterExit"}
+      },
+      "required": ["op_id","action","targetId"],
+      "patternProperties": {"^x-":{}},
+      "additionalProperties": false
+    },
+    "visibility": {
+      "type": "object",
+      "properties": {
+        "op_id": {"$ref":"#/$defs/id"},
+        "action": {"enum":["hide","show"]},
+        "scope": {"enum":["from-step","step-only"]},
+        "at": {"$ref":"#/$defs/at"},
+        "targetId": {"$ref":"#/$defs/id"},
+        "anim": {"$ref":"#/$defs/enterExit"}
+      },
+      "required": ["op_id","action","targetId"],
+      "patternProperties": {"^x-":{}},
+      "additionalProperties": false
+    },
+    "reparent": {
+      "type": "object",
+      "properties": {
+        "op_id": {"$ref":"#/$defs/id"},
+        "action": {"const":"reparent"},
+        "scope": {"const":"from-step"},
+        "at": {"$ref":"#/$defs/at"},
+        "targetId": {"$ref":"#/$defs/id"},
+        "parentId": {"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]}
+      },
+      "required": ["op_id","action","targetId","parentId"],
+      "patternProperties": {"^x-":{}},
+      "additionalProperties": false
+    },
+    "moveCamera": {
+      "type": "object",
+      "properties": {
+        "op_id": {"$ref":"#/$defs/id"},
+        "action": {"const":"camera"},
+        "scope": {"enum":["from-step","step-only"]},
+        "at": {"$ref":"#/$defs/at"},
+        "to": {"$ref":"#/$defs/cameraPatch"},
+        "anim": {"$ref":"#/$defs/cameraAnim"}
+      },
+      "required": ["op_id","action","to"],
+      "patternProperties": {"^x-":{}},
+      "additionalProperties": false
+    },
+    "op": {
+      "oneOf": [
+        {"$ref":"#/$defs/create"},
+        {"$ref":"#/$defs/update"},
+        {"$ref":"#/$defs/delete"},
+        {"$ref":"#/$defs/visibility"},
+        {"$ref":"#/$defs/reparent"},
+        {"$ref":"#/$defs/moveCamera"}
+      ]
+    },
+    "step": {
+      "type": "object",
+      "properties": {
+        "id": {"$ref":"#/$defs/id"},
+        "title": {"type":"string"},
+        "note": {"type":"string"},
+        "ops": {"type":"array","items":{"$ref":"#/$defs/op"}}
+      },
+      "required": ["id","ops"],
+      "patternProperties": {"^x-":{}},
+      "additionalProperties": false
+    },
+    "meta": {
+      "type": "object",
+      "properties": {
+        "title": {"type":"string"},
+        "viewport": {
+          "type": "object",
+          "properties": {
+            "width": {"type":"number","exclusiveMinimum":0},
+            "height": {"type":"number","exclusiveMinimum":0}
+          },
+          "required": ["width","height"],
+          "patternProperties": {"^x-":{}},
+          "additionalProperties": false
+        },
+        "fps": {"type":"number","exclusiveMinimum":0}
+      },
+      "patternProperties": {"^x-":{}},
+      "additionalProperties": false
+    },
+    "base": {
+      "type": "object",
+      "properties": {
+        "camera": {"$ref":"#/$defs/camera"},
+        "elements": {"type":"array","items":{"$ref":"#/$defs/element"}}
+      },
+      "required": ["elements"],
+      "patternProperties": {"^x-":{}},
+      "additionalProperties": false
+    }
+  }
+}

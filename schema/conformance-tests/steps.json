@@ -1,0 +1,563 @@
+[
+  {
+    "id": "create-before-entrance-finishes",
+    "document": {
+      "schemaVersion": "1.0.0",
+      "meta": {},
+      "base": {"elements":[]},
+      "steps": [
+        {
+          "id": "s1",
+          "ops": [
+            {
+              "op_id": "op1",
+              "action": "create",
+              "element": {"id":"A","type":"shape","shape":"pill","x":0,"y":0,"w":100,"h":36},
+              "at": 0,
+              "anim": {"type":"fade","duration":800}
+            },
+            {
+              "op_id": "op2",
+              "action": "create",
+              "element": {"id":"B","type":"shape","shape":"pill","x":0,"y":0,"w":100,"h":36},
+              "at": "<<",
+              "anim": {"type":"fade","duration":600}
+            },
+            {
+              "op_id": "op3",
+              "action": "create",
+              "element": {"type":"edge","id":"E","from":"A","to":"B"},
+              "at": "<<+=100",
+              "anim": {"type":"draw","duration":200}
+            }
+          ]
+        }
+      ]
+    },
+    "expect": [
+      {
+        "durationMs": 800,
+        "P": {"A":{"x":0},"B":{"x":0},"E":{"from":"A","to":"B"}},
+        "S": {"A":{"x":0},"B":{"x":0},"E":{"from":"A","to":"B"}}
+      }
+    ]
+  },
+  {
+    "id": "update-during-entrance",
+    "document": {
+      "schemaVersion": "1.0.0",
+      "meta": {},
+      "base": {"elements":[]},
+      "steps": [
+        {
+          "id": "s1",
+          "ops": [
+            {
+              "op_id": "op1",
+              "action": "create",
+              "element": {"id":"A","type":"shape","shape":"pill","x":0,"y":0,"w":100,"h":36},
+              "at": 0,
+              "anim": {"type":"fade","duration":800}
+            },
+            {
+              "op_id": "op2",
+              "action": "update",
+              "targetId": "A",
+              "at": 100,
+              "set": {"x":80},
+              "anim": {"type":"morph","duration":200,"ease":"linear"}
+            }
+          ]
+        }
+      ]
+    },
+    "expect": [{"durationMs":800,"P":{"A":{"x":80}},"S":{"A":{"x":80}},"samples":[{"ms":200,"display":{"A":{"x":40}}}]}]
+  },
+  {
+    "id": "absolute-order",
+    "document": {
+      "schemaVersion": "1.0.0",
+      "meta": {},
+      "base": {"elements":[{"id":"A","type":"shape","shape":"pill","x":0,"y":0,"w":100,"h":36}]},
+      "steps": [
+        {
+          "id": "s1",
+          "ops": [
+            {
+              "op_id": "op1",
+              "action": "update",
+              "targetId": "A",
+              "at": 500,
+              "set": {"x":200},
+              "anim": {"type":"morph","duration":100,"ease":"linear"}
+            },
+            {
+              "op_id": "op2",
+              "action": "update",
+              "targetId": "A",
+              "at": 0,
+              "set": {"x":100},
+              "anim": {"type":"morph","duration":100,"ease":"linear"}
+            }
+          ]
+        }
+      ]
+    },
+    "expect": [
+      {
+        "durationMs": 600,
+        "P": {"A":{"x":200}},
+        "S": {"A":{"x":200}},
+        "samples": [{"ms":300,"display":{"A":{"x":100}}},{"ms":550,"display":{"A":{"x":150}}}]
+      }
+    ]
+  },
+  {
+    "id": "ends-touch",
+    "document": {
+      "schemaVersion": "1.0.0",
+      "meta": {},
+      "base": {"elements":[{"id":"A","type":"shape","shape":"pill","x":0,"y":0,"w":100,"h":36}]},
+      "steps": [
+        {
+          "id": "s1",
+          "ops": [
+            {
+              "op_id": "op1",
+              "action": "update",
+              "targetId": "A",
+              "at": 0,
+              "set": {"x":100},
+              "anim": {"type":"morph","duration":100,"ease":"linear"}
+            },
+            {
+              "op_id": "op2",
+              "action": "update",
+              "targetId": "A",
+              "at": "<",
+              "set": {"x":200},
+              "anim": {"type":"morph","duration":100,"ease":"linear"}
+            }
+          ]
+        }
+      ]
+    },
+    "expect": [{"durationMs":200,"P":{"A":{"x":200}},"S":{"A":{"x":200}},"samples":[{"ms":100,"display":{"A":{"x":100}}}]}]
+  },
+  {
+    "id": "temporary-empty-restore",
+    "document": {
+      "schemaVersion": "1.0.0",
+      "meta": {},
+      "base": {"elements":[{"id":"A","type":"shape","shape":"pill","x":0,"y":0,"w":100,"h":36}]},
+      "steps": [
+        {
+          "id": "s1",
+          "ops": [
+            {
+              "op_id": "op1",
+              "action": "update",
+              "targetId": "A",
+              "at": 0,
+              "set": {"x":100},
+              "anim": {"type":"morph","duration":100,"ease":"linear"},
+              "scope": "step-only"
+            }
+          ]
+        },
+        {"id":"s2","ops":[]}
+      ]
+    },
+    "expect": [
+      {"durationMs":100,"P":{"A":{"x":0}},"S":{"A":{"x":100}}},
+      {"durationMs":200,"P":{"A":{"x":0}},"S":{"A":{"x":0}},"samples":[{"ms":100,"display":{"A":{"x":50}}}]}
+    ]
+  },
+  {
+    "id": "temporary-direct-transition",
+    "document": {
+      "schemaVersion": "1.0.0",
+      "meta": {},
+      "base": {"elements":[{"id":"A","type":"shape","shape":"pill","x":0,"y":0,"w":100,"h":36}]},
+      "steps": [
+        {
+          "id": "s1",
+          "ops": [
+            {
+              "op_id": "op1",
+              "action": "update",
+              "targetId": "A",
+              "at": 0,
+              "set": {"x":100},
+              "anim": {"type":"morph","duration":100,"ease":"linear"},
+              "scope": "step-only"
+            }
+          ]
+        },
+        {
+          "id": "s2",
+          "ops": [
+            {
+              "op_id": "op2",
+              "action": "update",
+              "targetId": "A",
+              "at": 0,
+              "set": {"x":200},
+              "anim": {"type":"morph","duration":600,"ease":"linear"}
+            }
+          ]
+        }
+      ]
+    },
+    "expect": [
+      {"durationMs":100,"P":{"A":{"x":0}},"S":{"A":{"x":100}}},
+      {"durationMs":600,"P":{"A":{"x":200}},"S":{"A":{"x":200}},"samples":[{"ms":300,"display":{"A":{"x":150}}}]}
+    ]
+  },
+  {
+    "id": "delayed-replacement",
+    "document": {
+      "schemaVersion": "1.0.0",
+      "meta": {},
+      "base": {"elements":[{"id":"A","type":"shape","shape":"pill","x":0,"y":0,"w":100,"h":36}]},
+      "steps": [
+        {
+          "id": "s1",
+          "ops": [
+            {
+              "op_id": "op1",
+              "action": "update",
+              "targetId": "A",
+              "at": 0,
+              "set": {"x":100},
+              "anim": {"type":"morph","duration":100,"ease":"linear"},
+              "scope": "step-only"
+            }
+          ]
+        },
+        {
+          "id": "s2",
+          "ops": [
+            {
+              "op_id": "op2",
+              "action": "update",
+              "targetId": "A",
+              "at": 300,
+              "set": {"x":200},
+              "anim": {"type":"morph","duration":100,"ease":"linear"}
+            }
+          ]
+        }
+      ]
+    },
+    "expect": [
+      {"durationMs":100,"P":{"A":{"x":0}},"S":{"A":{"x":100}}},
+      {
+        "durationMs": 400,
+        "P": {"A":{"x":200}},
+        "S": {"A":{"x":200}},
+        "samples": [{"ms":250,"display":{"A":{"x":100}}},{"ms":350,"display":{"A":{"x":150}}}]
+      }
+    ]
+  },
+  {
+    "id": "remove-edge-before-node",
+    "document": {
+      "schemaVersion": "1.0.0",
+      "meta": {},
+      "base": {
+        "elements": [
+          {"id":"A","type":"shape","shape":"pill","x":0,"y":0,"w":100,"h":36},
+          {"id":"B","type":"shape","shape":"pill","x":0,"y":0,"w":100,"h":36},
+          {"type":"edge","id":"E","from":"A","to":"B"}
+        ]
+      },
+      "steps": [
+        {
+          "id": "s1",
+          "ops": [
+            {"op_id":"op1","action":"delete","targetId":"E","at":0,"anim":{"type":"fade","duration":100}},
+            {"op_id":"op2","action":"delete","targetId":"A","at":"<","anim":{"type":"fade","duration":300}}
+          ]
+        }
+      ]
+    },
+    "expect": [{"durationMs":400,"P":{"E":null,"A":null,"B":{"x":0}},"S":{"E":null,"A":null,"B":{"x":0}}}]
+  },
+  {
+    "id": "reparent-world-transform",
+    "document": {
+      "schemaVersion": "1.0.0",
+      "meta": {},
+      "base": {
+        "elements": [
+          {"id":"A","type":"shape","shape":"pill","x":0,"y":0,"w":100,"h":36},
+          {"id":"G","type":"group","x":10,"y":0,"scale":2}
+        ]
+      },
+      "steps": [{"id":"s1","ops":[{"op_id":"op1","action":"reparent","targetId":"A","parentId":"G"}]}]
+    },
+    "expect": [
+      {
+        "durationMs": 0,
+        "P": {"A":{"parentId":"G","x":-30,"y":-9,"scale":0.5}},
+        "S": {"A":{"parentId":"G","x":-30,"y":-9,"scale":0.5}}
+      }
+    ]
+  },
+  {
+    "id": "instant-then-animate",
+    "document": {
+      "schemaVersion": "1.0.0",
+      "meta": {},
+      "base": {"elements":[{"id":"A","type":"shape","shape":"pill","x":0,"y":0,"w":100,"h":36}]},
+      "steps": [
+        {
+          "id": "s1",
+          "ops": [
+            {
+              "op_id": "op1",
+              "action": "update",
+              "targetId": "A",
+              "at": 0,
+              "set": {"x":10},
+              "anim": {"type":"morph","duration":0,"ease":"linear"}
+            },
+            {
+              "op_id": "op2",
+              "action": "update",
+              "targetId": "A",
+              "at": 0,
+              "set": {"x":30},
+              "anim": {"type":"morph","duration":100,"ease":"linear"}
+            }
+          ]
+        }
+      ]
+    },
+    "expect": [{"durationMs":100,"P":{"A":{"x":30}},"S":{"A":{"x":30}},"samples":[{"ms":50,"display":{"A":{"x":20}}}]}]
+  },
+  {
+    "id": "scope-conflict",
+    "document": {
+      "schemaVersion": "1.0.0",
+      "meta": {},
+      "base": {"elements":[{"id":"A","type":"shape","shape":"pill","x":0,"y":0,"w":100,"h":36}]},
+      "steps": [
+        {
+          "id": "s1",
+          "ops": [
+            {
+              "op_id": "op1",
+              "action": "update",
+              "targetId": "A",
+              "at": 0,
+              "set": {"x":50},
+              "anim": {"type":"morph","duration":100,"ease":"linear"},
+              "scope": "step-only"
+            },
+            {
+              "op_id": "op2",
+              "action": "update",
+              "targetId": "A",
+              "at": "<",
+              "set": {"x":100},
+              "anim": {"type":"morph","duration":100,"ease":"linear"}
+            }
+          ]
+        }
+      ]
+    },
+    "error": "SCOPE_CONFLICT"
+  },
+  {
+    "id": "overlap",
+    "document": {
+      "schemaVersion": "1.0.0",
+      "meta": {},
+      "base": {"elements":[{"id":"A","type":"shape","shape":"pill","x":0,"y":0,"w":100,"h":36}]},
+      "steps": [
+        {
+          "id": "s1",
+          "ops": [
+            {
+              "op_id": "op1",
+              "action": "update",
+              "targetId": "A",
+              "at": 0,
+              "set": {"x":100},
+              "anim": {"type":"morph","duration":200,"ease":"linear"}
+            },
+            {
+              "op_id": "op2",
+              "action": "update",
+              "targetId": "A",
+              "at": 100,
+              "set": {"x":200},
+              "anim": {"type":"morph","duration":200,"ease":"linear"}
+            }
+          ]
+        }
+      ]
+    },
+    "error": "OVERLAP"
+  },
+  {
+    "id": "temporary-on-delete",
+    "document": {
+      "schemaVersion": "1.0.0",
+      "meta": {},
+      "base": {"elements":[{"id":"A","type":"shape","shape":"pill","x":0,"y":0,"w":100,"h":36}]},
+      "steps": [
+        {
+          "id": "s1",
+          "ops": [
+            {
+              "op_id": "op1",
+              "action": "update",
+              "targetId": "A",
+              "at": 0,
+              "set": {"x":20},
+              "anim": {"type":"morph","duration":100,"ease":"linear"},
+              "scope": "step-only"
+            },
+            {"op_id":"op2","action":"delete","targetId":"A","at":200,"anim":{"type":"fade","duration":200}}
+          ]
+        }
+      ]
+    },
+    "error": "TEMP_ON_DELETE"
+  },
+  {
+    "id": "reference-before-create",
+    "document": {
+      "schemaVersion": "1.0.0",
+      "meta": {},
+      "base": {"elements":[]},
+      "steps": [
+        {
+          "id": "s1",
+          "ops": [
+            {
+              "op_id": "op1",
+              "action": "create",
+              "element": {"type":"edge","id":"E","from":"A","to":"B"},
+              "at": 0,
+              "anim": {"type":"draw","duration":200}
+            },
+            {
+              "op_id": "op2",
+              "action": "create",
+              "element": {"id":"A","type":"shape","shape":"pill","x":0,"y":0,"w":100,"h":36},
+              "at": 0,
+              "anim": {"type":"fade","duration":800}
+            },
+            {
+              "op_id": "op3",
+              "action": "create",
+              "element": {"id":"B","type":"shape","shape":"pill","x":0,"y":0,"w":100,"h":36},
+              "at": 0,
+              "anim": {"type":"fade","duration":600}
+            }
+          ]
+        }
+      ]
+    },
+    "error": "DANGLING_REFERENCE"
+  },
+  {
+    "id": "delete-live-endpoint",
+    "document": {
+      "schemaVersion": "1.0.0",
+      "meta": {},
+      "base": {
+        "elements": [
+          {"id":"A","type":"shape","shape":"pill","x":0,"y":0,"w":100,"h":36},
+          {"id":"B","type":"shape","shape":"pill","x":0,"y":0,"w":100,"h":36},
+          {"type":"edge","id":"E","from":"A","to":"B"}
+        ]
+      },
+      "steps": [
+        {
+          "id": "s1",
+          "ops": [{"op_id":"op1","action":"delete","targetId":"A","at":0,"anim":{"type":"fade","duration":200}}]
+        }
+      ]
+    },
+    "error": "DANGLING_REFERENCE"
+  },
+  {
+    "id": "first-needs-previous",
+    "document": {
+      "schemaVersion": "1.0.0",
+      "meta": {},
+      "base": {"elements":[{"id":"A","type":"shape","shape":"pill","x":0,"y":0,"w":100,"h":36}]},
+      "steps": [
+        {
+          "id": "s1",
+          "ops": [
+            {
+              "op_id": "op1",
+              "action": "update",
+              "targetId": "A",
+              "at": "<<",
+              "set": {"x":50},
+              "anim": {"type":"morph","duration":100,"ease":"linear"}
+            }
+          ]
+        }
+      ]
+    },
+    "error": "INVALID_AT"
+  },
+  {
+    "id": "hidden-write-conflict",
+    "document": {
+      "schemaVersion": "1.0.0",
+      "meta": {},
+      "base": {"elements":[{"id":"A","type":"shape","shape":"pill","x":0,"y":0,"w":100,"h":36}]},
+      "steps": [
+        {
+          "id": "s1",
+          "ops": [
+            {"op_id":"op1","action":"hide","targetId":"A","scope":"step-only","at":0},
+            {"op_id":"op2","action":"update","targetId":"A","at":100,"set":{"visible":true}}
+          ]
+        }
+      ]
+    },
+    "error": "SCOPE_CONFLICT"
+  },
+  {
+    "id": "relative-end-and-gap",
+    "document": {
+      "schemaVersion": "1.0.0",
+      "meta": {},
+      "base": {"elements":[{"id":"A","type":"shape","shape":"pill","x":0,"y":0,"w":100,"h":36}]},
+      "steps": [
+        {
+          "id": "s1",
+          "ops": [
+            {
+              "op_id": "op1",
+              "action": "update",
+              "targetId": "A",
+              "at": 0,
+              "set": {"x":50},
+              "anim": {"type":"morph","duration":100,"ease":"linear"}
+            },
+            {
+              "op_id": "op2",
+              "action": "update",
+              "targetId": "A",
+              "at": "+=150",
+              "set": {"x":100},
+              "anim": {"type":"morph","duration":50,"ease":"linear"}
+            }
+          ]
+        }
+      ]
+    },
+    "expect": [{"durationMs":300,"P":{"A":{"x":100}},"S":{"A":{"x":100}},"samples":[{"ms":200,"display":{"A":{"x":50}}}]}]
+  }
+]
