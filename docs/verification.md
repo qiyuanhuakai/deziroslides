@@ -1,62 +1,84 @@
-# v0.0.2 验证记录
+# DeziroSlides v0.1.0 验收记录
 
-## 检查范围
+功能基线为 [680a81a](https://github.com/qiyuanhuakai/deziroslides/commit/680a81a935882154fa2e7b689726f8e40bae5175)。[主分支 CI](https://github.com/qiyuanhuakai/deziroslides/actions/runs/50655434991) 的 7 个任务全部通过。版本标签会重新执行相同的检查。最终签名包的回下载记录见 [Release 工作流](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/release.yml)。本报告只计已完成的测量。
 
-- [外观测试](../internal/ui/appearance_test.go)逐项比较 deziro-ui v0.8.1 平白、液态玻璃的明暗配色、桌面圆角和窗口模糊参数。保持设置窗口打开并切换外观，检查未提交的演讲备注。Windows 和 Linux 原生测试在选中图元时切换四套外观及深浅模式，核对画布、当前步和选区。
-- [Go 编译器](../internal/store/compiler_test.go)和[前端时间轴](../frontend/tests/plan.test.ts)读取相同的 [18 个契约用例](../schema/conformance-tests/steps.json)。Go 负责校验和编译绝对时间轨道，两个播放器共用 TypeScript 求值器。成功用例比较完整持久态、显示态、时长和给定中间值，错误用例检查拒绝原因。[导出一致性测试](../frontend/tests/conformance.spec.ts)对全部用例调用应用程序，核对导出的时间轴、顺播、跳转和倒放后的画面元素以及错误用例的退出状态。
-- [文件和编辑](../internal/store/edit_test.go)覆盖保存、重载、扩展字段、引用错误回滚、延迟入场和更换翻面轴。[第 50 步测试](../internal/presenter/replay_test.go)在同一步删除图元、更换父组并运镜，反复换向和还原 100 次。
-- [原生控件](../internal/ui/chrome_test.go)测试四套外观与两种语言。[主窗口测试](../main_test.go)验证焦点仍在备注内时保存、20 步 MCP 操作一次 Ctrl+Z 撤销。[MCP 测试](../internal/mcp/server_test.go)验证批量失败零写入、版本冲突和布局锁。
-- [真实窗口](../smoke.go)测试在 Windows WebView2 和 Ubuntu 24.04 WebKitGTK 6.0 运行。双窗口在后台启动，验证两个方向的控制、黑屏和演讲者重连。[独立预览测试](../scripts/mcp-smoke.mjs)检查截图、临时文件回收、主编辑器停驻位置和布局算法。
-- [浏览器测试](../frontend/tests/offline.spec.ts)直接打开断网的 `file:///` 文件。验证弹窗、批注、倒放、跳转、备注剥离、恶意标记净化和无外部网络请求。使用模拟时钟连续执行 100 轮前进和倒放，逐一比较初始和最终的 DOM 位置、样式、文字与 SVG 路径。
-- [更新测试](../internal/updates/feed_test.go)模拟清单请求限流、内容被修改、跨平台清单和非 HTTPS 地址。发布前再从公钥复核四平台签名包。
+## 平台与实际覆盖
 
-- [Windows](../packaging/test-windows.ps1) 和 [Linux](../packaging/test-linux.sh) 安装测试在 x64 和 ARM64 执行器上检查程序哈希、版本、快捷方式或桌面入口、覆盖升级、离线导出及卸载。卸载保留用户的项目文件。Linux 还检查只读环境回退以及应用内更新版本高于已安装系统包时的行为。
-- 原生和离线测试都检查演讲者窗口「下一步」画面的四条边，确保预览处于可见区域。
+| 平台 | 安装与升级 | 桌面操作与静态交付 | 断网浏览器 |
+| --- | --- | --- | --- |
+| Windows x64 | [通过](https://github.com/qiyuanhuakai/deziroslides/actions/runs/50655434991/job/156306971702) | [WebView2、MCP、PDF、PNG 通过](https://github.com/qiyuanhuakai/deziroslides/actions/runs/50655434991/job/156306184870) | Edge 24 项通过 |
+| Ubuntu 24.04 x64 | [通过](https://github.com/qiyuanhuakai/deziroslides/actions/runs/50655434991/job/156306971721) | [WebKitGTK 6、MCP、PDF、PNG 通过](https://github.com/qiyuanhuakai/deziroslides/actions/runs/50655434991/job/156306184852) | Chromium、Firefox 共 48 项通过 |
+| Windows 11 ARM64 | [通过](https://github.com/qiyuanhuakai/deziroslides/actions/runs/50655434991/job/156306971672) | 正式程序启动、MCP 读取旧稿、HTML 导出通过。完整编辑与 PDF、PNG 回归未测。 | 未测 |
+| Ubuntu 24.04 ARM64 | [通过](https://github.com/qiyuanhuakai/deziroslides/actions/runs/50655434991/job/156306971694) | 正式程序启动、MCP 读取旧稿、HTML 导出通过。完整编辑与 PDF、PNG 回归未测。 | 未测 |
 
-## v0.0.1 性能测量
+四台托管执行器分别下载对应架构的 v0.0.2 安装包，按[固定摘要](../packaging/baseline.mjs)核对后安装。升级本次候选包，核对二进制和许可文件，另存、重开、导出，再覆盖安装、卸载并核对用户的旧稿和新副本，最后测试全新安装。详见 [Windows](../packaging/test-windows.ps1) 和 [Ubuntu](../packaging/test-linux.sh) 脚本。
 
-本机为 Intel Core Ultra 9 275HX，Intel Graphics 核显，64 GB 内存，240 Hz 屏幕。使用 Edge 160 无头窗口，ANGLE Direct3D 11，1920 × 1080 CSS 像素，deviceScaleFactor = 1。该机器不同于规格的 Iris Xe / Radeon 680M 和 16 GB 组合。以下结果只代表本机浏览器采样。
+[更新后首次启动测试](../packaging/test-update-start.mjs)在临时目录运行生产版程序。分别写入更新刚完成和首次启动意外中断的记录。前者须能读取 v1 文稿，确认成功后保留新可执行文件。后者须恢复原 v0.0.2 的文件摘要与版本。两条路径均比较用户文稿摘要。实际签名下载由发版工作流单独核验。
 
-[压力脚本](../frontend/tests/benchmark.mjs)生成 100 步，每步 800 ms。80 个文本、60 个形状和 60 条边，每步移动 20 个节点、翻转另外 10 个并同时运镜。预热一轮后连续测三轮。只统计 requestAnimationFrame 中播放器时间轴上实际变化的绘制位置，以累计动画时间计算。按 `(37 × i) mod 100 + 1` 遍历跳转，等待两个绘制回调并核对目标文本。
+## 文稿、编辑与放映
 
-| 轮次 | 有效帧 | 动画时间 | 平均 FPS | 最慢跳转 |
-| --- | ---: | ---: | ---: | ---: |
-| 预热 | 18,963 | 80.416 s | 235.81 | 14.8 ms |
-| 1 | 18,887 | 80.448 s | 234.77 | 9.1 ms |
-| 2 | 18,959 | 80.427 s | 235.73 | 12.1 ms |
-| 3 | 18,114 | 80.518 s | 224.97 | 16.2 ms |
+- **格式和兼容性**　[原始一致性向量](../schema/conformance-tests/steps.json)与[离线播放器测试](../frontend/tests/conformance.spec.ts)保留。迁移测试比较每步的 P、S、镜头、时长与备注，核对扩展属性和源文件摘要。[首次保存](../migration_test.go)覆盖取消、再次另存、后续保存和拒绝覆盖。
+- **编辑**　[页面与布局](../internal/store/pages_test.go)、[版式重绑](../internal/store/starter_test.go)、[跨页复制](../page_clipboard_test.go)、[引用](../internal/store/references_test.go)、[资源与字体](../internal/store/fonts_test.go)和[草稿](../internal/store/draft_test.go)覆盖正常路径与回滚。20 条跨页命令的第 10 条失败时零写入，成功批次一次撤销。修订号继续递增。
+- **外观和输入**　[原生控件](../internal/ui/appearance_test.go)与[实际编辑窗口](../smoke.go)覆盖简体中文、英文、四套外观、明暗模式与紧凑窗口。本地 Windows 在 1090 × 670 逻辑窗口下检查起始页、版式库和菜单。用实际富文本编辑面测试[跨页独立预览](../smoke_preview.go)，核对未提交文字、焦点、选区、页步、修订号与截图释放。
+- **演示**　[第 50 步回退](../internal/presenter/replay_test.go)、[跨页循环](../frontend/tests/book.spec.ts)、[空间投影](../frontend/tests/space.spec.ts)和[交互](../frontend/tests/journey.spec.ts)覆盖反放、变向、100 次循环、标签与端点、遮挡命中、两层返回、单列与多列切换、缺失阶段、追踪、重连和减少动态效果。
+- **交付**　[静态交付测试](../internal/exporter/delivery_test.go)检查 PDF、PNG 和备注排除。[普通汇报](../frontend/tests/gallery.spec.ts)验证 5 页全稿、3 页短讲、同源图表与表格，以及防覆盖。离线测试从本地文件启动，检查未请求外部资源。直接运行指南中的命令，生成了 5 页、960 × 540 pt 的 PDF 和 2560 × 1440 的指定阶段四栏 PNG。
+- **自动化**　Windows 和 Ubuntu x64 均运行 Go 静态检查、单元测试、绑定与第三方声明比对、33 个前端单元测试和四套实际 MCP 会话。Ubuntu CI 与本地 Windows 另跑 Go 竞争检测。MCP 覆盖预检、冲突、撤销、布局、数据、交互、捕获与导出。[文档请求也纳入执行](../scripts/mcp-guide.mjs)。
 
-## v0.0.1 双窗口采样
+本地另用三份非公开样稿验证普通汇报、单场景说明和四栏对比。逐页或按关键停驻点核对编辑器、放映与 MCP 预览，分别检查静态交付、嵌套返回与并排比较。公开的可复现示例只使用[普通汇报](../examples/geometry.deziro.json)、[路径遍历](../examples/traversal.deziro.json)、[跨页](../examples/route.deziro.json)和[几何轨道](../examples/explore.deziro.json)。
 
-对同一台机器上的两个窗口并发读取当前帧时间轴位置，记录运动期间的位置差。原生测试显式广播状态，避免后台窗口的动画回调被系统限频。离线版用实际独立弹窗，在断网下通过 postMessage 同步。
+## 同步结果
 
-| 环境 | 运动中采样数 | 本次最大差值 |
+记录两窗在同一时刻的动画位置偏差，门槛为 50 ms。同步计时使用运动过程中的样本。演讲者下一步预览还需满足宽高大于零，四条边位于可见区域。
+
+| 采样环境 | 有效样本数 | 最大偏差 |
 | --- | ---: | ---: |
-| Windows 原生窗口（平白） | 10 | 0.15 ms |
-| Ubuntu / Xvfb 原生窗口 | 10 | 0.25 ms |
-| 离线 Chromium | 12 | 22.05 ms |
-| 离线 Firefox | 7 | 18.50 ms |
-| 离线 Edge | 11 | 21.30 ms |
+| Windows x64 CI 原生双窗 | 10 | 7.54 ms |
+| Ubuntu 24.04 x64 CI 原生双窗 | 10 | 3.43 ms |
+| 本机 Chromium 离线双窗 | 12 | 39.80 ms |
+| 本机 Firefox 离线双窗 | 8 | 31.00 ms |
+| 本机 Edge 离线双窗 | 10 | 15.65 ms |
 
-这些是软件时间轴采样。尚未在两台物理显示设备上测量面板或投影仪的端到端延迟。这些历史样本中的 Linux 使用虚拟显示器。ARM64 安装测试不包含硬件图形性能测量。
+以上均通过。浏览器本机回归共 72 项通过。程序时间轴偏差不含物理显示器的扫描和投影设备延时。
 
-## 复测
+## 性能实测
 
-```sh
-npm ci --prefix frontend
-npm run build --prefix frontend
-go vet ./...
-go test ./...
-go test -race ./internal/...
-npm test --prefix frontend
-mkdir -p .tmp
-go build -trimpath -tags e2e -o .tmp/dev .
-SLIDES_SMOKE=.tmp .tmp/dev
-node scripts/mcp-smoke.mjs .tmp/dev
-cd frontend
-npx playwright install chromium firefox
-npx playwright test --project=chromium --project=firefox
-node tests/benchmark.mjs ../.tmp/dev
+本地测试机为 Intel Core Ultra 9 275HX，64 GB 内存，系统报告的物理内存总量为 63.46 GiB。系统为 Windows 11 家庭版 Insider Preview 10.0.29728，接电。渲染器报告 Intel Graphics 0x7D67，驱动 32.0.101.6733，ANGLE Direct3D 11。内屏 2560 × 1600，240 Hz。应用测试的设备像素比为 1。字体栈为 Segoe UI、Microsoft YaHei UI、system-ui 和 sans-serif。
+
+100 步及四视图测试使用本机无头 Edge 160.0.4443.27，视口 1920 × 1080。页面列表测试使用原生 WebView2 159，渲染区域为 1468 × 786。为避免操作用户桌面，本地编辑器进程使用单独的配置目录和不抢焦点的测试窗口。页面与缩略图通过同一套正式编辑逻辑绘制。
+
+| 场景 | 启动至首次可用 | 采样工作集峰值 | 私有字节峰值 | 实测与判定 |
+| --- | ---: | ---: | ---: | --- |
+| [100 页编辑器](benchmarks/v0.1.0/pages.json) | 3656 ms | 885.7 MiB | 693.2 MiB | 切页 P50 113.3 ms、P95 135.6 ms、最大 152.0 ms。通过 P95 ≤ 200 ms。 |
+| [四栏同步](benchmarks/v0.1.0/linked.json) | 2041 ms | 718.1 MiB | 430.7 MiB | 30.003 s 有效更新 1253 帧，41.76 FPS。100 次跳转 P95 12.6 ms。通过平均 ≥ 30 FPS。 |
+| [100 步放映](benchmarks/v0.1.0/benchmark.json) | 1487 ms | 834.0 MiB | 581.7 MiB | 三轮最低 84.06 FPS，最慢跳转 26.4 ms。通过每轮 ≥ 60 FPS 且每次跳转 ≤ 100 ms。 |
+
+| 100 步正式轮次 | 有效帧 | 平均 FPS | 跳转 P95 | 最慢跳转 | 回到初态 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 1 | 7197 | 88.08 | 17.5 ms | 24.3 ms | 通过 |
+| 2 | 7308 | 89.71 | 19.8 ms | 26.4 ms | 通过 |
+| 3 | 6849 | 84.06 | 19.3 ms | 26.0 ms | 通过 |
+
+- [100 步脚本](../frontend/tests/benchmark.mjs)使用 80 个文本、60 个形状和 60 条连线。每步同时移动 20 个节点、翻转 10 个形状并运镜 800 ms。预热一轮，接着连续测三轮，每轮再按固定排列跳转 100 次。原始记录第一组为预热。
+- [页面采样](../frontend/tests/benchmark-desktop.js)先遍历 100 页预热，再以相同顺序切换 100 次。计时从点击真实缩略图开始，直到画布和活动缩略图均呈现目标页的 21 个对象，等待两次动画帧并复核。采样时同时存在的缩略图渲染面最多 7 个。
+- [四栏脚本](../frontend/tests/benchmark-book.mjs)检查每栏 50 个可见对象，预热 2.5 秒后连续平移缩放 30 秒，同时跟踪有效帧、可见性与位移范围。浏览器启动计时包含新建进程与首次加载，排除示例生成和 HTML 导出。编辑器计时从启动进程到首张画布与缩略图就绪。未清空操作系统文件缓存。
+- [内存采样](../scripts/benchmark.ps1)周期性汇总本次应用、渲染器与 GPU 子进程，最大采样间隔 561 ms。工作集可能重复计入共享页，瞬时峰值可能高于采样值。分别查看[切页](benchmarks/v0.1.0/pages.memory.json)、[四栏](benchmarks/v0.1.0/linked.memory.json)和[分步](benchmarks/v0.1.0/steps.memory.json)原始记录。
+
+### 复测
+
+在 Windows PowerShell 7 中，从仓库根目录运行。测试需要 Go、Node.js 22、Edge 和 WebView2。每次测量使用新的输出目录。
+
+```powershell
+npm.cmd ci --prefix frontend
+npm.cmd run build --prefix frontend
+go build -trimpath -tags=e2e -o .tmp/bench.exe .
+./scripts/benchmark.ps1 -Executable .tmp/bench.exe -Directory .tmp/bench-v010
 ```
 
-上述为 Linux shell 示例，需有图形会话。Windows 生成 `.tmp/dev.exe`，使用 PowerShell 设置对应环境变量。在安装 Edge 的环境下可用 `--project=edge` 和 `BENCH_BROWSER=msedge`。设置 `SLIDES_TIMING=1` 可对离线窗口应用 50 ms 断言。不同负载和后台节流可能改变结果。
+## 限制与未测项
+
+- 上述用例未留下已知失败。ARM64 的完整手势、双屏、静态输出及性能未单独测量。Ubuntu 本地在 WSL 与虚拟显示器下复测，透明效果和 GPU 加速取决于桌面环境。
+- 系统字体和授权随机器变化。本机识别到 267 个字体家族，包含 Maple Mono NF CN。旧版示例保留 Segoe UI 声明，在本机预检可能报告中文缺字。请复核字体替代后再分发。实际视频编解码能力取决于目标系统。
+- 安装程序未做 Windows Authenticode 签名。清单与应用内更新包采用独立签名。自有镜像和网络故障通过模拟响应验证，未连接用户私有镜像。
+- 当前版本不提供 PPTX 往返或通用 Quarto 导入。请交付项目、离线 HTML 或静态文件。
+
+[旧版验收记录](https://github.com/qiyuanhuakai/deziroslides/blob/v0.0.2/docs/verification.md) · [构建、发布与校验](releasing.md)

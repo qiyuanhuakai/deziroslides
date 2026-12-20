@@ -1,39 +1,78 @@
 # DeziroSlides
 
-[Download v0.0.2](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.0.2) · [Try the offline presentation](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.0.2/DeziroSlides-demo.html) · [简体中文](../README.md)
+[中文](../README.md) · [Download v0.1.0](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.1.0) · [MCP guide](mcp.md) · [Test report](verification.md)
 
-Build a presentation as a sequence of changes on one canvas. Windows and Linux editions share a MyGo editor, deziro-ui native controls and a web renderer.
+Start with a blank slide. Add a chart, a figure and an equation. When you need to explain a change, add a step on that slide. During a talk you can open a detail, compare views and return to the frame you left. Your audience can open the exported HTML offline.
 
-| System | x64 | ARM64 |
+![The English editor with the first animation step selected. The sample content is in Chinese.](liquid-glass.png)
+
+## Install or just watch
+
+| Platform | Downloads | Getting started |
 | --- | --- | --- |
-| Windows | [Setup](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.0.2/DeziroSlides-0.0.2-windows-amd64-setup.exe) | [Setup](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.0.2/DeziroSlides-0.0.2-windows-arm64-setup.exe) |
-| Ubuntu 24.04 | [Debian package](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.0.2/DeziroSlides-0.0.2-linux-amd64.deb) | [Debian package](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.0.2/DeziroSlides-0.0.2-linux-arm64.deb) |
+| Windows | [x64 setup](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.0/DeziroSlides-0.1.0-windows-amd64-setup.exe) · [ARM64 setup](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.0/DeziroSlides-0.1.0-windows-arm64-setup.exe) | Run the per-user installer and launch from Start. WebView2 Runtime is required. |
+| Ubuntu 24.04 | [x64 Debian package](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.0/DeziroSlides-0.1.0-linux-amd64.deb) · [ARM64 Debian package](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.0/DeziroSlides-0.1.0-linux-arm64.deb) | Open the package in the software installer or run `sudo apt install ./DeziroSlides-0.1.0-linux-amd64.deb` in your download folder. Use `arm64` in the filename for ARM devices. Launch from Applications or run `deziroslides`. |
+| Browser | [Five-slide report](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.0/DeziroSlides-report.html) · [Interactive comparison](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.0/DeziroSlides-demo.html) | Download the HTML and open it in Edge, Chromium or Firefox. |
 
-On Windows, run setup and open DeziroSlides from Start. WebView2 Runtime is required. Use Settings → Apps to uninstall. On Ubuntu, run `sudo apt install ./DeziroSlides-0.0.2-linux-amd64.deb` in your download folder, substituting `arm64` on ARM. Launch with `deziroslides`. Remove the package with `sudo apt remove deziroslides`.
+The Windows installer has no Authenticode signature. [SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.0/SHA256SUMS) covers the release assets. Uninstall through Windows Settings or your Linux package manager. Your presentations stay in place.
 
-If you have v0.0.1, save your work, close the old copy and run the installer once to register the desktop app. In-app updates to the old copy only replace files in its existing folder.
+## Open an older project
 
-## First presentation
+Save your work and exit the previous version before installing. Open a v0.0.2 project in v0.1.0. It becomes a single slide in memory with the original steps, IDs, camera and notes. Press **Ctrl+S**, choose the proposed `-v2.deziro.json` name and reopen the copy. Keep the original for older versions. The command `DeziroSlides migrate old.deziro.json new.deziro.json` also creates an upgraded copy and refuses to overwrite an existing project.
 
-Use the settings icon at the top right, then choose **English** under **语言**. The default [FlatWhite](editor.png) and optional [Liquid Glass](liquid-glass.png) appearances apply the desktop controls, window tint and blur bundled with [deziro-ui v0.8.1](https://github.com/qiyuanhuakai/deziro-ui/tree/v0.8.1/packages/ui-native). Mica and Acrylic use application colors with system backdrops. All four support dark mode. Window effects depend on the operating system. Changing language or appearance leaves existing slides intact.
+Project version [2.0.0](../schema/deziro-v2.schema.json) supports multiple pages. Each section's `slideIds` list determines reading order. Each slide points to a root scene with a base picture and zero or more steps. Reusable detail scenes have no page number. The [original schema](../schema/deziro.schema.json) remains available.
 
-- Open the example and select a step on the bottom strip. The right panel shows properties, effects and layers.
-- Add a shape or double-click a label to edit it. Shift-click a second shape and use the edge tool to connect them. Pan by holding Space while dragging. Use the wheel to zoom.
-- Add a step. Choose **From here** for persistent edits or **This step** for a temporary change. **Global** edits the object's original definition. Moving a node locks its automatic layout until you unlock it.
-- Save the editable `.deziro.json` source with Ctrl+S. The HTML export includes the player and assets. It removes Markdown notes by default. A recipient can read any notes you choose to include.
+If a legacy font such as Segoe UI lacks some of the Chinese characters, preflight can report `GLYPH_MISSING` even when your system displays fallback characters. In **Design → Fonts and media**, choose the family, review affected objects and preview a replacement before applying it to the copy.
 
-## Presenting
+## Make a presentation
 
-Start with F5 or Shift+F5 for the current step. Use the right and left arrows to advance or reverse. Enter a number followed by Enter to jump, or press G for an overview. Open the speaker monitor with S. Use N for floating notes on a single screen. A local HTML file may require pop-up permission for a second window.
+1. Pick **Cover** on the [first screen](welcome.png) and double-click a placeholder. [All layouts](layouts.png) offers 14 layouts plus a blank slide. Choose a language, light or dark mode and material under **Settings**. Flat, Liquid Glass, Mica and Acrylic affect the editor. Document themes control the slides. When transparency is unavailable the editor uses a solid background.
+2. Select a thumbnail and press **Ctrl+M** for a new page or **Ctrl+D** to duplicate it. Drag to reorder pages and sections. Collapse or hide a section from its menu. Inside the canvas, copy, cut and delete operate on the selection. Text input keeps its own editing shortcuts.
+3. Insert an image, paste spreadsheet cells, or link a chart to a table's dataset. Use Markdown or rich text and edit equations from source. **Ctrl+Enter** commits rich text and **Esc** cancels. Hold Space to pan. Use the wheel to zoom, arrows to nudge and Shift for larger movements. **Ctrl+Shift+C / V** copies and applies formatting.
+4. Click the background for slide properties. Review unplaced content after a layout change. Preview resizing before applying it to the deck. Type speaker notes at the bottom and save with **Ctrl+S**. If recovery drafts appear after a crash, inspect the preview, recover the draft you need and save it separately.
+5. For animation choose **Add step**. The original picture becomes step 0. **From here** persists into later steps, **This step** changes one stop and **Global** changes the object's original definition. Set the start to `0` for parallel playback, `<<` to match the previous start, `<` to follow its end, or leave it empty to append. Scrub and reverse the preview before applying.
 
-L activates the laser pointer, P the pen and H the highlighter. Press E to erase annotations. B and W blank the audience screen. Use R to reset the camera and Esc to leave the show. The active show uses a snapshot, so editing the project during a talk leaves that snapshot intact.
+## Try the examples in File
 
-## Updates and integration
+- **Example · Report** uses an [illustrated geometry problem](../examples/geometry.deziro.json). Slide 4 shares data between a chart and a table. The `short` route plays pages 1, 3 and 4.
+- **Example · Animation** uses [five graph traversal steps](../examples/traversal.deziro.json). Select node B and inspect its motion in the timeline.
+- **Example · Exploration** opens [an interactive track](../examples/explore.deziro.json). Press →, click B and open the next level of detail. Press Esc twice to return and K to resume. On slide 2 scrub the shared stage, select a column header and press Esc to restore the group.
+- Open the separate [transition example](../examples/route.deziro.json) to see a shape move between slides. Enter `2.1`, press Enter and step backwards.
 
-Release builds check for signed updates at launch. Background installation is opt-in and takes effect at the next start. Manifests can be served by GitHub Releases, the updates branch, jsDelivr or a custom HTTPS mirror set via `DEZIROSLIDES_UPDATE_BASE`. The client uses the embedded public key and requires no GitHub API credentials. Windows executables do not have an Authenticode signature. Check the files against `SHA256SUMS` on the release page. The `.update` files serve the in-app updater. On Linux the system launcher seeds a user-writable runtime in `${XDG_DATA_HOME:-$HOME/.local/share}/deziroslides/runtime`. Removing the package preserves per-user data.
+## Present and rehearse
 
-Use `DeziroSlides --mcp project.deziro.json` to start the editor with a local stdio MCP server. Agent edits share the document, layout locks and undo history. The [agent guide](../skills/deziro-assembly-animator/SKILL.md) covers controlled edits and isolated captures.
+| Action | Keys |
+| --- | --- |
+| Start at the beginning / current position | F5 / Shift+F5 |
+| Advance / reverse | →, Space, PageDown / ←, PageUp |
+| Jump | Type a page or `page.step`, then Enter. Single-slide shows use step numbers with 0 for the initial picture. G opens the overview. |
+| Hold or resume / return one level / return to main sequence | K / Esc / Backspace |
+| Separate or reassemble layers / orbit / reset view | X / Alt+arrows / R |
+| Lock highlights / undo a live change | T / Ctrl+Z |
+| Presenter window / floating notes | S / N |
+| Laser, pen, highlighter, clear | L or Ctrl+click, P, H, E |
+| Black screen / white screen / exit | B / W / Esc |
 
-## License
+The audience window uses the second display when available. The presenter sees a preview, notes and a timer. Each show uses a snapshot. Allow pop-ups for a second window in a browser. Wake lock availability depends on the browser. Run **File → Rehearse**, review timings and choose which stops to advance automatically. Press **A** to toggle timed playback.
 
-The application and offline player use [MITNC-1.0](../LICENSE) (MIT + NO CLAUDE). Section 2 excludes Anthropic and related parties. DeziroSlides uses the MITNC-1.0 option of the dual license (MITNC-1.0 or GPL-3.0-only) offered for the deziro-ui v0.8.1 native controls and original themes. See [third-party notices](../THIRD_PARTY_NOTICES.txt) for dependency terms. Exported HTML contains the player license and notices in the `deziroslides-player-licenses` template, separate from the presentation content you create.
+## Export and share
+
+Use **File → Export**. HTML keeps interactions in one offline file. **Speaker notes are removed by default.** Anyone receiving a file exported with notes can read them. Project copies retain editable data and notes. Review fonts and missing resources before sharing and only embed assets you can redistribute.
+
+PDF defaults to each page's final picture. PNG can capture a specific stop or comparison stage. Use `--preflight` to check output names, warnings and size without writing files. Static output needs a working desktop web engine. Use fresh names, or explicitly pass `--overwrite` for a single output.
+
+```sh
+DeziroSlides validate geometry.deziro.json
+DeziroSlides export geometry.deziro.json short.html --route short
+DeziroSlides export geometry.deziro.json handout.pdf --preflight
+DeziroSlides export geometry.deziro.json handout.pdf
+DeziroSlides export explore.deziro.json comparison.png --pages 2 --stage motion --mode four --scale 2
+```
+
+On Ubuntu use `deziroslides`. A trusted local [MCP client](mcp.md) can also edit, preview, undo and export projects.
+
+## Updates and licensing
+
+Installed builds can check for signed updates at startup. Install immediately after saving or let a background installation take effect at the next launch. The app reads signed manifests from a fixed GitHub Releases download URL, the separate `updates` branch or jsDelivr. You may set `DEZIROSLIDES_UPDATE_BASE` to a private HTTPS mirror holding the original manifest and matching `.update` file. No GitHub API token is needed. The Linux launcher maintains a per-user runtime.
+
+The app and offline player use [MITNC-1.0](../LICENSE) (MIT + NO CLAUDE). DeziroSlides uses the MITNC-1.0 option for deziro-ui v0.8.1. [Third-party notices](../THIRD_PARTY_NOTICES.txt) ship with the application and the exported HTML player. Check redistribution rights for the content you include.

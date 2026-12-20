@@ -1,23 +1,31 @@
 ---
 name: deziro-assembly-animator
-description: 在 DeziroSlides 中把给定的教学图、短字符串和讲稿编排成可逆分步演示，适用于字符滑窗、De Bruijn 图示意、路径遍历和分层卡片。仅用于演示编排和视觉检查。
+description: 使用本地 DeziroSlides MCP 将用户给定的教学图、标签和讲稿编排为可逆分步演示，支持多页、空间层、互动说明、并排比较与离线交付。
 ---
 
-# 在单画布上讲解图与字符串
+# 用 DeziroSlides 编排教学演示
 
-先调用 `get_document` 和 `get_scene_summary`，记下 revision、已用 ID 和锁定对象。从用户给出的图和标签出发，每次翻页只引入一个视觉变化。在演讲备注写下一句本步要讲的话，使用 Markdown，避免把讲稿放到观众画面上。
+先厘清讲者要回答的问题、已有图稿、听众和交付方式。保留原件。把普通页面、需要停下讲解的变化和临时打开的说明分别组织成页面、步骤和子场景。只在需要强调变化时增加动画，让只用翻页器的讲者也能沿主线讲完整场。
 
-- 字符滑窗可用短示意串 `<span>AB</span><b>CAD</b>`。让一张卡片通过 `create` 与 `spawnFrom` 从 `source: {elementId: "label", range: [0,3]}` 出发。范围按净化后纯文本的 UTF-16 半开区间计算，跨标签仍应得到 ABC。
-- 展示用户提供的 De Bruijn 图时，先放置普通 shape 节点，再创建 edge。先调用 `auto_layout_graph` 获取 dagre 建议，只写回未锁定的几何字段。用 draw 描边，临时高亮一条边，下一步停驻检查颜色恢复。不要让删除中的对象仍被引用。
-- 需要空间层次时，用 group 聚合同一平面上的图元，再用 elevate 与 camera3d 并行动画，第二条操作的 at 设为 `<<`。展示卡片背面时为 backContent 填充简短说明，使用 step-only 的 flip3d，目标轴相对起始状态变化 180 度。空步可承担恢复。
-- 对一次用户意图组织一批 commands。使用 `validate_commands` 预检，再用相同的 expected_revision 调用 `mutate_scene`。检查 skipped。遇到 CONFLICT 重新读取状态、比对改动并重新规划。保留用户已锁定的布局。
+## 建立编辑计划
 
-## 检查关键画面
+1. 用 `get_capabilities` 读取当前命令、Schema、版式与 `export_enabled`。用 `get_document` 读取 `revision`、页序、场景、路线、资源和锁定对象。不要把个人讲稿或本地路径写入公共示例和日志。
+2. 通过 `get_scene_summary` 和 `get_step_state` 核对目标。使用实际的 `slide_id` 或 `scene_id`，对比页面按需提供 `view_id`。使用 `step_index: 0` 读取初始画面，非零步骤可用 `get_step_definition` 阅读原始动作。两种步骤选择器只传一个。
+3. 先确定主题与版式，再放置可编辑对象。页面使用稳定 ID。标题和图注尽量保留为文字，表格和图表共用数据。对齐与重排尊重锁定对象，换版式后处理未安置内容。仅在需要跨页连续运动的对应物上设置相同的 `continuityId`。
+4. 每次提交围绕一个编辑意图。用 `validate_commands` 预检 `commands`，检查 `affected`、`warnings` 和 `skipped`，然后用相同的 `expected_revision` 调用 `mutate_scene`。遇到 `CONFLICT` 重新读取并核对差异。一次 `history` 撤销整次提交，后续使用新的修订号。
 
-每个关键步骤及每次修正后都要执行以下流程。
+## 保持讲解可逆
 
-1. 用 `wait_for_render_settle` 指定 step_id 或 step_index。核对 ready、revision 和步骤。记录 preview_id。
-2. 只检查返回的 capture_target。若 capture_source 是 mygo.CapturePage，直接读取这张临时 PNG。带 automation 的调试构建也可用 `mygo-automation screenshot preview.png --window <automation_window>` 获取同一独立窗口。不要使用默认窗口。检查字符裁切、箭头端点、标签重叠、翻转方向和备注是否泄漏。
-3. 在 finally 中调用 `release_preview`，包括截图或读取失败的情况。超时或无法捕获时说明缺失的检查，不截取活动编辑窗口。
+- 编排示意图时先放置形状和文字，再添加连线。用 `auto_layout_graph` 取得布局建议。环绕时让标签保持可读，特写结束后回到原视角。
+- 需要同时出现的动作以 `<<` 对齐起点。临时强调用「仅本步」。检查当前画面 S 与持久态 P，确认下一步能按预期恢复。
+- 现场解释使用带返回点的子场景。先在正常播放时打开，再在动画中途打开，检查分层返回、暂停、继续与反向播放。识别没有对应阶段的列，避免用其他列的结果补空。
+- 讲稿写在演讲备注中。默认导出移除备注。仅当用户明确需要带备注的交付物时才包含它们。项目副本仍含作者信息和可编辑数据。
 
-完成后说明提交的版本、关键步骤及未能验证的项目。
+## 检查和交付
+
+1. 每个关键画面调用 `wait_for_render_settle`，显式传入最新修订号与选择器。需要中间画面时指定 `position_ms`。检查共用阶段时指定 `stage`、`progress` 和可重放的 `interactions`。
+2. 核对 `ready`、`revision`、目标、`bounds`、字体及排版告警。只检查 `capture_target` 的独立预览。查看边缘裁切、箭头端点、图注、缺字和遮挡。不要改变活动窗口焦点、输入或选区。
+3. 在 `finally` 中调用 `release_preview` 并传回 `preview_id`。捕获或读取失败也要释放。无法核实时如实记录缺口。
+4. 使用授权的输出目录和未占用的文件名调用 `export_document`。对照页数、顺序和尺寸，检查最终 PNG 或 PDF，断网打开 HTML 并复演关键路径。交付时说明可编辑项目、演示文件、操作方法和已知限制。
+
+参阅 [MCP 请求示例](../../docs/mcp.md)、[普通汇报回归](../../scripts/mcp-guide.mjs)和[探索与对比回归](../../scripts/mcp-explore.mjs)。

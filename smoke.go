@@ -161,6 +161,7 @@ func init() {
 			run("page.select", "threshold")
 			wait(`document.querySelector(".paper [data-id=trend] svg") && document.querySelector(".paper [data-id=values] table")?.textContent.includes("0.96")`)
 			snapshot("report.png")
+			smokePreviewDuringInput(h, wait, eval)
 			run("exampleExplore", "")
 			wait(`document.querySelectorAll(".slide-list .page").length===2 && !!document.querySelector(".paper [data-id=tick0]")`)
 			run("page.select", "second")

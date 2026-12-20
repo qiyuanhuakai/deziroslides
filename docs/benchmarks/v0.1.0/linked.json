@@ -1,0 +1,43 @@
+{
+  "env": {
+    "agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.0.0 Safari/537.36 Edg/160.0.0.0",
+    "ratio": 1,
+    "viewport": [
+      1920,
+      1080
+    ],
+    "renderer": "ANGLE (Intel, Intel(R) Graphics (0x00007D67) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "fonts": "\"Segoe UI\", \"Microsoft YaHei UI\", system-ui, sans-serif",
+    "os": "win32 10.0.29728",
+    "processor": "Intel(R) Core(TM) Ultra 9 275HX",
+    "ramGiB": 63.463890075683594,
+    "version": "160.0.4443.27",
+    "launchAndLoadMs": 2041.2593,
+    "loadMs": 693.0228999999999
+  },
+  "warmup": {
+    "elapsed": 2507.300000011921,
+    "frames": 92,
+    "updates": 92,
+    "visibilitySamples": 13,
+    "scaleRatio": 1.1157043603858434,
+    "verticalRangePx": 19.812820434570312,
+    "fps": 36.69285685780026
+  },
+  "measurement": {
+    "elapsed": 30002.69999998808,
+    "frames": 1253,
+    "updates": 1253,
+    "visibilitySamples": 157,
+    "scaleRatio": 1.1162385145379592,
+    "verticalRangePx": 73.90008544921875,
+    "fps": 41.76290800496282
+  },
+  "peakUsedJSHeapBytes": 33863193,
+  "seek": {
+    "count": 100,
+    "p95Ms": 12.599999964237213,
+    "maxMs": 20.099999964237213,
+    "peakUsedJSHeapBytes": 35216366
+  }
+}

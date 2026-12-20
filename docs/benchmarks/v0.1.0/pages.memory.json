@@ -1,0 +1,7 @@
+{
+  "maxProcesses": 7,
+  "samples": 50,
+  "maxIntervalMs": 550,
+  "privateBytes": 726900736,
+  "workingSetBytes": 928751616
+}
