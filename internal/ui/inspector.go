@@ -31,6 +31,12 @@ func (p panel) inspector() {
 	ui.ScrollView().TrackScroll(p.inspectorScroll).Style(flex, s.Padding(14), s.Gap(9)).Children(func() {
 		switch tab {
 		case "motion":
+			if p.PageID != "" {
+				ui.Row().Style(row).Children(func() {
+					p.button("eventsEditor", false, func() { p.Do("author", "eventsEditor") }).Disabled(p.ReadOnly)
+					p.button("dataBindings", false, func() { p.Do("author", "dataBindings") }).Disabled(p.ReadOnly)
+				})
+			}
 			p.effects()
 		case "layers":
 			p.layers()
@@ -41,7 +47,12 @@ func (p panel) inspector() {
 					return
 				}
 			}
-			if p.PageID != "" {
+			if p.Subscene {
+				p.heading("subscene")
+				p.property("sceneTitle", p.PageTitle, "pageTitle")
+				p.property("background", p.Background, "background")
+				p.button("subsceneLibrary", false, func() { p.Do("author", "subsceneLibrary") }).Disabled(p.ReadOnly)
+			} else if p.PageID != "" {
 				p.heading("page")
 				p.property("pageTitle", p.PageTitle, "pageTitle")
 				p.choice("pageLayout", append(slices.Clone(store.Layouts), p.CustomLayouts...), p.Layout, func(k string) { p.Do("page.layout", k) })
@@ -65,7 +76,9 @@ func (p panel) inspector() {
 			} else {
 				p.heading("scene")
 			}
-			p.property("title", p.Title, "title")
+			if !p.Subscene {
+				p.property("title", p.Title, "title")
+			}
 			if p.PageID != "" {
 				p.button(fmt.Sprintf("%s   %.0f × %.0f", p.T("pageSize"), p.Width, p.Height), false, func() { p.Do("author", "pageSize") }).Disabled(p.ReadOnly)
 			} else {

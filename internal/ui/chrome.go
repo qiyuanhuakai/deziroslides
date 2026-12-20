@@ -152,6 +152,7 @@ func (p panel) header() {
 				author(k)
 			}
 		}).Style(s.Height(30))
+		p.menu("interactionMenu", []string{"eventsEditor", "dataBindings", "subsceneLibrary", "compareEditor", "semanticLinks", "simulateEvents"}, author).Style(s.Height(30))
 		p.menu("motionMenu", []string{"add", "timeEditor", "spaceMotion", "spacePlanes", "spaceTags", "spaceLayers", "spaceStyle", "pagePreview", "preview", "current"}, func(k string) {
 			switch k {
 			case "add", "preview", "current":

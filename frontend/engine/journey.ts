@@ -35,6 +35,8 @@ export type Location = Comparison &
     vars: Obj;
     layers: Obj;
     selected: string[];
+    selectedScene?: string;
+    selectedView?: string;
     highlights: Obj[];
     tracking: boolean;
     unmatched?: boolean;
@@ -79,6 +81,16 @@ const clock = (s: Obj): ClockFrame => ({
 });
 export function sceneDef(plan: Plan, id: string): Obj {
   return get(plan.document.meta["x-scenes"], id) ?? {};
+}
+// A local simulation has only its own timeline. A jump there changes the
+// active timeline without creating a return frame. Real routes use stops.
+export function localTimeline(plan: Plan, x?: Exploration) {
+  if (!x) return false;
+  const meta = plan.document.meta;
+  return (
+    !!x.stack.length ||
+    (!!meta["x-previewTargets"] && x.local.sceneId !== meta["x-sceneId"])
+  );
 }
 const sharedDef = (d: Obj) => d.scope === "session" || d.shared === true;
 function variableDefs(plan: Plan, info: Obj): Obj[] {
@@ -176,7 +188,7 @@ export class Journey {
     const visited = new Set<string>(),
       notices = new Set<string>();
     const scene = () => sceneDef(p, x.local.sceneId);
-    const nested = () => !!x.stack.length;
+    const nested = () => localTimeline(p, x);
     const timeline = () => (nested() ? localPlan(p, x.local.sceneId) : p);
     const current = () => (nested() ? x.local.step : x.index);
     const stepId = () =>
@@ -281,7 +293,7 @@ export class Journey {
         count = timeline().steps.length;
       if (!forward && !n) return;
       if (forward && n === count) {
-        if (nested()) back(false);
+        if (x.stack.length) back(false);
         else data.status = "ended";
         return;
       }
@@ -298,6 +310,20 @@ export class Journey {
       if (a.type === "return" || a.type === "home")
         return back(a.type === "home");
       if (a.type === "jump") {
+        const dest =
+          !p.stops?.length && get(meta["x-previewTargets"], a.slideId);
+        if (dest) {
+          const line = localPlan(p, dest);
+          const n = a.stepId
+            ? line.document.steps.findIndex((s) => s.id === a.stepId) + 1
+            : 0;
+          if (a.stepId && !n) fail("DANGLING_STEP");
+          x.stack = [];
+          clean();
+          x.local = location(p, dest, x.shared);
+          position(n, false, false, true);
+          return;
+        }
         const i = (p.stops ?? []).findIndex(
           (q) => q.slideId === a.slideId && q.stepId === (a.stepId ?? ""),
         );
@@ -320,7 +346,7 @@ export class Journey {
       x.local = location(p, a.sceneId, x.shared);
       position(0, false, false, true);
     }
-    function select(ids: string[], sid: string) {
+    function select(ids: string[], sid: string, viewId?: string) {
       const local = x.local;
       if (
         !Array.isArray(ids) ||
@@ -330,13 +356,18 @@ export class Journey {
         fail("INVALID_VALUE");
       if (
         local.selected.length === ids.length &&
+        local.selectedScene === sid &&
+        local.selectedView === viewId &&
         ids.every((id, i) => id === local.selected[i])
       )
         return;
       local.selected = ids;
+      local.selectedScene = sid;
+      local.selectedView = viewId;
       fire({
         type: "selection",
         sceneId: sid,
+        viewId,
         elementId: ids[0] ?? "",
         selection: ids,
       });
@@ -360,6 +391,10 @@ export class Journey {
       const sid = channel?.sceneId ?? evt.sceneId ?? local.sceneId;
       const source = sceneDef(p, sid),
         target = channel ?? local;
+      const sourceStep = channel
+        ? (localPlan(p, channel.sceneId).document.steps[channel.step - 1]?.id ??
+          "")
+        : stepId();
       const ctx = {
         vars: target.vars,
         shared: x.shared,
@@ -385,8 +420,8 @@ export class Journey {
         evt.type === "activate" &&
         !events.some(
           (e) =>
-            ["activate", "click", "key"].includes(e.on.type) &&
-            e.on.elementId === evt.elementId,
+            ["activate", "click"].includes(e.on.type) &&
+            (!e.on.elementId || e.on.elementId === evt.elementId),
         );
       const matching = events.filter((e: Obj) => {
         const on = e.on;
@@ -399,7 +434,7 @@ export class Journey {
           !type ||
           (on.elementId && on.elementId !== evt.elementId) ||
           (on.key && on.key !== evt.key) ||
-          (own(on, "stepId") && on.stepId !== stepId())
+          (own(on, "stepId") && on.stepId !== sourceStep)
         )
           return false;
         return (
@@ -422,7 +457,7 @@ export class Journey {
               navigate(a);
               break;
             case "select":
-              select(a.ids ?? [a.elementId ?? evt.elementId], sid);
+              select(a.ids ?? [a.elementId ?? evt.elementId], sid, evt.viewId);
               break;
             case "highlight":
               emphasize(a.elementId ?? evt.elementId, sid, a.ids);
@@ -445,9 +480,9 @@ export class Journey {
           }
         }
       }
-      if (evt.type === "activate" && !matching.length) {
+      if (evt.type === "activate" && evt.elementId && !matching.length) {
         if (!local.tracking) emphasize(evt.elementId, sid);
-        select([evt.elementId], sid);
+        select([evt.elementId], sid, evt.viewId);
         changed = true;
       }
     }
@@ -591,6 +626,8 @@ export class Journey {
         case "start":
         case "jump":
           x.stack = [];
+          if (localTimeline(p, x))
+            x.local = location(p, meta["x-sceneId"], x.shared);
           clean();
           position(input.value ?? 0, false, false, true);
           break;
@@ -620,7 +657,9 @@ export class Journey {
             case "hover":
             case "drag":
             case "click":
-              fire(event);
+              fire(
+                event.type === "click" ? { ...event, type: "activate" } : event,
+              );
               break;
             default:
               control(event);

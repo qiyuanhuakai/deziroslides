@@ -4,9 +4,11 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"github.com/egoist/mygo"
 	"github.com/qiyuanhuakai/deziroslides/internal/presenter"
+	"github.com/qiyuanhuakai/deziroslides/internal/store"
 	desktop "github.com/qiyuanhuakai/deziroslides/internal/ui"
 	"image"
 	"image/draw"
@@ -213,6 +215,89 @@ func init() {
 			run("seek", "1")
 			run("select", "B")
 			log.Print("Native plane assignment and reversible spatial effects passed")
+			run("author", "subsceneLibrary")
+			wait(`!!document.querySelector(".child-scenes [data-create=scene]")`)
+			eval(`document.querySelector(".child-scenes [data-create=scene]").click()`)
+			wait(`!!document.querySelector(".child-scenes .check input:checked")`)
+			accept()
+			wait(`document.querySelectorAll(".scene-path button").length >= 2 && document.querySelector(".scene-path button:nth-child(2)")?.getAttribute("aria-pressed")==="true"`)
+			if len(store.List(h.doc.Read().Book.Get("scenes", "s1")["events"])) != 1 {
+				log.Fatal("scene was created without entry")
+			}
+			run("pageNote", "PRIVATE_CHILD_SENTINEL")
+			for _, notes := range []bool{true, false} {
+				p, err := h.doc.Read().Playback(notes)
+				if err != nil {
+					log.Fatal(err)
+				}
+				b, err := json.Marshal(p)
+				if err != nil || bytes.Contains(b, []byte("PRIVATE_CHILD_SENTINEL")) != notes {
+					log.Fatal("child note privacy")
+				}
+			}
+			snapshot("scene.png")
+			run("undo", "")
+			wait(`!!document.querySelector(".scene-path button")`)
+			eval(`document.querySelector(".scene-path button").click()`)
+			wait(`!!document.querySelector(".paper [data-id=B]")`)
+			run("seek", "1")
+			run("author", "simulateEvents")
+			wait(`!!document.querySelector(".interactive-card [data-id=B][role=button]")`)
+			eval(`document.querySelector(".interactive-card [data-id=B]").click()`)
+			wait(`!!document.querySelector("[data-sim=return]")`)
+			eval(`document.querySelector("[data-sim=return]").click()`)
+			wait(`!!document.querySelector(".interactive-card [data-id=B][role=button]") && !document.querySelector("[data-sim=return]")`)
+			accept()
+			run("undo", "")
+			if h.doc.Read().Dirty {
+				log.Fatal("subscene undo")
+			}
+			log.Print("Native subscenes, simulation, note privacy and exact undo passed")
+			run("seek", "1")
+			run("select", "B")
+			run("author", "dataBindings")
+			wait(`!!document.querySelector(".bindings-form .entry-select .tool")`)
+			eval(`document.querySelector(".bindings-form .entry-select .tool").click()`)
+			wait(`!!document.querySelector(".bindings-form input[type=number]")`)
+			eval(`document.querySelector("[data-group=bindingGroup]").click()`)
+			wait(`!document.querySelector(".bindings-form input[type=number]")`)
+			eval(`document.querySelector(".bindings-form .entry-select .tool").click()`)
+			wait(`!!document.querySelector(".expr-variable select")`)
+			wait(`document.querySelector(".interactive-card [data-id=B] .face")?.textContent==="0" && !!document.querySelector(".editor-dialog footer .primary:enabled")`)
+			snapshot("bindings.png")
+			accept()
+			wait(`document.querySelector(".paper [data-id=B] .face")?.textContent==="0"`)
+			run("select", "B")
+			run("author", "eventsEditor")
+			wait(`!!document.querySelector(".rule-list .entry-select .tool")`)
+			eval(`document.querySelector(".rule-list .entry-select .tool").click()`)
+			wait(`!!document.querySelector(".rule-actions input[type=number]")`)
+			eval(`(() => {
+				const el=document.querySelector(".rule-actions input[type=number]");
+				Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(el,7);
+				el.dispatchEvent(new Event("input",{bubbles:true}));
+			})()`)
+			wait(`!!document.querySelector(".editor-dialog footer .primary:enabled") && !!document.querySelector("[data-sim=run]")`)
+			eval(`document.querySelector("[data-sim=run]").click()`)
+			wait(`document.querySelector(".variable-values")?.textContent.includes("= 7")`)
+			wait(`document.querySelector("[data-sim=run]").getBoundingClientRect().bottom<document.querySelector(".editor-dialog footer").getBoundingClientRect().top`)
+			snapshot("rules.png")
+			accept()
+			run("author", "simulateEvents")
+			wait(`!!document.querySelector(".interactive-card [data-id=B][role=button]")`)
+			eval(`document.querySelector(".interactive-card [data-id=B]").click()`)
+			wait(`document.querySelector(".interactive-card [data-id=B] .face")?.textContent==="7"`)
+			eval(`document.querySelector("[data-sim=reset]").click()`)
+			wait(`document.querySelector(".interactive-card [data-id=B] .face")?.textContent==="0"`)
+			accept()
+			run("undo", "")
+			run("undo", "")
+			if h.doc.Read().Dirty {
+				log.Fatal("binding undo")
+			}
+			run("seek", "1")
+			run("select", "B")
+			log.Print("Native binding, variable, click actions, simulation and reset passed")
 
 			// Exercise live native surface changes without writing real preferences.
 			var original desktop.Prefs
@@ -256,6 +341,45 @@ func init() {
 			}
 			run("page.add", "")
 			wait(`document.querySelectorAll(".slide-list .page").length===2 && !document.querySelector(".paper .atom")`)
+			run("author", "compareEditor")
+			wait(`!!document.querySelector(".compare-form [data-create=sample]")`)
+			eval(`document.querySelector("[data-create=sample]").click()`)
+			wait(`document.querySelectorAll(".interactive-card .compare-cell").length===4 && document.querySelectorAll(".map-row").length===4`)
+			eval(`(() => {
+			  const s=document.querySelector(".tryout input[type=range]");
+			  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(s,0.72);
+			  s.dispatchEvent(new Event("input",{bubbles:true}));
+			})()`)
+			wait(`document.querySelector(".tryout").textContent.includes("72%")`)
+			snapshot("compare.png")
+			accept()
+			wait(`document.querySelectorAll(".paper .compare-cell").length===4`)
+			run("seek", "1")
+			wait(`document.querySelector(".paper .compare-cell:last-child .compare-state")?.textContent.includes("4 / 4")`)
+			snapshot("matrix.png")
+			eval(`document.querySelector(".paper .compare-cell:last-child").dispatchEvent(new MouseEvent("dblclick",{bubbles:true}))`)
+			wait(`!document.querySelector(".paper .compare-cell") && document.querySelectorAll(".paper .atom").length===3 && !!document.querySelector(".scene-path button")`)
+			eval(`document.querySelector(".scene-path button").click()`)
+			wait(`document.querySelector(".paper .compare-cell:last-child .compare-state")?.textContent.includes("4 / 4")`)
+			run("author", "semanticLinks")
+			wait(`document.querySelectorAll(".interactive-card .preview-pick").length===4`)
+			eval(`document.querySelector(".interactive-card .preview-pick").click()`)
+			wait(`document.querySelectorAll(".linked-list button").length===3 && document.querySelectorAll(".interactive-card .preview-pick").length===3`)
+			snapshot("links.png")
+			accept()
+			if l := store.List(h.doc.Read().Doc["links"]); len(l) != 1 || len(store.List(store.Obj(l[0])["members"])) != 3 {
+				log.Fatal("semantic links")
+			}
+			run("undo", "")
+			if l := store.List(h.doc.Read().Doc["links"]); len(l) != 1 || len(store.List(store.Obj(l[0])["members"])) != 4 {
+				log.Fatal("semantic links undo")
+			}
+			run("undo", "")
+			wait(`!document.querySelector(".paper .compare-cell") && !document.querySelector(".paper .atom")`)
+			if len(h.doc.Read().Book.Scenes) != 2 {
+				log.Fatal("sample scene undo left auxiliary scenes")
+			}
+			log.Print("Native four views, stage mapping, semantic links, subscene editing and undo passed")
 			for _, kind := range []string{"equation", "code", "chart", "table", "markdown"} {
 				run("author", kind)
 				wait(`!!document.querySelector(".editor-dialog[open] .preview-card .atom")`)
@@ -351,6 +475,7 @@ func init() {
 			}
 			log.Print("Native multi-page, layout, rich media and single-step undo passed")
 			testWindows(h, until)
+			testExploration(h, until)
 			log.Print("smoke complete")
 		}()
 	})
@@ -359,7 +484,14 @@ func init() {
 // GTK allocates a zero-size viewport for unmapped WebKit windows. Map them on
 // the test display so that resize observers run against the real layout.
 func testWindows(h *host, until func(*mygo.Page, string)) {
-	r := h.doc.Read()
+	s, makeWindow := smokeScreen(h, h.doc.Read())
+	defer mygo.RunOnMain(h.stopShow)
+	a, b := s.audience.Page(), s.speaker.Page()
+	until(a, `document.querySelector('#screen [data-id="slot0"]')?.textContent==="A"`)
+	until(b, `document.querySelector("#counter")?.textContent==="0 / 5"`)
+	checkWindowSync(h, s, a, b, makeWindow, until)
+}
+func smokeScreen(h *host, r store.Snapshot) (*show, func(string) *mygo.Window) {
 	plan, err := r.Playback(true)
 	if err != nil {
 		log.Fatal(err)
@@ -374,9 +506,9 @@ func testWindows(h *host, until func(*mygo.Page, string)) {
 		return mygo.NewWindow(mygo.WindowOptions{Title: role, Width: 1100, Height: 720, Hidden: runtime.GOOS != "linux", SkipTaskbar: true, DisableFocus: true, URL: "/?mode=" + role})
 	}
 	mygo.RunOnMain(func() { h.show = s; s.audience = makeWindow("audience"); s.speaker = makeWindow("speaker") })
-	a, b := s.audience.Page(), s.speaker.Page()
-	until(a, `document.querySelector('#screen [data-id="slot0"]')?.textContent==="A"`)
-	until(b, `document.querySelector("#counter")?.textContent==="0 / 5"`)
+	return s, makeWindow
+}
+func checkWindowSync(h *host, s *show, a, b *mygo.Page, makeWindow func(string) *mygo.Window, until func(*mygo.Page, string)) {
 	until(b, `(() => {
 		const viewport = document.querySelector("#next").getBoundingClientRect();
 		const preview = document.querySelector("#next .frame")?.getBoundingClientRect();
@@ -417,6 +549,9 @@ func testWindows(h *host, until func(*mygo.Page, string)) {
 		}
 	}
 	log.Printf("Native windows: %d in-motion samples, max frame offset %.2f ms", count, peak)
+	if count == 0 || peak > 50 {
+		log.Fatal("dual-window timeline skew outside budget")
+	}
 	press(a, "2")
 	press(a, "Enter")
 	until(b, `document.querySelector("#counter").textContent==="2 / 5" && document.querySelector("#main [data-id=slot0]").textContent==="C"`)
@@ -424,5 +559,4 @@ func testWindows(h *host, until func(*mygo.Page, string)) {
 	until(a, `!document.querySelector("#mask").hidden`)
 	mygo.RunOnMain(func() { s.speaker.Destroy(); s.speaker = makeWindow("speaker") })
 	until(s.speaker.Page(), `document.querySelector("#counter")?.textContent==="2 / 5" && document.querySelector("[data-cmd=black]")?.classList.contains("on")`)
-	mygo.RunOnMain(h.stopShow)
 }

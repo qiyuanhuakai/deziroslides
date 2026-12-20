@@ -356,10 +356,21 @@ export class Controls {
         (!e.on.elementId || e.on.elementId === a.elementId),
     );
   }
+  private sceneActivation(hit: Hit) {
+    return (
+      this.pane(hit.viewId)?.scene.stage.hasAttribute("data-activate") === true
+    );
+  }
   start(e: PointerEvent) {
     if (!this.current) return false;
     const hit = this.hit(e.target);
-    if (!hit.elementId && !this.spatial && !this.canDrag(hit)) return false;
+    if (
+      !hit.elementId &&
+      !this.spatial &&
+      !this.canDrag(hit) &&
+      !this.sceneActivation(hit)
+    )
+      return false;
     const l = this.current.local,
       scope = hit.viewId ? l.columns[hit.viewId] : l;
     this.gesture = {
@@ -385,10 +396,11 @@ export class Controls {
       this.hover = token;
       const pane = this.pane(hit.viewId);
       if (
-        hit.elementId &&
         pane &&
         sceneDef(this.plan, pane.sid).events?.some(
-          (a: Obj) => a.on.type === "hover" && a.on.elementId === hit.elementId,
+          (a: Obj) =>
+            a.on.type === "hover" &&
+            (!a.on.elementId || a.on.elementId === hit.elementId),
         )
       ) {
         this.send({ type: "hover", ...hit, x: xy[0], y: xy[1] });
@@ -424,7 +436,7 @@ export class Controls {
     const g = this.gesture;
     this.gesture = undefined;
     if (!g || e.type === "pointercancel" || g.moved) return;
-    if (g.elementId)
+    if (g.elementId || this.sceneActivation(g))
       this.send({ type: "activate", elementId: g.elementId, viewId: g.viewId });
     else if (g.viewId && this.current?.local.mode !== "single")
       this.arrange("single", [g.viewId]);
@@ -498,7 +510,12 @@ export class Controls {
       }
       return false;
     }
-    if (hit.elementId && ["enter", " "].includes(k)) {
+    if (
+      (hit.elementId ||
+        (e.target instanceof Element &&
+          e.target.hasAttribute("data-activate"))) &&
+      ["enter", " "].includes(k)
+    ) {
       this.send({ type: "activate", ...hit, key: e.key });
       return true;
     }

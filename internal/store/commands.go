@@ -34,7 +34,7 @@ func PreviewCommands(source *Plan, scene string, commands []any) (*Plan, error) 
 	if err != nil {
 		return nil, err
 	}
-	return p.Local("", scene)
+	return p.InspectScene(scene)
 }
 
 func (s *Store) Commands(expected uint64, commands []any, respect, check bool) (Result, error) {

@@ -3470,5 +3470,633 @@
   "DANGLING_LINK": [
     "关联的对象不存在",
     "Linked object is missing"
+  ],
+  "interactionMenu": [
+    "交互",
+    "Interact"
+  ],
+  "eventsEditor": [
+    "对象事件",
+    "Events"
+  ],
+  "subsceneLibrary": [
+    "子场景管理",
+    "Subscenes"
+  ],
+  "subscene": [
+    "子场景",
+    "Subscene"
+  ],
+  "dataBindings": [
+    "变量与绑定",
+    "Bindings"
+  ],
+  "compareEditor": [
+    "比较与阶段",
+    "Views and stages"
+  ],
+  "semanticLinks": [
+    "跨视图关联",
+    "Link objects"
+  ],
+  "sceneTitle": [
+    "场景标题",
+    "Scene title"
+  ],
+  "simulateEvents": [
+    "模拟操作",
+    "Try interactions"
+  ],
+  "sceneNew": [
+    "新建子场景",
+    "New subscene"
+  ],
+  "sceneDraft": [
+    "局部说明",
+    "Detail"
+  ],
+  "sceneChoose": [
+    "页面或子场景",
+    "Slide or subscene"
+  ],
+  "sceneOpen": [
+    "进入编辑",
+    "Edit scene"
+  ],
+  "sceneRemove": [
+    "删除此子场景",
+    "Delete subscene"
+  ],
+  "sceneAttach": [
+    "单击所选对象进入新场景",
+    "Open it when the selected object is activated"
+  ],
+  "sceneExtra": [
+    "作为可选的补充页导出",
+    "Offer as a supplementary page for export"
+  ],
+  "sceneUses": [
+    "引用位置",
+    "Used by"
+  ],
+  "sceneRefHint": [
+    "请先移除引用此场景的事件、视图和关联。",
+    "Remove events, views and links that reference this scene first."
+  ],
+  "sceneEditorTip": [
+    "双击比较列可直接编辑。按 Esc 或点击路径返回。",
+    "Double-click a column to edit it. Use Esc or the path to return."
+  ],
+  "sceneEmptyTip": [
+    "在子场景中添加图文和步骤。放映时 Esc 逐层返回。",
+    "Add content and steps in this scene. Press Esc during a show to return one level."
+  ],
+  "sceneCount": [
+    "个对象",
+    "objects"
+  ],
+  "simulateTip": [
+    "在预览中单击可交互对象，或用下方按钮模拟事件。操作不会写入文稿。",
+    "Select a target in the preview or use the controls below. The document stays unchanged."
+  ],
+  "simulateRun": [
+    "触发一次",
+    "Run once"
+  ],
+  "simulateReset": [
+    "重置模拟",
+    "Reset preview"
+  ],
+  "simulateStep": [
+    "预览步骤",
+    "Preview step"
+  ],
+  "simulateBack": [
+    "返回上层",
+    "Go back"
+  ],
+  "simulateHere": [
+    "当前位置",
+    "Current position"
+  ],
+  "testAction": [
+    "模拟点击",
+    "Test click"
+  ],
+  "newRule": [
+    "添加事件",
+    "Add event"
+  ],
+  "ruleSelect": [
+    "事件规则",
+    "Event rule"
+  ],
+  "ruleName": [
+    "规则名称",
+    "Rule name"
+  ],
+  "sourceItem": [
+    "触发对象",
+    "Trigger object"
+  ],
+  "noSource": [
+    "整个场景",
+    "Whole scene"
+  ],
+  "whenTrigger": [
+    "触发时机",
+    "Trigger"
+  ],
+  "on_activate": [
+    "点击或键盘激活",
+    "Click or keyboard activation"
+  ],
+  "on_click": [
+    "点击",
+    "Click"
+  ],
+  "on_key": [
+    "按键",
+    "Key press"
+  ],
+  "on_hover": [
+    "悬停或激活",
+    "Hover or activate"
+  ],
+  "on_drag": [
+    "拖动",
+    "Drag"
+  ],
+  "on_selection": [
+    "选择变化",
+    "Selection change"
+  ],
+  "on_enter": [
+    "进入场景",
+    "Scene entry"
+  ],
+  "on_stop": [
+    "到达停驻点",
+    "Reach a stop"
+  ],
+  "activationKey": [
+    "按键名称",
+    "Key name"
+  ],
+  "anyStop": [
+    "任意停驻点",
+    "Any stop"
+  ],
+  "whereStop": [
+    "仅在此步",
+    "At this stop"
+  ],
+  "ruleGuard": [
+    "使用触发条件",
+    "Use a condition"
+  ],
+  "expressionSource": [
+    "取值方式",
+    "Value source"
+  ],
+  "exp_direct": [
+    "常量",
+    "Constant"
+  ],
+  "exp_variable": [
+    "变量",
+    "Variable"
+  ],
+  "exp_cell": [
+    "表格字段",
+    "Dataset field"
+  ],
+  "exp_binding": [
+    "其他绑定的结果",
+    "Another binding"
+  ],
+  "exp_input": [
+    "事件参数",
+    "Event input"
+  ],
+  "exp_calc": [
+    "运算",
+    "Calculation"
+  ],
+  "exp_literal": [
+    "字面值",
+    "Literal"
+  ],
+  "variableType": [
+    "变量类型",
+    "Variable type"
+  ],
+  "v_boolean": [
+    "布尔",
+    "Boolean"
+  ],
+  "v_number": [
+    "数字",
+    "Number"
+  ],
+  "v_enum": [
+    "枚举",
+    "Choice"
+  ],
+  "v_string": [
+    "文本",
+    "String"
+  ],
+  "v_ids": [
+    "对象集合",
+    "Object set"
+  ],
+  "variableName": [
+    "变量名",
+    "Variable name"
+  ],
+  "variableOptions": [
+    "可选值，每行一个",
+    "One choice per line"
+  ],
+  "initialValue": [
+    "初始值",
+    "Initial value"
+  ],
+  "sessionWide": [
+    "跨场景保留",
+    "Keep across scenes"
+  ],
+  "varGroup": [
+    "变量",
+    "Variables"
+  ],
+  "bindingGroup": [
+    "绑定",
+    "Bindings"
+  ],
+  "addVariable": [
+    "新建变量",
+    "Add variable"
+  ],
+  "addBinding": [
+    "新建绑定",
+    "Add binding"
+  ],
+  "chooseVariable": [
+    "变量",
+    "Variable"
+  ],
+  "boundObject": [
+    "绑定对象",
+    "Binding target"
+  ],
+  "boundProperty": [
+    "绑定属性",
+    "Bound property"
+  ],
+  "ruleAction": [
+    "动作",
+    "Action"
+  ],
+  "addAction": [
+    "追加动作",
+    "Add action"
+  ],
+  "removeAction": [
+    "移除动作",
+    "Remove action"
+  ],
+  "act_openScene": [
+    "打开子场景",
+    "Open subscene"
+  ],
+  "act_setVariable": [
+    "设置变量",
+    "Set variable"
+  ],
+  "act_toggleLayer": [
+    "切换图层",
+    "Toggle layer"
+  ],
+  "act_highlight": [
+    "强调对象",
+    "Highlight"
+  ],
+  "act_space": [
+    "空间动作",
+    "Spatial effect"
+  ],
+  "act_jump": [
+    "跳至页面",
+    "Jump to slide"
+  ],
+  "act_return": [
+    "返回上层",
+    "Go back"
+  ],
+  "act_home": [
+    "返回主线",
+    "Return to main"
+  ],
+  "act_track": [
+    "锁定或取消追踪",
+    "Lock or clear tracking"
+  ],
+  "act_compare": [
+    "切换比较视图",
+    "Switch comparison"
+  ],
+  "act_reset": [
+    "重置场景",
+    "Reset scene"
+  ],
+  "act_select": [
+    "选择对象",
+    "Select objects"
+  ],
+  "act_setStage": [
+    "跳到阶段",
+    "Go to stage"
+  ],
+  "ruleDefaults": [
+    "先添加变量、图层或子场景，再使用相应动作。",
+    "Create the corresponding variable, layer or subscene before using this action."
+  ],
+  "newEntry": [
+    "新建",
+    "New"
+  ],
+  "ruleRemove": [
+    "删除规则",
+    "Delete rule"
+  ],
+  "exprOp": [
+    "运算符",
+    "Operator"
+  ],
+  "exprTrue": [
+    "条件成立",
+    "If true"
+  ],
+  "exprFalse": [
+    "条件不成立",
+    "If false"
+  ],
+  "operandA": [
+    "左值",
+    "Left"
+  ],
+  "operandB": [
+    "右值",
+    "Right"
+  ],
+  "fieldRow": [
+    "数据行",
+    "Row"
+  ],
+  "fieldColumn": [
+    "数据列",
+    "Column"
+  ],
+  "fieldTable": [
+    "数据源",
+    "Dataset"
+  ],
+  "errorDefault": [
+    "缺省值",
+    "Fallback"
+  ],
+  "takeValue": [
+    "取值",
+    "Value"
+  ],
+  "exprValue": [
+    "新值",
+    "New value"
+  ],
+  "exprCondition": [
+    "条件",
+    "Condition"
+  ],
+  "operationTest": [
+    "比较方式",
+    "Comparison"
+  ],
+  "operator_if": [
+    "条件选择",
+    "If / else"
+  ],
+  "operator_contains": [
+    "包含",
+    "Contains"
+  ],
+  "operator_count": [
+    "计数",
+    "Count"
+  ],
+  "operator_concat": [
+    "拼接",
+    "Join"
+  ],
+  "operator_and": [
+    "并且",
+    "And"
+  ],
+  "operator_or": [
+    "或者",
+    "Or"
+  ],
+  "operator_not": [
+    "非",
+    "Not"
+  ],
+  "propData": [
+    "图表或表格数据",
+    "Chart or table value"
+  ],
+  "propTarget": [
+    "镜头目标",
+    "Camera target"
+  ],
+  "noRule": [
+    "当前场景还没有事件。",
+    "No events in this scene yet."
+  ],
+  "noVariable": [
+    "还没有变量。",
+    "No variables yet."
+  ],
+  "noBinding": [
+    "还没有绑定。",
+    "No bindings yet."
+  ],
+  "chooseMany": [
+    "选择对象",
+    "Select objects"
+  ],
+  "needScene": [
+    "请先新建一个子场景。",
+    "Create a subscene first."
+  ],
+  "chooseTarget": [
+    "选择目标",
+    "Choose a target"
+  ],
+  "simLimit": [
+    "本次模拟已完成 100 次操作，请重置后继续。",
+    "Reset the simulation after 100 actions to continue."
+  ],
+  "compareColumns": [
+    "视图",
+    "Views"
+  ],
+  "comparePhases": [
+    "阶段对应",
+    "Stage mapping"
+  ],
+  "newCompare": [
+    "生成四列示例",
+    "Create four sample views"
+  ],
+  "blankCompare": [
+    "新建空白视图",
+    "Add a blank view"
+  ],
+  "compareStart": [
+    "初始位置",
+    "Start"
+  ],
+  "compareMove": [
+    "移动",
+    "Movement"
+  ],
+  "compareEnd": [
+    "到达",
+    "Arrival"
+  ],
+  "sceneSource": [
+    "引用场景",
+    "Source scene"
+  ],
+  "newCompareHint": [
+    "引用已有场景，或生成一组可直接修改的几何示例。每个视图可以单独编辑。",
+    "Choose an existing scene or create editable examples. Each view has its own content."
+  ],
+  "compareHint": [
+    "应用后，双击视图进入该场景编辑。删除视图不会删除原场景。",
+    "Apply, then double-click a view to edit its scene. Removing a view keeps its scene."
+  ],
+  "compareCover": [
+    "比较视图会覆盖当前画面。移除所有视图即可重新显示原有内容。",
+    "The comparison covers this canvas. Remove all views to reveal the original content."
+  ],
+  "compareArrange": [
+    "排列",
+    "Layout"
+  ],
+  "compare_row": [
+    "横向并排",
+    "Side by side"
+  ],
+  "compare_grid": [
+    "网格",
+    "Grid"
+  ],
+  "compareMode": [
+    "开始时显示",
+    "Initial view"
+  ],
+  "compareCrop": [
+    "只展示部分画面",
+    "Crop the view"
+  ],
+  "columnTitle": [
+    "列标题",
+    "View title"
+  ],
+  "phaseTitle": [
+    "阶段名称",
+    "Stage name"
+  ],
+  "stageOrder": [
+    "按步骤顺序",
+    "Step order"
+  ],
+  "phaseStop": [
+    "对应的主线步骤",
+    "Main step"
+  ],
+  "compareCue": [
+    "按阶段补齐主线步骤",
+    "Add a main step for each extra stage"
+  ],
+  "phaseRange": [
+    "动画区间",
+    "Animated range"
+  ],
+  "phaseFixed": [
+    "固定停驻点",
+    "Still frame"
+  ],
+  "phaseFrom": [
+    "起始步",
+    "First step"
+  ],
+  "phaseTo": [
+    "结束步",
+    "Last step"
+  ],
+  "stageKind": [
+    "对应方式",
+    "Mapping"
+  ],
+  "compareSetup": [
+    "先添加一个视图，再为它设置阶段。",
+    "Add a view before mapping stages."
+  ],
+  "phaseMapTip": [
+    "区间包含起始步的动画。拖动进度条可同时检查各列，空缺处会明确标记。",
+    "Ranges include the first step’s animation. Scrub to check all views. Gaps are marked."
+  ],
+  "compareLinks": [
+    "关联集合",
+    "Link group"
+  ],
+  "compareLinkName": [
+    "集合名称",
+    "Group title"
+  ],
+  "compareLinkHint": [
+    "点选预览中的对象，或切换场景勾选。再次点选会取消关联。",
+    "Select objects in the preview or use the scene list. Select again to remove a link."
+  ],
+  "linkMin": [
+    "每组至少选两个对象。",
+    "Select at least two objects for each group."
+  ],
+  "linkSearch": [
+    "查找对象",
+    "Find an object"
+  ],
+  "linkEmpty": [
+    "此场景没有可关联的对象。",
+    "No objects in this scene."
+  ],
+  "linkAdd": [
+    "添加关联集合",
+    "Add a link group"
+  ],
+  "linkDefault": [
+    "移动对象",
+    "Moving objects"
+  ],
+  "cropInvalid": [
+    "裁剪范围必须位于场景画布内。",
+    "Keep the crop inside the scene canvas."
+  ],
+  "compareNoStage": [
+    "添加阶段，为每一列指定停驻点或一段动画。",
+    "Add a stage to map a stop or range in each view."
   ]
 }

@@ -72,6 +72,7 @@ export interface Navigator {
   scene: string;
   sections: Section[];
   scenes: string[];
+  trail?: SceneCrumb[];
   warnings?: Problem[];
 }
 
@@ -132,6 +133,11 @@ export interface Problem {
   ids?: string[];
   detail?: string;
   command_index?: number;
+}
+
+export interface SceneCrumb {
+  id: string;
+  title: string;
 }
 
 export interface Section {

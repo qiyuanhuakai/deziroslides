@@ -13,6 +13,7 @@ import {
 import type { PageInfo, Section } from "../generated";
 import { Deck, type Plan } from "../engine/plan";
 import { Scene } from "../engine/scene";
+import { Display } from "../engine/display";
 import { call, send, type View } from "../bridge";
 import { translate } from "../i18n";
 import { IconButton } from "./toolbar";
@@ -38,21 +39,20 @@ function Thumbnail({ page, view }: { page: PageInfo; view: View }) {
     if (!near) return;
     const el = host.current!;
     let cancelled = false,
-      scene: Scene | undefined;
+      scene: Display | undefined;
     const measure = () => {
-      if (scene)
-        scene.stage.style.transform = "scale(" + el.clientWidth / width + ")";
+      if (scene) scene.resize(el.clientWidth / width);
     };
     const ro = new ResizeObserver(measure);
     const render = async () => {
       const plan =
-        page.id === view.navigator?.current
+        page.id === view.navigator?.current && !view.navigator.trail?.length
           ? view.plan
           : await call<Plan>("Thumbnail", page.id, view.revision);
       if (cancelled || !plan) return;
       const deck = new Deck({ ...plan, steps: [] });
-      scene = new Scene(deck, el);
-      scene.show(0);
+      scene = new Display(new Scene(deck, el), view.prefs.language);
+      scene.still(0);
       measure();
       ro.observe(el);
     };
@@ -65,7 +65,7 @@ function Thumbnail({ page, view }: { page: PageInfo; view: View }) {
       ro.disconnect();
       scene?.destroy();
     };
-  }, [near, page.id, view.revision, width, height]);
+  }, [near, page.id, view.revision, width, height, view.prefs.language]);
   return (
     <div
       className="thumbnail"

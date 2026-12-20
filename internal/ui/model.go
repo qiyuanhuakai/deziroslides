@@ -70,6 +70,7 @@ type Card struct {
 	Starts          map[string]int
 }
 type Model struct {
+	Subscene bool
 	Prefs
 	PageID, PageTitle, Layout, Background, Transition, ThemeID, RouteID string
 	PageNumber, PageCount                                               int

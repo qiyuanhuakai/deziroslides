@@ -8,6 +8,11 @@ import { Insert } from "./insert";
 import { Deliver } from "./deliver";
 import { Timeline } from "./timeline";
 import { Space, spaceTools } from "./space";
+import { Rules } from "./events";
+import { Bindings } from "./bindings";
+import { SceneLibrary } from "./children";
+import { Simulation } from "./simulation";
+import { Comparison, SemanticLinks } from "./comparison";
 import { References } from "./references";
 import { Design, designTools } from "./design";
 import { Arrange, arrangeTools } from "./arrange";
@@ -28,6 +33,7 @@ export function Author({ view }: { view: View }) {
     }
     if (
       view.readOnly &&
+      payload.kind !== "simulateEvents" &&
       payload.kind !== "pagePreview" &&
       payload.kind !== "inspect" &&
       payload.kind !== "deliver"
@@ -114,6 +120,18 @@ export function Author({ view }: { view: View }) {
     return <Timeline key={count.current} {...props} />;
   if (spaceTools.includes(open.request.kind))
     return <Space key={count.current} {...props} />;
+  if (open.request.kind === "eventsEditor")
+    return <Rules key={count.current} {...props} />;
+  if (open.request.kind === "dataBindings")
+    return <Bindings key={count.current} {...props} />;
+  if (open.request.kind === "subsceneLibrary")
+    return <SceneLibrary key={count.current} {...props} />;
+  if (open.request.kind === "simulateEvents")
+    return <Simulation key={count.current} {...props} />;
+  if (open.request.kind === "compareEditor")
+    return <Comparison key={count.current} {...props} />;
+  if (open.request.kind === "semanticLinks")
+    return <SemanticLinks key={count.current} {...props} />;
   if (designTools.includes(open.request.kind))
     return <Design key={count.current} {...props} />;
   if (arrangeTools.includes(open.request.kind))

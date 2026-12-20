@@ -57,6 +57,13 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 				return err
 			}
 			delete(Obj(sub.Doc["meta"]), "x-assets")
+			if notes {
+				note := Str(scene["note"])
+				if root := book.Roots[id]; root != nil {
+					note = Str(root["note"])
+				}
+				Obj(sub.Doc["meta"])["x-baseNote"] = note
+			}
 			aux[id] = sub
 		}
 		if runtime[id] != nil {

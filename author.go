@@ -17,7 +17,7 @@ import (
 var authorEvent = mygo.NewEvent[O]("author")
 
 func (h *host) author(kind string, extra O) error {
-	if h.readonly && kind != "inspect" && kind != "deliver" && kind != "pagePreview" {
+	if h.readonly && kind != "inspect" && kind != "deliver" && kind != "pagePreview" && kind != "simulateEvents" {
 		return errors.New(h.prefs.T("readonly"))
 	}
 	if err := h.flushNote(); err != nil {
@@ -63,7 +63,15 @@ func (b *Bridge) Authoring(scene string, revision uint64) (O, error) {
 			}
 			ids = append(ids, O{"id": e["id"], "name": e["name"], "type": e["type"], "kind": e["type"], "caption": e["caption"], "items": panels, "layerId": e["layerId"]})
 		}
-		summaries = append(summaries, O{"id": sc["id"], "title": sc["title"], "steps": steps, "elements": ids, "slideId": r.Book.Roots[sid]["id"], "layers": sc["layers"], "stages": sc["stages"], "views": sc["views"]})
+		opens := []string{}
+		for _, event := range store.List(sc["events"]) {
+			for _, action := range store.List(store.Obj(event)["actions"]) {
+				if a := store.Obj(action); a["type"] == "openScene" {
+					opens = append(opens, store.Str(a["sceneId"]))
+				}
+			}
+		}
+		summaries = append(summaries, O{"id": sc["id"], "title": sc["title"], "steps": steps, "elements": ids, "slideId": r.Book.Roots[sid]["id"], "layers": sc["layers"], "stages": sc["stages"], "views": sc["views"], "opens": opens, "supplement": sc["supplement"]})
 	}
 	data["scenes"] = summaries
 	data["cited"] = r.Book.Cited()
@@ -150,7 +158,7 @@ func (b *Bridge) PreviewChanges(raw string) (*store.Plan, error) {
 		return nil, errors.New("CONFLICT")
 	}
 	if len(args.Commands) == 0 {
-		return r.Plan.Local("", args.Scene)
+		return r.Plan.InspectScene(args.Scene)
 	}
 	return store.PreviewCommands(r.Plan, args.Scene, args.Commands)
 }

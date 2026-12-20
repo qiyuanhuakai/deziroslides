@@ -108,8 +108,12 @@ func (b *Book) validateInteractions(d O) error {
 					graph[id] = append(graph[id], target)
 				case "jump":
 					navigation++
-					if b.Get("slides", Str(a["slideId"])) == nil {
+					slide := b.Get("slides", Str(a["slideId"]))
+					if slide == nil {
 						return issue("DANGLING_SLIDE", ap, Str(a["slideId"]))
+					}
+					if step := Str(a["stepId"]); b.Scenes[Str(slide["sceneId"])].Index(step) < 0 {
+						return issue("DANGLING_STEP", ap+"/stepId", Str(a["slideId"]), step)
 					}
 				case "return", "home":
 					navigation++

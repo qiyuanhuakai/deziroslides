@@ -53,6 +53,16 @@ input {
 .paper .atom:hover {
   outline: 1.5px solid var(--accent);
 }
+.paper .compare-cell,
+.paper .compare-cell .atom {
+  cursor: zoom-in;
+}
+.paper .compare-cell:hover {
+  outline: 3px solid var(--accent);
+}
+.paper .compare-cell .atom:hover {
+  outline: none;
+}
 .float {
   position: absolute;
   display: flex;

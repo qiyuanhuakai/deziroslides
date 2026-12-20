@@ -43,6 +43,37 @@ const event = (id: string, type: string, ...actions: Obj[]) => ({
 });
 const click = { type: "event", event: { type: "activate", elementId: "a" } };
 
+test("isolated previews follow declared page jumps, including local steps, without a return frame", () => {
+  const p = build([
+    event("go", "activate", {
+      type: "jump",
+      slideId: "other",
+      stepId: "there",
+    }),
+  ]);
+  delete p.stops;
+  const meta = p.document.meta;
+  meta["x-sceneId"] = "root";
+  meta["x-previewTargets"] = { other: "sub" };
+  const sub = meta["x-subplans"].sub;
+  sub.document.steps = [{ id: "there" }];
+  sub.steps = [{ durationMs: 1200 }];
+  const j = new Journey(p);
+  const initial = j.run({}, { type: "start" }).data;
+  const r = j.run(initial, click).data;
+  assert.equal(r.explore.problem, undefined);
+  assert.equal(r.explore.stack.length, 0);
+  assert.equal(r.explore.local.sceneId, "sub");
+  assert.equal(r.explore.local.step, 1);
+  assert.equal(r.positionMs, 1200);
+  assert.equal(j.run(r, { type: "next" }).data.status, "ended");
+  assert.equal(
+    j.run(r, { type: "jump", value: 1 }).data.explore.local.sceneId,
+    "root",
+  );
+  assert.equal(initial.explore.local.sceneId, "root");
+});
+
 test("browser leader freezes a mid-step exploration and restores the local snapshot, shared variables, timer and direction", () => {
   const child = {
     events: [

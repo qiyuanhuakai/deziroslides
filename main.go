@@ -87,6 +87,14 @@ func (b *Bridge) View() CanvasView {
 func (h *host) canvas() CanvasView {
 	root := h.doc.Read()
 	r := h.local(root)
+	if root.Book != nil {
+		sc := root.Book.Get("scenes", h.sceneID)
+		if len(store.List(sc["views"])) > 0 || len(store.List(sc["bindings"])) > 0 {
+			if p, e := root.InspectScene(h.sceneID); e == nil {
+				r.Plan = p
+			}
+		}
+	}
 	return CanvasView{Navigator: h.navigator(root), Plan: r.Plan, Index: min(h.index, len(r.Steps)), Revision: r.Revision, Prefs: h.prefs, Theme: h.prefs.CanvasTheme(), ReadOnly: h.readonly, Ortho: h.ortho, Scope: h.scope, Selection: slices.Clone(h.selection)}
 }
 func (b *Bridge) Action(name, value string) error {

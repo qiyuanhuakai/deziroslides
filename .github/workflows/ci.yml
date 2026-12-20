@@ -57,7 +57,7 @@ jobs:
           git diff --exit-code -- frontend/generated.ts
           if [[ "$RUNNER_OS" == "Linux" ]]; then
             # GitHub Ubuntu runners restrict unprivileged user namespaces. Limit this to the local, embedded smoke fixture.
-            timeout 60s xvfb-run -a dbus-run-session -- env SLIDES_SMOKE=.tmp GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 .tmp/dev
+            timeout 180s xvfb-run -a dbus-run-session -- env SLIDES_SMOKE=.tmp GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 .tmp/dev
             timeout 60s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node scripts/mcp-smoke.mjs .tmp/dev
             timeout 120s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node scripts/mcp-book.mjs .tmp/dev
             timeout 120s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node scripts/mcp-explore.mjs .tmp/dev

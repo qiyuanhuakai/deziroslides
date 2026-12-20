@@ -55,3 +55,30 @@ func TestExpressionDiagnostics(t *testing.T) {
 		}
 	}
 }
+
+func TestIsolatedPreviewJumpTargets(t *testing.T) {
+	d := sampleBook()
+	jump := O{"type": "jump", "slideId": "p2", "stepId": "two"}
+	Find(d, "scenes", "s1")["events"] = []any{O{"id": "entry", "on": O{"type": "activate", "elementId": "A"}, "actions": []any{jump}}}
+	Find(d, "slides", "p2")["hidden"] = true
+	p, err := Compile(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q, err := p.InspectScene("s1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := Obj(q.Doc["meta"])
+	targets, aux := Obj(m["x-previewTargets"]), Obj(m["x-subplans"])
+	if len(targets) != 1 || targets["p2"] != "s2" || len(aux) != 1 || aux["s2"].(*Plan).Index("two") != 2 {
+		t.Fatal("preview must include only declared jump targets")
+	}
+	if _, err = p.Playback(false); err == nil || err.(*Problem).Code != "EXCLUDED_TARGET" {
+		t.Fatal("public show must keep route checks", err)
+	}
+	jump["stepId"] = "missing"
+	if _, err = Compile(d); err == nil || err.(*Problem).Code != "DANGLING_STEP" {
+		t.Fatal(err)
+	}
+}

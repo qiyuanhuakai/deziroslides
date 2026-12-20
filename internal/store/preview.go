@@ -15,7 +15,7 @@ func (p *Plan) InspectScene(id string) (*Plan, error) {
 	meta := maps.Clone(Obj(local.Doc["meta"]))
 	out.Doc["meta"] = meta
 	meta["x-sceneId"] = id
-	scenes, aux, tables, assets := O{}, O{}, O{}, O{}
+	scenes, aux, tables, assets, targets := O{}, O{}, O{}, O{}, O{}
 	var add func(string)
 	add = func(sid string) {
 		if scenes[sid] != nil {
@@ -28,6 +28,9 @@ func (p *Plan) InspectScene(id string) (*Plan, error) {
 			if Has(sc, k) {
 				info[k] = sc[k]
 			}
+		}
+		if root := b.Roots[sid]; root != nil && Str(info["title"]) == "" {
+			info["title"] = root["title"]
 		}
 		for _, k := range []string{"events", "bindings"} {
 			_ = b.fieldAccess(info[k], sc, tables, true)
@@ -42,8 +45,14 @@ func (p *Plan) InspectScene(id string) (*Plan, error) {
 					add(Str(Obj(v)["sceneId"]))
 				} else {
 					for _, a := range List(Obj(v)["actions"]) {
-						if Obj(a)["type"] == "openScene" {
+						switch Obj(a)["type"] {
+						case "openScene":
 							add(Str(Obj(a)["sceneId"]))
+						case "jump":
+							slide := Str(Obj(a)["slideId"])
+							target := Str(b.Get("slides", slide)["sceneId"])
+							targets[slide] = target
+							add(target)
 						}
 					}
 				}
@@ -52,6 +61,11 @@ func (p *Plan) InspectScene(id string) (*Plan, error) {
 	}
 	add(id)
 	meta["x-scenes"] = scenes
+	// Only the declared destinations are compiled for an isolated preview.
+	// Published routes have their own ordered stops and exclusion checks.
+	if len(targets) > 0 {
+		meta["x-previewTargets"] = targets
+	}
 	if len(tables) > 0 {
 		meta["x-tables"] = tables
 	}

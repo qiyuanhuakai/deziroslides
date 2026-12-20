@@ -23,6 +23,8 @@ import {
 import { Deck, Obj, emptyFrame, fork } from "../engine/plan";
 import { localDelta, Box } from "../engine/project";
 import { Scene } from "../engine/scene";
+import { Display, replay } from "../engine/display";
+import { initExplore, sceneDef } from "../engine/journey";
 import { releaseFonts } from "../engine/media";
 import { View, send, on, call } from "../bridge";
 import { theme, translate } from "../i18n";
@@ -98,6 +100,8 @@ function Workspace({ view: v }: { view: View }) {
   const { index, prefs, revision, ortho, readOnly } = v,
     t = translate(prefs.language);
   const sceneId = v.navigator?.scene ?? "";
+  const trail = v.navigator?.trail ?? [];
+  const comparison = !!sceneDef(v.plan, sceneId).views?.length;
   const guides = useGuides(v);
   const [stack, enter] = useState<string[]>([]);
   function editObject(id: string) {
@@ -113,6 +117,7 @@ function Workspace({ view: v }: { view: View }) {
     s = deck.states[index].S;
   const host = useRef<HTMLDivElement>(null),
     surface = useRef<Scene>(null),
+    renderStep = useRef<((ms?: number) => void) | null>(null),
     mov = useRef<Moveable>(null);
   const [bounds, resize] = useState([innerWidth, innerHeight]),
     [pan, setPan] = useState([0, 0, 1]);
@@ -184,10 +189,36 @@ function Workspace({ view: v }: { view: View }) {
   }, [JSON.stringify(v.selection), index, revision, sceneId]);
   useLayoutEffect(() => {
     const scene = (surface.current = new Scene(deck, host.current!, ortho));
-    scene.show(index);
+    const display = new Display(scene, v.prefs.language);
+    renderStep.current = (time?: number) => {
+      if (v.plan.document.meta["x-scenes"]) {
+        const ms = time ?? deck.plan.steps[index - 1]?.durationMs ?? 0;
+        // A user must still be able to repair a failing entry action.
+        // The simulator reports the problem and the canvas keeps the step.
+        let start;
+        try {
+          start = replay(deck, index, ms);
+        } catch {
+          start = undefined;
+        }
+        const state = start?.explore;
+        display.draw(
+          index,
+          ms,
+          state &&
+            !state.stack.length &&
+            state.local.sceneId === sceneId &&
+            state.local.step === index
+            ? state
+            : initExplore(deck.plan, index),
+          { flat: ortho },
+        );
+      } else scene.show(index, time);
+    };
+    renderStep.current();
     changed((n) => n + 1);
-    return () => scene.destroy();
-  }, [deck, index, ortho]);
+    return () => display.destroy();
+  }, [deck, index, ortho, v.prefs.language]);
   const selected = ids.map((id) => s.elements[id]);
   const first = selected[0];
   const canEdit =
@@ -252,13 +283,15 @@ function Workspace({ view: v }: { view: View }) {
       if (nudging.current) {
         nudging.current = null;
         draft.current = {};
-        surface.current?.show(index);
+        renderStep.current?.();
         changed((n) => n + 1);
       } else if (playing) play(false);
       else if (parent) {
         enter(ancestors.slice(0, -1));
         choose([parent]);
-      } else choose([]);
+      } else if (!ids.length && trail.length > 1)
+        send("page.scene", trail[trail.length - 2].id);
+      else choose([]);
       return;
     }
     if (playing || e.altKey) return;
@@ -361,14 +394,14 @@ function Workspace({ view: v }: { view: View }) {
   useEffect(() => {
     if (!playing || !index) {
       play(false);
-      surface.current?.show(index);
+      renderStep.current?.();
       return;
     }
     let raf = 0;
     const start = performance.now();
     function tick(now: number) {
       const ms = now - start;
-      surface.current!.show(index, ms);
+      renderStep.current?.(ms);
       if (ms < deck.plan.steps[index - 1].durationMs)
         raf = requestAnimationFrame(tick);
       else play(false);
@@ -491,7 +524,7 @@ function Workspace({ view: v }: { view: View }) {
             });
           }
         }
-        surface.current?.show(index);
+        renderStep.current?.();
         changed((n) => n + 1);
         return;
       }
@@ -499,6 +532,7 @@ function Workspace({ view: v }: { view: View }) {
     commit(patches, !moves.some((k) => s.elements[k]["x-containerId"]));
   }
   function pointer(e: React.MouseEvent) {
+    if (comparison && (e.target as Element).closest(".compare-cell")) return;
     if (
       playing ||
       editing ||
@@ -608,6 +642,16 @@ function Workspace({ view: v }: { view: View }) {
       onMouseDown={pointer}
       onDoubleClick={(e) => {
         if (readOnly || playing || editing) return;
+        if (comparison) {
+          const slot = (e.target as Element).closest<HTMLElement>("[data-view]")
+            ?.dataset.view;
+          const child = sceneDef(v.plan, sceneId).views.find(
+            (q: Obj) => q.id === slot,
+          );
+          if (child && child.sceneId !== sceneId)
+            send("page.scene", child.sceneId);
+          return;
+        }
         const id = containing(
           (e.target as Element).closest<HTMLElement>("[data-id]")?.dataset.id,
         );
@@ -736,6 +780,30 @@ function Workspace({ view: v }: { view: View }) {
               });
           }}
         />
+      )}
+      {(trail.length > 0 || comparison) && !parent && !playing && !editing && (
+        <div className="float crumbs scene-path">
+          {trail.map((entry, i) => (
+            <button
+              key={entry.id}
+              aria-pressed={entry.id === sceneId}
+              onClick={() => send("page.scene", entry.id)}
+            >
+              {i ? "›  " : ""}
+              {entry.title || t(i ? "subscene" : "wholePage")}
+            </button>
+          ))}
+          {!readOnly && comparison && (
+            <button onClick={() => tool("compareEditor")}>
+              {t("compareEditor")}
+            </button>
+          )}
+          {!readOnly && (
+            <button onClick={() => tool("subsceneLibrary")}>
+              {t("subsceneLibrary")}
+            </button>
+          )}
+        </div>
       )}
       {parent && !playing && !editing && (
         <div className="float crumbs">

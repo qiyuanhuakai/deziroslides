@@ -97,6 +97,120 @@
 .preview-field .preview-card {
   margin: 2px 0 4px;
 }
+.editor-dialog .entry-select {
+  align-items: flex-end;
+}
+.editor-dialog .entry-select > .float {
+  flex: none;
+}
+.editor-dialog .expression,
+.editor-dialog .rule-actions {
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.editor-dialog .expression .expression {
+  border: none;
+  border-radius: 0;
+  border-left: 2px solid var(--border);
+  padding: 0 0 0 10px;
+}
+.editor-dialog .interactive-card {
+  pointer-events: auto;
+  isolation: isolate;
+  align-self: center;
+  max-width: min(100%, max(160px, calc((100vh - 305px) * var(--ratio))));
+}
+.editor-dialog .tryout {
+  gap: 8px;
+}
+.editor-dialog .author-grid .tryout > label {
+  flex-direction: row;
+  align-items: center;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.editor-dialog .tryout > label select {
+  flex: 1;
+}
+.editor-dialog .section-tabs button,
+.editor-dialog .tryout-actions button {
+  flex: 1;
+}
+.editor-dialog .section-tabs {
+  flex-wrap: wrap;
+}
+.editor-dialog .compare-form button[data-create] {
+  gap: 5px;
+}
+.editor-dialog .map-row {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+.editor-dialog .map-row .panel-line strong {
+  flex: 1;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.editor-dialog .linked-list {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  max-height: 135px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.editor-dialog .linked-list button {
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+  min-height: 28px;
+  padding: 4px 7px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.editor-dialog [data-test="scrub"] {
+  padding: 0;
+  width: 100%;
+  accent-color: var(--accent);
+}
+.editor-dialog .preview-pick {
+  outline: 3px dashed var(--accent);
+  outline-offset: 5px;
+}
+.editor-dialog .variable-values,
+.editor-dialog .tryout-actions {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.editor-dialog .variable-values span {
+  font-size: 12px;
+  background: var(--selected);
+  color: var(--ink);
+  border-radius: 6px;
+  padding: 5px 8px;
+  overflow-wrap: anywhere;
+}
+.editor-dialog .choice-set {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 8px;
+  max-height: 172px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.editor-dialog .choice-set .check,
+.editor-dialog .scene-readout {
+  overflow-wrap: anywhere;
+}
+.editor-dialog .fields select {
+  max-width: 100%;
+}
+.editor-dialog .fields .panel-line > label {
+  min-width: 0;
+}
 .grid-input {
   overflow: auto;
   max-height: 226px;

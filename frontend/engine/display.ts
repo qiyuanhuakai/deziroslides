@@ -2,7 +2,7 @@ import { Deck, type Frame, type Obj, type State } from "./plan";
 import { Scene } from "./scene";
 import { liveFrame } from "./live";
 import { get } from "./expressions";
-import { Journey, sceneDef, type Exploration } from "./journey";
+import { Journey, localTimeline, sceneDef, type Exploration } from "./journey";
 import { rows, stages, localPlan, duration, type Column } from "./stages";
 import { translate } from "../i18n";
 import "./display.css";
@@ -126,6 +126,19 @@ export class Display {
   get deck() {
     return this.scene.deck;
   }
+  destroy() {
+    this.group?.remove();
+    this.scene.destroy();
+  }
+  resize(scale: number) {
+    const node = this.group ?? this.scene.stage;
+    node.style.transformOrigin = "0 0";
+    node.style.transform = "scale(" + scale + ")";
+    if (this.group) {
+      this.group.style.width = pixels(this.deck.width);
+      this.group.style.height = pixels(this.deck.height);
+    }
+  }
   language(lang: string) {
     this.t = translate(lang);
   }
@@ -135,7 +148,7 @@ export class Display {
     const root = this.scene,
       deck = this.deck;
     const def = sceneDef(deck.plan, sid);
-    const nested = !!x?.stack.length;
+    const nested = localTimeline(deck.plan, x);
     const key = JSON.stringify([
       nested ? sid : "",
       views.length ? sid : "",
@@ -249,7 +262,7 @@ export class Display {
       const col: Column | undefined = id ? get(local?.columns, id) : undefined;
       if (!id) pane.sid = sid;
       const current = col ?? local;
-      const step = col?.step ?? (x?.stack.length ? local!.step : index);
+      const step = col?.step ?? (localTimeline(plan, x) ? local!.step : index);
       if (missing && caption && col) {
         const text = col.missing
           ? (stage?.title ?? "")
@@ -304,6 +317,29 @@ export class Display {
       )
         continue;
       const actions = new Set(events.map((e) => e.on?.elementId));
+      const whole =
+        options.interactive &&
+        events.some(
+          (e) =>
+            !e.on?.elementId &&
+            ["activate", "click", "hover"].includes(e.on?.type),
+        );
+      if (whole) {
+        if (!scene.stage.hasAttribute("data-activate")) {
+          scene.stage.dataset.activate = "";
+          scene.stage.tabIndex = 0;
+          scene.stage.setAttribute("role", "button");
+          scene.stage.setAttribute(
+            "aria-label",
+            def.title || this.t("slideExplore"),
+          );
+        }
+      } else if (scene.stage.hasAttribute("data-activate")) {
+        scene.stage.removeAttribute("data-activate");
+        scene.stage.removeAttribute("role");
+        scene.stage.removeAttribute("aria-label");
+        scene.stage.removeAttribute("tabindex");
+      }
       if (!scene.stage.hasAttribute("data-events"))
         scene.stage.dataset.events = "";
       for (const [key, node] of scene.nodes) {
@@ -313,6 +349,7 @@ export class Display {
           node.style.pointerEvents !== "none" &&
           (views.length > 0 ||
             actions.has(key) ||
+            events.some((e) => e.on.type === "selection" && !e.on.elementId) ||
             links.some((link) =>
               (link.members ?? []).some(
                 (v: Obj) => v.sceneId === pane.sid && v.elementId === key,

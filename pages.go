@@ -33,8 +33,61 @@ type Navigator struct {
 	Scene     string          `json:"scene"`
 	Sections  []Section       `json:"sections"`
 	Scenes    []string        `json:"scenes"`
+	Trail     []SceneCrumb    `json:"trail,omitempty"`
 	Warnings  []store.Problem `json:"warnings,omitempty"`
 }
+type SceneCrumb struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+}
+
+// The root page remains selected while editing a nested scene. Follow the
+// author's event and view graph, including indirect links. An unlinked
+// draft still has an explicit way back to the root.
+func sceneTrail(b *store.Book, slide, sid string) []SceneCrumb {
+	root := b.Get("slides", slide)
+	base := store.Str(root["sceneId"])
+	if base == "" || base == sid {
+		return nil
+	}
+	seen := map[string]bool{}
+	var trail []SceneCrumb
+	var find func(string) bool
+	find = func(id string) bool {
+		if seen[id] {
+			return false
+		}
+		seen[id] = true
+		sc := b.Get("scenes", id)
+		title := store.Str(sc["title"])
+		if id == base {
+			title = cmp.Or(store.Str(root["title"]), title)
+		}
+		trail = append(trail, SceneCrumb{ID: id, Title: title})
+		if id == sid {
+			return true
+		}
+		for _, v := range store.List(sc["views"]) {
+			if find(store.Str(store.Obj(v)["sceneId"])) {
+				return true
+			}
+		}
+		for _, v := range store.List(sc["events"]) {
+			for _, a := range store.List(store.Obj(v)["actions"]) {
+				if store.Obj(a)["type"] == "openScene" && find(store.Str(store.Obj(a)["sceneId"])) {
+					return true
+				}
+			}
+		}
+		trail = trail[:len(trail)-1]
+		return false
+	}
+	if !find(base) {
+		trail = []SceneCrumb{{base, store.Str(root["title"])}, {sid, store.Str(b.Get("scenes", sid)["title"])}}
+	}
+	return trail
+}
+
 type Section struct {
 	ID        string     `json:"id"`
 	Title     string     `json:"title"`
@@ -58,6 +111,7 @@ func (h *host) navigator(r store.Snapshot) Navigator {
 		return Navigator{}
 	}
 	nav := Navigator{Workspace: h.token, Current: h.slideID, Scene: h.sceneID, Warnings: b.Warnings}
+	nav.Trail = sceneTrail(b, h.slideID, h.sceneID)
 	for _, item := range store.List(r.Doc["scenes"]) {
 		nav.Scenes = append(nav.Scenes, store.Str(store.Obj(item)["id"]))
 	}
@@ -123,6 +177,11 @@ func (h *host) pageModel(root store.Snapshot, m *desktop.Model) {
 	page, _ := b.Page(h.slideID)
 	o := page.Slide
 	m.PageID, m.PageTitle, m.PageNumber, m.PageCount = page.ID(), page.Title(), page.Number, len(b.Pages)
+	if page.SceneID() != h.sceneID {
+		m.Subscene = true
+		o = b.Get("scenes", h.sceneID)
+		m.PageTitle = store.Str(o["title"])
+	}
 	m.Layout = cmp.Or(store.Str(o["layoutId"]), "blank")
 	m.Background = cmp.Or(store.Str(store.Obj(b.Scenes[h.sceneID].Doc["meta"])["x-background"]), "#ffffff")
 	m.Transition = cmp.Or(store.Str(store.Obj(o["transition"])["type"]), "cut")
@@ -151,6 +210,9 @@ func (h *host) pageModel(root store.Snapshot, m *desktop.Model) {
 
 func (h *host) switchPage(id, scene string) error {
 	r := h.doc.Read()
+	if other := r.Book.Roots[scene]; other != nil {
+		id = store.Str(other["id"])
+	}
 	page, ok := r.Book.Page(id)
 	if !ok {
 		return fmt.Errorf("NOT_FOUND /slide_id %s", id)
@@ -185,6 +247,13 @@ func (b *Bridge) Thumbnail(slide string, revision uint64) (*store.Plan, error) {
 	p, err := r.Local(slide, "")
 	if err != nil {
 		return nil, err
+	}
+	if r.Book != nil {
+		sid := store.Str(r.Book.Get("slides", slide)["sceneId"])
+		sc := r.Book.Get("scenes", sid)
+		if len(store.List(sc["views"])) > 0 || len(store.List(sc["bindings"])) > 0 {
+			return r.InspectScene(sid)
+		}
 	}
 	return &store.Plan{Base: p.Base, Steps: []store.Step{}, Doc: O{"meta": p.Doc["meta"], "steps": []any{}}}, nil
 }
@@ -361,7 +430,11 @@ func (h *host) pageAction(k, v string) error {
 		if k == "transition" {
 			val = O{"type": v}
 		}
-		add(O{"type": "update_slide", "slide_id": id, "patch": O{key: val}})
+		if page.SceneID() != h.sceneID && k != "transition" {
+			add(O{"type": "set_scene", "scene_id": h.sceneID, "patch": O{key: val}})
+		} else {
+			add(O{"type": "update_slide", "slide_id": id, "patch": O{key: val}})
+		}
 	case "page.layout":
 		for _, x := range ids {
 			add(O{"type": "apply_layout", "slide_id": x, "layout_id": cmp.Or(store.Str(req["layout"]), v), "language": h.prefs.Language})
@@ -396,6 +469,11 @@ func (h *host) pageAction(k, v string) error {
 	}
 	if next != "" {
 		if err := h.switchPage(next, ""); err != nil {
+			return err
+		}
+	}
+	if focus := store.Str(req["focus_scene"]); k == "page.commands" && focus != "" {
+		if err := h.switchPage(h.slideID, focus); err != nil {
 			return err
 		}
 	}
