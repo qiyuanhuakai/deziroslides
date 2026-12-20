@@ -4,8 +4,10 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"github.com/egoist/mygo"
 	"github.com/qiyuanhuakai/deziroslides/internal/presenter"
+	desktop "github.com/qiyuanhuakai/deziroslides/internal/ui"
 	"image"
 	"image/draw"
 	"image/png"
@@ -80,6 +82,27 @@ func init() {
 				log.Fatal(err)
 			}
 			file.Close()
+			// Exercise live native surface changes without writing real preferences.
+			var original desktop.Prefs
+			mygo.RunOnMain(func() { original = h.prefs })
+			applyAppearance := func(next desktop.Prefs) {
+				mygo.RunOnMain(func() {
+					h.prefs = next
+					h.win.SetVibrancy(next.Vibrancy())
+					h.refresh()
+				})
+				wait(fmt.Sprintf(`document.querySelector('.workspace')?.style.getPropertyValue('--bg') === %q &&
+					document.querySelector('[data-id="slot0"]')?.textContent === 'B' && !!document.querySelector('.moveable-control')`, next.CanvasTheme().Background))
+			}
+			for _, material := range []string{"flat", "glass", "mica", "acrylic"} {
+				next := original
+				next.Material, next.Dark = material, false
+				applyAppearance(next)
+				next.Dark = true
+				applyAppearance(next)
+			}
+			applyAppearance(original)
+			log.Print("Native theme switches kept the selected node and canvas in sync")
 			run("add", "")
 			run("text", "")
 			run("undo", "")

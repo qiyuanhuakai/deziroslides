@@ -58,13 +58,14 @@ type host struct {
 }
 type Bridge struct{ h *host }
 type CanvasView struct {
-	Plan      *store.Plan   `json:"plan"`
-	Index     int           `json:"index"`
-	Revision  uint64        `json:"revision"`
-	Prefs     desktop.Prefs `json:"prefs"`
-	Ortho     bool          `json:"ortho"`
-	Scope     string        `json:"scope"`
-	Selection []string      `json:"selection"`
+	Plan      *store.Plan         `json:"plan"`
+	Index     int                 `json:"index"`
+	Revision  uint64              `json:"revision"`
+	Prefs     desktop.Prefs       `json:"prefs"`
+	Theme     desktop.CanvasTheme `json:"theme"`
+	Ortho     bool                `json:"ortho"`
+	Scope     string              `json:"scope"`
+	Selection []string            `json:"selection"`
 }
 
 var viewEvent = mygo.NewEvent[CanvasView]("view")
@@ -79,7 +80,7 @@ func (b *Bridge) View() CanvasView {
 }
 func (h *host) canvas() CanvasView {
 	r := h.doc.Read()
-	return CanvasView{r.Plan, min(h.index, len(r.Steps)), r.Revision, h.prefs, h.ortho, h.scope, slices.Clone(h.selection)}
+	return CanvasView{Plan: r.Plan, Index: min(h.index, len(r.Steps)), Revision: r.Revision, Prefs: h.prefs, Theme: h.prefs.CanvasTheme(), Ortho: h.ortho, Scope: h.scope, Selection: slices.Clone(h.selection)}
 }
 func (b *Bridge) Action(name, value string) error {
 	var err error
@@ -243,7 +244,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	h := &host{doc: doc, scope: "global", prefs: desktop.Prefs{Language: "zh", Material: "mica", Strip: true, Auto: true}, actions: map[string]func() error{}}
+	h := &host{doc: doc, scope: "global", prefs: desktop.Prefs{Language: "zh", Material: "flat", Strip: true, Auto: true}, actions: map[string]func() error{}}
 	if data, e := os.ReadFile(prefsPath()); e == nil {
 		json.Unmarshal(data, &h.prefs)
 	}

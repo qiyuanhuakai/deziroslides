@@ -48,16 +48,12 @@ input {
   position: absolute;
   display: flex;
   align-items: center;
-  background: color-mix(
-    in srgb,
-    var(--panel) calc(var(--alpha) * 100%),
-    transparent
-  );
-  backdrop-filter: blur(20px);
+  background: var(--panel);
+  backdrop-filter: blur(var(--blur));
   border-radius: var(--radius);
   box-shadow:
     0 3px 14px #11254814,
-    0 0 0 1px #19355712;
+    0 0 0 1px var(--border);
   color: var(--ink);
   gap: 3px;
   padding: 3px;
@@ -108,7 +104,7 @@ input {
   display: flex;
   gap: 14px;
   align-items: center;
-  opacity: 0.76;
+  color: var(--muted);
   font-size: 12px;
 }
 .inline {

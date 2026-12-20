@@ -304,7 +304,7 @@ function Workspace({ view: v }: { view: View }) {
   return (
     <main
       className="workspace"
-      style={theme(prefs) as React.CSSProperties}
+      style={theme(v.theme) as React.CSSProperties}
       onMouseDown={pointer}
       onDoubleClick={(e) => {
         const id = (e.target as Element).closest<HTMLElement>("[data-id]")

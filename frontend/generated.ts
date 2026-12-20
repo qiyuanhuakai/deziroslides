@@ -4,11 +4,28 @@ import { bind, event } from "mygo-runtime";
 
 // ---- Types ----
 
+/**
+ * CanvasTheme is resolved next to the native Kit. The embedded editor gets
+ * the exact same palette, including the recipe's translucent surface color.
+ */
+export interface CanvasTheme {
+  background: string;
+  surface: string;
+  text: string;
+  muted: string;
+  accent: string;
+  selected: string;
+  border: string;
+  radius: number;
+  blur: number;
+}
+
 export interface CanvasView {
   plan: Plan | null;
   index: number;
   revision: number;
   prefs: Prefs;
+  theme: CanvasTheme;
   ortho: boolean;
   scope: string;
   selection: string[];

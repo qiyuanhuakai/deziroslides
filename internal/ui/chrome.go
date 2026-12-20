@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/egoist/mygo/plugins/glass"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/qiyuanhuakai/deziro-ui/packages/ui-native/controls"
@@ -44,7 +43,9 @@ func init() {
 func icon(id string) { ui.Icon(icons[id]).Style(s.Width(17), s.Height(17), s.NoShrink(true)) }
 func (p panel) tool(id string, label, active bool, fn func()) ui.Element {
 	b := ui.ButtonBase().Style(row, s.Justify(s.Center), s.Padding(0, 8), s.Height(32), s.Radius(p.palette.Radius), s.Hover(s.Background(s.Hex(p.palette.Selected))), s.Pressed(s.Opacity(.65)), s.Disabled(s.Opacity(.38))).Label(p.T(id)).Tooltip(p.T(id)).OnClick(fn)
-	if active {
+	if p.appearance().recipe != "" {
+		b.Style(p.Kit.ActionButtonPaint(ui.Current(), func() bool { return active }))
+	} else if active {
 		b.Style(s.Background(s.Hex(p.palette.Selected)), s.TextColor(s.Palette.Accent))
 	}
 	b.Children(func() {
@@ -57,8 +58,8 @@ func (p panel) tool(id string, label, active bool, fn func()) ui.Element {
 }
 func (w *Shell) panel() panel {
 	m := w.Model.Get()
-	t := m.tokens()
-	return panel{w, m, controls.NewKit(t, m.Dark), t}
+	a := m.appearance()
+	return panel{w, m, a.kit, a.tokens}
 }
 func (w *Shell) View() {
 	c := ui.Current()
@@ -68,40 +69,40 @@ func (w *Shell) View() {
 	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyS, func() { w.Do("saveAs", "") })
 	ui.Shortcut(0, ui.KeyF5, func() { w.Do("play", "") })
 	ui.Shortcut(ui.Shift, ui.KeyF5, func() { w.Do("current", "") })
-	ui.Themed(func() *ui.Theme { return w.panel().Kit.Theme(c) }).Style(fill, s.Dynamic(func() s.Attr {
-		p := w.panel()
-		bg := s.Hex(p.palette.Background)
-		if a := colors[p.Material]; a != nil {
-			bg.A = uint8(a[5].(float64))
-		}
-		return s.Background(bg)
-	})).Children(func() {
-		ui.Dynamic(func() { w.panel().header() })
-		ui.Row().Style(flex, s.Align(s.Stretch)).Children(func() {
-			ui.Column().Style(flex).Children(func() {
-				ui.Dynamic(func() {
-					if v := w.Web.Get(); v != nil {
-						w.Surface = ui.WebView(v).Style(flex)
-					} else {
-						ui.Spacer()
-					}
-				})
-				ui.Divider()
-				ui.Dynamic(func() { w.panel().bottom() })
+	look := ui.NewMemo(func() *appearance { return w.Model.Get().appearance() })
+	ui.Dynamic(func() {
+		look.Get().window(c).Style(fill).Children(w.content)
+	})
+}
+func (w *Shell) content() {
+	ui.Dynamic(func() { w.panel().header() })
+	ui.Row().Style(flex, s.Align(s.Stretch)).Children(func() {
+		ui.Column().Style(flex).Children(func() {
+			ui.Dynamic(func() {
+				if v := w.Web.Get(); v != nil {
+					w.Surface = ui.WebView(v).Style(flex)
+				} else {
+					ui.Spacer()
+				}
 			})
 			ui.Divider()
-			ui.Column().Style(s.Width(284), s.NoShrink(true), s.Background(s.Palette.Surface)).Children(func() {
-				ui.Dynamic(func() { w.panel().inspector() })
-			})
+			ui.Dynamic(func() { w.panel().bottom() })
 		})
-		ui.Dialog(w.settings, func(ui.Element) { ui.Dynamic(func() { w.panel().options() }) })
+		ui.Divider()
+		ui.Column().Style(s.Width(284), s.NoShrink(true), s.Background(s.Palette.Surface)).Children(func() {
+			ui.Dynamic(func() { w.panel().inspector() })
+		})
+	})
+	ui.Dialog(w.settings, func(dialog ui.Element) {
+		p := w.Model.Peek().appearance()
+		if p.recipe != "" {
+			p.kit.PaintDialog(ui.Current(), dialog)
+		}
+		ui.Dynamic(func() { w.panel().options() })
 	})
 }
 func (p panel) header() {
 	bar := ui.Row().Style(row, s.Height(54), s.Padding(0, 16), s.Gap(10))
-	if p.Material == "glass" {
-		bar.Material(glass.Glass{})
-	}
 	bar.Children(func() {
 		ui.Box().Style(s.Width(30), s.Height(30), s.Radius(9), s.Align(s.Center), s.Justify(s.Center), s.TextColor(s.Hex("#ffffff")), s.Background(s.Hex("#3d5be0"))).Children(func() { icon("brand") })
 		ui.Text("DeziroSlides").Style(s.FontSize(16), s.FontWeight(s.Bold))
@@ -176,8 +177,14 @@ func (p panel) bottom() {
 				for i, card := range p.Cards {
 					cur := i == p.Index
 					b := ui.ButtonBase().Style(s.Direction(s.Vertical), s.Align(s.Stretch), s.Justify(s.Center), s.Width(135), s.Height(76), s.NoShrink(true), s.Gap(10), s.Padding(10, 11), s.BorderWidth(1), s.Radius(p.palette.Radius), s.BorderColor(s.Palette.Border), s.Hover(s.Background(s.Hex(p.palette.Selected)))).Label(card.Title).OnClick(func() { p.Do("seek", strconv.Itoa(i)) })
+					if p.appearance().recipe != "" {
+						p.Kit.PaintCard(ui.Current(), b, func() bool { return cur }, true)
+					}
 					if cur {
-						b.Style(s.Background(s.Hex(p.palette.Selected)), s.BorderColor(s.Palette.Accent), s.TextColor(s.Palette.Accent))
+						if p.appearance().recipe == "" {
+							b.Style(s.Background(s.Hex(p.palette.Selected)), s.BorderColor(s.Palette.Accent))
+						}
+						b.Style(s.TextColor(s.Palette.Accent))
 						if p.lastIndex != i {
 							p.lastIndex = i
 							b.ScrollIntoView(ui.ScrollIntoViewOptions{NearestContainer: true})
@@ -230,7 +237,7 @@ func (p panel) options() {
 		ui.Row().Style(row).Children(func() { p.heading("settings"); ui.Spacer(); p.caption("DeziroSlides  " + p.Version) })
 		ui.Row().Style(row).Children(func() {
 			p.caption("material")
-			p.choice("material", []string{"mica", "acrylic", "glass", "flat"}, p.Material, func(v string) { p.Do("material", v) })
+			p.choice("material", []string{"flat", "glass", "mica", "acrylic"}, p.Material, func(v string) { p.Do("material", v) })
 		})
 		ui.Row().Style(row).Children(func() {
 			p.caption("language")

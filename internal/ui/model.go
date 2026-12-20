@@ -18,16 +18,10 @@ import (
 //go:embed strings.json
 var languages []byte
 
-//go:embed themes.json
-var palettes []byte
 var phrases map[string][2]string
-var colors map[string][]any
 
 func init() {
 	if err := json.Unmarshal(languages, &phrases); err != nil {
-		panic(err)
-	}
-	if err := json.Unmarshal(palettes, &colors); err != nil {
 		panic(err)
 	}
 }
@@ -53,38 +47,6 @@ func (p Prefs) T(key string) string {
 }
 func (p Prefs) Vibrancy() mygo.Vibrancy {
 	return map[string]mygo.Vibrancy{"mica": mygo.VibrancyMica, "acrylic": mygo.VibrancyAcrylic, "glass": mygo.VibrancyGlass}[p.Material]
-}
-func (p Prefs) tokens() theme.Tokens {
-	a := colors[p.Material]
-	if a == nil {
-		a = colors["flat"]
-	}
-	t := theme.Select("light")
-	t.Background = a[0].(string)
-	t.Panel = a[1].(string)
-	t.Accent = a[2].(string)
-	t.Selected = a[3].(string)
-	t.Text = "#182338"
-	t.Muted = "#5c6a80"
-	t.Border = "#d9e1ed"
-	if p.Dark {
-		t = theme.Select("dark")
-		t.Background = "#171c28"
-		t.Panel = "#222939"
-		t.Border = "#384258"
-		t.Accent = "#789afe"
-		t.Selected = "#304264"
-		if p.Material == "glass" {
-			t.Accent = "#ab8aff"
-		}
-		if p.Material == "acrylic" {
-			t.Accent = "#50ccc3"
-		}
-	}
-	t.Radius = int(a[4].(float64))
-	t.FontSize = 13
-	t.FontFamilies = []string{"Segoe UI", "Microsoft YaHei UI", "Noto Sans CJK SC", "sans-serif"}
-	return t
 }
 
 type Object = map[string]any
@@ -141,7 +103,7 @@ type panel struct {
 
 func (p panel) run(key string) func() { return func() { p.Do(key, "") } }
 func (p panel) button(key string, primary bool, fn func()) ui.Element {
-	return p.Kit.Button(ui.Current(), controls.ButtonOptions{Label: p.T(key), Primary: primary}).OnClick(fn).Style(s.Height(32), s.Padding(0, 12), s.Radius(p.palette.Radius))
+	return p.Kit.Button(ui.Current(), controls.ButtonOptions{Label: p.T(key), Primary: primary}).OnClick(fn).Style(s.Height(32), s.Padding(0, 12))
 }
 func (p panel) caption(key string) {
 	ui.Text(p.T(key)).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))

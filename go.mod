@@ -7,7 +7,7 @@ require (
 	github.com/egoist/mygo v1.0.0-beta.11
 	github.com/google/uuid v1.6.0
 	github.com/mark3labs/mcp-go v1.10.0
-	github.com/qiyuanhuakai/deziro-ui/packages/ui-native v0.7.3
+	github.com/qiyuanhuakai/deziro-ui/packages/ui-native v0.8.0
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	github.com/tc-hib/winres v0.3.1
 	golang.org/x/image v0.46.0

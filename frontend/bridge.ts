@@ -1,9 +1,10 @@
-import { Bridge } from "./generated";
+import { Bridge, type CanvasTheme } from "./generated";
 import type { Obj, Plan } from "./engine/plan";
 export interface View {
   plan: Plan;
   index: number;
   prefs: Obj;
+  theme: CanvasTheme;
   selection: string[];
   ortho: boolean;
   revision: number;

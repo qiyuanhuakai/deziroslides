@@ -43,6 +43,17 @@ test("drag gestures are single transactions and text is edited in-place", async 
       plan,
       index: 0,
       prefs: { language: "en", material: "flat" },
+      theme: {
+        background: "#e5f3ec",
+        surface: "#ffffffe0",
+        text: "#121212",
+        muted: "#454545",
+        border: "#11223330",
+        accent: "#143ab8",
+        selected: "#e1e7fc",
+        radius: 11,
+        blur: 1,
+      },
       scope: "global",
       revision: 1,
       selection: [],
@@ -72,6 +83,11 @@ test("drag gestures are single transactions and text is edited in-place", async 
   await page.goto("http://editor.test/index.html");
   const a = page.locator(".atom[data-id=A]");
   await expect(a).toBeVisible();
+  await expect(page.locator(".workspace")).toHaveCSS(
+    "background-color",
+    "rgb(229, 243, 236)",
+  );
+  await expect(page.locator(".workspace")).toHaveCSS("--radius", "11px");
   const first = (await a.boundingBox())!;
   await a.hover();
   await page.mouse.down();
