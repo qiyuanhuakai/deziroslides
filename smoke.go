@@ -15,6 +15,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"time"
 )
 
@@ -36,7 +37,14 @@ func init() {
 					}
 					time.Sleep(120 * time.Millisecond)
 				}
-				status, err := page.Eval(`[document.readyState, location.href, typeof window.mygo, document.documentElement.outerHTML.slice(0,900),navigator.userAgent]`)
+				status, err := page.Eval(`[document.readyState, location.href, typeof window.mygo, navigator.userAgent,
+					innerWidth, innerHeight, document.visibilityState,
+					...["#main", "#next", "#next .frame", "#next [data-id=slot0]"].map(selector => {
+						const element = document.querySelector(selector);
+						if (!element) return selector + " missing";
+						const {x, y, width, height} = element.getBoundingClientRect();
+						return [selector, x, y, width, height, element.style.transform, element.textContent.slice(0, 12)];
+					})]`)
 				log.Fatalf("WebView check timed out: %s, page=%v, error=%v", code, status, err)
 			}
 			wait := func(code string) { until(v.Page(), code) }
@@ -131,12 +139,12 @@ func init() {
 	})
 }
 
-// Run the same audience and presenter pages as the fullscreen command, using
-// two independent hidden native windows so this test never takes focus.
+// GTK allocates a zero-size viewport for unmapped WebKit windows. Map them on
+// the test display so that resize observers run against the real layout.
 func testWindows(h *host, until func(*mygo.Page, string)) {
 	s := &show{leader: presenter.New(h.doc.Read(), 0, true), start: time.Now(), stop: make(chan struct{}), release: func() {}}
 	makeWindow := func(role string) *mygo.Window {
-		return mygo.NewWindow(mygo.WindowOptions{Title: role, Width: 1100, Height: 720, Hidden: true, SkipTaskbar: true, DisableFocus: true, URL: "/?mode=" + role})
+		return mygo.NewWindow(mygo.WindowOptions{Title: role, Width: 1100, Height: 720, Hidden: runtime.GOOS != "linux", SkipTaskbar: true, DisableFocus: true, URL: "/?mode=" + role})
 	}
 	mygo.RunOnMain(func() { h.show = s; s.audience = makeWindow("audience"); s.speaker = makeWindow("speaker") })
 	a, b := s.audience.Page(), s.speaker.Page()
@@ -145,7 +153,8 @@ func testWindows(h *host, until func(*mygo.Page, string)) {
 	until(b, `(() => {
 		const viewport = document.querySelector("#next").getBoundingClientRect();
 		const preview = document.querySelector("#next .frame")?.getBoundingClientRect();
-		return document.querySelector("#next [data-id=slot0]")?.textContent === "B" &&
+		return innerWidth > 0 && innerHeight > 0 &&
+			document.querySelector("#next [data-id=slot0]")?.textContent === "B" &&
 			preview?.width > 0 && preview.height > 0 &&
 			preview.left >= viewport.left - 1 && preview.right <= viewport.right + 1 &&
 			preview.top >= viewport.top - 1 && preview.bottom <= viewport.bottom + 1;

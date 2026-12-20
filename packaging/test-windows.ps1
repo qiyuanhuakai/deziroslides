@@ -24,12 +24,15 @@ function Assert-Installed {
         $entry.UninstallString -ne ('"' + $uninstall + '"') -or
         $entry.QuietUninstallString -ne ('"' + $uninstall + '" /S')) { throw 'Incorrect registration' }
     if (!(Test-Path -LiteralPath $shortcut)) { throw 'Missing Start menu shortcut' }
-    $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
-    if ($link.TargetPath -ne $app) { throw 'Incorrect shortcut' }
+    # WScript.Shell loses characters outside the active Windows code page.
+    # Ask Explorer for the Unicode target and launch the resolved program.
+    $menu = (New-Object -ComObject Shell.Application).NameSpace((Split-Path $shortcut))
+    $target = $menu.ParseName('DeziroSlides.lnk').GetLink.Path
+    if ($target -ne $app) { throw "Shortcut points to '$target', expected '$app'" }
     if ((Get-FileHash $app).Hash -ne (Get-FileHash "build/windows-$Arch/DeziroSlides.exe").Hash) {
         throw 'The installed executable differs from the update binary'
     }
-    if ((& $app --version | Out-String).Trim() -ne "DeziroSlides v$version") { throw 'Wrong app version' }
+    if ((& $target --version | Out-String).Trim() -ne "DeziroSlides v$version") { throw 'Wrong app version' }
     foreach ($file in 'DeziroSlides-LICENSE.txt', 'DeziroSlides-NOTICES.txt', 'Uninstall.exe') {
         if (!(Test-Path -LiteralPath (Join-Path $dir $file))) { throw "Missing $file" }
     }

@@ -146,7 +146,7 @@ func (p panel) header() {
 			p.tool(k, true, false, p.run(k))
 		}
 		ui.Spacer()
-		ui.Column().Style(s.Width(264), s.Align(s.Stretch)).Children(func() {
+		ui.Column().Style(s.Width(296), s.Align(s.Stretch)).Children(func() {
 			p.segments("scope", p.Model.Scope, []string{"global", "from-step", "step-only"}, func(key string) { p.Do("scope", key) })
 		})
 		ui.Spacer()
