@@ -35,6 +35,7 @@ test("plane anchors follow the projected face, labels stay upright and only the 
     scenes: [
       {
         id: "s",
+        spatial: { parallax: true },
         planes: [
           {
             id: "near",
@@ -48,6 +49,13 @@ test("plane anchors follow the projected face, labels stay upright and only the 
           { id: "far", z: -80, rotateZ: -8, pivotX: 900, pivotY: 300 },
         ],
         layers: [{ id: "quiet", visible: false }],
+        events: [
+          {
+            id: "onlySwing",
+            on: { type: "activate", stepId: "swing", elementId: "legend" },
+            actions: [{ type: "openScene", sceneId: "closer" }],
+          },
+        ],
         base: {
           camera,
           elements: [
@@ -93,7 +101,20 @@ test("plane anchors follow the projected face, labels stay upright and only the 
               type: "edge",
               from: "one",
               to: "two",
-              anchor: { from: { u: 1, v: 0.2 }, to: { u: 0, v: 0.78 } },
+              anchor: {
+                from: { u: 1, v: 0.2 },
+                to: { u: 0, v: 0.78 },
+                arrow: false,
+                behind: true,
+              },
+            },
+            {
+              ...shape,
+              id: "legend",
+              text: "Legend",
+              x: 40,
+              y: 16,
+              screenFixed: true,
             },
             { ...shape, id: "hide", x: 560, y: 500, z: 50, layerId: "quiet" },
           ],
@@ -125,6 +146,7 @@ test("plane anchors follow the projected face, labels stay upright and only the 
           },
         ],
       },
+      { id: "closer", title: "More", base: { elements: [] }, steps: [] },
     ],
   };
   const input = info.outputPath("poses.json"),
@@ -141,6 +163,11 @@ test("plane anchors follow the projected face, labels stay upright and only the 
   await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
   await page.goto(pathToFileURL(html).href);
   const screen = page.locator("#screen");
+  const legend = screen.locator('[data-id="legend"]');
+  const fixed = await legend.boundingBox();
+  expect(fixed?.width).toBeGreaterThan(0);
+  await expect(legend).not.toHaveAttribute("role", "button");
+  await expect(screen.locator('[data-id="wire"] path').nth(1)).toBeHidden();
   await expect(screen.locator('[data-id="one"]')).toHaveText("L");
   await expect(screen.locator('[data-id="hide"]')).toBeHidden();
   const check = async () => {
@@ -189,6 +216,7 @@ test("plane anchors follow the projected face, labels stay upright and only the 
       return { dist, hit };
     });
     expect(hit).toBe("front");
+    expect(await legend.boundingBox()).toEqual(fixed);
     expect(Math.max(...dist)).toBeLessThanOrEqual(1);
   };
   await check();
@@ -197,12 +225,29 @@ test("plane anchors follow the projected face, labels stay upright and only the 
     await page.clock.runFor(ms);
     await check();
   }
+  await expect(legend).toHaveAttribute("role", "button");
   await page.keyboard.press("ArrowRight");
   await page.clock.runFor(60);
   await expect(screen.locator('[data-id="title"]')).toBeHidden();
+  await expect(legend).not.toHaveAttribute("role", "button");
   await expect(screen.locator('[data-id="wire"] path').first()).toBeHidden();
   await page.keyboard.press("ArrowLeft");
   await page.clock.runFor(60);
   await check();
+  const pending = context.waitForEvent("page");
+  await page
+    .locator("[data-cmd=presenter]")
+    .evaluate((n: HTMLElement) => n.click());
+  const speaker = await pending;
+  await expect(speaker.locator("[data-branch=closer]")).toBeVisible();
+  await speaker.locator("[data-branch=closer]").click();
+  await expect(screen.locator(".frame")).toHaveAttribute(
+    "data-scene",
+    "closer",
+  );
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("0");
+  await page.keyboard.press("Enter");
+  await expect(speaker.locator("[data-branch=closer]")).toHaveCount(0);
   expect(errors).toEqual([]);
 });

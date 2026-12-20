@@ -77,6 +77,7 @@ const radius = (o: Obj) =>
 export class Scene {
   readonly stage = document.createElement("div");
   readonly wires = svg("svg");
+  private backWires?: SVGSVGElement;
   readonly nodes = new Map<string, HTMLElement>();
   readonly lines = new Map<string, SVGGElement>();
   private paintKeys = new WeakMap<HTMLElement, string>();
@@ -160,6 +161,16 @@ export class Scene {
     const settings =
       frame.spatial ?? config?.spatial ?? meta["x-spatial"] ?? {};
     const quality = frame.quality ?? 0;
+    if (settings.parallax && !frame.parallax && quality < 2 && !this.flat) {
+      // Use the synchronized camera. Pointer coordinates would disagree
+      // across speaker, audience and a rendered still.
+      const { tiltX, tiltY } = frame.state.camera;
+      if (tiltX || tiltY)
+        frame = {
+          ...frame,
+          parallax: [(tiltY || 0) * 1.5, -(tiltX || 0) * 1.5],
+        };
+    }
     if (!frame.continuous || sid !== this.sceneKey) this.detail.clear();
     this.sceneKey = sid;
     const layers: Obj[] = config?.layers ?? meta["x-layers"] ?? [];
@@ -220,13 +231,20 @@ export class Scene {
         if (!g) {
           g = svg("g");
           g.append(svg("path"), svg("path"), svg("text"));
-          this.wires.append(g);
           g.dataset.id = id;
           this.lines.set(id, g);
         }
         const a = geo.get(o.from),
           b = geo.get(o.to);
         const anchors = o["x-anchor"];
+        if (anchors?.behind && !this.backWires) {
+          this.backWires = svg("svg");
+          this.backWires.classList.add("wires");
+          this.backWires.style.zIndex = "-1";
+          this.stage.prepend(this.backWires);
+        }
+        const layer = anchors?.behind ? this.backWires! : this.wires;
+        if (g.parentNode !== layer) layer.append(g);
         const keep = anchors?.hidden === "boundary" && (a?.alpha || b?.alpha);
         const alpha =
           o.visible === false ||
@@ -293,6 +311,7 @@ export class Scene {
           "translate(" + u + " " + v + ") rotate(" + (r * 180) / Math.PI + ")",
         );
         attr(tip, "fill", stroke);
+        attr(tip, "display", anchors?.arrow === false ? "none" : "inline");
         attr(tip, "opacity", Math.max(0, 10 * (f?.draw ?? 1) - 9));
         if (label.textContent !== (o.label || ""))
           label.textContent = o.label || "";
@@ -330,15 +349,20 @@ export class Scene {
           : p.alpha,
       );
       const blur =
-        quality === 0 && settings.depthOfField && !this.flat
+        quality === 0 &&
+        settings.depthOfField &&
+        !this.flat &&
+        !o["x-screenFixed"]
           ? Math.min(7, Math.abs(p.depth - (settings.focusZ ?? 0)) / 120)
           : 0;
       node.style.filter = blur > 0.15 ? "blur(" + blur.toFixed(2) + "px)" : "";
       node.style.zIndex = String(
-        Math.min(
-          2100000000,
-          Math.max(0, 1000000000 + Math.round(p.depth * 10000) + orderNo++),
-        ),
+        o["x-screenFixed"]
+          ? 2147483100 + orderNo++
+          : Math.min(
+              2100000000,
+              Math.max(0, 1000000000 + Math.round(p.depth * 10000) + orderNo++),
+            ),
       );
       const level = this.detail.get(id);
       if (level) node.dataset.detail = level;

@@ -2,7 +2,13 @@ import { Deck, type Frame, type Obj, type State } from "./plan";
 import { Scene } from "./scene";
 import { liveFrame } from "./live";
 import { get } from "./expressions";
-import { Journey, localTimeline, sceneDef, type Exploration } from "./journey";
+import {
+  Journey,
+  localTimeline,
+  sceneDef,
+  eventsAt,
+  type Exploration,
+} from "./journey";
 import { rows, stages, localPlan, duration, type Column } from "./stages";
 import { translate } from "../i18n";
 import "./display.css";
@@ -17,7 +23,7 @@ type Pane = {
   missing?: HTMLElement;
   caption?: HTMLElement;
 };
-export type Painted = Pane & { state: State; step: number };
+export type Painted = Pane & { state: State; step: number; events: Obj[] };
 export type DrawOptions = {
   camera?: Obj;
   continuous?: boolean;
@@ -298,10 +304,14 @@ export class Display {
       frame.viewportScale = pane.scale;
       scene.flat = !!options.flat;
       scene.draw(frame, step);
-      this.painted.push({ ...pane, state: frame.state, step });
-      if (!x || !local) continue;
       const def = sceneDef(plan, pane.sid);
-      const events: Obj[] = def.events ?? [];
+      const stepId =
+        deck.plan.stops?.[step]?.stepId ??
+        deck.plan.document.steps[step - 1]?.id ??
+        "";
+      const events = eventsAt(def, stepId);
+      this.painted.push({ ...pane, state: frame.state, step, events });
+      if (!x || !local) continue;
       const marks = new Set(
         local.highlights
           .filter((p) => p.sceneId === pane.sid)
@@ -316,7 +326,11 @@ export class Display {
         !scene.stage.hasAttribute("data-events")
       )
         continue;
-      const actions = new Set(events.map((e) => e.on?.elementId));
+      const actions = new Set(
+        events
+          .filter((e) => !["enter", "stop"].includes(e.on.type))
+          .map((e) => e.on?.elementId),
+      );
       const whole =
         options.interactive &&
         events.some(

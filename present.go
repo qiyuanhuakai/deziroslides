@@ -99,28 +99,33 @@ func (h *host) startPresentation(index int, rehearse bool) error {
 	if len(ds) > 1 {
 		h.speaker()
 	}
-	go func() {
-		tick := time.NewTimer(180 * time.Millisecond)
-		defer tick.Stop()
-		for {
-			select {
-			case <-s.stop:
-				return
-			case <-tick.C:
-				next := 180 * time.Millisecond
-				mygo.RunOnMain(func() {
-					if h.show == s {
-						s.emit()
-						if s.leader.Automatic && s.leader.Remaining > 0 && s.leader.Status == "idle" {
-							next = max(18*time.Millisecond, min(next, time.Duration(s.leader.Remaining*1e6)))
-						}
-					}
-				})
-				tick.Reset(next)
-			}
-		}
-	}()
+	go h.broadcast(s)
 	return nil
+}
+
+// A speaker may finish its first sync before the audience starts the
+// rehearsal clock. Both windows receive the latest snapshot, even when
+// there has not been a keypress since the first sync.
+func (h *host) broadcast(s *show) {
+	tick := time.NewTimer(180 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		select {
+		case <-s.stop:
+			return
+		case <-tick.C:
+			next := 180 * time.Millisecond
+			mygo.RunOnMain(func() {
+				if h.show == s {
+					s.emit()
+					if s.leader.Automatic && s.leader.Remaining > 0 && s.leader.Status == "idle" {
+						next = max(18*time.Millisecond, min(next, time.Duration(s.leader.Remaining*1e6)))
+					}
+				}
+			})
+			tick.Reset(next)
+		}
+	}
 }
 func (h *host) speaker() {
 	s := h.show

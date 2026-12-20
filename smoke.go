@@ -536,6 +536,7 @@ func smokeScreen(h *host, r store.Snapshot, rehearse bool) (*show, func(string) 
 		return mygo.NewWindow(mygo.WindowOptions{Title: role, Width: 1100, Height: 720, Hidden: runtime.GOOS != "linux", SkipTaskbar: true, DisableFocus: true, URL: "/?mode=" + role})
 	}
 	mygo.RunOnMain(func() { h.show = s; s.audience = makeWindow("audience"); s.speaker = makeWindow("speaker") })
+	go h.broadcast(s)
 	return s, makeWindow
 }
 func checkWindowSync(h *host, s *show, a, b *mygo.Page, makeWindow func(string) *mygo.Window, until func(*mygo.Page, string)) {

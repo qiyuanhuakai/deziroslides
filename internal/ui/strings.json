@@ -4226,5 +4226,17 @@
   "fullscreenLeft": [
     "已退出全屏，放映仍在继续。按 Esc 返回上层或结束放映。",
     "Fullscreen closed. The show is still running. Press Esc to go back or end the show."
+  ],
+  "screenFixed": [
+    "固定在画面上，不随镜头移动",
+    "Keep in place as the camera moves"
+  ],
+  "edgeArrow": [
+    "显示箭头",
+    "Show arrow"
+  ],
+  "edgeBehind": [
+    "连线置于图元下方",
+    "Draw behind objects"
   ]
 }

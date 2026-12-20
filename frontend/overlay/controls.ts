@@ -350,7 +350,7 @@ export class Controls {
   private canDrag(a: Hit) {
     const pane = this.pane(a.viewId);
     if (!pane) return false;
-    return !!sceneDef(this.plan, pane.sid).events?.some(
+    return pane.events.some(
       (e: Obj) =>
         e.on.type === "drag" &&
         (!e.on.elementId || e.on.elementId === a.elementId),
@@ -397,7 +397,7 @@ export class Controls {
       const pane = this.pane(hit.viewId);
       if (
         pane &&
-        sceneDef(this.plan, pane.sid).events?.some(
+        pane.events.some(
           (a: Obj) =>
             a.on.type === "hover" &&
             (!a.on.elementId || a.on.elementId === hit.elementId),
@@ -524,9 +524,8 @@ export class Controls {
       l.active.find((id) => id === this.selectedView) ||
       l.active[0];
     const pane = this.pane(viewId);
-    const def = pane ? sceneDef(this.plan, pane.sid) : this.scene;
     if (
-      def.events?.some(
+      (pane?.events ?? this.scene.events)?.some(
         (rule: Obj) =>
           rule.on.type === "key" &&
           (!rule.on.elementId || rule.on.elementId === hit.elementId) &&

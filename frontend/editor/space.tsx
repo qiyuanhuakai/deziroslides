@@ -721,6 +721,7 @@ function TagEdit(
     semanticZoom: item.semanticZoom,
     slice: item.slice,
     billboard: item.billboard,
+    screenFixed: item.screenFixed,
   });
   const patchVals = (p: Obj) => write({ ...values, ...p });
   const setAnchor = (p: Obj) =>
@@ -766,6 +767,13 @@ function TagEdit(
             value={values.billboard}
             change={(billboard) => patchVals({ billboard })}
           />
+          {!a && (
+            <Check
+              label={t("screenFixed")}
+              value={values.screenFixed}
+              change={(screenFixed) => patchVals({ screenFixed })}
+            />
+          )}
           <Check
             label={t("slice")}
             value={values.slice}
@@ -776,6 +784,7 @@ function TagEdit(
             value={a?.targetId || ""}
             change={(targetId) =>
               patchVals({
+                screenFixed: targetId ? undefined : values.screenFixed,
                 anchor: targetId
                   ? { ...a, targetId, dy: a?.dy ?? -55 }
                   : undefined,
@@ -818,6 +827,20 @@ function TagEdit(
               })
             }
           />
+          {a && (
+            <div className="pair">
+              <Check
+                label={t("edgeArrow")}
+                value={a.arrow !== false}
+                change={(arrow) => setAnchor({ arrow })}
+              />
+              <Check
+                label={t("edgeBehind")}
+                value={a.behind}
+                change={(behind) => setAnchor({ behind })}
+              />
+            </div>
+          )}
           {a &&
             ["from", "to"].map((k) => (
               <div key={k}>

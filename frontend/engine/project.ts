@@ -59,12 +59,18 @@ export function geometry(
         o.rotateZ || 0,
       );
     m.scaleSelf(scale, scale, scale).translateSelf(-x, -y);
-    const a = cam.multiply(m);
-    const persp = flat ? Infinity : c.perspective;
+    // Author-defined screen furniture stays in slide coordinates while
+    // subjects move. Keep its own animation, pivot and inherited transforms.
+    const fixed = o["x-screenFixed"] === true && !o["x-anchor"]?.targetId;
+    const a = fixed
+      ? new DOMMatrix().translateSelf(-width / 2, -height / 2).multiplySelf(m)
+      : cam.multiply(m);
+    const persp = flat || fixed ? Infinity : c.perspective;
+    const zoom = fixed ? 1 : c.zoom;
     const d = (u: number, v: number) =>
       Math.max(100 / persp, 1 - (a.m13 * u + a.m23 * v + a.m43) / persp);
     const point = (u: number, v: number): Point => {
-      const z = c.zoom / d(u, v);
+      const z = zoom / d(u, v);
       return [
         width / 2 + z * (a.m11 * u + a.m21 * v + a.m41),
         height / 2 + z * (a.m12 * u + a.m22 * v + a.m42),
@@ -100,7 +106,7 @@ export function geometry(
       const ratio =
         anchor?.fixed === true
           ? 1
-          : (c.zoom * Math.hypot(m.m11, m.m12, m.m13)) / d(w / 2, h / 2);
+          : (zoom * Math.hypot(m.m11, m.m12, m.m13)) / d(w / 2, h / 2);
       projectPoint = (u, v) => [
         cx + (u - w / 2) * ratio,
         cy + (v - h / 2) * ratio,
@@ -171,7 +177,7 @@ export function geometry(
         return [x + offset[0], y + offset[1]];
       },
     };
-    if (frame.parallax && !flat && !attached && o.type !== "group") {
+    if (frame.parallax && !flat && !fixed && !attached && o.type !== "group") {
       const amount = Math.max(-1, Math.min(1, g.depth / c.perspective));
       offset[0] += frame.parallax[0] * amount;
       offset[1] += frame.parallax[1] * amount;

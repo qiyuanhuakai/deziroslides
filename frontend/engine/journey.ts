@@ -82,6 +82,15 @@ const clock = (s: Obj): ClockFrame => ({
 export function sceneDef(plan: Plan, id: string): Obj {
   return get(plan.document.meta["x-scenes"], id) ?? {};
 }
+// An empty stepId explicitly means Base. An omitted stepId matches any
+// stop. Hit testing, keyboard dispatch and speaker choices must agree.
+export function eventsAt(scene: Obj, stepId: string): Obj[] {
+  return (
+    scene.events?.filter(
+      (e: Obj) => !own(e.on, "stepId") || e.on.stepId === stepId,
+    ) ?? []
+  );
+}
 // A local simulation has only its own timeline. A jump there changes the
 // active timeline without creating a return frame. Real routes use stops.
 export function localTimeline(plan: Plan, x?: Exploration) {
@@ -415,7 +424,7 @@ export class Journey {
       };
       // All guards see one snapshot. Actions can then intentionally read an
       // earlier assignment in this same batch.
-      const events: Obj[] = source.events ?? [];
+      const events = eventsAt(source, sourceStep);
       const fallbackHover =
         evt.type === "activate" &&
         !events.some(
@@ -433,8 +442,7 @@ export class Journey {
         if (
           !type ||
           (on.elementId && on.elementId !== evt.elementId) ||
-          (on.key && on.key !== evt.key) ||
-          (own(on, "stepId") && on.stepId !== sourceStep)
+          (on.key && on.key !== evt.key)
         )
           return false;
         return (

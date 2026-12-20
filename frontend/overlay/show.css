@@ -443,6 +443,12 @@ button.primary {
   padding-inline: 0;
   row-gap: 5px;
 }
+.speaker-path button {
+  color: inherit;
+  font-size: inherit;
+  padding: 4px 9px;
+  margin: 2px 3px;
+}
 .speaker-path {
   font-size: 14px;
   color: #adc9ff;

@@ -91,7 +91,7 @@ func schemaFor(name string) *js.Schema {
 			// A v2 keyframe may consist entirely of lowered content fields,
 			// e.g. highlighted lines. Preserve the v1 on-disk contract.
 			patch := Obj(Obj(Obj(doc)["$defs"])["patch"])
-			for _, key := range strings.Fields("codeLines source language data assetId datasetId crop mask fit caption alt semanticZoom billboard anchor") {
+			for _, key := range strings.Fields("codeLines source language data assetId datasetId crop mask fit caption alt semanticZoom billboard screenFixed anchor") {
 				patch["anyOf"] = append(List(patch["anyOf"]), O{"required": []any{"x-" + key}})
 			}
 		}

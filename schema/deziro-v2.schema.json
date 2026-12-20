@@ -36,6 +36,7 @@
     }},
     "anchor":{"allOf":[{"$ref":"#/$defs/point"},{"properties":{
       "targetId":{"$ref":"#/$defs/id"},"dx":{"type":"number"},"dy":{"type":"number"},"fixed":{"type":"boolean"},
+      "arrow":{"type":"boolean"},"behind":{"type":"boolean"},
       "hidden":{"enum":["hide","boundary"]},"from":{"$ref":"#/$defs/point"},"to":{"$ref":"#/$defs/point"}
     }}]},
     "zoomLabel":{"oneOf":[{"type":"string"},{"const":false}]},
@@ -92,7 +93,7 @@
       "type":{"enum":["text","shape","edge","group","markdown","equation","code","image","svg","table","chart","citation","reference","figure"]},
       "continuityId":{"$ref":"#/$defs/id"},"assetId":{"$ref":"#/$defs/id"},"planeId":{"$ref":"#/$defs/id"},
       "anchor":{"$ref":"#/$defs/anchor"},"semanticZoom":{"$ref":"#/$defs/semanticZoom"},"layerId":{"$ref":"#/$defs/id"},
-      "billboard":{"type":"boolean"},"slice":{"type":"boolean"},
+      "billboard":{"type":"boolean"},"screenFixed":{"type":"boolean"},"slice":{"type":"boolean"},
       "slotId":{"$ref":"#/$defs/id"},"role":{"type":"string"},"data":{"type":"object"},"style":{"type":"object"}
     }}]},
     "asset":{"allOf":[{"$ref":"#/$defs/named"},{"required":["mediaType","digest","data"],"properties":{

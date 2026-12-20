@@ -159,6 +159,7 @@ export class Show {
     "(prefers-reduced-motion: reduce)",
   );
   private previewKey = "";
+  private pathKey = "";
   private noteKey = "";
   current: Surface;
   next?: Surface;
@@ -390,24 +391,21 @@ export class Show {
         $("heading").textContent = nested
           ? path
           : (p?.section ? p.section + "   /   " : "") + this.title(dest);
-        const branches = x
-          ? (sceneDef(this.deck.plan, x.local.sceneId).events ?? []).flatMap(
-              (e: Obj) =>
-                e.actions
-                  .filter((a: Obj) => a.type === "openScene")
-                  .map(
-                    (a: Obj) =>
-                      sceneDef(this.deck.plan, a.sceneId).title || a.sceneId,
-                  ),
-            )
-          : [];
-        $("path").textContent = [
-          nested ? path : "",
-          ...[...new Set(branches)].map((title) => "↗ " + title),
-        ]
-          .filter(Boolean)
-          .join("    ");
-        $("path").hidden = !$("path").textContent;
+        if (p?.section && !nested && this.multi) {
+          const members = this.deck.plan.stops!.filter(
+            (q) => q.section === p.section && !q.stepIndex,
+          );
+          const at = members.findIndex((q) => q.routeIndex === p.routeIndex);
+          if (at >= 0)
+            $("heading").textContent =
+              p.section +
+              "  " +
+              (at + 1) +
+              "/" +
+              members.length +
+              "   ·   " +
+              this.title(dest);
+        }
         for (const b of document.querySelectorAll<HTMLElement>("[data-step]")) {
           const cur = b.dataset.step === String(nested ? this.index : dest);
           b.classList.toggle("on", cur);
@@ -427,6 +425,57 @@ export class Show {
     }
     this.paint();
     this.movie.apply(s, this.offset);
+  }
+  private branches(s: State) {
+    const x = exploration(s);
+    if (!x) return;
+    const choices = new Map<string, Obj>();
+    for (const pane of this.current.display.painted)
+      for (const rule of pane.events) {
+        const { type, elementId, key } = rule.on;
+        if (!["click", "activate", "key", "hover"].includes(type)) continue;
+        if (
+          elementId &&
+          pane.scene.nodes.get(elementId)?.getAttribute("role") !== "button"
+        )
+          continue;
+        const event = {
+          type: type === "click" ? "activate" : type,
+          elementId,
+          key,
+          viewId: pane.id || undefined,
+        };
+        for (const a of rule.actions)
+          if (a.type === "openScene" && !choices.has(a.sceneId)) {
+            if (rule.when !== undefined) {
+              const simulated = new Journey(this.deck.plan).run(s, {
+                type: "event",
+                event,
+              }).data.explore;
+              if (simulated.problem || simulated.local.sceneId !== a.sceneId)
+                continue;
+            }
+            choices.set(a.sceneId, event);
+          }
+      }
+    const ids = x.stack.length
+      ? [...x.stack.map((f) => f.local.sceneId), x.local.sceneId]
+      : [];
+    const key = JSON.stringify([ids, [...choices]]);
+    if (key === this.pathKey) return;
+    this.pathKey = key;
+    const line = $("path");
+    const title = (id: string) => sceneDef(this.deck.plan, id).title || id;
+    line.replaceChildren();
+    if (ids.length) line.textContent = ids.map(title).join("  ›  ");
+    for (const [id, event] of choices) {
+      const button = make("button", line);
+      button.dataset.branch = id;
+      button.textContent = "↗ " + title(id);
+      button.onclick = () =>
+        this.dispatch({ inputId: uid(), type: "event", event });
+    }
+    line.hidden = !ids.length && !choices.size;
   }
   private preview(s: State) {
     let next = this.predictor.run(
@@ -449,6 +498,7 @@ export class Show {
     }
     this.next.display.draw(next.explore.index, next.positionMs, next.explore, {
       flat: this.flat,
+      parallax: this.reduced.matches ? [0, 0] : undefined,
     });
   }
   private paint() {
@@ -472,10 +522,12 @@ export class Show {
       this.current.display.draw(this.index, sample, x, {
         interactive: true,
         flat: this.flat,
+        parallax: this.reduced.matches ? [0, 0] : undefined,
         continuous: moving || !!x?.local.camera,
         quality: moving ? this.budget.sample(now) : this.budget.quality,
       });
       this.controls.issues();
+      if (this.presenter) this.branches(s);
       // Expose the last frame actually drawn to desktop and browser UI tests.
       this.current.frame.dataset.stepIndex = String(this.index);
       this.current.frame.dataset.positionMs = String(positionMs);
