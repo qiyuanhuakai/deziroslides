@@ -125,10 +125,12 @@ func TestRecipeControlsAtMinimumSize(t *testing.T) {
 				if r, ok := view.Find(m.T("scope")); !ok || r.H > 48 {
 					t.Errorf("scope must fit in the toolbar: %+v", r)
 				}
-				click("file")
-				click("example")
-				if key != "example" {
-					t.Errorf("menu event: %s", key)
+				for _, demo := range []string{"example", "exampleReport", "exampleExplore", "timings"} {
+					click("file")
+					click(demo)
+					if key != demo {
+						t.Errorf("menu event: %s", key)
+					}
 				}
 				click("step-only")
 				if key != "scope" || value != "step-only" {

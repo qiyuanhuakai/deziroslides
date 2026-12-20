@@ -72,7 +72,7 @@ func (h *host) act(k, v string) error {
 		}
 		h.refresh()
 		return h.writePrefs()
-	case "open", "new", "example":
+	case "open", "new", "example", "exampleReport", "exampleExplore":
 		return h.load(k, "")
 	case "preview":
 		previewEvent.Broadcast(true)

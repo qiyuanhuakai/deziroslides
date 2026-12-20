@@ -156,6 +156,16 @@ func init() {
 			if h.doc.Read().Dirty {
 				log.Fatal("choosing a layout should have one undo record")
 			}
+			run("exampleReport", "")
+			wait(`document.querySelectorAll(".slide-list .page").length===5 && document.querySelector(".paper [data-id=title]")?.textContent.includes("半圆")`)
+			run("page.select", "threshold")
+			wait(`document.querySelector(".paper [data-id=trend] svg") && document.querySelector(".paper [data-id=values] table")?.textContent.includes("0.96")`)
+			snapshot("report.png")
+			run("exampleExplore", "")
+			wait(`document.querySelectorAll(".slide-list .page").length===2 && !!document.querySelector(".paper [data-id=tick0]")`)
+			run("page.select", "second")
+			wait(`document.querySelectorAll(".paper .compare-cell").length===4`)
+			snapshot("explore.png")
 			run("new", "")
 			wait(`!!document.querySelector(".start-example")`)
 			eval(`document.querySelector(".start-example").click()`)

@@ -182,7 +182,7 @@ func (p panel) header() {
 	bar.Children(func() {
 		ui.Box().Style(s.Width(30), s.Height(30), s.Radius(9), s.Align(s.Center), s.Justify(s.Center), s.TextColor(s.Hex("#ffffff")), s.Background(s.Hex("#3d5be0"))).Children(func() { icon("brand") })
 		ui.Text("DeziroSlides").Style(s.FontSize(16), s.FontWeight(s.Bold))
-		p.menu("file", []string{"new", "open", "example", "save", "saveAs", "export", "current", "reopen", "rehearse", "timings"}, func(k string) {
+		p.menu("file", []string{"new", "open", "save", "saveAs", "export", "exampleReport", "example", "exampleExplore", "current", "reopen", "rehearse", "timings"}, func(k string) {
 			p.Do(k, "")
 		}).Style(s.Height(30))
 		author := func(k string) { p.Do("author", k) }

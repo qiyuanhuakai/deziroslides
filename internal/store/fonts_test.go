@@ -79,9 +79,12 @@ func TestFontReplacementIncludesRunsAndStyles(t *testing.T) {
 }
 
 func TestReplaceImplicitFace(t *testing.T) {
-	d := sampleBook()
-	delete(d, "themes")
-	delete(Obj(d["meta"]), "themeId")
+	// A legacy scene with no declared family retains its implicit face
+	// after migration. New presentations have an explicit system family.
+	d, err := Migrate(Blank())
+	if err != nil {
+		t.Fatal(err)
+	}
 	Obj(Find(d, "scenes", "s1")["base"])["elements"] = []any{
 		item("text", "unstyled", O{"content": "Hello"}),
 		item("text", "slot", O{"content": "Title", "role": "Title"}),
@@ -102,5 +105,47 @@ func TestReplaceImplicitFace(t *testing.T) {
 	}
 	if Has(Obj(d["meta"]), "x-defaultFont") {
 		t.Fatal("preview modified the original")
+	}
+}
+
+func TestNewSlidesUseSystemFamilyWithoutChangingExplicitFonts(t *testing.T) {
+	d := NewPresentation()
+	if err := ApplyLayout(d, "p1", "cover", "zh"); err != nil {
+		t.Fatal(err)
+	}
+	b := Obj(Find(d, "scenes", "s1")["base"])
+	b["elements"] = append(List(b["elements"]), item("text", "implicit", O{"content": "中文示例"}), item("text", "explicit", O{"content": "Test", "style": O{"fontFamily": "serif"}}))
+	p, err := Compile(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	uses := p.FontReport()
+	if len(uses) < 5 {
+		t.Fatal("font report omitted a placeholder", uses)
+	}
+	for _, use := range uses {
+		want := "system-ui"
+		if use.ID == "explicit" {
+			want = "serif"
+		}
+		if use.Family != want || use.Code != "" {
+			t.Fatal("unexpected font or warning", use)
+		}
+	}
+	q, err := PreviewCommands(p, "s1", []any{O{"type": "replace_font", "family": "system-ui", "replacement": "monospace"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, o := range q.Base.Elements {
+		want := "monospace"
+		if id == "explicit" {
+			want = "serif"
+		}
+		if family := Obj(o["style"])["fontFamily"]; family != want {
+			t.Fatalf("%s: want %s, got %v", id, want, family)
+		}
+	}
+	if Obj(p.Doc["meta"])["x-defaultFont"] != "system-ui" {
+		t.Fatal("preview changed original font")
 	}
 }

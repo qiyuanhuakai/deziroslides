@@ -232,7 +232,10 @@ export function Insert(props: ToolProps) {
       h: obj.h,
       content: obj.content ?? "",
       style: {
-        fontFamily: kind === "code" ? "monospace" : "Segoe UI",
+        fontFamily:
+          kind === "code"
+            ? "monospace"
+            : doc.meta["x-defaultFont"] || "Segoe UI",
         fontSize: ({ equation: 33, code: 22, markdown: 28 } as Obj)[kind] ?? 21,
         ...state[obj.id]?.style,
         ...obj.style,

@@ -158,6 +158,10 @@ func (p panel) choice(key string, options []string, cur string, fn func(string))
 			return p.T("dir." + value)
 		}
 		if key == "fontFamily" {
+			switch value {
+			case "system-ui", "sans-serif", "serif", "monospace":
+				return p.T("font." + value)
+			}
 			return value
 		}
 		return p.T(value)

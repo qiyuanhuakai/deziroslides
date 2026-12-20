@@ -65,9 +65,7 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 	defaultFont := Str(global["x-defaultFont"])
 	if roleTheme == nil {
 		roleTheme = Theme("academic")
-		if defaultFont != "" {
-			Obj(Obj(roleTheme["styles"])["*"])["fontFamily"] = defaultFont
-		}
+		Obj(Obj(roleTheme["styles"])["*"])["fontFamily"] = cmp.Or(defaultFont, "Segoe UI")
 	}
 	if masterID != "" && master == nil {
 		return nil, issue("DANGLING_MASTER", path, masterID)

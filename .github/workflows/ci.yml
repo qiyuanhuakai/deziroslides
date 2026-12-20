@@ -92,6 +92,8 @@ jobs:
             .tmp/welcome.png
             .tmp/welcome-glass.png
             .tmp/layouts.png
+            .tmp/report.png
+            .tmp/explore.png
             .tmp/liquid-glass.png
             .tmp/preview.png
             .tmp/pages.png

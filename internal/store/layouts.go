@@ -21,7 +21,7 @@ func Theme(id string) O {
 	case "print":
 		ink, accent, muted, paper = "#222222", "#913a25", "#615f5e", "#fffdf8"
 	}
-	styles := O{"*": O{"fontFamily": "Segoe UI", "fontSize": 28, "color": ink, "lineHeight": 1.35},
+	styles := O{"*": O{"fontFamily": "system-ui", "fontSize": 28, "color": ink, "lineHeight": 1.35},
 		"Title": O{"fontSize": 52, "fontWeight": 700}, "Heading": O{"fontSize": 35, "fontWeight": 700, "color": accent},
 		"Body": O{"fontSize": 28}, "Caption": O{"fontSize": 21, "color": muted}, "Citation": O{"fontSize": 18, "color": muted},
 		"Emphasis": O{"fontSize": 31, "fontWeight": 650, "color": accent}, "Code": O{"fontSize": 22, "fontFamily": "monospace"},

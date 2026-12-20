@@ -28,8 +28,32 @@
     "Remove speaker notes"
   ],
   "example": [
-    "打开示例",
-    "Open example"
+    "示例 · 分步动画",
+    "Example · Animation"
+  ],
+  "exampleReport": [
+    "示例 · 普通汇报",
+    "Example · Report"
+  ],
+  "exampleExplore": [
+    "示例 · 互动对比",
+    "Example · Exploration"
+  ],
+  "font.system-ui": [
+    "系统默认",
+    "System UI"
+  ],
+  "font.sans-serif": [
+    "无衬线",
+    "Sans serif"
+  ],
+  "font.serif": [
+    "衬线",
+    "Serif"
+  ],
+  "font.monospace": [
+    "等宽",
+    "Monospace"
   ],
   "undo": [
     "撤销",

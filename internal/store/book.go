@@ -37,6 +37,9 @@ func NewPresentation() O {
 	}
 	d["themes"] = []any{Theme("academic")}
 	Obj(d["meta"])["themeId"] = "academic"
+	// Let the platform choose fonts for the writing system, including
+	// labels on charts and tables without an explicit paragraph role.
+	Obj(d["meta"])["x-defaultFont"] = "system-ui"
 	return d
 }
 

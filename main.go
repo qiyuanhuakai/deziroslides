@@ -24,6 +24,12 @@ var assets embed.FS
 //go:embed examples/traversal.deziro.json
 var example []byte
 
+//go:embed examples/geometry.deziro.json
+var reportExample []byte
+
+//go:embed examples/explore.deziro.json
+var explorationExample []byte
+
 //go:embed docs/icon.png
 var icon []byte
 
@@ -194,6 +200,10 @@ func (h *host) load(kind, path string) error {
 		}
 	case "new":
 		raw, _ = json.Marshal(store.NewPresentation())
+	case "exampleReport":
+		raw = reportExample
+	case "exampleExplore":
+		raw = explorationExample
 	default:
 		raw = example
 	}
@@ -352,7 +362,7 @@ func main() {
 			}
 		}
 		go func() {
-			fonts := fontlist.Installed()
+			fonts := append([]string{"system-ui", "sans-serif", "serif", "monospace"}, fontlist.Installed()...)
 			mygo.RunOnMain(func() { h.fonts = fonts; h.shell.Model.Set(h.model()) })
 		}()
 	})
