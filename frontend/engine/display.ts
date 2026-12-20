@@ -1,6 +1,6 @@
 import { Deck, type Frame, type Obj, type State } from "./plan";
 import { Scene } from "./scene";
-import { liveFrame } from "./live";
+import { liveFrame, bindState } from "./live";
 import { get } from "./expressions";
 import {
   Journey,
@@ -18,6 +18,7 @@ import {
   type Column,
 } from "./stages";
 import { translate } from "../i18n";
+import { ColumnText, styleColumn } from "./column";
 import "./display.css";
 
 type Pane = {
@@ -29,6 +30,9 @@ type Pane = {
   top: number;
   missing?: HTMLElement;
   caption?: HTMLElement;
+  name?: HTMLElement;
+  summary?: ColumnText;
+  clip?: Obj;
 };
 export type Painted = Pane & { state: State; step: number; events: Obj[] };
 export type DrawOptions = {
@@ -121,6 +125,9 @@ export function replay(
     s = journey.run(s, direct ? a : { type: "event", event: a }).data;
     if (s.explore.problem) throw Error(s.explore.problem);
   }
+  const l = s.explore.local;
+  if (l.followMs)
+    s.explore.local = atStageTime(p, sceneDef(p, l.sceneId), l, s.positionMs);
   return s;
 }
 export class Display {
@@ -201,6 +208,8 @@ export class Display {
       height = (h - 2 * pad - gap * (count - 1)) / count;
     group.dataset.mode = loc?.mode;
     group.classList.add("compare-board");
+    if (views.every((v) => v.adaptive && v.region))
+      group.classList.add("adaptive-board");
     for (const [i, id] of active.entries()) {
       const v = views.find((item) => item.id === id);
       if (!v) continue;
@@ -208,6 +217,8 @@ export class Display {
       const left = pad + (i % cols) * (width + gap),
         top = pad + Math.floor(i / cols) * (height + gap);
       const cell = create(group, "compare-cell");
+      if (v.adaptive && v.region)
+        styleColumn(cell, sub.plan.document.meta["x-background"], v.accent);
       cell.dataset.view = id;
       Object.assign(cell.style, {
         left: pixels(left),
@@ -218,16 +229,27 @@ export class Display {
       });
       const bar = create(cell, "compare-head");
       bar.style.height = pixels(head);
-      create(bar, "compare-name").textContent =
+      const name = create(bar, "compare-name");
+      name.textContent =
         v.title ||
         sceneDef(deck.plan, v.sceneId).title ||
         this.t("viewLabel") + " " + (i + 1);
       const caption = create(bar, "compare-state");
       const holder = create(cell, "compare-canvas");
-      const region = v.region ?? { x: 0, y: 0, w: sub.width, h: sub.height };
-      const k = Math.min(width / region.w, (height - head) / region.h);
+      const narrow = !!(v.adaptive && v.region && height > width * 0.9);
+      const pair = narrow && height <= width * 1.25;
+      cell.classList.toggle("wide-summary", pair);
+      const clip = v.adaptive && !narrow ? undefined : v.region;
+      const region = clip ?? { x: 0, y: 0, w: sub.width, h: sub.height };
+      const area = height - head;
+      const k = Math.min(
+        width / region.w,
+        (narrow ? area * (pair ? 0.49 : 0.295) : area) / region.h,
+      );
       const ox = (width - region.w * k) / 2,
-        oy = (height - head - region.h * k) / 2;
+        oy = narrow
+          ? area * (pair ? 0.403 : 0.345) - (region.h * k) / 2
+          : (area - region.h * k) / 2;
       Object.assign(holder.style, {
         left: pixels(ox),
         top: pixels(head + oy),
@@ -235,6 +257,9 @@ export class Display {
         height: pixels(region.h * k),
       });
       const scene = new Scene(sub, holder);
+      const summary = narrow
+        ? new ColumnText(cell, head, head + oy, head + oy + region.h * k)
+        : undefined;
       const dx = -region.x * k,
         dy = -region.y * k;
       scene.stage.style.transform =
@@ -252,6 +277,9 @@ export class Display {
         top: top + head + oy + dy,
         caption,
         missing,
+        name,
+        summary,
+        clip,
       });
     }
   }
@@ -278,6 +306,17 @@ export class Display {
       const current = col ?? local;
       const step = col?.step ?? (localTimeline(plan, x) ? local!.step : index);
       if (missing && caption && col) {
+        if (
+          pane.name &&
+          options.interactive &&
+          local?.mode !== "single" &&
+          !pane.name.hasAttribute("role")
+        ) {
+          pane.name.tabIndex = 0;
+          pane.name.setAttribute("role", "button");
+          pane.name.title =
+            this.t("compare_single") + " · " + pane.name.textContent;
+        }
         const text = col.missing
           ? (stage?.title ?? "")
           : (stage?.title ? stage.title + " · " : "") +
@@ -312,6 +351,20 @@ export class Display {
       frame.viewportScale = pane.scale;
       scene.flat = !!options.flat;
       scene.draw(frame, step);
+      if (pane.summary && col && x) {
+        // Keep the accompanying text at a readable stop while the illustration
+        // interpolates. Sampling two simultaneous fades leaves a blank card.
+        const target = bindState(
+          plan,
+          deck.states[step].S,
+          col,
+          x.shared,
+          [],
+          deck.width,
+          deck.height,
+        );
+        pane.summary.update(scene, target, step, col.layers);
+      }
       const def = sceneDef(plan, pane.sid);
       const stepId =
         deck.plan.stops?.[step]?.stepId ??
@@ -365,8 +418,18 @@ export class Display {
       if (!scene.stage.hasAttribute("data-events"))
         scene.stage.dataset.events = "";
       for (const [key, node] of scene.nodes) {
+        const r = pane.clip;
+        const box = r && scene.geo.get(key)?.box;
+        const clipped =
+          r &&
+          box &&
+          (box[0] + box[2] <= r.x ||
+            box[1] + box[3] <= r.y ||
+            box[0] >= r.x + r.w ||
+            box[1] >= r.y + r.h);
         const active =
           options.interactive &&
+          !clipped &&
           node.style.display !== "none" &&
           node.style.pointerEvents !== "none" &&
           (views.length > 0 ||

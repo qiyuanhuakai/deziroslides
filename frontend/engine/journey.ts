@@ -346,6 +346,18 @@ export class Journey {
       pause();
     }
     function page(forward: boolean) {
+      const l = x.local;
+      // Remote clickers, presenter buttons, keyboard navigation and the next
+      // frame prediction all take this path while a column is in focus.
+      if (l.mode === "single" && l.beforeSolo) {
+        const viewId = l.active[0],
+          current = l.columns[viewId];
+        const step = current.missing ? 0 : current.step + (forward ? 1 : -1);
+        if (step < 0 || step > localPlan(p, current.sceneId).steps.length)
+          control({ type: "compare", returnToGroup: true });
+        else control({ type: "columnStep", viewId, step });
+        return;
+      }
       data.clipId = "";
       data.clipPlaying = false;
       data.clipMs = 0;

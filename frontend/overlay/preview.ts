@@ -69,15 +69,28 @@ export async function preview(id: string) {
       top,
       scale,
       step,
+      clip,
     } of painted) {
       const g = diagnostics(scene, state);
       for (const [k, v] of Object.entries(g.bounds)) {
         const [x, y, w, h] = v as number[];
+        if (
+          clip &&
+          (x + w <= clip.x ||
+            y + h <= clip.y ||
+            x >= clip.x + clip.w ||
+            y >= clip.y + clip.h)
+        )
+          continue;
+        const a = clip ? Math.max(x, clip.x) : x,
+          b = clip ? Math.max(y, clip.y) : y;
+        const right = clip ? Math.min(x + w, clip.x + clip.w) : x + w,
+          bottom = clip ? Math.min(y + h, clip.y + clip.h) : y + h;
         report.bounds[viewId ? viewId + "/" + k : k] = [
-          left + x * scale,
-          top + y * scale,
-          w * scale,
-          h * scale,
+          left + a * scale,
+          top + b * scale,
+          (right - a) * scale,
+          (bottom - b) * scale,
         ];
       }
       const tag = (v: Obj) =>

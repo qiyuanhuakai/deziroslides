@@ -417,6 +417,7 @@ export function SlideList({ view }: { view: View }) {
                       (p.id === over ? " drag-over" : "")
                     }
                     role="option"
+                    aria-current={p.id === nav.current ? "page" : undefined}
                     aria-selected={picked.includes(p.id)}
                     aria-label={p.number + " " + p.title}
                     draggable={!locked && !rename}

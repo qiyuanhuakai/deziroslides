@@ -2,7 +2,7 @@ import { test, expect, type Page, type TestInfo } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 
 const cli =
   process.env.SLIDES_BIN ??
@@ -225,6 +225,96 @@ test("a timed comparison uses one clock for the clicker, scrubber and focused vi
   await expect(track).toHaveValue("2000");
   expect((await sample()).length).toBe(4);
   expect(warnings).toEqual([]);
+});
+test("adaptive lanes reflow public text without leaking notes or losing the illustration", async ({
+  page,
+}, info) => {
+  const source = JSON.parse(
+    readFileSync(resolve("../examples/explore.deziro.json"), "utf8"),
+  );
+  const host = source.scenes.find(
+    (scene: { id: string }) => scene.id === "matrix",
+  );
+  for (const view of host.views) {
+    const target = source.scenes.find(
+      (scene: { id: string }) => scene.id === view.sceneId,
+    );
+    view.adaptive = true;
+    view.accent = "#2560ac";
+    view.region = { x: 190, y: 125, w: 900, h: 460 };
+    target.base.elements[0].role = "Title";
+    target.steps[0].note = "PRIVATE_COLUMN_SENTINEL";
+    target.base.elements.push({
+      id: "legend",
+      type: "text",
+      role: "Body",
+      x: 85,
+      y: 597,
+      w: 930,
+      h: 60,
+      content: "A <strong>new</strong><br>line",
+    });
+    target.base.elements.push({
+      id: "hidden",
+      type: "text",
+      role: "Caption",
+      x: 85,
+      y: 660,
+      w: 780,
+      h: 43,
+      visible: false,
+      content: "invisible",
+    });
+  }
+  const file = info.outputPath("lanes.json"),
+    html = info.outputPath("lanes.html");
+  writeFileSync(file, JSON.stringify(source));
+  execFileSync(cli, ["export", file, html], { windowsHide: true });
+  expect(readFileSync(html, "utf8")).not.toContain("PRIVATE_COLUMN_SENTINEL");
+  const issues = record(page);
+  await page.goto(pathToFileURL(html).href);
+  const k = (key: string) => page.keyboard.press(key);
+  await k("2");
+  await k("Enter");
+  const screen = page.locator("#screen");
+  const first = screen.locator('[data-view="view0"]');
+  await expect(first.locator(".column-body")).toHaveText("A new line");
+  await expect(first.locator(".column-caption")).toBeHidden();
+  await expect(first.locator('[data-id="name"]')).not.toHaveAttribute(
+    "tabindex",
+    "0",
+  );
+  await expect(first.locator('[data-id="dot"]')).toHaveAttribute(
+    "tabindex",
+    "0",
+  );
+  await page
+    .locator("[data-live=phaseTrack]")
+    .evaluate((e: HTMLInputElement) => {
+      e.value = "280";
+      e.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  await expect(screen.locator(".column-body:visible")).toHaveCount(3);
+  const select = first.locator(".compare-name");
+  await select.focus();
+  await k("Enter");
+  await expect(screen.locator(".compare-cell")).toHaveCount(1);
+  await expect(first.locator(".column-body")).toHaveCount(0);
+  const companion = page.context().waitForEvent("page");
+  await k("s");
+  const speaker = await companion;
+  await expect(speaker.locator("#next .compare-state")).toContainText("2 / 2");
+  await speaker.locator("[data-cmd=next]").click();
+  await expect(first.locator(".compare-state")).toContainText("2 / 2");
+  await k("PageDown");
+  await expect(screen.locator(".compare-cell")).toHaveCount(4);
+  await expect(page.locator("[data-live=phaseTrack]")).toHaveValue("280");
+  await expect(first.locator(".column-body")).toHaveText("A new line");
+  await select.click();
+  await expect(screen.locator(".compare-cell")).toHaveCount(1);
+  await page.locator("[data-live=backToCompare]").click();
+  await expect(screen.locator(".compare-cell")).toHaveCount(4);
+  expect(issues).toEqual([]);
 });
 test("reduced-motion viewers can reach and exit a child by keyboard", async ({
   page,

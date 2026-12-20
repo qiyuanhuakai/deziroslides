@@ -350,16 +350,31 @@ export class Show {
       this.tip(this.t(s.automatic ? "timingOn" : "timingOff"));
     if (this.presenter)
       $("toggle").textContent = this.t(s.timer.running ? "pause" : "resume");
-    const noteKey = [dest, x?.local.sceneId, nested ?? 0].join("/");
+    const solo =
+      x?.local.mode === "single"
+        ? x.local.columns[x.local.active[0]]
+        : undefined;
+    const noteKey = [
+      dest,
+      x?.local.sceneId,
+      nested ?? 0,
+      solo?.sceneId,
+      solo?.step,
+      solo?.missing,
+    ].join("/");
     if (noteKey !== this.noteKey) {
       this.noteKey = noteKey;
       this.dest = dest;
+      const notesDeck =
+        solo && !solo.missing ? subdeck(this.deck, solo.sceneId) : deck;
+      const noteAt = solo && !solo.missing ? solo.step : dest;
       const notes =
-        deck.plan.document.steps[dest - 1]?.note ??
-        (dest
+        notesDeck.plan.document.steps[noteAt - 1]?.note ??
+        (noteAt
           ? ""
-          : (deck.plan.document.meta["x-baseNote"] ??
-            (deck.plan.document.meta.title || (nested ? "" : this.title(1)))));
+          : (notesDeck.plan.document.meta["x-baseNote"] ??
+            (notesDeck.plan.document.meta.title ||
+              (nested ? "" : this.title(1)))));
       const el = $(this.presenter ? "notes" : "floating");
       el.innerHTML = rich(notes, true);
       el.scrollTop = 0;

@@ -507,6 +507,16 @@ export class Controls {
     }
     const l = x.local,
       hit = this.hit(e.target);
+    if (
+      e.target instanceof HTMLElement &&
+      e.target.matches('.compare-name[role="button"]') &&
+      hit.viewId &&
+      (k === "enter" || k === " ")
+    ) {
+      this.selectedView = hit.viewId;
+      this.arrange("single", [hit.viewId]);
+      return true;
+    }
     if (k === "escape") {
       if (this.gesture || this.spread) {
         this.gesture = undefined;
@@ -569,7 +579,12 @@ export class Controls {
       return true;
     }
     if (k === "arrowleft" || k === "arrowright") {
-      if (!e.altKey && this.columnStep(k === "arrowleft" ? -1 : 1)) return true;
+      if (
+        !l.beforeSolo &&
+        !e.altKey &&
+        this.columnStep(k === "arrowleft" ? -1 : 1)
+      )
+        return true;
     }
     if (!pane || !this.spatial) return false;
     const c = pane.state.camera;

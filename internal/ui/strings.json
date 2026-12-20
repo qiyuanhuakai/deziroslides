@@ -4246,5 +4246,17 @@
   "backToCompare": [
     "返回对比",
     "Back to comparison"
+  ],
+  "compareAdaptive": [
+    "窄列重排，宽列显示全图",
+    "Reflow narrow columns and show the full slide in wide views"
+  ],
+  "compareAdaptiveHint": [
+    "框选主图。窄列依次显示小标题、标题、主图、正文和图注。文字来自当前步骤的样式角色，完整画面保留原布局。",
+    "Crop to the illustration. Narrow columns use the visible Heading, Title, Body and Caption roles. A wide column keeps the original layout."
+  ],
+  "compareAccent": [
+    "列强调色",
+    "Column accent"
   ]
 }

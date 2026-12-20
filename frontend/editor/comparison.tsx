@@ -391,6 +391,26 @@ export function Comparison(tool: ToolProps) {
                     }
                   />
                   {view.region && (
+                    <>
+                      <Check
+                        label={t("compareAdaptive")}
+                        value={!!view.adaptive}
+                        change={(adaptive) => edit({ adaptive })}
+                      />
+                      {view.adaptive && (
+                        <>
+                          <Field
+                            type="color"
+                            value={view.accent ?? "#3374D6"}
+                            label={t("compareAccent")}
+                            change={(accent) => edit({ accent })}
+                          />
+                          <p className="hint">{t("compareAdaptiveHint")}</p>
+                        </>
+                      )}
+                    </>
+                  )}
+                  {view.region && (
                     <div className="pair">
                       {["x", "y", "w", "h"].map((key) => (
                         <Numeric
