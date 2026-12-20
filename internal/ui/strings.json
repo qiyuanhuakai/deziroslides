@@ -132,7 +132,7 @@
     "Properties"
   ],
   "motion": [
-    "动画",
+    "动画属性",
     "Motion"
   ],
   "layers": [
@@ -2806,5 +2806,85 @@
   "balanceLines": [
     "均衡换行",
     "Balance lines"
+  ],
+  "motionMenu": [
+    "动画",
+    "Animation"
+  ],
+  "timeEditor": [
+    "编排时间轴",
+    "Edit timeline"
+  ],
+  "pagePreview": [
+    "试播当前页",
+    "Preview current slide"
+  ],
+  "forwardMotion": [
+    "正放",
+    "Play forward"
+  ],
+  "reverseMotion": [
+    "反放",
+    "Play in reverse"
+  ],
+  "pauseMotion": [
+    "暂停动画",
+    "Pause animation"
+  ],
+  "seekMotion": [
+    "拖动预览",
+    "Scrub preview"
+  ],
+  "goStop": [
+    "定位到这里",
+    "Go to this stop"
+  ],
+  "stopPoint": [
+    "停驻点",
+    "Stop"
+  ],
+  "stepTitle": [
+    "步骤标题",
+    "Step title"
+  ],
+  "arrangeEffects": [
+    "动作顺序",
+    "Effect order"
+  ],
+  "dragEffects": [
+    "拖动动作行调整顺序。点选动作可预览中间画面。",
+    "Drag a row to reorder. Select an effect to see its midpoint."
+  ],
+  "delayStart": [
+    "相对上一项开始延迟",
+    "Delay from previous start"
+  ],
+  "delayEnd": [
+    "在所有动画后延迟",
+    "Delay after all effects"
+  ],
+  "delayMs": [
+    "延迟 (ms)",
+    "Delay (ms)"
+  ],
+  "resetEdits": [
+    "还原改动",
+    "Revert changes"
+  ],
+  "baseTimelineHelp": [
+    "当前是初始画面。选择一个步骤来编排动画。",
+    "This is the base. Choose a step to edit its effects."
+  ],
+  "inOutSine": [
+    "正弦缓入缓出",
+    "Sine in and out"
+  ],
+  "inOutQuart": [
+    "四次缓入缓出",
+    "Quartic in and out"
+  ],
+  "outBack": [
+    "弹性减速",
+    "Overshoot"
   ]
 }

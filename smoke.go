@@ -78,7 +78,16 @@ func init() {
 				return img
 			}
 			snapshot := func(name string) {
-				web, chrome := capture(v.CapturePage), capture(h.win.CapturePage)
+				// Hidden WebView2 hosts can defer a resize until the native frame
+				// is painted. Let the embedded surface adopt those bounds first.
+				chrome := capture(h.win.CapturePage)
+				var size string
+				mygo.RunOnMain(func() {
+					r := h.shell.Surface.Bounds()
+					size = fmt.Sprintf("Math.abs(innerWidth-%f)<3 && Math.abs(innerHeight-%f)<3", r.W, r.H)
+				})
+				wait(size)
+				web := capture(v.CapturePage)
 				out := image.NewRGBA(chrome.Bounds())
 				draw.Draw(out, out.Bounds(), chrome, image.Point{}, draw.Src)
 				mygo.RunOnMain(func() {
@@ -97,6 +106,48 @@ func init() {
 				file.Close()
 			}
 			snapshot("editor.png")
+			eval := func(js string) {
+				if _, err := v.Page().Eval(js); err != nil {
+					log.Fatal(err)
+				}
+			}
+			accept := func() {
+				wait(`!!document.querySelector(".editor-dialog[open] footer .primary:enabled")`)
+				eval(`document.querySelector(".editor-dialog footer .primary").click()`)
+				wait(`!document.querySelector(".editor-dialog[open]")`)
+			}
+
+			run("author", "timeEditor")
+			wait(`document.querySelectorAll(".track-list button").length===8 && document.querySelector(".playhead")?.max==="730"`)
+			eval(`document.querySelector(".track-list button").click()`)
+			wait(`document.querySelector(".playhead").value==="275"`)
+			eval(`(() => {
+				const el=document.querySelectorAll(".timeline-grid input[type=number]")[1];
+				Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(el,900);
+				el.dispatchEvent(new Event("input",{bubbles:true}));
+			})()`)
+			wait(`document.querySelector(".playhead").max==="900"`)
+			snapshot("timeline.png")
+			wait(`document.querySelector(".timeline-grid .preview-card").clientHeight>=120 && document.querySelector(".track-list b").clientWidth>100 && document.querySelector(".playhead").getBoundingClientRect().bottom<=document.querySelector(".editor-dialog footer").getBoundingClientRect().top`)
+			eval(`document.querySelectorAll(".playback-buttons button")[1].click()`)
+			wait(`document.querySelector(".playhead").value==="0"`)
+			eval(`document.querySelectorAll(".playback-buttons button")[2].click()`)
+			wait(`document.querySelector(".playhead").value==="900"`)
+			if h.doc.Read().Dirty {
+				log.Fatal("preview wrote to document")
+			}
+			accept()
+			if h.doc.Read().Steps[0].Duration != 900 {
+				log.Fatal("step timing not committed")
+			}
+			run("undo", "")
+			if h.doc.Read().Dirty || h.doc.Read().Steps[0].Duration != 730 {
+				log.Fatal("step timing undo failed")
+			}
+			run("seek", "1")
+			run("select", "B")
+			log.Print("Native timeline editing, scrubbing, reverse playback and undo passed")
+
 			// Exercise live native surface changes without writing real preferences.
 			var original desktop.Prefs
 			mygo.RunOnMain(func() { original = h.prefs })
@@ -152,16 +203,6 @@ func init() {
 				wait(fmt.Sprintf(`!document.querySelector(".editor-dialog[open]") && !!document.querySelector('.paper [data-kind="%s"]')`, kind))
 				run("undo", "")
 				wait(`!document.querySelector(".paper .atom")`)
-			}
-			eval := func(js string) {
-				if _, err := v.Page().Eval(js); err != nil {
-					log.Fatal(err)
-				}
-			}
-			accept := func() {
-				wait(`!!document.querySelector(".editor-dialog[open] footer .primary:enabled")`)
-				eval(`document.querySelector(".editor-dialog footer .primary").click()`)
-				wait(`!document.querySelector(".editor-dialog[open]")`)
 			}
 			run("author", "citation")
 			wait(`!!document.querySelector(".library-list")`)

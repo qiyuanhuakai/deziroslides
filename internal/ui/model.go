@@ -91,6 +91,7 @@ type Shell struct {
 	Surface                   ui.Element
 	Model                     *ui.Signal[*Model]
 	Web                       *ui.Signal[*mygo.WebView]
+	WideDialog                *ui.Signal[bool]
 	Do                        Action
 	tab                       *ui.Signal[string]
 	settings                  *ui.Signal[bool]
@@ -109,7 +110,7 @@ type Shell struct {
 }
 
 func New(m *Model, do Action) *Shell {
-	return &Shell{Model: ui.NewSignal(m), Web: ui.NewSignal[*mygo.WebView](nil), Do: do,
+	return &Shell{Model: ui.NewSignal(m), Web: ui.NewSignal[*mygo.WebView](nil), Do: do, WideDialog: ui.NewSignal(false),
 		tab: ui.NewSignal("properties"), settings: ui.NewSignal(false), timeline: ui.NewScrollState(),
 		spatial: ui.NewSignal(false), camera: ui.NewSignal(false), compactTimeline: ui.NewSignal(false),
 		selectedEffects: ui.NewSignal(false), openEffect: ui.NewSignal(""),

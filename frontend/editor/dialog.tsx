@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { IconButton } from "./toolbar";
 import { translate } from "../i18n";
-import type { View } from "../bridge";
+import { send, type View } from "../bridge";
 import "./dialog.css";
 export function Dialog({
   title,
@@ -21,6 +21,13 @@ export function Dialog({
 }) {
   const root = useRef<HTMLDialogElement>(null),
     t = translate(view.prefs.language);
+  useLayoutEffect(() => {
+    if (!wide) return;
+    void send("wideDialog", "open");
+    return () => {
+      void send("wideDialog", "closed");
+    };
+  }, [wide]);
   useLayoutEffect(() => {
     const el = root.current!;
     el.showModal();

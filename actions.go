@@ -23,6 +23,10 @@ func (h *host) flushNote() error {
 }
 
 func (h *host) act(k, v string) error {
+	if k == "wideDialog" {
+		h.shell.WideDialog.Set(v == "open")
+		return nil
+	}
 	if k == "author" {
 		return h.author(v, nil)
 	}
@@ -101,6 +105,9 @@ func (h *host) act(k, v string) error {
 		i, e := strconv.Atoi(v)
 		if e != nil {
 			return e
+		}
+		if i < 0 || i > len(h.local(h.doc.Read()).Steps) {
+			return errors.New("NOT_FOUND")
 		}
 		h.index = i
 		if i == 0 {

@@ -53,6 +53,7 @@ export function submit(
   commands: Obj[],
   select?: string[],
   focus?: string,
+  step?: string,
 ) {
   return send("page.commands", {
     revision: request.revision,
@@ -60,6 +61,7 @@ export function submit(
     commands,
     select,
     focus,
+    step,
   }).then(close);
 }
 export function createOrEdit(

@@ -17,7 +17,7 @@ import (
 var authorEvent = mygo.NewEvent[O]("author")
 
 func (h *host) author(kind string, extra O) error {
-	if h.readonly && kind != "inspect" && kind != "deliver" {
+	if h.readonly && kind != "inspect" && kind != "deliver" && kind != "pagePreview" {
 		return errors.New(h.prefs.T("readonly"))
 	}
 	if err := h.flushNote(); err != nil {

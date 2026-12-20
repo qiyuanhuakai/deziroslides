@@ -220,6 +220,7 @@ func (h *host) pageAction(k, v string) error {
 			return err
 		}
 		h.index = idx
+		h.scope = "global"
 		h.selection = nil
 		if el := store.Str(req["element"]); local.At(idx).S.Elements[el] != nil {
 			h.selection = []string{el}
@@ -396,6 +397,19 @@ func (h *host) pageAction(k, v string) error {
 	if next != "" {
 		if err := h.switchPage(next, ""); err != nil {
 			return err
+		}
+	}
+	if k == "page.commands" && store.Has(req, "step") {
+		if plan := h.doc.Read().Book.Scenes[h.sceneID]; plan != nil {
+			key := store.Str(req["step"])
+			if key == "" {
+				h.index, h.scope = 0, "global"
+			} else if n := plan.Index(key); n > 0 {
+				if h.index != n {
+					h.scope = "from-step"
+				}
+				h.index = n
+			}
 		}
 	}
 	if k == "page.commands" && store.Has(req, "select") {

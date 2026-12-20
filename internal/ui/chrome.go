@@ -152,6 +152,14 @@ func (p panel) header() {
 				author(k)
 			}
 		}).Style(s.Height(30))
+		p.menu("motionMenu", []string{"add", "timeEditor", "pagePreview", "preview", "current"}, func(k string) {
+			switch k {
+			case "add", "preview", "current":
+				p.Do(k, "")
+			default:
+				author(k)
+			}
+		}).Style(s.Height(30))
 		p.iconButton("save", false, p.ReadOnly, p.run("save")).Tooltip(p.T("save") + "  Ctrl+S")
 		p.iconButton("undo", false, p.ReadOnly || !p.Undo, p.run("undo")).Tooltip(p.T("undo") + "  Ctrl+Z")
 		p.iconButton("redo", false, p.ReadOnly || !p.Redo, p.run("redo")).Tooltip(p.T("redo") + "  Ctrl+Y")
@@ -194,6 +202,12 @@ func (p panel) header() {
 	ui.Divider()
 }
 func (p panel) bottom() {
+	// Wide tools provide their own preview and controls. Temporarily reclaim
+	// this area without changing the author's timeline or pending note.
+	if p.WideDialog.Get() {
+		p.lastIndex = -1
+		return
+	}
 	if p.PageID != "" && (p.timelinePage != p.PageID || p.hadSteps != (len(p.Cards) > 1)) {
 		p.timelinePage, p.hadSteps = p.PageID, len(p.Cards) > 1
 		p.compactTimeline = ui.NewSignal(!p.hadSteps)
@@ -237,6 +251,7 @@ func (p panel) bottom() {
 				}
 				ui.Spacer()
 				if len(p.Cards) > 1 {
+					p.iconButton("timeline", false, p.ReadOnly, func() { p.Do("author", "timeEditor") }).Tooltip(p.T("timeEditor"))
 					p.iconButton("prev", false, p.Index == 0, func() { p.Do("seek", str(p.Index-1)) })
 					p.iconButton("next", false, p.Index >= len(p.Cards)-1, func() { p.Do("seek", str(p.Index+1)) })
 					p.iconButton("delStep", false, p.ReadOnly || p.Index == 0, p.run("delStep"))

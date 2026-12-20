@@ -47,6 +47,13 @@ func TestEditor(t *testing.T) {
 				if event != "play" {
 					t.Error(event)
 				}
+				if err := a.Click(m.T("motionMenu")); err != nil {
+					t.Fatal(err)
+				}
+				a.Frame()
+				if err := a.Click(m.T("timeEditor")); err != nil || event != "author" {
+					t.Fatal(err, event)
+				}
 			})
 		}
 	}
