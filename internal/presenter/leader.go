@@ -1,0 +1,219 @@
+// Package presenter advances a read-only deck on the single MyGo UI thread.
+package presenter
+
+import (
+	"github.com/google/uuid"
+	"github.com/qiyuanhuakai/deziroslides/internal/store"
+	"math"
+	"slices"
+)
+
+type Point [2]float64
+type Stroke struct {
+	ID     string  `json:"id"`
+	Tool   string  `json:"tool"`
+	Points []Point `json:"points"`
+}
+type Timer struct {
+	Mode    string  `json:"mode"`
+	Running bool    `json:"running"`
+	Value   float64 `json:"valueMs"`
+}
+type View struct {
+	Zoom   float64 `json:"zoom"`
+	Center Point   `json:"center"`
+}
+type Laser struct {
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	Active bool    `json:"active"`
+}
+type State struct {
+	Session   string   `json:"sessionId"`
+	Revision  uint64   `json:"revision"`
+	Sequence  uint64   `json:"sequence"`
+	Sent      float64  `json:"sentAt"`
+	Step      *string  `json:"stepId"`
+	Direction string   `json:"direction"`
+	Status    string   `json:"status"`
+	Position  float64  `json:"positionMs"`
+	Duration  float64  `json:"durationMs"`
+	Blackout  string   `json:"blackout"`
+	Laser     Laser    `json:"laser"`
+	Strokes   []Stroke `json:"strokes"`
+	View      View     `json:"view"`
+	Timer     Timer    `json:"timer"`
+	Tool      string   `json:"tool"`
+}
+type Input struct {
+	ID    string  `json:"inputId"`
+	Type  string  `json:"type"`
+	Value float64 `json:"value,omitempty"`
+	Point Point   `json:"point,omitempty"`
+	Tool  string  `json:"tool,omitempty"`
+}
+type Leader struct {
+	State
+	Plan      *store.Plan
+	index     int
+	seen      map[string]bool
+	keep      bool
+	countdown float64
+}
+
+var normal = View{1, Point{.5, .5}}
+
+func New(r store.Snapshot, start int, keep bool) *Leader {
+	l := &Leader{Plan: r.Plan, seen: map[string]bool{}, keep: keep, countdown: 600000}
+	l.State = State{Session: uuid.NewString(), Revision: r.Revision, Direction: "forward", Blackout: "none", Timer: Timer{"up", true, 0}, Tool: "pointer", Strokes: []Stroke{}, View: normal}
+	l.seek(start)
+	return l
+}
+func (l *Leader) seek(i int) {
+	l.index = max(0, min(i, len(l.Plan.Steps)))
+	l.Step = nil
+	if l.index != 0 {
+		id := l.Plan.ID(l.index)
+		l.Step = &id
+	}
+	l.Status = "idle"
+	l.Duration = float64(l.Plan.At(l.index).Duration)
+	l.Position = l.Duration
+}
+func (l *Leader) advance(ms float64) {
+	dt := math.Max(0, ms-l.Sent)
+	l.Sent = ms
+	if l.Timer.Running {
+		if l.Timer.Mode == "down" {
+			l.Timer.Value = math.Max(0, l.Timer.Value-dt)
+			l.Timer.Running = l.Timer.Value > 0
+		} else {
+			l.Timer.Value += dt
+		}
+	}
+	if l.Status != "playing" {
+		return
+	}
+	if l.Direction == "reverse" {
+		l.Position -= dt
+		if l.Position <= 0 {
+			l.seek(l.index - 1)
+		}
+	} else {
+		l.Position += dt
+		if l.Position >= l.Duration {
+			l.seek(l.index)
+		}
+	}
+}
+func (l *Leader) Snapshot(ms float64) State { l.advance(ms); l.Sequence++; return l.State }
+func (l *Leader) page(forward bool) bool {
+	dir := "forward"
+	if !forward {
+		dir = "reverse"
+	}
+	if l.Status == "playing" {
+		if l.Direction != dir {
+			l.Direction = dir
+			return false
+		}
+		if forward {
+			l.seek(l.index)
+		} else {
+			l.seek(l.index - 1)
+		}
+	}
+	if forward {
+		if l.Status == "ended" {
+			return true
+		}
+		if l.index == len(l.Plan.Steps) {
+			l.Status = "ended"
+			return false
+		}
+		l.seek(l.index + 1)
+		l.Position = 0
+	} else if l.index == 0 {
+		return false
+	}
+	l.Direction = dir
+	l.Status = "playing"
+	l.advance(l.Sent)
+	return false
+}
+func (l *Leader) Dispatch(in Input, ms float64) (exit bool) {
+	if in.ID == "" || l.seen[in.ID] {
+		return false
+	}
+	l.seen[in.ID] = true
+	l.advance(ms)
+	switch in.Type {
+	case "exit":
+		return true
+	case "next", "prev", "jump":
+		if !l.keep {
+			l.Strokes = []Stroke{}
+		}
+		l.View = normal
+		l.Laser.Active = false
+		if in.Type == "jump" {
+			l.seek(int(in.Value))
+			return false
+		}
+		return l.page(in.Type == "next")
+	case "black", "white":
+		if l.Blackout == in.Type {
+			l.Blackout = "none"
+		} else {
+			l.Blackout = in.Type
+		}
+	case "tool":
+		if slices.Contains([]string{"laser", "pen", "highlighter", "pointer"}, in.Tool) {
+			l.Tool = in.Tool
+			l.Laser.Active = false
+		}
+	case "clear":
+		l.Strokes = []Stroke{}
+	case "reset":
+		l.View = normal
+	case "timer":
+		l.Timer.Running = !l.Timer.Running
+	case "up", "down", "restart":
+		if in.Type != "restart" {
+			l.Timer.Mode = in.Type
+		}
+		l.Timer.Value = 0
+		if l.Timer.Mode == "down" {
+			if in.Value > 0 {
+				l.countdown = min(86400000, in.Value)
+			}
+			l.Timer.Value = l.countdown
+		}
+	case "off":
+		l.Laser.Active = false
+	case "laser", "stroke", "point", "zoom":
+		x, y := in.Point[0], in.Point[1]
+		if x < 0 || x > 1 || y < 0 || y > 1 {
+			return false
+		}
+		switch in.Type {
+		case "zoom":
+			l.View = View{max(1, min(8, in.Value)), in.Point}
+			if l.View.Zoom == 1 {
+				l.View = normal
+			}
+		case "laser":
+			l.Laser = Laser{x, y, true}
+		case "stroke":
+			if l.Tool == "pen" || l.Tool == "highlighter" {
+				l.Strokes = append(l.Strokes, Stroke{in.ID, l.Tool, []Point{in.Point}})
+			}
+		case "point":
+			if n := len(l.Strokes); n > 0 {
+				last := &l.Strokes[n-1]
+				last.Points = append(last.Points, in.Point)
+			}
+		}
+	}
+	return false
+}

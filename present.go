@@ -1,0 +1,131 @@
+package main
+
+import (
+	"fmt"
+	"github.com/egoist/mygo"
+	"github.com/qiyuanhuakai/deziroslides/internal/presenter"
+	"time"
+)
+
+var playback = mygo.NewEvent[presenter.State]("playback")
+
+type show struct {
+	leader            *presenter.Leader
+	start             time.Time
+	audience, speaker *mygo.Window
+	release           func()
+	stop              chan struct{}
+}
+
+func init() {
+	ready = append(ready, func(h *host) {
+		h.actions["play"] = func() error { return h.present(0) }
+		h.actions["current"] = func() error { return h.present(h.index) }
+		h.actions["reopen"] = func() error {
+			if h.show == nil {
+				return h.present(h.index)
+			}
+			h.speaker()
+			return nil
+		}
+		h.win.OnClosed(h.stopShow)
+	})
+}
+func (h *host) present(index int) error {
+	h.stopShow()
+	s := &show{leader: presenter.New(h.doc.Read(), index, h.prefs.Keep), start: time.Now(), stop: make(chan struct{}), release: mygo.Power.KeepAwake("DeziroSlides", true)}
+	h.show = s
+	ds := mygo.Screen.Displays()
+	s.audience = mygo.NewWindow(mygo.WindowOptions{Title: h.prefs.T("audience"), Width: 1200, Height: 720, URL: "/index.html?mode=audience", BackgroundColor: "#000000", Hidden: true})
+	if len(ds) > 1 {
+		s.audience.SetBounds(ds[1].Bounds)
+	}
+	s.audience.OnClosed(func() {
+		if h.show == s {
+			h.stopShow()
+		}
+	})
+	s.audience.Show()
+	s.audience.SetFullScreen(true)
+	if len(ds) > 1 {
+		h.speaker()
+	}
+	go func() {
+		tick := time.NewTicker(180 * time.Millisecond)
+		defer tick.Stop()
+		for {
+			select {
+			case <-s.stop:
+				return
+			case <-tick.C:
+				mygo.RunOnMain(func() {
+					if h.show == s {
+						s.emit()
+					}
+				})
+			}
+		}
+	}()
+	return nil
+}
+func (h *host) speaker() {
+	s := h.show
+	if s.speaker != nil && !s.speaker.IsDestroyed() {
+		s.speaker.Focus()
+		return
+	}
+	s.speaker = mygo.NewWindow(mygo.WindowOptions{Title: h.prefs.T("presenter"), Width: 1140, Height: 755, MinWidth: 780, MinHeight: 540, BackgroundColor: "#151922", URL: "/index.html?mode=speaker"})
+	s.speaker.OnClosed(func() { s.speaker = nil })
+}
+func (h *host) stopShow() {
+	s := h.show
+	if s == nil {
+		return
+	}
+	h.show = nil
+	close(s.stop)
+	s.release()
+	for _, w := range []*mygo.Window{s.speaker, s.audience} {
+		if w != nil && !w.IsDestroyed() {
+			w.Destroy()
+		}
+	}
+}
+func (s *show) now() float64 { return float64(time.Since(s.start)) / 1e6 }
+func (s *show) emit() {
+	state := s.leader.Snapshot(s.now())
+	for _, w := range []*mygo.Window{s.audience, s.speaker} {
+		if w != nil && !w.IsDestroyed() {
+			playback.Emit(w, state)
+		}
+	}
+}
+func (b *Bridge) Sync() (O, error) {
+	s := b.h.show
+	if s == nil {
+		return nil, fmt.Errorf("no presentation")
+	}
+	return O{"plan": s.leader.Plan, "prefs": b.h.prefs, "state": s.leader.Snapshot(s.now())}, nil
+}
+func (b *Bridge) Clock() float64 {
+	if b.h.show == nil {
+		return 0
+	}
+	return b.h.show.now()
+}
+func (b *Bridge) Input(session string, in presenter.Input) {
+	h := b.h
+	s := h.show
+	if s == nil || session != s.leader.Session {
+		return
+	}
+	if in.Type == "speaker" {
+		h.speaker()
+		return
+	}
+	if s.leader.Dispatch(in, s.now()) {
+		h.stopShow()
+		return
+	}
+	s.emit()
+}

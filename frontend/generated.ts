@@ -14,11 +14,27 @@ export interface CanvasView {
   selection: string[];
 }
 
+export interface Input {
+  inputId: string;
+  type: string;
+  value?: number;
+  point?: Point;
+  tool?: string;
+}
+
+export interface Laser {
+  x: number;
+  y: number;
+  active: boolean;
+}
+
 export interface Plan {
   document: Record<string, unknown>;
   base: State;
   steps: Step[];
 }
+
+export type Point = number[];
 
 export interface Prefs {
   language: string;
@@ -27,6 +43,24 @@ export interface Prefs {
   strip: boolean;
   auto: boolean;
   keep: boolean;
+}
+
+export interface PresenterState {
+  sessionId: string;
+  revision: number;
+  sequence: number;
+  sentAt: number;
+  stepId: string | null;
+  direction: string;
+  status: string;
+  positionMs: number;
+  durationMs: number;
+  blackout: string;
+  laser: Laser;
+  strokes: Stroke[];
+  view: View;
+  timer: Timer;
+  tool: string;
 }
 
 export interface State {
@@ -40,6 +74,18 @@ export interface Step {
   tracks: (Track | null)[];
 }
 
+export interface Stroke {
+  id: string;
+  tool: string;
+  points: Point[];
+}
+
+export interface Timer {
+  mode: string;
+  running: boolean;
+  valueMs: number;
+}
+
 export interface Track {
   start: number;
   end: number;
@@ -51,10 +97,18 @@ export interface Track {
   opId?: string;
 }
 
+export interface View {
+  zoom: number;
+  center: Point;
+}
+
 // ---- Services ----
 
 export const Bridge = {
   action: bind<[string, string], void>("Bridge.Action", (arg0: string, arg1: string) => [arg0, arg1]),
+  clock: bind<[], number>("Bridge.Clock", () => []),
+  input: bind<[string, Input], void>("Bridge.Input", (arg0: string, arg1: Input) => [arg0, arg1]),
+  sync: bind<[], Record<string, unknown>>("Bridge.Sync", () => []),
   view: bind<[], CanvasView>("Bridge.View", () => []),
 } as const;
 
@@ -64,4 +118,5 @@ export const Bridge = {
 export const events = {
   view: event<CanvasView>("view"),
   preview: event<boolean>("preview"),
+  playback: event<PresenterState>("playback"),
 } as const;

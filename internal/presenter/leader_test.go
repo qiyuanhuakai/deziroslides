@@ -1,0 +1,51 @@
+package presenter
+
+import (
+	"github.com/qiyuanhuakai/deziroslides/internal/store"
+	"os"
+	"testing"
+)
+
+func TestLeader(t *testing.T) {
+	b, _ := os.ReadFile("../../examples/traversal.deziro.json")
+	d, _ := store.Parse(b)
+	s, e := store.New(d, "")
+	if e != nil {
+		t.Fatal(e)
+	}
+	l := New(s.Read(), 0, true)
+	send := func(id string, k string, n float64) { l.Dispatch(Input{ID: id, Type: k}, n) }
+	send("a", "next", 0)
+	send("a", "next", 120)
+	send("b", "prev", 150)
+	if l.Position != 150 || l.Direction != "reverse" {
+		t.Fatal(l.State)
+	}
+	send("c", "next", 200)
+	if l.Position != 100 || l.Direction != "forward" {
+		t.Fatal(l.State)
+	}
+	send("d", "next", 300)
+	send("e", "prev", 450)
+	send("f", "prev", 480)
+	if l.index != 1 || l.Direction != "reverse" {
+		t.Fatal(l.State)
+	}
+	l.Dispatch(Input{ID: "g", Type: "tool", Tool: "pen"}, 500)
+	send("h", "stroke", 500)
+	send("i", "point", 510)
+	l.Dispatch(Input{ID: "j", Type: "zoom", Value: 2, Point: Point{.5, .8}}, 580)
+	state := l.Snapshot(1500)
+	if state.Step != nil || len(state.Strokes[0].Points) != 2 || state.View.Zoom != 2 || state.Timer.Value != 1500 {
+		t.Fatal(state)
+	}
+	send("k", "timer", 1600)
+	if l.Snapshot(3000).Timer.Value != 1600 {
+		t.Fatal(l.Timer)
+	}
+	for range 100 {
+		send(store.Unique("a"), "next", 3100)
+		send(store.Unique("b"), "prev", 3900)
+		l.Snapshot(5000)
+	}
+}

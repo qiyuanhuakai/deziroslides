@@ -27,6 +27,7 @@ var version = "0.0.1"
 
 type O = store.O
 type host struct {
+	show             *show
 	doc              *store.Store
 	win              *mygo.Window
 	shell            *desktop.Shell

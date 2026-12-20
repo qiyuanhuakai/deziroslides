@@ -1,0 +1,77 @@
+import {test,expect} from '@playwright/test'
+import {pathToFileURL} from 'node:url'
+import {execFileSync} from 'node:child_process'
+import {readFileSync,mkdirSync,writeFileSync} from 'node:fs'
+import {resolve} from 'node:path'
+const root=resolve('..'),tmp=resolve('../.tmp')
+const cli=process.env.SLIDES_BIN??resolve(tmp,process.platform==='win32'?'dev.exe':'dev')
+const path=resolve(tmp,'e2e.html'),url=pathToFileURL(path).href
+test.beforeAll(()=>{
+ mkdirSync(tmp,{recursive:true})
+ execFileSync(cli,['export',resolve(root,'examples/traversal.deziro.json'),path,'--notes'])
+})
+test('offline dual display, speaker controls, reverse, seek and annotations',async({page,context})=>{
+ const outside:string[]=[],errors:string[]=[]
+ context.on('request',r=>{if(/^https?:/.test(r.url()))outside.push(r.url())})
+ context.on('weberror',e=>errors.push(e.error().message))
+ await page.goto(url)
+ await expect(page.locator('.atom')).toHaveCount(18)
+ const next=context.waitForEvent('page')
+ await page.locator('[data-cmd=presenter]').click()
+ const partner=await next
+ await expect(partner.locator('#counter')).toHaveText('0 / 5')
+ await partner.keyboard.press('ArrowRight')
+ await expect(partner.locator('#notes')).toContainText('两条出边')
+ await expect(page.locator('[data-id=slot0]')).toHaveText('B')
+ await partner.keyboard.press('ArrowLeft')
+ await expect(page.locator('[data-id=slot0]')).toHaveText('A')
+ await partner.keyboard.press('3');await partner.keyboard.press('Enter')
+ await expect(partner.locator('#counter')).toHaveText('3 / 5')
+ await expect(page.locator('[data-id=slot1]')).toHaveText('E')
+ await partner.keyboard.press('b')
+ await expect(page.locator('#mask')).toBeVisible()
+ await partner.keyboard.press('b')
+ await expect(page.locator('#mask')).toBeHidden()
+ await partner.keyboard.press('p')
+ await expect(partner.locator('[data-cmd=pen]')).toHaveClass(/on/)
+ await page.mouse.move(215,150);await page.mouse.down();await page.mouse.move(450,330,{steps:8});await page.mouse.up()
+ await expect(partner.locator('#main polyline')).toHaveCount(1)
+ await partner.keyboard.press('e')
+ await expect(page.locator('polyline')).toHaveCount(0)
+ await partner.close()
+ const opened=context.waitForEvent('page');await page.keyboard.press('s')
+ const again=await opened
+ await expect(again.locator('#counter')).toHaveText('3 / 5')
+ await again.keyboard.press('g')
+ await expect(again.locator('#overview button')).toHaveCount(6)
+ expect(outside).toEqual([]);expect(errors).toEqual([])
+})
+test('stripped notes, inert markup, blocked speaker fallback',async({page})=>{
+ const data=JSON.parse(readFileSync(resolve(root,'examples/traversal.deziro.json'),'utf8'))
+ data.steps[0].note='NEVER_EXPORT_123'
+ data.base.elements[2].content='<script>window.injected=true</script><span style="background-image:url(http://example.org);font-weight:bold" onclick="alert(1)">Good</span>'
+ const json=resolve(tmp,'strip.deziro.json'),p=resolve(tmp,'strip.html')
+ writeFileSync(json,JSON.stringify(data));execFileSync(cli,['export',json,p])
+ expect(readFileSync(p,'utf8')).not.toContain('NEVER_EXPORT_123')
+ await page.addInitScript(()=>{window.open=()=>null})
+ await page.goto(pathToFileURL(p).href)
+ const content=page.locator('[data-id=title]');await expect(content).toHaveText('Good')
+ expect(await content.innerHTML()).not.toMatch(/script|onclick|example\.org/)
+ await page.locator('[data-cmd=presenter]').click()
+ await expect(page.locator('#floating')).toBeVisible()
+ await expect(page.locator('#tip')).toContainText('弹窗')
+})
+test('UTF-16 range sample, reverse from arbitrary step, no accumulated drift',async({page})=>{
+ const raw=readFileSync(resolve(root,'spec.md'),'utf8').split('```json')[1].split('```')[0]
+ const json=resolve(tmp,'range.deziro.json'),p=resolve(tmp,'range.html')
+ writeFileSync(json,raw);execFileSync(cli,['export',json,p,'--notes'])
+ await page.goto(pathToFileURL(p).href)
+ const node=page.locator('[data-id=node_atg]')
+ await page.keyboard.press('3');await page.keyboard.press('Enter');await expect(node).toHaveText('ATG')
+ const pos=await node.boundingBox()
+ await page.keyboard.press('ArrowLeft');await expect(node).toHaveText('Depth: 42x')
+ await page.waitForTimeout(250)
+ await page.keyboard.press('ArrowLeft');await page.waitForTimeout(680);await expect(node).toHaveText('ATG')
+ expect(await node.boundingBox()).toEqual(pos)
+ await page.keyboard.press('ArrowLeft');await expect(node).toHaveCount(0)
+})
