@@ -4,6 +4,7 @@
 node_modules/
 frontend/dist/
 internal/exporter/player.html
+internal/presenter/session.js
 *.exe
 *.key
 .env*

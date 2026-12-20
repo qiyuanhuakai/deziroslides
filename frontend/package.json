@@ -5,7 +5,8 @@
   "license": "SEE LICENSE IN ../LICENSE",
   "type": "module",
   "scripts": {
-    "build": "tsc --noEmit && vite build && vite build --mode player",
+    "build": "tsc --noEmit && npm run session && vite build && vite build --mode player",
+    "session": "esbuild engine/nativeJourney.ts --bundle --platform=neutral --target=es2017 --format=iife --global-name=SlidesSession --outfile=../internal/presenter/session.js",
     "dev": "vite",
     "test": "tsx --test tests/*.test.ts",
     "e2e": "playwright test",
@@ -39,6 +40,7 @@
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
     "prettier": "^3.10.3",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",

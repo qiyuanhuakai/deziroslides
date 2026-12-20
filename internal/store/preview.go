@@ -15,7 +15,7 @@ func (p *Plan) InspectScene(id string) (*Plan, error) {
 	meta := maps.Clone(Obj(local.Doc["meta"]))
 	out.Doc["meta"] = meta
 	meta["x-sceneId"] = id
-	scenes, aux := O{}, O{}
+	scenes, aux, tables, assets := O{}, O{}, O{}, O{}
 	var add func(string)
 	add = func(sid string) {
 		if scenes[sid] != nil {
@@ -24,11 +24,15 @@ func (p *Plan) InspectScene(id string) (*Plan, error) {
 		sc := b.Get("scenes", sid)
 		info := O{"id": sid}
 		scenes[sid] = info
-		for _, k := range []string{"events", "views", "bindings", "variables", "layers", "stages", "title", "planes", "spatial", "description"} {
+		for _, k := range runtimeFields {
 			if Has(sc, k) {
 				info[k] = sc[k]
 			}
 		}
+		for _, k := range []string{"events", "bindings"} {
+			_ = b.fieldAccess(info[k], sc, tables, true)
+		}
+		maps.Copy(assets, Obj(Obj(b.Scenes[sid].Doc["meta"])["x-assets"]))
 		if sid != id {
 			aux[sid] = b.Scenes[sid]
 		}
@@ -48,6 +52,12 @@ func (p *Plan) InspectScene(id string) (*Plan, error) {
 	}
 	add(id)
 	meta["x-scenes"] = scenes
+	if len(tables) > 0 {
+		meta["x-tables"] = tables
+	}
+	if len(assets) > 0 {
+		meta["x-assets"] = assets
+	}
 	meta["x-subplans"] = aux
 	meta["x-variables"] = p.Doc["variables"]
 	meta["x-links"] = p.Doc["links"]

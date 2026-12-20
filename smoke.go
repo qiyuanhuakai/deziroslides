@@ -364,8 +364,12 @@ func testWindows(h *host, until func(*mygo.Page, string)) {
 	if err != nil {
 		log.Fatal(err)
 	}
+	public, err := r.Playback(false)
+	if err != nil {
+		log.Fatal(err)
+	}
 	r.Plan = plan
-	s := &show{leader: presenter.New(r, 0, true), start: time.Now(), stop: make(chan struct{}), release: func() {}}
+	s := &show{leader: presenter.New(r, 0, true), public: public, start: time.Now(), stop: make(chan struct{}), release: func() {}}
 	makeWindow := func(role string) *mygo.Window {
 		return mygo.NewWindow(mygo.WindowOptions{Title: role, Width: 1100, Height: 720, Hidden: runtime.GOOS != "linux", SkipTaskbar: true, DisableFocus: true, URL: "/?mode=" + role})
 	}

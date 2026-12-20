@@ -47,6 +47,7 @@ type State struct {
 	ClipID      string   `json:"clipId,omitempty"`
 	ClipMS      float64  `json:"clipMs,omitempty"`
 	ClipPlaying bool     `json:"clipPlaying,omitempty"`
+	Explore     store.O  `json:"explore,omitempty"`
 }
 type Input struct {
 	ID     string  `json:"inputId"`
@@ -55,6 +56,7 @@ type Input struct {
 	Point  Point   `json:"point,omitempty"`
 	Tool   string  `json:"tool,omitempty"`
 	ClipID string  `json:"clipId,omitempty"`
+	Event  store.O `json:"event,omitempty"`
 }
 type Leader struct {
 	State
@@ -63,6 +65,7 @@ type Leader struct {
 	seen      map[string]bool
 	keep      bool
 	countdown float64
+	journey   *session
 }
 
 var normal = View{1, Point{.5, .5}}
@@ -71,6 +74,10 @@ func New(r store.Snapshot, start int, keep bool) *Leader {
 	l := &Leader{Plan: r.Plan, seen: map[string]bool{}, keep: keep, countdown: 600000}
 	l.State = State{Session: uuid.NewString(), Revision: r.Revision, Direction: "forward", Blackout: "none", Timer: Timer{"up", true, 0}, Tool: "pointer", Strokes: []Stroke{}, View: normal}
 	l.seek(start)
+	if store.Obj(store.Obj(l.Plan.Doc["meta"])["x-scenes"]) != nil {
+		l.journey = newSession(l.Plan, keep)
+		l.apply(Input{Type: "start", Value: float64(l.index)})
+	}
 	return l
 }
 func (l *Leader) seek(i int) {
@@ -99,6 +106,17 @@ func (l *Leader) advance(ms float64) {
 		}
 	}
 	if l.Status != "playing" {
+		return
+	}
+	if l.journey != nil {
+		if l.Direction == "reverse" {
+			l.Position = math.Max(0, l.Position-dt)
+		} else {
+			l.Position = math.Min(l.Duration, l.Position+dt)
+		}
+		if l.Direction == "reverse" && l.Position == 0 || l.Direction == "forward" && l.Position == l.Duration {
+			l.apply(Input{Type: "settle"})
+		}
 		return
 	}
 	if l.Direction == "reverse" {
@@ -162,6 +180,9 @@ func (l *Leader) Dispatch(in Input, ms float64) (exit bool) {
 	}
 	l.seen[in.ID] = true
 	l.advance(ms)
+	if l.journey != nil && slices.Contains([]string{"event", "next", "prev", "jump", "reset"}, in.Type) {
+		return l.apply(in)
+	}
 	switch in.Type {
 	case "exit":
 		return true

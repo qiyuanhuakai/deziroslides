@@ -36,6 +36,11 @@ func cycles(edges map[string][]string, roots []string, code, path string) error 
 	return nil
 }
 func (b *Book) validateInteractions(d O) error {
+	for i, variable := range List(d["variables"]) {
+		if err := checkVariable(Obj(variable), fmt.Sprintf("/variables/%d", i)); err != nil {
+			return err
+		}
+	}
 	var scenes []string
 	graph := map[string][]string{}
 	for idx, v := range List(d["scenes"]) {
@@ -52,9 +57,36 @@ func (b *Book) validateInteractions(d O) error {
 				return err
 			}
 		}
+		rules, e := b.rules(s, where)
+		if e != nil {
+			return e
+		}
+		if len(List(s["views"])) > 4 {
+			return issue("INVALID_COMPARISON", where+"/views", id)
+		}
+		ordered := map[string]bool{}
+		for i, raw := range List(s["stages"]) {
+			stage := Obj(raw)
+			if !Has(stage, "stepId") {
+				continue
+			}
+			step := Str(stage["stepId"])
+			if ordered[step] || local.Index(step) < 0 {
+				return issue("STAGE_CONFLICT", fmt.Sprintf("%s/stages/%d/stepId", where, i), step)
+			}
+			ordered[step] = true
+		}
 		for i, item := range List(s["events"]) {
 			event := Obj(item)
 			path := fmt.Sprintf("%s/events/%d", where, i)
+			if Has(event, "when") {
+				if e := rules.expr(event["when"], path+"/when", 0); e != nil {
+					return e
+				}
+			}
+			if step := Str(Obj(event["on"])["stepId"]); step != "" && local.Index(step) < 0 {
+				return issue("DANGLING_STEP", path+"/on/stepId", step)
+			}
 			source := Str(Obj(event["on"])["elementId"])
 			if source != "" && Definition(local.Doc, source) == nil {
 				return issue("DANGLING_EVENT", path+"/on/elementId", id, source)
@@ -64,6 +96,9 @@ func (b *Book) validateInteractions(d O) error {
 				a := Obj(x)
 				target := Str(a["sceneId"])
 				ap := fmt.Sprintf("%s/actions/%d", path, j)
+				if e := rules.action(a, ap); e != nil {
+					return e
+				}
 				switch a["type"] {
 				case "openScene":
 					navigation++
@@ -92,8 +127,10 @@ func (b *Book) validateInteractions(d O) error {
 		for i, item := range List(s["bindings"]) {
 			binding := Obj(item)
 			target := Str(binding["targetId"])
-			prop := Str(binding["property"])
-			key := target + "." + prop
+			key := bindingKey(binding)
+			if e := rules.binding(binding, fmt.Sprintf("%s/bindings/%d", where, i)); e != nil {
+				return e
+			}
 			if Definition(local.Doc, target) == nil && target != "camera" {
 				return issue("DANGLING_BINDING", fmt.Sprintf("%s/bindings/%d", where, i), id, key)
 			}
@@ -154,7 +191,7 @@ func (b *Book) validateInteractions(d O) error {
 					if name, ok := point.(string); ok {
 						n = q.Index(name)
 					}
-					if n < 0 || n > len(q.Steps) || n < last {
+					if n < 0 || n > len(q.Steps) || n < last || Num(point, float64(n)) != float64(n) {
 						return issue("STAGE_CONFLICT", path, key)
 					}
 					last = n

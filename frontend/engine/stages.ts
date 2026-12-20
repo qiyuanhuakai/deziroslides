@@ -1,0 +1,141 @@
+import type { Obj, Plan } from "./plan";
+import { dict, fail, finite, get } from "./expressions";
+export type Mode = "single" | "pair" | "four" | "overview";
+export type Position = { step: number; ms: number; missing?: boolean };
+export type ViewPose = { camera?: Obj; fan?: number; effects?: Obj[] };
+export type Column = Position &
+  ViewPose & { sceneId: string; vars: Obj; layers: Obj };
+export type Comparison = {
+  mode: Mode;
+  stageId: string;
+  progress: number;
+  linked: boolean;
+  active: string[];
+  columns: Record<string, Column>;
+};
+export const clamp = (v: number, min: number, max: number) =>
+  Math.max(min, Math.min(max, v));
+export const duration = (p: Plan, n: number) => p.steps[n - 1]?.durationMs ?? 0;
+export const localPlan = (p: Plan, sid: string): Plan =>
+  get(p.document.meta["x-subplans"], sid) ?? p;
+export const rows = (scene: Obj): Obj[] => scene.views ?? [];
+export const stages = (scene: Obj): Obj[] => scene.stages ?? [];
+export function modes(scene: Obj, mode: Mode, choice: string[]): string[] {
+  const ids = rows(scene).map((v) => v.id);
+  if (!ids.length) return [];
+  if (mode === "overview" || mode === "four") return ids;
+  if (
+    !["single", "pair"].includes(mode) ||
+    choice.some((id) => !ids.includes(id))
+  )
+    fail("DANGLING_VIEW");
+  return [...new Set([...choice, ...ids])].slice(0, mode === "single" ? 1 : 2);
+}
+export function comparison(scene: Obj): Comparison {
+  const mode =
+    scene.mode ??
+    (rows(scene).length > 2
+      ? "four"
+      : rows(scene).length === 2
+        ? "pair"
+        : "single");
+  return {
+    mode,
+    stageId: "",
+    progress: 1,
+    linked: !!scene.linked,
+    active: modes(scene, mode, []),
+    columns: dict<Column>(),
+  };
+}
+// An interval [first, last] includes the animation entering the first stop.
+// A single stop is a still image. Empty/missing ranges never reuse the
+// preceding image, which might suggest a correspondence that does not exist.
+export function stagePosition(
+  plan: Plan,
+  mapping: unknown,
+  progress: number,
+): Position {
+  if (mapping == null) return { step: 0, ms: 0, missing: true };
+  const steps = (Array.isArray(mapping) ? mapping : [mapping]).map((n) =>
+    typeof n === "number"
+      ? n
+      : n === ""
+        ? 0
+        : plan.document.steps.findIndex((s) => s.id === n) + 1,
+  );
+  const start = steps[0],
+    end = steps[steps.length - 1];
+  if (
+    !Number.isInteger(start) ||
+    !Number.isInteger(end) ||
+    start < 0 ||
+    end < start ||
+    end > plan.steps.length ||
+    !finite(progress)
+  )
+    fail("STAGE_CONFLICT");
+  if (steps.length === 1 || progress >= 1)
+    return { step: end, ms: duration(plan, end) };
+  let total = 0;
+  for (let i = start; i <= end; i++) total += duration(plan, i);
+  let ms = total * clamp(progress, 0, 1);
+  for (let i = start; i <= end; i++) {
+    const len = duration(plan, i);
+    if (len > 0 && ms <= len) return { step: i, ms };
+    ms -= len;
+  }
+  return { step: end, ms: duration(plan, end) };
+}
+export function setStage(
+  plan: Plan,
+  scene: Obj,
+  target: Comparison,
+  key: string,
+  progress: number,
+) {
+  if (!stages(scene).some((s) => s.id === key) || !finite(progress))
+    fail("STAGE_CONFLICT");
+  target.stageId = key;
+  target.progress = clamp(progress, 0, 1);
+  for (const v of rows(scene)) {
+    const pos = stagePosition(
+      localPlan(plan, v.sceneId),
+      get(v.stages, key),
+      target.progress,
+    );
+    const column = get(target.columns, v.id);
+    if (!column) fail("DANGLING_VIEW");
+    column.step = pos.step;
+    column.ms = pos.ms;
+    column.missing = !!pos.missing;
+  }
+}
+export function endpoints(link: Obj): Obj[] {
+  const out: Obj[] = [];
+  for (const side of ["members", "from", "to"]) {
+    const a = link[side];
+    if (Array.isArray(a)) out.push(...a);
+    else if (a) out.push(a);
+  }
+  return out;
+}
+export function related(
+  links: Obj[],
+  sceneId: string,
+  elementId: string,
+): Obj[] {
+  const points = [{ sceneId, elementId }];
+  for (const link of links) {
+    const group = endpoints(link);
+    if (group.some((p) => p.sceneId === sceneId && p.elementId === elementId))
+      for (const p of group)
+        if (
+          !points.some(
+            (q) => p.sceneId === q.sceneId && p.elementId === q.elementId,
+          )
+        )
+          points.push({ sceneId: p.sceneId, elementId: p.elementId });
+  }
+  return points;
+}

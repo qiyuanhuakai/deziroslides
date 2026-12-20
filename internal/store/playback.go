@@ -37,7 +37,7 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 		}
 		allowed[stop.SlideID] = true
 	}
-	assets, runtime, aux := O{}, O{}, O{}
+	assets, runtime, aux, tables := O{}, O{}, O{}, O{}
 	var add func(string, bool) error
 	add = func(id string, child bool) error {
 		scene := book.Get("scenes", id)
@@ -64,9 +64,14 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 		}
 		info := O{"id": id}
 		runtime[id] = info
-		for _, k := range []string{"events", "bindings", "variables", "layers", "stages", "views", "title", "planes", "spatial", "description"} {
+		for _, k := range runtimeFields {
 			if Has(scene, k) {
-				info[k] = scene[k]
+				info[k] = publicInfo(scene[k])
+			}
+		}
+		for _, k := range []string{"events", "bindings"} {
+			if err := book.fieldAccess(info[k], scene, tables, false); err != nil {
+				return err
 			}
 		}
 		for key, data := range Obj(Obj(local.Doc["meta"])["x-assets"]) {
@@ -79,7 +84,7 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 				assets[key] = data
 			}
 		}
-		for _, v := range List(scene["events"]) {
+		for _, v := range List(info["events"]) {
 			for _, item := range List(Obj(v)["actions"]) {
 				a := Obj(item)
 				if a["type"] == "openScene" {
@@ -92,7 +97,7 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 				}
 			}
 		}
-		for _, v := range List(scene["views"]) {
+		for _, v := range List(info["views"]) {
 			if err := add(Str(Obj(v)["sceneId"]), true); err != nil {
 				return err
 			}
@@ -153,8 +158,14 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 	for _, key := range []string{"links", "variables"} {
 		var public []any
 		for _, v := range List(p.Doc[key]) {
-			if Obj(v)["private"] != true {
-				public = append(public, v)
+			if Obj(v)["private"] != true && Obj(v)["x-private"] != true {
+				if key == "links" {
+					if data := runtimeLink(Obj(v), runtime); data != nil {
+						public = append(public, data)
+					}
+				} else {
+					public = append(public, publicInfo(v))
+				}
 			}
 		}
 		if len(public) > 0 {
@@ -162,6 +173,9 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 		}
 	}
 	meta["x-scenes"] = runtime
+	if len(tables) > 0 {
+		meta["x-tables"] = tables
+	}
 	if len(assets) > 0 {
 		meta["x-assets"] = assets
 	}

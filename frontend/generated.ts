@@ -57,6 +57,7 @@ export interface Input {
   point?: Point;
   tool?: string;
   clipId?: string;
+  event?: Record<string, unknown>;
 }
 
 export interface Laser {
@@ -122,6 +123,7 @@ export interface PresenterState {
   clipId?: string;
   clipMs?: number;
   clipPlaying?: boolean;
+  explore?: Record<string, unknown>;
 }
 
 export interface Problem {

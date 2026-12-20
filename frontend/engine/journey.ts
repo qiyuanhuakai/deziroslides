@@ -1,0 +1,650 @@
+import type { Obj, Plan } from "./plan";
+import {
+  dict,
+  evaluate,
+  fail,
+  finite,
+  get,
+  initial,
+  own,
+  resolveBindings,
+  valueFor,
+} from "./expressions";
+import {
+  clamp,
+  comparison,
+  duration,
+  localPlan,
+  modes,
+  related,
+  rows,
+  setStage,
+  stages,
+  type Column,
+  type Comparison,
+  type ViewPose,
+} from "./stages";
+
+// The desktop leader and the standalone file both use this state machine.
+// It consumes JSON values, never a script, template, or function from a slide.
+// Clocks, frame interpolation and input de-duplication belong to the leader.
+export type Location = Comparison &
+  ViewPose & {
+    sceneId: string;
+    step: number;
+    vars: Obj;
+    layers: Obj;
+    selected: string[];
+    highlights: Obj[];
+    tracking: boolean;
+    unmatched?: boolean;
+  };
+type ClockFrame = {
+  stepId: string | null;
+  durationMs: number;
+  positionMs: number;
+  direction: string;
+  status: string;
+  strokes: Obj[];
+  view: Obj;
+  clipId: string;
+  clipPlaying: boolean;
+  clipMs: number;
+};
+type ReturnFrame = ClockFrame & { local: Location; index: number };
+export type Exploration = {
+  serial: number;
+  index: number;
+  stack: ReturnFrame[];
+  local: Location;
+  shared: Obj;
+  sharedTrack?: Obj[];
+  problem?: string;
+  undoDepth: number;
+};
+type Moment = ClockFrame & { explore: Exploration };
+type Result = { data: Moment; exit?: boolean };
+const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v));
+const clock = (s: Obj): ClockFrame => ({
+  stepId: s.stepId ?? null,
+  durationMs: s.durationMs ?? 0,
+  positionMs: s.positionMs ?? 0,
+  direction: s.direction ?? "forward",
+  status: s.status ?? "idle",
+  strokes: s.strokes ?? [],
+  view: s.view ?? { zoom: 1, center: [0.5, 0.5] },
+  clipId: s.clipId ?? "",
+  clipPlaying: !!s.clipPlaying,
+  clipMs: s.clipMs ?? 0,
+});
+export function sceneDef(plan: Plan, id: string): Obj {
+  return get(plan.document.meta["x-scenes"], id) ?? {};
+}
+const sharedDef = (d: Obj) => d.scope === "session" || d.shared === true;
+function variableDefs(plan: Plan, info: Obj): Obj[] {
+  return [
+    ...(plan.document.meta["x-variables"] ?? []),
+    ...(info.variables ?? []),
+  ];
+}
+export function defaults(plan: Plan, scene: Obj, shared: Obj) {
+  const vars = dict();
+  for (const def of variableDefs(plan, scene)) {
+    const dest = sharedDef(def) ? shared : vars;
+    if (!own(dest, def.id)) dest[def.id] = initial(def);
+  }
+  const layers = dict<boolean>();
+  for (const layer of scene.layers ?? [])
+    layers[layer.id] = layer.visible !== false;
+  return { vars, layers };
+}
+function location(p: Plan, sceneId: string, shared: Obj): Location {
+  const scene = sceneDef(p, sceneId);
+  const loc: Location = {
+    sceneId,
+    step: 0,
+    ...defaults(p, scene, shared),
+    ...comparison(scene),
+    selected: [],
+    highlights: [],
+    tracking: false,
+  };
+  for (const v of rows(scene)) {
+    loc.columns[v.id] = {
+      sceneId: v.sceneId,
+      step: 0,
+      ms: 0,
+      ...defaults(p, sceneDef(p, v.sceneId), shared),
+    };
+  }
+  return loc;
+}
+export function initExplore(plan: Plan, index: number): Exploration {
+  const shared = dict();
+  const sceneId =
+    plan.stops?.[index]?.sceneId ?? plan.document.meta["x-sceneId"] ?? "";
+  const local = location(plan, sceneId, shared);
+  local.step = plan.stops?.[index]?.stepIndex ?? index;
+  return { serial: 0, index, local, shared, stack: [], undoDepth: 0 };
+}
+const checkedIndex = (n: number, max: number) => {
+  if (!Number.isSafeInteger(n) || n < 0 || n > max) fail("OFF_ROUTE");
+  return n;
+};
+function validPose(value: Obj) {
+  const pose = dict<number>();
+  for (const [k, min, max] of [
+    ["x", -1e7, 1e7],
+    ["y", -1e7, 1e7],
+    ["zoom", 0.001, 128],
+    ["perspective", 100, 1e7],
+    ["roll", -360, 360],
+    ["tiltX", -85, 85],
+    ["tiltY", -85, 85],
+  ] as const) {
+    if (!own(value, k)) continue;
+    if (!finite(value[k])) fail("INVALID_CAMERA");
+    pose[k] = clamp(value[k], min, max);
+  }
+  if (!Object.keys(pose).length) fail("INVALID_CAMERA");
+  return pose;
+}
+
+export class Journey {
+  private history: Moment[] = [];
+  private gesture = "";
+  constructor(
+    readonly plan: Plan,
+    readonly keep = false,
+  ) {}
+  run(s: Obj, input: Obj): Result {
+    const p = this.plan,
+      meta = p.document.meta;
+    const start = input.type === "start";
+    const old: Moment = {
+      ...clock(s),
+      explore:
+        start || !s.explore ? initExplore(p, input.value ?? 0) : s.explore,
+    };
+    const data = copy(old);
+    let x = data.explore;
+    delete x.problem;
+    let exit = false;
+    let navigated = false;
+    let changed = false;
+    let moveHistory = false;
+    const visited = new Set<string>(),
+      notices = new Set<string>();
+    const scene = () => sceneDef(p, x.local.sceneId);
+    const nested = () => !!x.stack.length;
+    const timeline = () => (nested() ? localPlan(p, x.local.sceneId) : p);
+    const current = () => (nested() ? x.local.step : x.index);
+    const stepId = () =>
+      nested()
+        ? (timeline().document.steps[current() - 1]?.id ?? "")
+        : (p.stops?.[current()]?.stepId ?? data.stepId ?? "");
+    const clean = () => {
+      data.view = { zoom: 1, center: [0.5, 0.5] };
+      data.clipId = "";
+      data.clipPlaying = false;
+      data.clipMs = 0;
+      if (!this.keep) data.strokes = [];
+    };
+    const pause = () => {
+      if (data.status === "playing") data.status = "paused";
+    };
+    function syncStage() {
+      const def = scene(),
+        list = stages(def);
+      const key = stepId();
+      const named = list.find(
+        (stage) => stage.stepId !== undefined && stage.stepId === key,
+      );
+      const stage = named ?? list[x.local.step];
+      if (stage) setStage(p, def, x.local, stage.id, 1);
+    }
+    function position(
+      n: number,
+      playing = false,
+      reverse = false,
+      reset = false,
+    ) {
+      const sub = nested(),
+        line = timeline();
+      checkedIndex(n, line.steps.length);
+      const sid = sub
+        ? x.local.sceneId
+        : (p.stops?.[n]?.sceneId ?? meta["x-sceneId"] ?? "");
+      const enter = reset || x.local.sceneId !== sid;
+      if (enter) x.local = location(p, sid, x.shared);
+      if (!sub) {
+        x.index = n;
+        data.stepId = p.document.steps[n - 1]?.id ?? null;
+      }
+      x.local.step = sub ? n : (p.stops?.[n]?.stepIndex ?? n);
+      data.durationMs = duration(line, n);
+      data.positionMs = playing && !reverse ? 0 : data.durationMs;
+      data.direction = reverse ? "reverse" : "forward";
+      data.status = playing && data.durationMs > 0 ? "playing" : "idle";
+      if (enter && x.sharedTrack) {
+        x.local.tracking = true;
+        x.local.highlights = x.sharedTrack;
+      }
+      syncStage();
+      if (enter) fire({ type: "enter" });
+      if (data.status === "idle" && x.local.sceneId === sid && current() === n)
+        fire({ type: "stop" });
+    }
+    function finish() {
+      position(
+        current() - (data.direction === "reverse" ? 1 : 0),
+        false,
+        data.direction === "reverse",
+      );
+    }
+    function back(home: boolean) {
+      if (!x.stack.length) fail("NO_RETURN");
+      const saved = home ? x.stack[0] : x.stack[x.stack.length - 1];
+      x.stack.length = home ? 0 : x.stack.length - 1;
+      const { local, index, ...rest } = saved;
+      x.local = local;
+      x.index = index;
+      if (x.sharedTrack) {
+        local.highlights = x.sharedTrack;
+        local.tracking = x.sharedTrack.length > 0;
+      }
+      Object.assign(data, rest);
+      pause();
+    }
+    function page(forward: boolean) {
+      data.clipId = "";
+      data.clipPlaying = false;
+      data.clipMs = 0;
+      const dir = forward ? "forward" : "reverse";
+      if (
+        data.status === "paused" ||
+        (data.status === "playing" && data.direction !== dir)
+      ) {
+        data.status = "playing";
+        data.direction = dir;
+        return;
+      }
+      if (data.status === "playing") {
+        finish();
+        if (navigated) return;
+      }
+      if (data.status === "ended" && forward) {
+        exit = true;
+        return;
+      }
+      const n = current(),
+        count = timeline().steps.length;
+      if (!forward && !n) return;
+      if (forward && n === count) {
+        if (nested()) back(false);
+        else data.status = "ended";
+        return;
+      }
+      clean();
+      // The active step always refers to the forward transition, including
+      // reverse motion. Only settling at zero chooses the previous snapshot.
+      if (!forward && duration(timeline(), n) === 0)
+        position(n - 1, false, true);
+      else position(n + (forward ? 1 : 0), true, !forward);
+    }
+    function navigate(a: Obj) {
+      if (navigated) fail("MULTIPLE_NAVIGATION");
+      navigated = true;
+      if (a.type === "return" || a.type === "home")
+        return back(a.type === "home");
+      if (a.type === "jump") {
+        const i = (p.stops ?? []).findIndex(
+          (q) => q.slideId === a.slideId && q.stepId === (a.stepId ?? ""),
+        );
+        if (i < 0) fail("OFF_ROUTE");
+        x.stack = [];
+        clean();
+        position(i, false, false, true);
+        return;
+      }
+      if (x.stack.length >= 8) fail("SCENE_DEPTH");
+      if (!get(meta["x-subplans"], a.sceneId)) fail("DANGLING_SCENE");
+      if (
+        a.sceneId === x.local.sceneId ||
+        x.stack.some((frame) => frame.local.sceneId === a.sceneId)
+      )
+        fail("SCENE_CYCLE");
+      x.stack.push({ ...clock(data), index: x.index, local: x.local });
+      clean();
+      data.strokes = [];
+      x.local = location(p, a.sceneId, x.shared);
+      position(0, false, false, true);
+    }
+    function select(ids: string[], sid: string) {
+      const local = x.local;
+      if (
+        !Array.isArray(ids) ||
+        ids.length > 4096 ||
+        ids.some((id) => typeof id !== "string")
+      )
+        fail("INVALID_VALUE");
+      if (
+        local.selected.length === ids.length &&
+        ids.every((id, i) => id === local.selected[i])
+      )
+        return;
+      local.selected = ids;
+      fire({
+        type: "selection",
+        sceneId: sid,
+        elementId: ids[0] ?? "",
+        selection: ids,
+      });
+    }
+    function emphasize(id: string, sid: string, explicit?: string[]) {
+      const l = x.local;
+      const match = explicit
+        ? explicit.map((elementId) => ({ sceneId: sid, elementId }))
+        : id
+          ? related(meta["x-links"] ?? [], sid, id)
+          : [];
+      l.highlights = match;
+      l.unmatched =
+        !!id && !explicit && rows(scene()).length > 0 && match.length === 1;
+    }
+    function fire(evt: Obj) {
+      const local = x.local;
+      const channel: Column | undefined = evt.viewId
+        ? get(local.columns, evt.viewId)
+        : undefined;
+      const sid = channel?.sceneId ?? evt.sceneId ?? local.sceneId;
+      const source = sceneDef(p, sid),
+        target = channel ?? local;
+      const ctx = {
+        vars: target.vars,
+        shared: x.shared,
+        tables: meta["x-tables"],
+        input: evt,
+      };
+      const issues: string[] = [];
+      const bindings = source.bindings?.length
+        ? resolveBindings(source, ctx, issues)
+        : {};
+      const evaluateNow = (expr: any, fallback: any = false) => {
+        try {
+          return evaluate(expr, { ...ctx, ref: (key) => get(bindings, key) });
+        } catch (err) {
+          notices.add((err as Error).message);
+          return fallback;
+        }
+      };
+      // All guards see one snapshot. Actions can then intentionally read an
+      // earlier assignment in this same batch.
+      const matching = (source.events ?? []).filter((e: Obj) => {
+        const on = e.on;
+        const type =
+          on.type === evt.type ||
+          (evt.type === "activate" &&
+            ["click", "key"].includes(on.type) &&
+            (!on.key || !!evt.key));
+        if (
+          !type ||
+          (on.elementId && on.elementId !== evt.elementId) ||
+          (on.key && on.key !== evt.key) ||
+          (own(on, "stepId") && on.stepId !== stepId())
+        )
+          return false;
+        return (
+          e.when === undefined || !!evaluateNow(e.when, e.fallback ?? false)
+        );
+      });
+      for (const e of matching) {
+        const key = JSON.stringify([sid, e.id]);
+        if (visited.has(key) || visited.size > 128) fail("EVENT_LOOP");
+        visited.add(key);
+      }
+      for (const e of matching) {
+        changed = true;
+        for (const a of e.actions) {
+          switch (a.type) {
+            case "openScene":
+            case "return":
+            case "home":
+            case "jump":
+              navigate(a);
+              break;
+            case "select":
+              select(a.ids ?? [a.elementId ?? evt.elementId], sid);
+              break;
+            case "highlight":
+              emphasize(a.elementId ?? evt.elementId, sid, a.ids);
+              break;
+            case "setVariable": {
+              const def = variableDefs(p, source).find(
+                (d) => d.id === a.variableId,
+              );
+              if (!def) fail("DANGLING_VARIABLE");
+              const value = evaluateNow(
+                a.expr ?? a.value,
+                a.fallback ?? initial(def),
+              );
+              const dest = sharedDef(def) ? x.shared : target.vars;
+              dest[def.id] = valueFor(def, value);
+              break;
+            }
+            default:
+              control({ ...a, viewId: a.viewId ?? evt.viewId });
+          }
+        }
+      }
+      if (evt.type === "activate" && !matching.length) {
+        if (!local.tracking) emphasize(evt.elementId, sid);
+        select([evt.elementId], sid);
+        changed = true;
+      }
+    }
+    function control(a: Obj) {
+      const l = x.local;
+      const v: Column | undefined = a.viewId
+        ? get(l.columns, a.viewId)
+        : undefined;
+      if (a.viewId && !v) fail("DANGLING_VIEW");
+      const dest = v ?? l;
+      const def = sceneDef(p, dest.sceneId);
+      const affected: ViewPose[] =
+        v && l.linked ? Object.values(l.columns) : [dest];
+      changed = true;
+      switch (a.type) {
+        case "hold":
+          if (data.status === "paused") data.status = "playing";
+          else pause();
+          break;
+        case "return":
+        case "home":
+          navigate(a);
+          break;
+        case "toggleLayer": {
+          if (!own(dest.layers, a.layerId)) fail("DANGLING_LAYER");
+          if (a.visible !== undefined && typeof a.visible !== "boolean")
+            fail("INVALID_VALUE");
+          dest.layers[a.layerId] = a.visible ?? !dest.layers[a.layerId];
+          break;
+        }
+        case "track": {
+          l.tracking = a.locked ?? !l.tracking;
+          if (!l.tracking) {
+            l.highlights = [];
+            l.selected = [];
+            l.unmatched = false;
+          }
+          if (a.shared || x.sharedTrack) x.sharedTrack = l.highlights;
+          break;
+        }
+        case "compare": {
+          const mode = a.mode ?? l.mode;
+          l.active = modes(
+            scene(),
+            mode,
+            a.ids ?? (a.viewId ? [a.viewId] : l.active),
+          );
+          l.mode = mode;
+          if (a.linked !== undefined) l.linked = !!a.linked;
+          break;
+        }
+        case "columnStep": {
+          if (!v) fail("DANGLING_VIEW");
+          const line = localPlan(p, v.sceneId);
+          v.step = checkedIndex(a.step, line.steps.length);
+          v.ms = duration(line, v.step);
+          v.missing = false;
+          break;
+        }
+        case "setStage":
+          setStage(p, scene(), l, a.stageId, a.progress ?? 1);
+          break;
+        case "camera": {
+          pause();
+          const pose = validPose(a.camera);
+          for (const item of affected)
+            item.camera = { ...item.camera, ...pose };
+          break;
+        }
+        case "fan": {
+          if (!finite(a.spacing)) fail("INVALID_VALUE");
+          pause();
+          for (const item of affected) item.fan = clamp(a.spacing, -2048, 2048);
+          break;
+        }
+        case "space": {
+          // Only declarations from a validated event can create a preset.
+          if (
+            ![
+              "explode",
+              "assemble",
+              "stack",
+              "peel",
+              "focus",
+              "orbit",
+              "front",
+              "flip",
+              "restoreCamera",
+            ].includes(a.action)
+          )
+            fail("INVALID_ACTION");
+          pause();
+          const list = (dest.effects ??= []);
+          if (a.action === "restoreCamera") {
+            delete dest.camera;
+            for (let i = list.length - 1; i >= 0; i--)
+              if (["focus", "orbit", "front"].includes(list[i].action)) {
+                list.splice(i, 1);
+                break;
+              }
+          } else if (a.action === "assemble") {
+            delete dest.fan;
+            for (let i = list.length - 1; i >= 0; i--)
+              if (["stack", "peel", "explode"].includes(list[i].action)) {
+                list.splice(i, 1);
+                break;
+              }
+          } else {
+            if (list.length >= 64) fail("EXPRESSION_LIMIT");
+            list.push({
+              ...a,
+              ids: a.ids ?? (def.planes ?? []).map((o: Obj) => o.id),
+            });
+          }
+          break;
+        }
+        case "restore": {
+          for (const item of [l, ...Object.values(l.columns)]) {
+            delete item.camera;
+            delete item.effects;
+            delete item.fan;
+          }
+          data.view = { zoom: 1, center: [0.5, 0.5] };
+          break;
+        }
+        case "reset": {
+          const n = l.step;
+          x.local = location(p, l.sceneId, x.shared);
+          x.local.step = n;
+          syncStage();
+          clean();
+          break;
+        }
+        default:
+          fail("INVALID_ACTION");
+      }
+    }
+    try {
+      const event = input.event ?? {};
+      switch (input.type) {
+        case "start":
+        case "jump":
+          x.stack = [];
+          clean();
+          position(input.value ?? 0, false, false, true);
+          break;
+        case "next":
+        case "prev":
+          page(input.type === "next");
+          break;
+        case "settle":
+          finish();
+          break;
+        case "reset":
+          control({ type: "restore" });
+          break;
+        case "event": {
+          switch (event.type) {
+            case "undo": {
+              const last = this.history[this.history.length - 1];
+              if (!last) fail("NOTHING_TO_UNDO");
+              Object.assign(data, copy(last));
+              x = data.explore;
+              pause();
+              moveHistory = true;
+              break;
+            }
+            case "activate":
+            case "key":
+            case "hover":
+            case "drag":
+            case "click":
+              fire(event);
+              break;
+            default:
+              control(event);
+          }
+          break;
+        }
+        default:
+          fail("INVALID_ACTION");
+      }
+      if (notices.size) x.problem = [...notices][0];
+      if (moveHistory) this.history.pop();
+      if (start || input.type === "jump") this.history = [];
+      const gesture = typeof event.gesture === "string" ? event.gesture : "";
+      if (
+        (input.type === "event" || input.type === "reset") &&
+        changed &&
+        !moveHistory &&
+        (!gesture || gesture !== this.gesture)
+      ) {
+        this.history.push(copy(old));
+        if (this.history.length > 32) this.history.shift();
+      }
+      this.gesture = gesture;
+      x.undoDepth = this.history.length;
+      x.serial = old.explore.serial + 1;
+      return { data, exit };
+    } catch (e) {
+      // No rule, history entry or intermediate target survives a failed batch.
+      const failed = copy(old);
+      failed.explore.problem = (e as Error).message;
+      if (input.type === "settle") failed.status = "paused";
+      return { data: failed };
+    }
+  }
+}

@@ -1,5 +1,6 @@
 import type { PresenterState, Input } from "../generated";
 import type { Plan, Obj } from "../engine/plan";
+import { Journey } from "../engine/journey";
 export type Action = Partial<Input> & { type: string };
 export type State = PresenterState;
 export type Session = { plan: Plan; prefs: Obj; state: State };
@@ -43,10 +44,15 @@ export function validInput(a: Obj): boolean {
       "exit",
       "speaker",
       "clip",
+      "event",
     ].includes(a.type) &&
     (!["jump", "zoom", "down"].includes(a.type) ||
       (num(a.value) && a.value >= 0 && a.value <= 86400000)) &&
     (a.type !== "tool" || tools.includes(a.tool)) &&
+    (a.type !== "event" ||
+      (!!a.event &&
+        typeof a.event.type === "string" &&
+        JSON.stringify(a.event).length <= 65536)) &&
     (a.type !== "clip" ||
       (typeof a.clipId === "string" &&
         a.clipId.length > 0 &&
@@ -69,7 +75,12 @@ export function validState(s: Obj, p: Plan) {
     (s.stepId === null ||
       p.document.steps.some((step) => step.id === s.stepId)) &&
     ["forward", "reverse"].includes(s.direction) &&
-    ["idle", "playing", "ended"].includes(s.status) &&
+    ["idle", "playing", "paused", "ended"].includes(s.status) &&
+    (!s.explore ||
+      (Number.isSafeInteger(s.explore.serial) &&
+        Array.isArray(s.explore.stack) &&
+        s.explore.stack.length <= 8 &&
+        typeof s.explore.local?.sceneId === "string")) &&
     num(s.positionMs) &&
     num(s.durationMs) &&
     s.positionMs >= 0 &&
@@ -116,6 +127,7 @@ export class Leader {
   index = 0;
   private seen = new Set<string>();
   private countdown = 600000;
+  private journey?: Journey;
   constructor(
     readonly plan: Plan,
     readonly keep: boolean,
@@ -138,8 +150,24 @@ export class Leader {
       timer: { mode: "up", running: false, valueMs: 0 },
       tool: "pointer",
     };
+    if (plan.document.meta["x-scenes"]) {
+      this.journey = new Journey(plan, keep);
+      this.seek(0);
+    }
+  }
+  private run(input: Obj) {
+    const { data, exit } = this.journey!.run(this.state, input);
+    Object.assign(this.state, data);
+    this.index = data.explore.index;
+    if (["next", "prev", "jump", "reset"].includes(input.type))
+      this.state.laser.active = false;
+    if (exit) return "exit";
   }
   seek(n: number) {
+    if (this.journey) {
+      this.run({ type: "start", value: n });
+      return;
+    }
     this.index = Math.min(this.plan.steps.length, Math.max(0, Math.trunc(n)));
     const s = this.state;
     s.stepId = this.plan.document.steps[this.index - 1]?.id ?? null;
@@ -156,6 +184,15 @@ export class Leader {
     s.timer.valueMs = valueMs;
     if (s.timer.mode === "down" && valueMs === 0) s.timer.running = false;
     if (s.status === "playing") {
+      if (this.journey) {
+        if (
+          s.direction === "forward"
+            ? positionMs >= s.durationMs
+            : positionMs <= 0
+        )
+          this.run({ type: "settle" });
+        return;
+      }
       if (s.direction === "forward" && positionMs >= s.durationMs)
         this.seek(this.index);
       if (s.direction === "reverse" && positionMs <= 0)
@@ -171,6 +208,11 @@ export class Leader {
     if (!a.inputId || this.seen.has(a.inputId)) return;
     this.seen.add(a.inputId);
     this.advance(now);
+    if (
+      this.journey &&
+      ["next", "prev", "jump", "event", "reset"].includes(a.type)
+    )
+      return this.run(a);
     const s = this.state;
     switch (a.type) {
       case "next":

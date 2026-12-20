@@ -1,9 +1,11 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"github.com/egoist/mygo"
 	"github.com/qiyuanhuakai/deziroslides/internal/presenter"
+	"github.com/qiyuanhuakai/deziroslides/internal/store"
 	"time"
 )
 
@@ -11,6 +13,7 @@ var playback = mygo.NewEvent[presenter.State]("playback")
 
 type show struct {
 	leader            *presenter.Leader
+	public            *store.Plan
 	start             time.Time
 	audience, speaker *mygo.Window
 	release           func()
@@ -46,12 +49,17 @@ func (h *host) present(index int) error {
 			}
 		}
 	}
+	public, err := route.Playback(false)
+	if err != nil {
+		return err
+	}
 	r.Plan, err = route.Playback(true)
 	if err != nil {
 		return err
 	}
 	h.stopShow()
 	s := &show{leader: presenter.New(r, index, h.prefs.Keep), start: time.Now(), stop: make(chan struct{}), release: mygo.Power.KeepAwake("DeziroSlides", true)}
+	s.public = public
 	h.show = s
 	ds := mygo.Screen.Displays()
 	s.audience = mygo.NewWindow(mygo.WindowOptions{Title: h.prefs.T("audience"), Width: 1200, Height: 720, URL: "/?mode=audience", BackgroundColor: "#000000", Hidden: true})
@@ -118,11 +126,19 @@ func (s *show) emit() {
 		}
 	}
 }
-func (b *Bridge) Sync() (O, error) {
+func (b *Bridge) Sync(ctx context.Context) (O, error) {
 	var data O
+	w := mygo.CallerWindow(ctx)
 	mygo.RunOnMain(func() {
 		if s := b.h.show; s != nil {
-			data = O{"plan": s.leader.Plan, "prefs": b.h.prefs, "state": s.leader.Snapshot(s.now())}
+			plan := s.public
+			if w != nil && s.speaker == w {
+				plan = s.leader.Plan
+			}
+			if plan == nil {
+				return
+			}
+			data = O{"plan": plan, "prefs": b.h.prefs, "state": s.leader.Snapshot(s.now())}
 		}
 	})
 	if data == nil {

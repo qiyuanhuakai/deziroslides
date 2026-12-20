@@ -1,0 +1,1360 @@
+{
+  "schemaVersion": "2.0.0",
+  "meta": {
+    "title": "轨道与刻度",
+    "viewport": {
+      "width": 1280,
+      "height": 720
+    }
+  },
+  "sections": [
+    {
+      "id": "chapter",
+      "title": "分解与比较",
+      "slideIds": [
+        "first",
+        "second"
+      ]
+    }
+  ],
+  "slides": [
+    {
+      "id": "first",
+      "title": "分层观察",
+      "sceneId": "root",
+      "note": "在移动时点击蓝色中点，演示如何逐层返回。"
+    },
+    {
+      "id": "second",
+      "title": "四条轨道",
+      "sceneId": "matrix"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "root",
+      "title": "轨道",
+      "layers": [
+        {
+          "id": "detail",
+          "title": "刻度标签",
+          "visible": false
+        }
+      ],
+      "planes": [
+        {
+          "id": "line",
+          "title": "刻度"
+        },
+        {
+          "id": "path",
+          "title": "滑块"
+        }
+      ],
+      "spatial": {
+        "description": "绿色滑块在蓝色刻度上方。"
+      },
+      "base": {
+        "elements": [
+          {
+            "id": "tag",
+            "type": "text",
+            "x": 75,
+            "y": 47,
+            "w": 1125,
+            "h": 35,
+            "content": "01　／　分层观察",
+            "style": {
+              "fontSize": 21,
+              "color": "#08766c",
+              "fontWeight": 700
+            }
+          },
+          {
+            "id": "heading",
+            "type": "text",
+            "x": 72,
+            "y": 95,
+            "w": 1140,
+            "h": 95,
+            "content": "滑块如何沿刻度移动？",
+            "style": {
+              "fontSize": 56,
+              "color": "#142840",
+              "fontWeight": 700
+            }
+          },
+          {
+            "id": "lead",
+            "type": "text",
+            "x": 76,
+            "y": 188,
+            "w": 1130,
+            "h": 66,
+            "content": "按 → 播放。单击 B 查看刻度来源，返回后可继续或倒放。",
+            "style": {
+              "fontSize": 29,
+              "color": "#526981",
+              "fontWeight": 500
+            }
+          },
+          {
+            "id": "track",
+            "type": "shape",
+            "shape": "rect",
+            "x": 135,
+            "y": 349,
+            "w": 984,
+            "h": 16,
+            "text": "",
+            "style": {
+              "bg": "#c8d8ee",
+              "color": "#ffffff",
+              "fontSize": 33,
+              "fontWeight": 600,
+              "radius": 18
+            },
+            "planeId": "line"
+          },
+          {
+            "id": "tick0",
+            "type": "shape",
+            "shape": "ellipse",
+            "x": 132,
+            "y": 309,
+            "w": 96,
+            "h": 96,
+            "text": "A",
+            "style": {
+              "bg": "#2457bb",
+              "color": "#ffffff",
+              "fontSize": 36,
+              "fontWeight": 600
+            },
+            "planeId": "line"
+          },
+          {
+            "id": "tick1",
+            "type": "shape",
+            "shape": "ellipse",
+            "x": 590,
+            "y": 309,
+            "w": 96,
+            "h": 96,
+            "text": "B",
+            "style": {
+              "bg": "#2457bb",
+              "color": "#ffffff",
+              "fontSize": 36,
+              "fontWeight": 600
+            },
+            "planeId": "line"
+          },
+          {
+            "id": "tick2",
+            "type": "shape",
+            "shape": "ellipse",
+            "x": 1048,
+            "y": 309,
+            "w": 96,
+            "h": 96,
+            "text": "C",
+            "style": {
+              "bg": "#2457bb",
+              "color": "#ffffff",
+              "fontSize": 36,
+              "fontWeight": 600
+            },
+            "planeId": "line"
+          },
+          {
+            "id": "dot",
+            "type": "shape",
+            "shape": "ellipse",
+            "x": 156,
+            "y": 421,
+            "w": 48,
+            "h": 48,
+            "text": "",
+            "style": {
+              "bg": "#08766c",
+              "color": "#ffffff",
+              "fontSize": 21,
+              "fontWeight": 600
+            },
+            "planeId": "path"
+          },
+          {
+            "id": "label",
+            "type": "text",
+            "x": 630,
+            "y": 277,
+            "w": 180,
+            "h": 40,
+            "content": "中点",
+            "style": {
+              "fontSize": 24,
+              "color": "#08766c",
+              "fontWeight": 700
+            },
+            "anchor": {
+              "targetId": "tick1",
+              "dx": -32,
+              "dy": -93
+            },
+            "billboard": true,
+            "layerId": "detail"
+          },
+          {
+            "id": "go",
+            "type": "shape",
+            "shape": "rect",
+            "x": 74,
+            "y": 541,
+            "w": 320,
+            "h": 76,
+            "text": "查看 B 的来源",
+            "style": {
+              "bg": "#142840",
+              "color": "#ffffff",
+              "fontSize": 27,
+              "fontWeight": 600,
+              "radius": 18
+            }
+          },
+          {
+            "id": "count",
+            "type": "shape",
+            "shape": "rect",
+            "x": 419,
+            "y": 541,
+            "w": 248,
+            "h": 76,
+            "text": "调整计数",
+            "style": {
+              "bg": "#f2f6fb",
+              "color": "#142840",
+              "fontSize": 27,
+              "fontWeight": 600,
+              "radius": 18
+            }
+          },
+          {
+            "id": "number",
+            "type": "text",
+            "x": 711,
+            "y": 555,
+            "w": 244,
+            "h": 54,
+            "content": "计数 0",
+            "style": {
+              "fontSize": 30,
+              "color": "#08766c",
+              "fontWeight": 600
+            }
+          },
+          {
+            "id": "info",
+            "type": "shape",
+            "shape": "rect",
+            "x": 965,
+            "y": 541,
+            "w": 210,
+            "h": 76,
+            "text": "刻度标签",
+            "style": {
+              "bg": "#f2f6fb",
+              "color": "#142840",
+              "fontSize": 27,
+              "fontWeight": 600,
+              "radius": 18
+            }
+          }
+        ]
+      },
+      "steps": [
+        {
+          "id": "half",
+          "title": "到达 B",
+          "ops": [
+            {
+              "op_id": "movehalf",
+              "action": "update",
+              "targetId": "dot",
+              "set": {
+                "x": 614
+              },
+              "anim": {
+                "type": "morph",
+                "duration": 1600,
+                "ease": "linear"
+              },
+              "at": 0
+            }
+          ]
+        },
+        {
+          "id": "end",
+          "title": "到达 C",
+          "ops": [
+            {
+              "op_id": "moveend",
+              "action": "update",
+              "targetId": "dot",
+              "set": {
+                "x": 1072
+              },
+              "anim": {
+                "type": "morph",
+                "duration": 700,
+                "ease": "linear"
+              },
+              "at": 0
+            }
+          ]
+        }
+      ],
+      "variables": [
+        {
+          "id": "visits",
+          "type": "number",
+          "initial": 0
+        },
+        {
+          "id": "enabled",
+          "type": "boolean",
+          "initial": true
+        }
+      ],
+      "events": [
+        {
+          "id": "inspect",
+          "on": {
+            "type": "activate",
+            "elementId": "tick1"
+          },
+          "actions": [
+            {
+              "type": "openScene",
+              "sceneId": "origin"
+            }
+          ],
+          "when": {
+            "op": "eq",
+            "var": "enabled",
+            "value": true
+          }
+        },
+        {
+          "id": "open",
+          "on": {
+            "type": "activate",
+            "elementId": "go"
+          },
+          "actions": [
+            {
+              "type": "openScene",
+              "sceneId": "origin"
+            }
+          ]
+        },
+        {
+          "id": "tip",
+          "on": {
+            "type": "activate",
+            "elementId": "info"
+          },
+          "actions": [
+            {
+              "type": "toggleLayer",
+              "layerId": "detail"
+            }
+          ]
+        },
+        {
+          "id": "counter",
+          "on": {
+            "type": "activate",
+            "elementId": "count"
+          },
+          "actions": [
+            {
+              "type": "setVariable",
+              "variableId": "visits",
+              "expr": {
+                "op": "add",
+                "args": [
+                  {
+                    "var": "visits"
+                  },
+                  1
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "bindings": [
+        {
+          "targetId": "number",
+          "property": "content",
+          "expr": {
+            "op": "concat",
+            "args": [
+              "计数 ",
+              {
+                "var": "visits"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "origin",
+      "title": "刻度来源",
+      "base": {
+        "elements": [
+          {
+            "id": "tag",
+            "type": "text",
+            "x": 75,
+            "y": 47,
+            "w": 1125,
+            "h": 35,
+            "content": "01.1　／　刻度来源",
+            "style": {
+              "fontSize": 21,
+              "color": "#08766c",
+              "fontWeight": 700
+            }
+          },
+          {
+            "id": "heading",
+            "type": "text",
+            "x": 72,
+            "y": 95,
+            "w": 1140,
+            "h": 95,
+            "content": "B 在 A 和 C 正中间",
+            "style": {
+              "fontSize": 56,
+              "color": "#142840",
+              "fontWeight": 700
+            }
+          },
+          {
+            "id": "lead",
+            "type": "text",
+            "x": 76,
+            "y": 188,
+            "w": 1130,
+            "h": 66,
+            "content": "两段长度相同。单击中点继续查看局部。",
+            "style": {
+              "fontSize": 29,
+              "color": "#526981",
+              "fontWeight": 500
+            }
+          },
+          {
+            "id": "segmentA",
+            "type": "shape",
+            "shape": "rect",
+            "x": 79,
+            "y": 309,
+            "w": 560,
+            "h": 94,
+            "text": "A 到 B",
+            "style": {
+              "bg": "#2457bb",
+              "color": "#ffffff",
+              "fontSize": 33,
+              "fontWeight": 600,
+              "radius": 18
+            }
+          },
+          {
+            "id": "segmentB",
+            "type": "shape",
+            "shape": "rect",
+            "x": 639,
+            "y": 309,
+            "w": 560,
+            "h": 94,
+            "text": "B 到 C",
+            "style": {
+              "bg": "#08766c",
+              "color": "#ffffff",
+              "fontSize": 33,
+              "fontWeight": 600,
+              "radius": 18
+            }
+          },
+          {
+            "id": "middle",
+            "type": "shape",
+            "shape": "rect",
+            "x": 482,
+            "y": 475,
+            "w": 316,
+            "h": 86,
+            "text": "放大中点",
+            "style": {
+              "bg": "#142840",
+              "color": "#ffffff",
+              "fontSize": 33,
+              "fontWeight": 600,
+              "radius": 18
+            }
+          },
+          {
+            "id": "back",
+            "type": "shape",
+            "shape": "rect",
+            "x": 80,
+            "y": 570,
+            "w": 185,
+            "h": 67,
+            "text": "返回",
+            "style": {
+              "bg": "#f2f6fb",
+              "color": "#142840",
+              "fontSize": 27,
+              "fontWeight": 600,
+              "radius": 18
+            }
+          }
+        ]
+      },
+      "steps": [],
+      "events": [
+        {
+          "id": "again",
+          "on": {
+            "type": "activate",
+            "elementId": "middle"
+          },
+          "actions": [
+            {
+              "type": "openScene",
+              "sceneId": "zoom"
+            }
+          ]
+        },
+        {
+          "id": "close",
+          "on": {
+            "type": "activate",
+            "elementId": "back"
+          },
+          "actions": [
+            {
+              "type": "return"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "zoom",
+      "title": "中点",
+      "base": {
+        "elements": [
+          {
+            "id": "tag",
+            "type": "text",
+            "x": 75,
+            "y": 47,
+            "w": 1125,
+            "h": 35,
+            "content": "01.2　／　局部放大",
+            "style": {
+              "fontSize": 21,
+              "color": "#08766c",
+              "fontWeight": 700
+            }
+          },
+          {
+            "id": "heading",
+            "type": "text",
+            "x": 72,
+            "y": 95,
+            "w": 1140,
+            "h": 95,
+            "content": "两条线段在 B 相接",
+            "style": {
+              "fontSize": 56,
+              "color": "#142840",
+              "fontWeight": 700
+            }
+          },
+          {
+            "id": "lead",
+            "type": "text",
+            "x": 76,
+            "y": 188,
+            "w": 1130,
+            "h": 66,
+            "content": "按 Esc 逐层返回，或用「返回主线」回到原来的播放位置。",
+            "style": {
+              "fontSize": 29,
+              "color": "#526981",
+              "fontWeight": 500
+            }
+          },
+          {
+            "id": "left",
+            "type": "shape",
+            "shape": "rect",
+            "x": 111,
+            "y": 361,
+            "w": 500,
+            "h": 24,
+            "text": "",
+            "style": {
+              "bg": "#2457bb",
+              "color": "#ffffff",
+              "fontSize": 33,
+              "fontWeight": 600,
+              "radius": 18
+            }
+          },
+          {
+            "id": "right",
+            "type": "shape",
+            "shape": "rect",
+            "x": 635,
+            "y": 361,
+            "w": 530,
+            "h": 24,
+            "text": "",
+            "style": {
+              "bg": "#08766c",
+              "color": "#ffffff",
+              "fontSize": 33,
+              "fontWeight": 600,
+              "radius": 18
+            }
+          },
+          {
+            "id": "center",
+            "type": "shape",
+            "shape": "ellipse",
+            "x": 542,
+            "y": 275,
+            "w": 196,
+            "h": 196,
+            "text": "B",
+            "style": {
+              "bg": "#142840",
+              "color": "#ffffff",
+              "fontSize": 75,
+              "fontWeight": 600
+            }
+          },
+          {
+            "id": "back",
+            "type": "shape",
+            "shape": "rect",
+            "x": 80,
+            "y": 570,
+            "w": 185,
+            "h": 67,
+            "text": "返回",
+            "style": {
+              "bg": "#f2f6fb",
+              "color": "#142840",
+              "fontSize": 27,
+              "fontWeight": 600,
+              "radius": 18
+            }
+          }
+        ]
+      },
+      "steps": [],
+      "events": [
+        {
+          "id": "close",
+          "on": {
+            "type": "activate",
+            "elementId": "back"
+          },
+          "actions": [
+            {
+              "type": "return"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "matrix",
+      "title": "四条轨道",
+      "mode": "four",
+      "base": {
+        "elements": []
+      },
+      "stages": [
+        {
+          "id": "start",
+          "title": "起点"
+        },
+        {
+          "id": "motion",
+          "title": "移动"
+        },
+        {
+          "id": "arrive",
+          "title": "终点"
+        }
+      ],
+      "views": [
+        {
+          "id": "view0",
+          "sceneId": "lane0",
+          "title": "轨道 1",
+          "stages": {
+            "start": 0,
+            "motion": [
+              1,
+              1
+            ],
+            "arrive": [
+              2,
+              2
+            ]
+          }
+        },
+        {
+          "id": "view1",
+          "sceneId": "lane1",
+          "title": "轨道 2",
+          "stages": {
+            "start": 0,
+            "motion": [
+              1,
+              2
+            ],
+            "arrive": [
+              3,
+              3
+            ]
+          }
+        },
+        {
+          "id": "view2",
+          "sceneId": "lane2",
+          "title": "轨道 3",
+          "stages": {
+            "start": 0,
+            "motion": null,
+            "arrive": [
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "id": "view3",
+          "sceneId": "lane3",
+          "title": "轨道 4",
+          "stages": {
+            "start": 0,
+            "motion": [
+              1,
+              3
+            ],
+            "arrive": [
+              4,
+              4
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "id": "mid",
+          "title": "移动",
+          "ops": []
+        },
+        {
+          "id": "arrive",
+          "title": "终点",
+          "ops": []
+        }
+      ]
+    },
+    {
+      "id": "lane0",
+      "title": "轨道 1",
+      "base": {
+        "elements": [
+          {
+            "id": "name",
+            "type": "text",
+            "x": 78,
+            "y": 90,
+            "w": 1090,
+            "h": 116,
+            "content": "轨道 01",
+            "style": {
+              "fontSize": 70,
+              "color": "#2457bb",
+              "fontWeight": 700
+            }
+          },
+          {
+            "id": "line",
+            "type": "shape",
+            "shape": "rect",
+            "x": 160,
+            "y": 350,
+            "w": 967,
+            "h": 28,
+            "text": "",
+            "style": {
+              "bg": "#f2f6fb",
+              "color": "#ffffff",
+              "fontSize": 33,
+              "fontWeight": 600,
+              "radius": 18
+            }
+          },
+          {
+            "id": "target",
+            "type": "shape",
+            "shape": "ellipse",
+            "x": 980,
+            "y": 287,
+            "w": 154,
+            "h": 154,
+            "text": "",
+            "style": {
+              "bg": "#f2f6fb",
+              "color": "#142840",
+              "fontSize": 34,
+              "fontWeight": 600
+            }
+          },
+          {
+            "id": "dot",
+            "type": "shape",
+            "shape": "ellipse",
+            "x": 137,
+            "y": 287,
+            "w": 154,
+            "h": 154,
+            "text": "A",
+            "style": {
+              "bg": "#2457bb",
+              "color": "#ffffff",
+              "fontSize": 61,
+              "fontWeight": 600
+            }
+          },
+          {
+            "id": "hint",
+            "type": "text",
+            "x": 80,
+            "y": 524,
+            "w": 1100,
+            "h": 100,
+            "content": "沿刻度移动",
+            "style": {
+              "fontSize": 45,
+              "color": "#526981",
+              "fontWeight": 500
+            }
+          }
+        ]
+      },
+      "steps": [
+        {
+          "id": "s0",
+          "title": "移动 1",
+          "ops": [
+            {
+              "op_id": "moves0",
+              "action": "update",
+              "targetId": "dot",
+              "set": {
+                "x": 563
+              },
+              "anim": {
+                "type": "morph",
+                "duration": 650,
+                "ease": "linear"
+              },
+              "at": 0
+            }
+          ]
+        },
+        {
+          "id": "s1",
+          "title": "移动 2",
+          "ops": [
+            {
+              "op_id": "moves1",
+              "action": "update",
+              "targetId": "dot",
+              "set": {
+                "x": 980
+              },
+              "anim": {
+                "type": "morph",
+                "duration": 650,
+                "ease": "linear"
+              },
+              "at": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lane1",
+      "title": "轨道 2",
+      "base": {
+        "elements": [
+          {
+            "id": "name",
+            "type": "text",
+            "x": 78,
+            "y": 90,
+            "w": 1090,
+            "h": 116,
+            "content": "轨道 02",
+            "style": {
+              "fontSize": 70,
+              "color": "#08766c",
+              "fontWeight": 700
+            }
+          },
+          {
+            "id": "line",
+            "type": "shape",
+            "shape": "rect",
+            "x": 160,
+            "y": 350,
+            "w": 967,
+            "h": 28,
+            "text": "",
+            "style": {
+              "bg": "#f2f6fb",
+              "color": "#ffffff",
+              "fontSize": 33,
+              "fontWeight": 600,
+              "radius": 18
+            }
+          },
+          {
+            "id": "target",
+            "type": "shape",
+            "shape": "ellipse",
+            "x": 980,
+            "y": 287,
+            "w": 154,
+            "h": 154,
+            "text": "",
+            "style": {
+              "bg": "#f2f6fb",
+              "color": "#142840",
+              "fontSize": 34,
+              "fontWeight": 600
+            }
+          },
+          {
+            "id": "dot",
+            "type": "shape",
+            "shape": "ellipse",
+            "x": 137,
+            "y": 287,
+            "w": 154,
+            "h": 154,
+            "text": "B",
+            "style": {
+              "bg": "#08766c",
+              "color": "#ffffff",
+              "fontSize": 61,
+              "fontWeight": 600
+            }
+          },
+          {
+            "id": "hint",
+            "type": "text",
+            "x": 80,
+            "y": 524,
+            "w": 1100,
+            "h": 100,
+            "content": "分两次移动",
+            "style": {
+              "fontSize": 45,
+              "color": "#526981",
+              "fontWeight": 500
+            }
+          }
+        ]
+      },
+      "steps": [
+        {
+          "id": "s0",
+          "title": "移动 1",
+          "ops": [
+            {
+              "op_id": "moves0",
+              "action": "update",
+              "targetId": "dot",
+              "set": {
+                "x": 351
+              },
+              "anim": {
+                "type": "morph",
+                "duration": 650,
+                "ease": "linear"
+              },
+              "at": 0
+            }
+          ]
+        },
+        {
+          "id": "s1",
+          "title": "移动 2",
+          "ops": [
+            {
+              "op_id": "moves1",
+              "action": "update",
+              "targetId": "dot",
+              "set": {
+                "x": 590
+              },
+              "anim": {
+                "type": "morph",
+                "duration": 650,
+                "ease": "linear"
+              },
+              "at": 0
+            }
+          ]
+        },
+        {
+          "id": "s2",
+          "title": "移动 3",
+          "ops": [
+            {
+              "op_id": "moves2",
+              "action": "update",
+              "targetId": "dot",
+              "set": {
+                "x": 980
+              },
+              "anim": {
+                "type": "morph",
+                "duration": 650,
+                "ease": "linear"
+              },
+              "at": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lane2",
+      "title": "轨道 3",
+      "base": {
+        "elements": [
+          {
+            "id": "name",
+            "type": "text",
+            "x": 78,
+            "y": 90,
+            "w": 1090,
+            "h": 116,
+            "content": "轨道 03",
+            "style": {
+              "fontSize": 70,
+              "color": "#a85e13",
+              "fontWeight": 700
+            }
+          },
+          {
+            "id": "line",
+            "type": "shape",
+            "shape": "rect",
+            "x": 160,
+            "y": 350,
+            "w": 967,
+            "h": 28,
+            "text": "",
+            "style": {
+              "bg": "#f2f6fb",
+              "color": "#ffffff",
+              "fontSize": 33,
+              "fontWeight": 600,
+              "radius": 18
+            }
+          },
+          {
+            "id": "target",
+            "type": "shape",
+            "shape": "ellipse",
+            "x": 980,
+            "y": 287,
+            "w": 154,
+            "h": 154,
+            "text": "",
+            "style": {
+              "bg": "#f2f6fb",
+              "color": "#142840",
+              "fontSize": 34,
+              "fontWeight": 600
+            }
+          },
+          {
+            "id": "dot",
+            "type": "shape",
+            "shape": "ellipse",
+            "x": 137,
+            "y": 287,
+            "w": 154,
+            "h": 154,
+            "text": "C",
+            "style": {
+              "bg": "#a85e13",
+              "color": "#ffffff",
+              "fontSize": 61,
+              "fontWeight": 600
+            }
+          },
+          {
+            "id": "hint",
+            "type": "text",
+            "x": 80,
+            "y": 524,
+            "w": 1100,
+            "h": 100,
+            "content": "直接跳到终点",
+            "style": {
+              "fontSize": 45,
+              "color": "#526981",
+              "fontWeight": 500
+            }
+          }
+        ]
+      },
+      "steps": [
+        {
+          "id": "s0",
+          "title": "移动 1",
+          "ops": [
+            {
+              "op_id": "moves0",
+              "action": "update",
+              "targetId": "dot",
+              "set": {
+                "x": 980
+              },
+              "anim": {
+                "type": "morph",
+                "duration": 0,
+                "ease": "linear"
+              },
+              "at": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lane3",
+      "title": "轨道 4",
+      "base": {
+        "elements": [
+          {
+            "id": "name",
+            "type": "text",
+            "x": 78,
+            "y": 90,
+            "w": 1090,
+            "h": 116,
+            "content": "轨道 04",
+            "style": {
+              "fontSize": 70,
+              "color": "#744ca6",
+              "fontWeight": 700
+            }
+          },
+          {
+            "id": "line",
+            "type": "shape",
+            "shape": "rect",
+            "x": 160,
+            "y": 350,
+            "w": 967,
+            "h": 28,
+            "text": "",
+            "style": {
+              "bg": "#f2f6fb",
+              "color": "#ffffff",
+              "fontSize": 33,
+              "fontWeight": 600,
+              "radius": 18
+            }
+          },
+          {
+            "id": "target",
+            "type": "shape",
+            "shape": "ellipse",
+            "x": 980,
+            "y": 287,
+            "w": 154,
+            "h": 154,
+            "text": "",
+            "style": {
+              "bg": "#f2f6fb",
+              "color": "#142840",
+              "fontSize": 34,
+              "fontWeight": 600
+            }
+          },
+          {
+            "id": "dot",
+            "type": "shape",
+            "shape": "ellipse",
+            "x": 137,
+            "y": 287,
+            "w": 154,
+            "h": 154,
+            "text": "D",
+            "style": {
+              "bg": "#744ca6",
+              "color": "#ffffff",
+              "fontSize": 61,
+              "fontWeight": 600
+            }
+          },
+          {
+            "id": "hint",
+            "type": "text",
+            "x": 80,
+            "y": 524,
+            "w": 1100,
+            "h": 100,
+            "content": "分三次移动",
+            "style": {
+              "fontSize": 45,
+              "color": "#526981",
+              "fontWeight": 500
+            }
+          }
+        ]
+      },
+      "steps": [
+        {
+          "id": "s0",
+          "title": "移动 1",
+          "ops": [
+            {
+              "op_id": "moves0",
+              "action": "update",
+              "targetId": "dot",
+              "set": {
+                "x": 306
+              },
+              "anim": {
+                "type": "morph",
+                "duration": 650,
+                "ease": "linear"
+              },
+              "at": 0
+            }
+          ]
+        },
+        {
+          "id": "s1",
+          "title": "移动 2",
+          "ops": [
+            {
+              "op_id": "moves1",
+              "action": "update",
+              "targetId": "dot",
+              "set": {
+                "x": 512
+              },
+              "anim": {
+                "type": "morph",
+                "duration": 650,
+                "ease": "linear"
+              },
+              "at": 0
+            }
+          ]
+        },
+        {
+          "id": "s2",
+          "title": "移动 3",
+          "ops": [
+            {
+              "op_id": "moves2",
+              "action": "update",
+              "targetId": "dot",
+              "set": {
+                "x": 734
+              },
+              "anim": {
+                "type": "morph",
+                "duration": 650,
+                "ease": "linear"
+              },
+              "at": 0
+            }
+          ]
+        },
+        {
+          "id": "s3",
+          "title": "移动 4",
+          "ops": [
+            {
+              "op_id": "moves3",
+              "action": "update",
+              "targetId": "dot",
+              "set": {
+                "x": 980
+              },
+              "anim": {
+                "type": "morph",
+                "duration": 650,
+                "ease": "linear"
+              },
+              "at": 0
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "id": "dots",
+      "members": [
+        {
+          "sceneId": "lane0",
+          "elementId": "dot"
+        },
+        {
+          "sceneId": "lane1",
+          "elementId": "dot"
+        },
+        {
+          "sceneId": "lane2",
+          "elementId": "dot"
+        },
+        {
+          "sceneId": "lane3",
+          "elementId": "dot"
+        }
+      ]
+    }
+  ]
+}
