@@ -22,17 +22,19 @@ func init() {
 			return
 		}
 		v := h.shell.Web.Peek()
+		v.Page().OnDidFailLoad(func(err *mygo.LoadError) { log.Printf("load failed: %v", err) })
 		go func() {
 			defer mygo.App.Quit()
 			wait := func(code string) {
-				for range 100 {
+				for range 150 {
 					ok, _ := v.Page().Eval(code)
 					if ok == true {
 						return
 					}
 					time.Sleep(120 * time.Millisecond)
 				}
-				log.Fatal("WebView2 check timed out: ", code)
+				status, err := v.Page().Eval(`[document.readyState, location.href, typeof window.mygo, document.documentElement.outerHTML.slice(0,900),performance.getEntriesByType("resource").map(r=>r.name),navigator.userAgent]`)
+				log.Fatalf("WebView check timed out: %s, page=%v, error=%v", code, status, err)
 			}
 			run := func(k, val string) {
 				mygo.RunOnMain(func() {

@@ -36,7 +36,7 @@ func (h *host) present(index int) error {
 	s := &show{leader: presenter.New(h.doc.Read(), index, h.prefs.Keep), start: time.Now(), stop: make(chan struct{}), release: mygo.Power.KeepAwake("DeziroSlides", true)}
 	h.show = s
 	ds := mygo.Screen.Displays()
-	s.audience = mygo.NewWindow(mygo.WindowOptions{Title: h.prefs.T("audience"), Width: 1200, Height: 720, URL: "/index.html?mode=audience", BackgroundColor: "#000000", Hidden: true})
+	s.audience = mygo.NewWindow(mygo.WindowOptions{Title: h.prefs.T("audience"), Width: 1200, Height: 720, URL: "/?mode=audience", BackgroundColor: "#000000", Hidden: true})
 	if len(ds) > 1 {
 		s.audience.SetBounds(ds[1].Bounds)
 	}
@@ -74,7 +74,7 @@ func (h *host) speaker() {
 		s.speaker.Focus()
 		return
 	}
-	s.speaker = mygo.NewWindow(mygo.WindowOptions{Title: h.prefs.T("presenter"), Width: 1140, Height: 755, MinWidth: 780, MinHeight: 540, BackgroundColor: "#151922", URL: "/index.html?mode=speaker"})
+	s.speaker = mygo.NewWindow(mygo.WindowOptions{Title: h.prefs.T("presenter"), Width: 1140, Height: 755, MinWidth: 780, MinHeight: 540, BackgroundColor: "#151922", URL: "/?mode=speaker"})
 	s.speaker.OnClosed(func() { s.speaker = nil })
 }
 func (h *host) stopShow() {

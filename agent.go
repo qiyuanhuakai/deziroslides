@@ -171,7 +171,7 @@ func (h *host) preview(ctx context.Context, r store.Snapshot, i int) (out O, err
 		h.previews[id] = p
 		w, ht := store.Viewport(r.Doc)
 		scale := min(1., 1280/w, 900/ht)
-		p.window = mygo.NewWindow(mygo.WindowOptions{Title: id, URL: "/index.html?mode=preview&id=" + id, Width: max(100, int(w*scale)), Height: max(100, int(ht*scale)), Frameless: true, DisableFocus: true, SkipTaskbar: true, Hidden: true, BackgroundColor: "#000000"})
+		p.window = mygo.NewWindow(mygo.WindowOptions{Title: id, URL: "/?mode=preview&id=" + id, Width: max(100, int(w*scale)), Height: max(100, int(ht*scale)), Frameless: true, DisableFocus: true, SkipTaskbar: true, Hidden: true, BackgroundColor: "#000000"})
 	})
 	defer func() {
 		if err != nil {

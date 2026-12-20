@@ -10,5 +10,7 @@ const defs={production:'1',packageVersion:version,packageName:'DeziroSlides',pac
 const flags=['-s','-w','-X main.version='+version,...Object.entries(defs).map(([k,v])=>'-X github.com/egoist/mygo.'+k+'='+v)]
 if(os==='windows')flags.push('-H windowsgui')
 mkdirSync('build/'+target,{recursive:true})
+if(os==='windows')execFileSync('go',['run','./cmd/resources',arch,version],{stdio:'inherit'})
 execFileSync('go',['build','-trimpath','-tags','mygo_noinspector','-ldflags',flags.join(' '),'-o',output,'.'],{stdio:'inherit',env:{...process.env,GOOS:os,GOARCH:arch,CGO_ENABLED:'0'}})
 console.log(output)
+

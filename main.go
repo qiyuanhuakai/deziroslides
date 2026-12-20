@@ -23,6 +23,8 @@ var assets embed.FS
 //go:embed examples/traversal.deziro.json
 var example []byte
 
+//go:embed docs/icon.png
+var icon []byte
 var version = "0.0.1"
 
 type O = store.O
@@ -203,6 +205,7 @@ func main() {
 	}
 	frontend, _ := fs.Sub(assets, "frontend/dist")
 	mygo.SetFrontend(frontend)
+	mygo.App.SetName("DeziroSlides")
 	mygo.Bind(&Bridge{h})
 	if len(args) > 0 && args[0] == "--bindings" {
 		if e := mygo.WriteTypeScript("frontend/generated.ts"); e != nil {
@@ -213,6 +216,7 @@ func main() {
 	mygo.App.WhenReady(func() {
 		h.shell = desktop.New(h.model(), h.do)
 		h.win = mygo.NewWindow(mygo.WindowOptions{Title: "DeziroSlides", Width: 1380, Height: 874, MinWidth: 1090, MinHeight: 670, Vibrancy: h.prefs.Vibrancy(), Content: ui.View(h.shell.View)})
+		h.win.SetIcon(icon)
 		h.win.OnClose(func(e *mygo.CloseEvent) {
 			if !h.discard() {
 				e.PreventDefault()
@@ -227,7 +231,7 @@ func main() {
 				}
 			}
 		})
-		web, e := h.win.NewWebView(mygo.WebViewOptions{URL: "/index.html"})
+		web, e := h.win.NewWebView(mygo.WebViewOptions{URL: "/"})
 		if e != nil {
 			log.Fatal(e)
 		}
