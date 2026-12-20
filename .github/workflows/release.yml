@@ -1,0 +1,84 @@
+name: Release
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: stable-release
+  cancel-in-progress: false
+jobs:
+  tests:
+    uses: ./.github/workflows/ci.yml
+  package:
+    needs: tests
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Check version
+        run: |
+          version=$(node -p 'require("./frontend/package.json").version')
+          test "v$version" = "$GITHUB_REF_NAME"
+          test -f "docs/releases/$GITHUB_REF_NAME.md"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - run: npm ci --prefix frontend --no-audit --no-fund && npm run build --prefix frontend
+      - name: Compile portable binaries
+        run: |
+          for os in windows linux; do
+            for arch in amd64 arm64; do
+              node scripts/build.mjs "$os" "$arch" "$VERSION"
+            done
+          done
+          go build -o build/package ./cmd/package
+      - name: Sign platform archives and manifests
+        env:
+          SLIDES_UPDATE_KEY: ${{ secrets.SLIDES_UPDATE_KEY }}
+        run: build/package "$VERSION" windows-amd64 windows-arm64 linux-amd64 linux-arm64
+      - name: Verify and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for target in windows-amd64 windows-arm64 linux-amd64 linux-arm64; do
+            build/package verify "dist/update-$target.json" "dist/DeziroSlides-$VERSION-$target.tar.gz"
+          done
+          (cd dist && sha256sum * > SHA256SUMS)
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "DeziroSlides $GITHUB_REF_NAME" --notes-file "docs/releases/$GITHUB_REF_NAME.md"
+          fi
+          if [[ "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" == true ]]; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+            gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+          fi
+      - name: Mirror the published manifests on the updates branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git ls-remote --exit-code --heads origin updates; then
+            git fetch origin updates
+            git worktree add -B updates ../feed FETCH_HEAD
+          else
+            git worktree add --orphan -b updates ../feed
+          fi
+          gh release download "$GITHUB_REF_NAME" --pattern 'update-*.json' --dir ../feed --clobber
+          cd ../feed
+          git add update-*.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish $GITHUB_REF_NAME update manifests"
+            git push origin HEAD:updates
+          fi
