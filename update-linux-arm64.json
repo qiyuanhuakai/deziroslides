@@ -1,0 +1,11 @@
+{
+  "target": "linux-arm64",
+  "version": "0.0.1",
+  "date": "2026-12-20T06:23:52Z",
+  "notes": "DeziroSlides v0.0.1",
+  "url": "https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.0.1/DeziroSlides-0.0.1-linux-arm64.tar.gz",
+  "size": 11067346,
+  "sha256": "1628d708894eca0ae2893ee972687847ea7d6c6fd77563e62b5d0d91a3036374",
+  "signature": "uroaNPCUNiUOHeUG6vyLenqbZo+iOHC24Rj5UmZqxo6bbsaRlDhJ7Hk4FLNcphyQk/MlU64cAOZmVgjulbQeDw==",
+  "proof": "MFRA3zeOUYicsE2FmLFYFqZxl+9jN26lBuPtoq9wyChwP/00Gr/sv7UP2qX00I4BB2z6/MBv5MEwSz9kcDYoDQ=="
+}
