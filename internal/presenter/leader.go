@@ -29,28 +29,32 @@ type Laser struct {
 	Active bool    `json:"active"`
 }
 type State struct {
-	Session   string   `json:"sessionId"`
-	Revision  uint64   `json:"revision"`
-	Sequence  uint64   `json:"sequence"`
-	Sent      float64  `json:"sentAt"`
-	Step      *string  `json:"stepId"`
-	Direction string   `json:"direction"`
-	Status    string   `json:"status"`
-	Position  float64  `json:"positionMs"`
-	Duration  float64  `json:"durationMs"`
-	Blackout  string   `json:"blackout"`
-	Laser     Laser    `json:"laser"`
-	Strokes   []Stroke `json:"strokes"`
-	View      View     `json:"view"`
-	Timer     Timer    `json:"timer"`
-	Tool      string   `json:"tool"`
+	Session     string   `json:"sessionId"`
+	Revision    uint64   `json:"revision"`
+	Sequence    uint64   `json:"sequence"`
+	Sent        float64  `json:"sentAt"`
+	Step        *string  `json:"stepId"`
+	Direction   string   `json:"direction"`
+	Status      string   `json:"status"`
+	Position    float64  `json:"positionMs"`
+	Duration    float64  `json:"durationMs"`
+	Blackout    string   `json:"blackout"`
+	Laser       Laser    `json:"laser"`
+	Strokes     []Stroke `json:"strokes"`
+	View        View     `json:"view"`
+	Timer       Timer    `json:"timer"`
+	Tool        string   `json:"tool"`
+	ClipID      string   `json:"clipId,omitempty"`
+	ClipMS      float64  `json:"clipMs,omitempty"`
+	ClipPlaying bool     `json:"clipPlaying,omitempty"`
 }
 type Input struct {
-	ID    string  `json:"inputId"`
-	Type  string  `json:"type"`
-	Value float64 `json:"value,omitempty"`
-	Point Point   `json:"point,omitempty"`
-	Tool  string  `json:"tool,omitempty"`
+	ID     string  `json:"inputId"`
+	Type   string  `json:"type"`
+	Value  float64 `json:"value,omitempty"`
+	Point  Point   `json:"point,omitempty"`
+	Tool   string  `json:"tool,omitempty"`
+	ClipID string  `json:"clipId,omitempty"`
 }
 type Leader struct {
 	State
@@ -83,6 +87,9 @@ func (l *Leader) seek(i int) {
 func (l *Leader) advance(ms float64) {
 	dt := math.Max(0, ms-l.Sent)
 	l.Sent = ms
+	if l.ClipPlaying {
+		l.ClipMS += dt
+	}
 	if l.Timer.Running {
 		if l.Timer.Mode == "down" {
 			l.Timer.Value = math.Max(0, l.Timer.Value-dt)
@@ -159,6 +166,7 @@ func (l *Leader) Dispatch(in Input, ms float64) (exit bool) {
 	case "exit":
 		return true
 	case "next", "prev", "jump":
+		l.ClipID, l.ClipPlaying, l.ClipMS = "", false, 0
 		if !l.keep {
 			l.Strokes = []Stroke{}
 		}
@@ -169,6 +177,15 @@ func (l *Leader) Dispatch(in Input, ms float64) (exit bool) {
 			return false
 		}
 		return l.page(in.Type == "next")
+	case "clip":
+		assets := store.Obj(store.Obj(l.Plan.Doc["meta"])["x-assets"])
+		if store.Obj(assets[in.ClipID])["mediaType"] == "video/mp4" {
+			if l.ClipID != in.ClipID || in.Value == 1 {
+				l.ClipID, l.ClipPlaying, l.ClipMS = in.ClipID, true, 0
+			} else {
+				l.ClipPlaying = !l.ClipPlaying
+			}
+		}
 	case "black", "white":
 		if l.Blackout == in.Type {
 			l.Blackout = "none"

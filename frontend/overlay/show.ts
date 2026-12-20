@@ -3,6 +3,7 @@ import { Scene } from "../engine/scene";
 import { rich } from "../engine/content";
 import { translate } from "../i18n";
 import { Action, State, sampleTime, uid } from "./protocol";
+import { Movie } from "./movie";
 import "./show.css";
 export const $ = (id: string) => document.getElementById(id)!;
 function make(tag: string, parent: HTMLElement, cls = "") {
@@ -138,6 +139,7 @@ const toolbar = [
   "reset",
 ];
 export class Show {
+  private movie: Movie;
   current: Surface;
   next?: Surface;
   snapshot?: State;
@@ -178,6 +180,13 @@ export class Show {
       '<div id="overview" hidden></div><div id="tip" class="tip" hidden></div>',
     );
     this.current = new Surface($(presenter ? "main" : "screen"), deck);
+    this.movie = new Movie(
+      this.current.frame,
+      deck.plan.document.meta["x-assets"] ?? {},
+      presenter,
+      (key) => this.tip(t(key)),
+      t("movieHelp"),
+    );
     if (presenter) {
       for (const k of toolbar.slice(2)) {
         const b = make("button", $("tools"));
@@ -304,6 +313,7 @@ export class Show {
       }
     }
     this.paint();
+    this.movie.apply(s, this.offset);
   }
   private paint() {
     const s = this.snapshot;
@@ -419,6 +429,14 @@ export class Show {
     )
       return;
     const k = e.key.toLowerCase();
+    if (k === "v" && $("overview").hidden) {
+      const a = this.movie.choose(null, e.shiftKey);
+      if (a) {
+        e.preventDefault();
+        this.dispatch({ ...a, inputId: uid() });
+      }
+      return;
+    }
     if (
       /^[0-9]$/.test(k) ||
       (this.multi && k === "." && this.jump && !this.jump.includes("."))
@@ -502,7 +520,11 @@ export class Show {
       else if (this.snapshot.tool !== "pointer") {
         this.stroke = true;
         this.go("stroke", undefined, xy);
-      } else this.go("next");
+      } else {
+        const a = this.movie.choose(e.target);
+        if (a) this.dispatch({ ...a, inputId: uid() });
+        else this.go("next");
+      }
     };
     f.onpointermove = (e) => {
       const xy = point(e);

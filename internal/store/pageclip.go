@@ -7,7 +7,8 @@ import (
 )
 
 var dependencyFields = map[string]string{
-	"assetId": "assets", "logoId": "assets", "datasetId": "datasets", "themeId": "themes", "masterId": "masters", "layoutId": "layouts", "referenceId": "references", "citationIds": "references", "var": "variables", "variableId": "variables",
+	"videoAssetId": "assets",
+	"assetId":      "assets", "logoId": "assets", "datasetId": "datasets", "themeId": "themes", "masterId": "masters", "layoutId": "layouts", "referenceId": "references", "citationIds": "references", "var": "variables", "variableId": "variables",
 }
 
 func walkFields(x any, fn func(O, string, string)) {

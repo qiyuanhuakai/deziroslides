@@ -2726,5 +2726,37 @@
   "fontReady": [
     "可嵌入",
     "Ready to embed"
+  ],
+  "attachMovie": [
+    "为这张图附加视频",
+    "Attach a video to this image"
+  ],
+  "attachMovieHint": [
+    "图片用作封面。放映时单击图片或按 V 播放、暂停。按 Shift+V 从头播放。静态导出保留封面。",
+    "The image is the poster in static exports. Click or press V to play or pause during the show. Use Shift+V to restart."
+  ],
+  "movieFile": [
+    "内嵌 MP4",
+    "Embed MP4"
+  ],
+  "detachMovie": [
+    "解除视频关联",
+    "Detach video"
+  ],
+  "movieHelp": [
+    "单击或按 V 播放和暂停，Shift+V 重播",
+    "Click or press V to play or pause. Shift+V restarts."
+  ],
+  "clipUnsupported": [
+    "当前设备无法播放这段视频，已保留封面",
+    "This device cannot play the video. The poster is still available."
+  ],
+  "clipSilent": [
+    "浏览器限制了有声播放，视频已静音",
+    "The browser blocked audio. Playing muted."
+  ],
+  "VIDEO_POSTER": [
+    "静态文件仅包含视频封面",
+    "Static files include the poster only"
   ]
 }

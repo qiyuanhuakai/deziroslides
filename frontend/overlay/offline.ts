@@ -66,6 +66,9 @@ function input(a: Action) {
     started = false;
     bar.hidden = false;
     leader!.seek(0);
+    delete leader!.state.clipId;
+    delete leader!.state.clipPlaying;
+    delete leader!.state.clipMs;
     Object.assign(leader!.state, {
       blackout: "none",
       strokes: [],

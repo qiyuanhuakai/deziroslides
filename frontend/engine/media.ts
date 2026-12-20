@@ -152,6 +152,9 @@ function photo(o: Obj, assets: Obj) {
     return el;
   }
   const img = new Image();
+  const movie = o["x-data"]?.videoAssetId;
+  if (movie && assets[movie]?.mediaType === "video/mp4" && assets[movie].data)
+    el.dataset.movie = movie;
   img.src = "data:" + asset.mediaType + ";base64," + asset.data;
   img.alt = o["x-alt"] ?? asset.alt ?? "";
   img.draggable = false;

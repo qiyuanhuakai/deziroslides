@@ -158,3 +158,113 @@ test("offline content, stable chart keys, shared data, sanitized SVG and code hi
   await expect(page.locator(".emphasized")).toHaveAttribute("data-line", "1");
   expect(errors).toEqual([]);
 });
+
+// The fixture is a 48 x 32 solid blue fade, generated entirely from a
+// colour source. No user media or network resources are required.
+test("embedded movie keeps its poster offline and follows the speaker's controls", async ({
+  page,
+  context,
+  browserName,
+}, info) => {
+  const clip = readFileSync("tests/fixtures/fade.mp4"),
+    poster = Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="32"><rect width="48" height="32" fill="navy"/></svg>',
+    );
+  const asset = (id: string, mediaType: string, b: Buffer) => ({
+    id,
+    mediaType,
+    digest: createHash("sha256").update(b).digest("hex"),
+    data: b.toString("base64"),
+  });
+  const doc = {
+    schemaVersion: "2.0.0",
+    meta: { viewport: { width: 1280, height: 720 } },
+    sections: [{ id: "all", slideIds: ["a", "b"] }],
+    slides: [
+      { id: "a", sceneId: "x" },
+      { id: "b", sceneId: "y" },
+    ],
+    scenes: [
+      {
+        id: "x",
+        base: {
+          elements: [
+            {
+              id: "box",
+              type: "image",
+              x: 160,
+              y: 120,
+              w: 540,
+              h: 360,
+              assetId: "poster",
+              data: { videoAssetId: "clip" },
+            },
+          ],
+        },
+        steps: [],
+      },
+      { id: "y", base: { elements: [] }, steps: [] },
+    ],
+    assets: [
+      asset("poster", "image/svg+xml", poster),
+      asset("clip", "video/mp4", clip),
+    ],
+  };
+  const src = info.outputPath("movie.deziro.json"),
+    html = info.outputPath("movie.html");
+  writeFileSync(src, JSON.stringify(doc));
+  execFileSync(cli, ["export", src, html], { windowsHide: true });
+  const output = readFileSync(html, "utf8");
+  expect(output.split(clip.toString("base64")).length).toEqual(2);
+  const errors: string[] = [];
+  context.on("weberror", (e) => errors.push(e.error().message));
+  context.on("request", (r) => {
+    if (/^https?:/.test(r.url())) errors.push(r.url());
+  });
+  await page.goto(pathToFileURL(html).href);
+  await expect(page.locator("video")).toHaveCount(0);
+  const popup = page.waitForEvent("popup");
+  await page.keyboard.press("s");
+  const speaker = await popup;
+  await expect(speaker.locator("#main .photo[data-movie]")).toBeVisible();
+  await page.locator(".photo[data-movie]").click();
+  const movie = page.locator("video"),
+    other = speaker.locator("#main video");
+  await expect(movie).toHaveCount(1);
+  await expect(other).toHaveCount(1);
+  const capable = await movie.evaluate(
+    (v: HTMLVideoElement) => !!v.canPlayType('video/mp4;codecs="avc1.42E01E"'),
+  );
+  if (capable) {
+    await expect
+      .poll(() => movie.evaluate((v: HTMLVideoElement) => v.currentTime))
+      .toBeGreaterThan(0.15);
+    await speaker.keyboard.press("v");
+    await expect(movie).toHaveJSProperty("paused", true);
+    await expect(other).toHaveJSProperty("paused", true);
+    await expect
+      .poll(async () =>
+        Math.abs(
+          Number(await movie.evaluate((v: HTMLVideoElement) => v.currentTime)) -
+            Number(
+              await other.evaluate((v: HTMLVideoElement) => v.currentTime),
+            ),
+        ),
+      )
+      .toBeLessThan(0.1);
+    await speaker.keyboard.press("Shift+v");
+    await expect(movie).toHaveJSProperty("paused", false);
+  } else {
+    info.annotations.push({
+      type: "fallback",
+      description: browserName + " lacks H.264",
+    });
+    await expect(movie).toBeHidden();
+    await expect(page.locator(".photo img")).toBeVisible();
+  }
+  await page.keyboard.press("ArrowRight");
+  await expect(movie).toHaveCount(0);
+  await expect(other).toHaveCount(0);
+  await speaker.close();
+  expect(errors).toEqual([]);
+});

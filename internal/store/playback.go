@@ -73,7 +73,11 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 			if book.Get("assets", key)["private"] == true {
 				return issue("PRIVATE_ASSET", "/assets", key, id)
 			}
-			assets[key] = data
+			if Obj(data)["mediaType"] == "video/mp4" {
+				assets[key] = PublicAsset(book.Get("assets", key))
+			} else {
+				assets[key] = data
+			}
 		}
 		for _, v := range List(scene["events"]) {
 			for _, item := range List(Obj(v)["actions"]) {

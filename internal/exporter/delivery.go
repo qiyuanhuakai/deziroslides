@@ -162,6 +162,15 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 	if err = checkResources(route, d.Plan); err != nil {
 		return nil, err
 	}
+	if format != "html" {
+		assets := store.Obj(store.Obj(d.Plan.Doc["meta"])["x-assets"])
+		for key, asset := range assets {
+			if store.Obj(asset)["mediaType"] == "video/mp4" {
+				delete(assets, key)
+				d.Warnings = append(d.Warnings, store.Problem{Code: "VIDEO_POSTER", Path: "/assets/" + key, IDs: []string{key}})
+			}
+		}
+	}
 	if route.Book != nil {
 		for _, w := range route.Book.Warnings {
 			if len(w.IDs) > 0 && slices.ContainsFunc(route.Stops, func(z store.Stop) bool { return z.SceneID == w.IDs[0] }) {

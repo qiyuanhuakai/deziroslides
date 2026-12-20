@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/xml"
 	"fmt"
@@ -74,6 +75,10 @@ func checkAsset(a O, path string) error {
 		if _, err := SafeSVG(data); err != nil {
 			return issue("INVALID_SVG", path, id)
 		}
+	case "video/mp4":
+		if !movieContainer(data) {
+			return issue("CORRUPT_ASSET", path, id)
+		}
 	case "font/ttf", "font/otf", "font/woff", "font/woff2":
 		m, err := fontlist.Inspect(data)
 		if err != nil || m.Media != typ || !strings.EqualFold(m.Family, Str(a["family"])) {
@@ -86,6 +91,47 @@ func checkAsset(a O, path string) error {
 		return issue("UNSUPPORTED_MEDIA", path+"/mediaType", typ)
 	}
 	return nil
+}
+
+// Check complete ISO BMFF box boundaries before handing a movie to the
+// WebView. Codec availability depends on the platform. The original image
+// remains the poster whenever a movie cannot play.
+func movieContainer(raw []byte) bool {
+	if len(raw) < 16 || string(raw[4:8]) != "ftyp" {
+		return false
+	}
+	index, media := false, false
+	for len(raw) > 0 {
+		if len(raw) < 8 {
+			return false
+		}
+		size := uint64(binary.BigEndian.Uint32(raw))
+		header := uint64(8)
+		if size == 0 {
+			size = uint64(len(raw))
+		} else if size == 1 {
+			if len(raw) < 16 {
+				return false
+			}
+			header = 16
+			size = binary.BigEndian.Uint64(raw[8:])
+		}
+		if size < header || size > uint64(len(raw)) {
+			return false
+		}
+		switch string(raw[4:8]) {
+		case "ftyp":
+			if size-header < 8 {
+				return false
+			}
+		case "moov":
+			index = index || size-header >= 8
+		case "mdat":
+			media = media || size > header
+		}
+		raw = raw[size:]
+	}
+	return index && media
 }
 
 func (b *Book) validateResources(d O, old *Plan) error {

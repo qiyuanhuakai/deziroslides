@@ -70,6 +70,25 @@ button.primary {
   inset: 0;
   pointer-events: none;
 }
+:is(#screen, #main) .photo[data-movie] {
+  pointer-events: auto;
+  cursor: pointer;
+}
+:is(#screen, #main) .photo[data-movie]:not([data-running])::after {
+  content: "▶";
+  font: 18px system-ui;
+  position: absolute;
+  display: grid;
+  place-content: center;
+  left: 10px;
+  bottom: 10px;
+  width: 40px;
+  height: 40px;
+  color: white;
+  background: #0e1729af;
+  border: 1px solid #ffffff80;
+  border-radius: 50%;
+}
 .ink {
   z-index: 4;
   overflow: hidden;

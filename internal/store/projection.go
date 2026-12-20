@@ -143,14 +143,30 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 			a := b.Get("assets", asset)
 			if a == nil {
 				b.Warnings = append(b.Warnings, Problem{Code: "MISSING_ASSET", Path: where + "/assetId", IDs: []string{sid, id, asset}})
+			} else if !strings.HasPrefix(Str(a["mediaType"]), "image/") {
+				return issue("UNSUPPORTED_MEDIA", where+"/assetId", sid, id, asset)
 			} else if assets[asset] == nil {
 				assets[asset] = PublicAsset(a)
+			}
+		}
+		if video := Str(Obj(o["x-data"])["videoAssetId"]); video != "" {
+			if a := b.Get("assets", video); a == nil {
+				b.Warnings = append(b.Warnings, Problem{Code: "MISSING_ASSET", Path: where + "/data/videoAssetId", IDs: []string{sid, id, video}})
+			} else if a["mediaType"] != "video/mp4" || o["x-kind"] != "image" && o["x-kind"] != "svg" {
+				return issue("UNSUPPORTED_MEDIA", where+"/data/videoAssetId", sid, id, video)
+			} else {
+				// Editing and thumbnails need only the poster. Include MP4
+				// bytes exactly once when starting a show or packing HTML.
+				assets[video] = O{"id": video, "mediaType": "video/mp4"}
 			}
 		}
 		if o["x-kind"] == "figure" {
 			for _, item := range List(Obj(o["x-data"])["items"]) {
 				key := Str(Obj(item)["assetId"])
 				if a := b.Get("assets", key); a != nil {
+					if !strings.HasPrefix(Str(a["mediaType"]), "image/") {
+						return issue("UNSUPPORTED_MEDIA", where+"/data/items", sid, id, key)
+					}
 					if assets[key] == nil {
 						assets[key] = PublicAsset(a)
 					}

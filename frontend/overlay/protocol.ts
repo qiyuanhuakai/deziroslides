@@ -42,10 +42,15 @@ export function validInput(a: Obj): boolean {
       "zoom",
       "exit",
       "speaker",
+      "clip",
     ].includes(a.type) &&
     (!["jump", "zoom", "down"].includes(a.type) ||
       (num(a.value) && a.value >= 0 && a.value <= 86400000)) &&
     (a.type !== "tool" || tools.includes(a.tool)) &&
+    (a.type !== "clip" ||
+      (typeof a.clipId === "string" &&
+        a.clipId.length > 0 &&
+        (a.value === 0 || a.value === 1))) &&
     (!["laser", "point", "stroke", "zoom"].includes(a.type) || point(a.point))
   );
 }
@@ -55,6 +60,12 @@ export function validState(s: Obj, p: Plan) {
     Number.isSafeInteger(s.sequence) &&
     num(s.sentAt) &&
     Number.isSafeInteger(s.revision) &&
+    (!s.clipId ||
+      (typeof s.clipId === "string" &&
+        p.document.meta["x-assets"]?.[s.clipId]?.mediaType === "video/mp4" &&
+        num(s.clipMs ?? 0) &&
+        (s.clipMs ?? 0) >= 0 &&
+        typeof (s.clipPlaying ?? false) === "boolean")) &&
     (s.stepId === null ||
       p.document.steps.some((step) => step.id === s.stepId)) &&
     ["forward", "reverse"].includes(s.direction) &&
@@ -139,6 +150,7 @@ export class Leader {
   advance(now: number) {
     const s = this.state,
       { positionMs, valueMs } = sampleTime(s, now);
+    if (s.clipPlaying) s.clipMs = (s.clipMs ?? 0) + Math.max(0, now - s.sentAt);
     s.sentAt = now;
     s.positionMs = positionMs;
     s.timer.valueMs = valueMs;
@@ -164,6 +176,9 @@ export class Leader {
       case "next":
       case "prev":
       case "jump": {
+        delete s.clipId;
+        delete s.clipPlaying;
+        delete s.clipMs;
         if (!this.keep) s.strokes = [];
         s.view = normal();
         s.laser.active = false;
@@ -194,6 +209,19 @@ export class Leader {
         this.advance(now);
         break;
       }
+      case "clip":
+        if (
+          a.clipId &&
+          this.plan.document.meta["x-assets"]?.[a.clipId]?.mediaType ===
+            "video/mp4"
+        ) {
+          if (a.clipId !== s.clipId || a.value === 1) {
+            s.clipId = a.clipId;
+            s.clipMs = 0;
+            s.clipPlaying = true;
+          } else s.clipPlaying = !s.clipPlaying;
+        }
+        break;
       case "exit":
         return "exit";
       case "tool":

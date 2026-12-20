@@ -1,4 +1,6 @@
 import { useState, useMemo } from "react";
+import { call } from "../bridge";
+import { message } from "./toolDialog";
 import {
   Deck,
   type Obj,
@@ -16,6 +18,7 @@ import {
   uid,
   submit,
   definitions,
+  encodeBytes,
 } from "./authoring";
 import { Picture, assetItem } from "./picture";
 import { Sheet, Check } from "./dataset";
@@ -301,6 +304,7 @@ export function Insert(props: ToolProps) {
       const commands: Obj[] = [];
       const used = new Set([
         obj.assetId,
+        obj.data?.videoAssetId,
         ...(obj.data?.items ?? []).map((item: Obj) => item.assetId),
       ]);
       const known = new Set((doc.assets ?? []).map((a: Obj) => a.id));
@@ -362,14 +366,66 @@ export function Insert(props: ToolProps) {
           {tabular ? (
             grid
           ) : isPicture(kind) ? (
-            <Picture
-              obj={obj}
-              assets={assets}
-              t={t}
-              multiple={multi}
-              change={change}
-              add={add}
-            />
+            <>
+              <Picture
+                obj={obj}
+                assets={assets}
+                t={t}
+                multiple={multi}
+                change={change}
+                add={add}
+              />
+              {!multi && obj.assetId && (
+                <details open={!!obj.data?.videoAssetId}>
+                  <summary>{t("attachMovie")}</summary>
+                  <p className="hint">{t("attachMovieHint")}</p>
+                  <label>
+                    {t("movieFile")}
+                    <input
+                      type="file"
+                      accept="video/mp4,.mp4"
+                      disabled={saving}
+                      onChange={async (e) => {
+                        const file = e.currentTarget.files?.[0];
+                        e.currentTarget.value = "";
+                        if (!file) return;
+                        lock(true);
+                        warn("");
+                        try {
+                          const movie = await call<Obj>(
+                            "ImportAsset",
+                            file.name,
+                            "video/mp4",
+                            "",
+                            encodeBytes(
+                              new Uint8Array(await file.arrayBuffer()),
+                            ),
+                          );
+                          files((p) => [...p, movie]);
+                          update({ videoAssetId: movie.id });
+                        } catch (err) {
+                          warn(message(t, err));
+                        } finally {
+                          lock(false);
+                        }
+                      }}
+                    />
+                  </label>
+                  {obj.data?.videoAssetId && (
+                    <div className="panel-line">
+                      <span className="file-name">
+                        {[...newFiles, ...doc.assets].find(
+                          (a) => a.id === obj.data.videoAssetId,
+                        )?.filename || "MP4"}
+                      </span>
+                      <button onClick={() => update({ videoAssetId: "" })}>
+                        {t("detachMovie")}
+                      </button>
+                    </div>
+                  )}
+                </details>
+              )}
+            </>
           ) : (
             <>
               {kind === "code" && (
