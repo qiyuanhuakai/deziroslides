@@ -43,6 +43,28 @@
   position: sticky;
   top: 0;
 }
+.preview-field [aria-busy="true"] {
+  opacity: 0.6;
+}
+.fields .panel-line > label:not(.check) {
+  flex: 1;
+}
+.origin-list .panel-line {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+}
+.slide-checks {
+  max-height: 265px;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 4px;
+  overflow-wrap: anywhere;
+}
+.editor-dialog .dialog-body .tool svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.8;
+}
 .preview-field .preview-card {
   margin: 2px 0 4px;
 }

@@ -67,7 +67,15 @@ func (b *Bridge) Authoring(scene string, revision uint64) (O, error) {
 	}
 	data["scenes"] = summaries
 	data["cited"] = r.Book.Cited()
-	data["fonts"] = b.h.fonts
+	mygo.RunOnMain(func() { data["fonts"] = b.h.fonts; data["activeRoute"] = b.h.routeID })
+	data["themeFallback"] = store.Theme("academic")
+	themes := append([]any{}, store.List(r.Doc["themes"])...)
+	for _, id := range []string{"academic", "jade", "night", "print"} {
+		if r.Book.Get("themes", id) == nil {
+			themes = append(themes, store.Theme(id))
+		}
+	}
+	data["themesAll"] = themes
 	data["layoutsBuiltin"] = store.Layouts
 	data["warnings"] = r.Book.Warnings
 	return data, nil

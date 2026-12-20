@@ -75,3 +75,39 @@ func TestLayoutAndRebinding(t *testing.T) {
 		t.Fatal("layout not reversible")
 	}
 }
+
+func TestResizeMasterAndBatch(t *testing.T) {
+	d := sampleBook()
+	d["masters"] = []any{O{"id": "head", "elements": []any{tile("logo")}}}
+	Obj(d["meta"])["masterId"] = "head"
+	a := Definition(Find(d, "scenes", "s1"), "A")
+	a["role"] = "Body"
+	a["style"] = O{"color": "#abcdef"}
+	s, e := New(d, "")
+	if e != nil {
+		t.Fatal(e)
+	}
+	prior := s.Read()
+	if _, e = s.Commands(prior.Revision, []any{
+		O{"type": "resize", "width": 960., "height": 720., "mode": "fit"},
+		O{"type": "apply_layout", "layout_id": "cards", "slide_id": "p2"},
+		O{"type": "apply_layout", "layout_id": "compare", "slide_id": "p3"},
+		O{"type": "upsert_record", "collection": "themes", "record": Theme("night")},
+		O{"type": "set_meta", "patch": O{"themeId": "night"}},
+	}, false, false); e != nil {
+		t.Fatal(e)
+	}
+	v := s.Read()
+	for _, p := range v.Book.Scenes {
+		o := p.Base.Elements["m_head_logo"]
+		if Num(o["x"], 0) != 7.5 || Num(o["y"], 0) != 97.5 || Num(o["w"], 0) != 60 {
+			t.Fatal(o)
+		}
+	}
+	if Obj(v.Book.Scenes["s1"].Base.Elements["A"]["style"])["color"] != "#abcdef" {
+		t.Fatal("lost object override")
+	}
+	if !s.History(false) || !reflect.DeepEqual(prior.Doc, s.Read().Doc) {
+		t.Fatal("could not undo as one edit")
+	}
+}

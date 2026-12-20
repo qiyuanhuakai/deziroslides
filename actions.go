@@ -114,7 +114,8 @@ func (h *host) act(k, v string) error {
 	if h.readonly {
 		return errors.New(t("readonly"))
 	}
-	r := h.local(h.doc.Read())
+	root := h.doc.Read()
+	r := h.local(root)
 	switch k {
 	case "undo", "redo":
 		h.doc.History(k == "redo")
@@ -212,13 +213,19 @@ func (h *host) act(k, v string) error {
 				o["y"] = height/2 - 60 + offset
 				o["w"] = 240.
 				o["h"] = 90.
-				o["style"] = O{"color": "#17284D", "fontSize": 32, "fontFamily": "Segoe UI"}
+				if root.Book != nil {
+					o["role"] = "Body"
+				} else {
+					o["style"] = O{"color": "#17284D", "fontSize": 32, "fontFamily": "Segoe UI"}
+					if k == "shape" {
+						store.Obj(o["style"])["bg"] = "#D7E4FF"
+					}
+				}
 				if k == "text" {
 					o["content"] = t("text")
 				} else {
 					o["shape"] = "rect"
 					o["text"] = t("shape")
-					store.Obj(o["style"])["bg"] = "#D7E4FF"
 				}
 			}
 			ed.Add(o)

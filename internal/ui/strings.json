@@ -20,8 +20,8 @@
     "Save as"
   ],
   "export": [
-    "导出离线网页",
-    "Export offline HTML"
+    "导出",
+    "Export"
   ],
   "private": [
     "剥离演讲备注",
@@ -129,7 +129,7 @@
   ],
   "properties": [
     "属性",
-    "Design"
+    "Properties"
   ],
   "motion": [
     "动画",

@@ -115,6 +115,12 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 			return err
 		}
 		LowerObject(o)
+		if o["x-kind"] == "figure" && Has(roleTheme, "spacing") {
+			d := Ensure(o, "x-data")
+			if !Has(d, "gap") {
+				d["gap"] = roleTheme["spacing"]
+			}
+		}
 		if o["x-kind"] == "chart" && Has(roleTheme, "chartColors") {
 			o["x-chartColors"] = roleTheme["chartColors"]
 		}
@@ -159,6 +165,12 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 		}
 		if role := Str(o["x-role"]); role != "" && o["type"] != "group" {
 			style, sources := ResolvedStyle(role, o, roleTheme, master, layout, slide)
+			if o["type"] == "shape" && !Has(style, "bg") && !Has(style, "fill") && Has(roleTheme, "shapeFill") {
+				style["bg"], sources["bg"] = roleTheme["shapeFill"], "theme"
+			}
+			if (o["type"] == "shape" || o["x-mask"] == "rounded") && !Has(style, "radius") && Has(roleTheme, "radius") {
+				style["radius"], sources["radius"] = roleTheme["radius"], "theme"
+			}
 			if strings.HasPrefix(Str(o["x-slotId"]), "body") && !Has(style, "verticalAlign") {
 				style["verticalAlign"], sources["verticalAlign"] = "top", "layout"
 			}

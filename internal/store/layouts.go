@@ -26,7 +26,11 @@ func Theme(id string) O {
 		"Body": O{"fontSize": 28}, "Caption": O{"fontSize": 21, "color": muted}, "Citation": O{"fontSize": 18, "color": muted},
 		"Emphasis": O{"fontSize": 31, "fontWeight": 650, "color": accent}, "Code": O{"fontSize": 22, "fontFamily": "monospace"},
 		"Equation": O{"fontSize": 33}}
-	return O{"id": id, "title": id, "background": paper, "accent": accent, "styles": styles,
+	fill := "#D7E4FF"
+	if id == "night" {
+		fill = "#28436a"
+	}
+	return O{"id": id, "title": id, "background": paper, "accent": accent, "shapeFill": fill, "styles": styles,
 		"spacing": 24, "radius": 12, "chartColors": []any{accent, "#1c9980", "#d88642", "#9474b8", "#629fc7"}}
 }
 
@@ -192,15 +196,15 @@ func Resize(d O, w, h float64, mode string) error {
 		return issue("INVALID_SIZE_MODE", "/mode", mode)
 	}
 	scale := func(o O, local bool) {
-		for _, k := range []string{"x", "y", "w", "h", "pivotX", "pivotY", "z", "perspective", "gap", "padding", "fontSize", "radius", "borderWidth", "strokeWidth", "letterSpacing"} {
+		for _, k := range []string{"x", "y", "w", "h", "pivotX", "pivotY", "z", "perspective", "gap", "padding", "spacing", "paddingTop", "paddingBottom", "paddingLeft", "paddingRight", "fontSize", "radius", "borderWidth", "strokeWidth", "letterSpacing", "minWidth", "minHeight", "maxWidth", "maxHeight"} {
 			if !Has(o, k) || o[k] == nil {
 				continue
 			}
 			f, base := zoom, 0.
 			switch k {
-			case "x", "w", "pivotX":
+			case "x", "w", "pivotX", "minWidth", "maxWidth":
 				f = fx
-			case "y", "h", "pivotY":
+			case "y", "h", "pivotY", "minHeight", "maxHeight":
 				f = fy
 			}
 			if !local && k == "x" {
@@ -214,14 +218,21 @@ func Resize(d O, w, h float64, mode string) error {
 	}
 	for _, x := range List(d["scenes"]) {
 		sc := Obj(x)
-		scale(Obj(Obj(sc["base"])["camera"]), false)
+		camera := Ensure(Ensure(sc, "base"), "camera")
+		if !Has(camera, "perspective") {
+			camera["perspective"] = 1200.
+		}
+		scale(camera, false)
 		for _, v := range allObjects(sc) {
 			scale(v, Str(v["parentId"]) != "" || Str(v["planeId"]) != "")
 			scale(Obj(v["style"]), true)
+			if v["type"] == "figure" {
+				scale(Obj(v["data"]), true)
+			}
 		}
 		for _, field := range []string{"containers", "planes"} {
 			for _, v := range List(sc[field]) {
-				scale(Obj(v), false)
+				scale(Obj(v), Str(Obj(v)["parentId"]) != "")
 			}
 		}
 		for _, s := range List(sc["steps"]) {
@@ -237,6 +248,17 @@ func Resize(d O, w, h float64, mode string) error {
 	}
 	for _, kind := range []string{"themes", "masters", "layouts", "slides"} {
 		for _, x := range List(d[kind]) {
+			o := Obj(x)
+			if kind == "themes" {
+				scale(o, true)
+			}
+			if kind == "masters" {
+				for _, element := range List(o["elements"]) {
+					v := Obj(element)
+					scale(v, Str(v["parentId"]) != "")
+					scale(Obj(v["style"]), true)
+				}
+			}
 			for _, props := range Obj(Obj(x)["styles"]) {
 				scale(Obj(props), true)
 			}

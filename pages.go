@@ -125,9 +125,21 @@ func (h *host) pageModel(root store.Snapshot, m *desktop.Model) {
 	m.Transition = cmp.Or(store.Str(store.Obj(o["transition"])["type"]), "cut")
 	m.Cards[0] = desktop.Card{ID: pageNoteKey, Note: store.Str(o["note"])}
 	m.ThemeID = store.Str(store.Obj(root.Doc["meta"])["themeId"])
+	if h.routeID != "" && b.Get("routes", h.routeID) == nil {
+		h.routeID = ""
+	}
 	m.RouteID = h.routeID
+	m.Labels = map[string]string{}
+	for _, v := range store.List(root.Doc["layouts"]) {
+		l := store.Obj(v)
+		id := store.Str(l["id"])
+		m.CustomLayouts = append(m.CustomLayouts, id)
+		m.Labels["pageLayout."+id] = store.Str(l["title"])
+	}
 	for _, v := range store.List(root.Doc["routes"]) {
-		m.Routes = append(m.Routes, store.Str(store.Obj(v)["id"]))
+		id := store.Str(store.Obj(v)["id"])
+		m.Routes = append(m.Routes, id)
+		m.Labels["route."+id] = store.Str(store.Obj(v)["title"])
 	}
 	for _, id := range store.List(o["unplaced"]) {
 		m.Unplaced = append(m.Unplaced, store.Str(id))

@@ -44,7 +44,7 @@ func (p panel) inspector() {
 			if p.PageID != "" {
 				p.heading("page")
 				p.property("pageTitle", p.PageTitle, "pageTitle")
-				p.choice("pageLayout", store.Layouts, p.Layout, func(k string) { p.Do("page.layout", k) })
+				p.choice("pageLayout", append(slices.Clone(store.Layouts), p.CustomLayouts...), p.Layout, func(k string) { p.Do("page.layout", k) })
 				for _, id := range p.Unplaced {
 					p.button(p.T("placeAgain")+" · "+id, false, func() { p.Do("page.restore", id) }).Disabled(p.ReadOnly)
 				}
@@ -66,7 +66,11 @@ func (p panel) inspector() {
 				p.heading("scene")
 			}
 			p.property("title", p.Title, "title")
-			p.pair(Object{"w": p.Width, "h": p.Height}, "viewport.", "w", "h")
+			if p.PageID != "" {
+				p.button(fmt.Sprintf("%s   %.0f × %.0f", p.T("pageSize"), p.Width, p.Height), false, func() { p.Do("author", "pageSize") }).Disabled(p.ReadOnly)
+			} else {
+				p.pair(Object{"w": p.Width, "h": p.Height}, "viewport.", "w", "h")
+			}
 			if p.Index > 0 {
 				p.property("step", p.Cards[p.Index].Title, "stepTitle")
 			}

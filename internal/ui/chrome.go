@@ -143,6 +143,7 @@ func (p panel) header() {
 		}).Style(s.Height(30))
 		author := func(k string) { p.Do("author", k) }
 		p.menu("insertMenu", []string{"image", "table", "chart", "equation", "code", "markdown", "figure", "citation", "reference", "bibliography", "autoAgenda"}, author).Style(s.Height(30))
+		p.menu("designMenu", []string{"masters", "themeEditor", "styleOrigin", "pageSize", "batchLayout", "savedLayout", "changeTransition", "editRoutes"}, author).Style(s.Height(30))
 		p.iconButton("save", false, p.ReadOnly, p.run("save")).Tooltip(p.T("save") + "  Ctrl+S")
 		p.iconButton("undo", false, p.ReadOnly || !p.Undo, p.run("undo")).Tooltip(p.T("undo") + "  Ctrl+Z")
 		p.iconButton("redo", false, p.ReadOnly || !p.Redo, p.run("redo")).Tooltip(p.T("redo") + "  Ctrl+Y")

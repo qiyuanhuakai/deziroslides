@@ -7,6 +7,7 @@ import { importImage, type Request, type ToolProps } from "./authoring";
 import { Insert } from "./insert";
 import { Deliver } from "./deliver";
 import { References } from "./references";
+import { Design, designTools } from "./design";
 import "./author.css";
 
 export function Author({ view }: { view: View }) {
@@ -96,6 +97,8 @@ export function Author({ view }: { view: View }) {
   };
   if (open.request.kind === "deliver")
     return <Deliver key={count.current} {...props} />;
+  if (designTools.includes(open.request.kind))
+    return <Design key={count.current} {...props} />;
   if (
     ["reference", "citation", "autoAgenda", "bibliography", "unlink"].includes(
       open.request.kind,

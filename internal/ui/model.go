@@ -74,6 +74,8 @@ type Model struct {
 	PageID, PageTitle, Layout, Background, Transition, ThemeID, RouteID string
 	PageNumber, PageCount                                               int
 	Routes, Unplaced                                                    []string
+	CustomLayouts                                                       []string
+	Labels                                                              map[string]string
 	Title, Scope, Version, Update, Available                            string
 	Index                                                               int
 	Cards                                                               []Card // 0 is always Base
@@ -147,6 +149,9 @@ func (p panel) menu(name string, keys []string, pick func(string)) ui.Element {
 }
 func (p panel) choice(key string, options []string, cur string, fn func(string)) {
 	label := func(value string) string {
+		if (key == "route" || key == "pageLayout") && p.Labels[key+"."+value] != "" {
+			return p.Labels[key+"."+value]
+		}
 		if key == "direction" {
 			return p.T("dir." + value)
 		}
