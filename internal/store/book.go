@@ -48,6 +48,7 @@ type Book struct {
 	Scenes      map[string]*Plan
 	Roots       map[string]O
 	Warnings    []Problem
+	numbers     numbering
 }
 type Page struct {
 	Slide, Section O
@@ -143,6 +144,9 @@ func compileBook(d O, old *Plan) (*Plan, error) {
 		}
 	}
 	if err := b.validateResources(d); err != nil {
+		return nil, err
+	}
+	if err := b.indexReferences(d); err != nil {
 		return nil, err
 	}
 	for i, x := range List(d["scenes"]) {

@@ -126,7 +126,7 @@ func locked(p *Plan) map[string]bool {
 	for i := 0; i <= len(p.Steps); i++ {
 		s := p.At(i).S
 		for id, e := range s.Elements {
-			if Obj(e["meta"])["lockedLayout"] == true {
+			if Obj(e["meta"])["lockedLayout"] == true && !Has(e, "x-master") {
 				for k := id; k != ""; k = Str(s.Elements[k]["parentId"]) {
 					ids[k] = true
 				}

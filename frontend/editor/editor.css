@@ -74,13 +74,14 @@ input {
   height: 16px;
   stroke-width: 1.8;
 }
-.float button,
+:is(.float, .editor-dialog .dialog-body) button,
 .float input {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
   height: var(--tool-size, 32px);
+  white-space: nowrap;
   min-width: var(--tool-size, 32px);
   color: var(--tool-ink, var(--ink));
   border: var(--tool-stroke, 1px) solid var(--tool-border, var(--border));
@@ -94,7 +95,7 @@ input {
     translate, color, background-color, border-color, box-shadow;
   transition-duration: var(--tool-duration, 120ms);
 }
-.float .tool,
+:is(.float, .editor-dialog .dialog-body) .tool,
 .float input[type="color"] {
   width: var(--tool-size, 32px);
   padding: 0;
@@ -118,11 +119,11 @@ input {
   width: 64px;
   font-variant-numeric: tabular-nums;
 }
-.float button {
+:is(.float, .editor-dialog .dialog-body) button {
   cursor: pointer;
   translate: var(--tool-offset, 0 0);
 }
-.float button:enabled:hover,
+:is(.float, .editor-dialog .dialog-body) button:enabled:hover,
 .float input[type="color"]:hover {
   color: var(--tool-hover-ink, var(--accent));
   background: var(--tool-hover-fill, var(--selected));
@@ -130,21 +131,21 @@ input {
   box-shadow: var(--tool-hover-shadow, none);
   translate: var(--tool-hover-offset, 0 -1px);
 }
-.float button:enabled:active {
+:is(.float, .editor-dialog .dialog-body) button:enabled:active {
   color: var(--tool-pressed-ink, var(--accent));
   background: var(--tool-pressed-fill, var(--selected));
   border-color: var(--tool-pressed-border, var(--accent));
   box-shadow: var(--tool-pressed-shadow, none);
   translate: var(--tool-pressed-offset, 1px 1px);
 }
-.float button[aria-pressed="true"]:enabled {
+:is(.float, .editor-dialog .dialog-body) button[aria-pressed="true"]:enabled {
   color: var(--tool-selected-ink, var(--accent));
   background: var(--tool-selected-fill, var(--selected));
   border-color: var(--tool-selected-border, var(--accent));
   box-shadow: var(--tool-selected-shadow, none);
   translate: var(--tool-selected-offset, 0 0);
 }
-.float button:disabled {
+:is(.float, .editor-dialog .dialog-body) button:disabled {
   cursor: default;
   opacity: 0.4;
 }
@@ -153,7 +154,7 @@ input {
   outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .float button,
+  :is(.float, .editor-dialog .dialog-body) button,
   .float input {
     transition: none;
     translate: none !important;

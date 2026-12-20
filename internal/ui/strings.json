@@ -1658,5 +1658,573 @@
   "INVALID_PAGES": [
     "请检查正文页码范围。",
     "Check the requested page range."
+  ],
+  "referencesMenu": [
+    "文献与引用",
+    "References"
+  ],
+  "bibliography": [
+    "生成参考文献页",
+    "Build bibliography slides"
+  ],
+  "newReference": [
+    "手动添加",
+    "Add manually"
+  ],
+  "refAuthor": [
+    "作者",
+    "Authors"
+  ],
+  "refYear": [
+    "年份",
+    "Year"
+  ],
+  "refTitle": [
+    "题名",
+    "Title"
+  ],
+  "refJournal": [
+    "期刊或会议",
+    "Journal or conference"
+  ],
+  "importBib": [
+    "导入 BibTeX",
+    "Import BibTeX"
+  ],
+  "inputBib": [
+    "粘贴 BibTeX",
+    "Paste BibTeX"
+  ],
+  "lookupDOI": [
+    "按 DOI 补全",
+    "Look up DOI"
+  ],
+  "doiPrivacy": [
+    "仅在点击补全时查询 Crossref。查询结果会缓存在本机。",
+    "Only this DOI is sent to Crossref when requested. Responses are cached locally."
+  ],
+  "doiDuplicates": [
+    "相同 DOI 已合并",
+    "Duplicate DOI records merged"
+  ],
+  "insertCite": [
+    "插入引用",
+    "Insert citation"
+  ],
+  "selectCite": [
+    "选择要引用的文献",
+    "Choose references"
+  ],
+  "targetObject": [
+    "引用对象",
+    "Target object"
+  ],
+  "targetPage": [
+    "目标页",
+    "Target slide"
+  ],
+  "prefix": [
+    "编号前",
+    "Prefix"
+  ],
+  "suffix": [
+    "编号后",
+    "Suffix"
+  ],
+  "noTargets": [
+    "请先添加图片、图表、表格或公式。",
+    "Add a figure, chart, table or equation first."
+  ],
+  "figName": [
+    "图",
+    "Fig."
+  ],
+  "tableName": [
+    "表",
+    "Table"
+  ],
+  "eqName": [
+    "式",
+    "Eq."
+  ],
+  "refHint": [
+    "编号按正文首次出现的顺序自动更新。",
+    "Numbers follow the order of first use in the document."
+  ],
+  "bibHint": [
+    "参考文献将按正文引用顺序分页。",
+    "References are listed by first use across as many pages as needed."
+  ],
+  "refSelected": [
+    "已选择",
+    "Selected"
+  ],
+  "refList": [
+    "文献库",
+    "Reference library"
+  ],
+  "appendToLibrary": [
+    "加入文献库",
+    "Add to library"
+  ],
+  "saveLibrary": [
+    "保存文献库",
+    "Save library"
+  ],
+  "removeAssociation": [
+    "解除引用",
+    "Unlink"
+  ],
+  "confirmUnlink": [
+    "有其他对象引用所选内容。解除后将保留当前编号为普通文字。",
+    "The selection is referenced elsewhere. Unlink to keep the current label as plain text."
+  ],
+  "unlinkDelete": [
+    "解除关联并删除",
+    "Unlink and delete"
+  ],
+  "autoAgenda": [
+    "自动目录",
+    "Automatic agenda"
+  ],
+  "DOI_OFFLINE": [
+    "查询失败，可以离线手动补全。",
+    "Lookup failed. Fill in the details offline."
+  ],
+  "INVALID_DOI": [
+    "请检查 DOI。",
+    "Check the DOI."
+  ],
+  "INVALID_BIBTEX": [
+    "未识别的 BibTeX 格式",
+    "Could not read BibTeX"
+  ],
+  "DANGLING_REFERENCE": [
+    "引用目标不存在",
+    "Missing reference target"
+  ],
+  "DANGLING_CITATION": [
+    "文献记录不存在",
+    "Missing citation record"
+  ],
+  "DUPLICATE_DOI": [
+    "重复的 DOI",
+    "Duplicate DOI"
+  ],
+  "agendaHint": [
+    "列出公开正文页及页码。隐藏页和目录页会自动跳过。",
+    "Lists public slide titles and numbers. Hidden and agenda slides are skipped."
+  ],
+  "rowsPerSlide": [
+    "每页条数",
+    "Entries per slide"
+  ],
+  "startAt": [
+    "起始条目",
+    "First entry"
+  ],
+  "refEdit": [
+    "编辑条目",
+    "Edit entry"
+  ],
+  "findReference": [
+    "按题名、作者或 DOI 搜索",
+    "Search title, author or DOI"
+  ],
+  "readDOI": [
+    "正在查询…",
+    "Looking up…"
+  ],
+  "refNew": [
+    "新文献",
+    "New reference"
+  ],
+  "noCitations": [
+    "请先在正文中插入文献引用。",
+    "Insert a citation in the document first."
+  ],
+  "allPanels": [
+    "整张图",
+    "Whole figure"
+  ],
+  "refItem": [
+    "子图",
+    "Figure panel"
+  ],
+  "refUpdated": [
+    "将同时更新文献库中选中的同名条目。",
+    "Changes apply to the selected library record."
+  ],
+  "chooseSource": [
+    "选择文件",
+    "Choose file"
+  ],
+  "setList": [
+    "更新列表",
+    "Update list"
+  ],
+  "newList": [
+    "生成页面",
+    "Create slides"
+  ],
+  "refEmpty": [
+    "请先填写文献题名。",
+    "Enter a reference title first."
+  ],
+  "noRefResults": [
+    "找不到匹配的文献",
+    "No matching reference"
+  ],
+  "refGlobal": [
+    "编号和关联在整个文稿内生效。",
+    "Numbering and links apply throughout the document."
+  ],
+  "slideUnits": [
+    "页",
+    "slides"
+  ],
+  "masters": [
+    "母版与页码",
+    "Masters and numbering"
+  ],
+  "themeEditor": [
+    "主题与文字样式",
+    "Theme and typography"
+  ],
+  "styleOrigin": [
+    "样式来源与重置",
+    "Style sources and reset"
+  ],
+  "pageSize": [
+    "幻灯片大小",
+    "Slide size"
+  ],
+  "savedLayout": [
+    "保存为版式",
+    "Save as layout"
+  ],
+  "batchLayout": [
+    "批量换版式",
+    "Apply a layout to slides"
+  ],
+  "editRoutes": [
+    "自定义放映",
+    "Custom shows"
+  ],
+  "changeTransition": [
+    "页面切换设置",
+    "Transition settings"
+  ],
+  "masterName": [
+    "母版名称",
+    "Master name"
+  ],
+  "newMaster": [
+    "新母版",
+    "New master"
+  ],
+  "masterHeader": [
+    "页眉",
+    "Header"
+  ],
+  "masterFooter": [
+    "页脚",
+    "Footer"
+  ],
+  "masterNumber": [
+    "自动页码",
+    "Page numbers"
+  ],
+  "masterLogo": [
+    "徽标",
+    "Logo"
+  ],
+  "masterProgress": [
+    "章节进度",
+    "Section progress"
+  ],
+  "masterPreview": [
+    "预览页面",
+    "Preview slide"
+  ],
+  "numberFormat": [
+    "页码格式",
+    "Number format"
+  ],
+  "masterTags": [
+    "可用字段包括 {title}、{document}、{section}、{page}、{pages} 和 {progress}。",
+    "Use {title}, {document}, {section}, {page}, {pages} and {progress} for live fields."
+  ],
+  "makeDefault": [
+    "设为文稿默认母版",
+    "Set as the document default"
+  ],
+  "useOnSlide": [
+    "仅应用到当前页",
+    "Assign to this slide"
+  ],
+  "hideMaster": [
+    "在当前页隐藏母版元素",
+    "Hide master elements on this slide"
+  ],
+  "masterBg": [
+    "覆盖主题背景",
+    "Override theme background"
+  ],
+  "defaultOfDoc": [
+    "跟随文稿",
+    "Document default"
+  ],
+  "inheritValue": [
+    "继承",
+    "Inherit"
+  ],
+  "documentDefault": [
+    "文稿默认",
+    "Document default"
+  ],
+  "accentColor": [
+    "强调色",
+    "Accent color"
+  ],
+  "chartPalette": [
+    "图表色板",
+    "Chart palette"
+  ],
+  "fontWeight": [
+    "字重",
+    "Weight"
+  ],
+  "themeSpacing": [
+    "间距",
+    "Spacing"
+  ],
+  "themeRadius": [
+    "圆角",
+    "Corner radius"
+  ],
+  "roleName": [
+    "样式角色",
+    "Text style"
+  ],
+  "role.All": [
+    "通用",
+    "All text"
+  ],
+  "role.Title": [
+    "大标题",
+    "Title"
+  ],
+  "role.Heading": [
+    "小标题",
+    "Heading"
+  ],
+  "role.Body": [
+    "正文",
+    "Body"
+  ],
+  "role.Caption": [
+    "图注",
+    "Caption"
+  ],
+  "role.Citation": [
+    "引用",
+    "Citation"
+  ],
+  "role.Emphasis": [
+    "强调",
+    "Emphasis"
+  ],
+  "role.Code": [
+    "代码",
+    "Code"
+  ],
+  "role.Equation": [
+    "公式",
+    "Equation"
+  ],
+  "origin.theme": [
+    "文稿主题",
+    "Theme"
+  ],
+  "origin.master": [
+    "母版",
+    "Master"
+  ],
+  "origin.layout": [
+    "版式",
+    "Layout"
+  ],
+  "origin.slide": [
+    "页面",
+    "Slide"
+  ],
+  "origin.object": [
+    "对象",
+    "Object"
+  ],
+  "origin.step": [
+    "步骤",
+    "Step"
+  ],
+  "objectRole": [
+    "应用角色",
+    "Assign style"
+  ],
+  "originHint": [
+    "重置会移除该属性的对象或步骤覆盖，预览会显示继承后的效果。",
+    "Reset removes the object or step override. Preview shows the inherited style."
+  ],
+  "chooseObject": [
+    "请在画布上选择一个对象。",
+    "Select an object on the canvas."
+  ],
+  "resizeFit": [
+    "等比适配",
+    "Fit proportionally"
+  ],
+  "resizeFlow": [
+    "重新排版",
+    "Reflow"
+  ],
+  "resizeHint": [
+    "将同时修改所有页面、母版和子场景。可一次撤销。",
+    "All slides, masters and subscenes change in one undoable operation."
+  ],
+  "formatCustom": [
+    "自定义",
+    "Custom"
+  ],
+  "formatPortrait": [
+    "竖屏",
+    "Portrait"
+  ],
+  "formatLandscape": [
+    "横屏",
+    "Landscape"
+  ],
+  "pageApply": [
+    "应用到",
+    "Apply to"
+  ],
+  "allSlides": [
+    "全部页面",
+    "All slides"
+  ],
+  "selectedSlides": [
+    "指定页面",
+    "Selected slides"
+  ],
+  "layoutTitle": [
+    "版式名称",
+    "Layout name"
+  ],
+  "layoutHint": [
+    "选择页面上的文本或图片框，把它们的位置和角色保存为可复用的占位符。不会复制正文。",
+    "Select text or media boxes to save their positions and roles as reusable placeholders. Slide content stays on this page."
+  ],
+  "layoutConflict": [
+    "未匹配的内容将进入待安置列表。",
+    "Unmatched items will move to the unplaced list."
+  ],
+  "themeHint": [
+    "本次修改会保留对象和页面已有的局部覆盖。",
+    "Existing slide and object overrides are preserved."
+  ],
+  "turnPage": [
+    "翻转方向",
+    "Rotate page"
+  ],
+  "pickFont": [
+    "输入或选择字体",
+    "Enter or select a font"
+  ],
+  "layoutPlaceholder": [
+    "占位文字",
+    "Placeholder text"
+  ],
+  "routeTitle": [
+    "路线名称",
+    "Show name"
+  ],
+  "routeNew": [
+    "新路线",
+    "New show"
+  ],
+  "routePreview": [
+    "放映顺序",
+    "Slide order"
+  ],
+  "routeRepeat": [
+    "可重复添加页面。正文页码保持不变。",
+    "Add slides more than once. Slide numbers remain unchanged."
+  ],
+  "useRoute": [
+    "保存后立即选择这条路线",
+    "Select this show after saving"
+  ],
+  "addPageToRoute": [
+    "加入路线",
+    "Add to show"
+  ],
+  "routeNone": [
+    "请向路线添加页面。",
+    "Add a slide to the show."
+  ],
+  "masterLabel": [
+    "编辑母版",
+    "Edit master"
+  ],
+  "editTheme": [
+    "编辑文稿主题",
+    "Edit the document theme"
+  ],
+  "ink": [
+    "文字",
+    "Text"
+  ],
+  "pageSelected": [
+    "当前页",
+    "This slide"
+  ],
+  "contentPlaceholder": [
+    "双击编辑",
+    "Double-click to edit"
+  ],
+  "revertSetting": [
+    "恢复继承",
+    "Inherit again"
+  ],
+  "newLayout": [
+    "新版式",
+    "New layout"
+  ],
+  "styleLayer": [
+    "覆盖范围",
+    "Override level"
+  ],
+  "masterDefault": [
+    "默认母版",
+    "Default master"
+  ],
+  "backgroundOverride": [
+    "单独设置页面背景",
+    "Override slide background"
+  ],
+  "roleReset": [
+    "清除角色",
+    "Clear style"
+  ],
+  "roleUnset": [
+    "未绑定",
+    "Unassigned"
+  ],
+  "routeUnavailable": [
+    "此路线不含当前页",
+    "This slide is not in the selected show"
+  ],
+  "layoutEmpty": [
+    "请至少保留一个占位符。",
+    "Keep at least one placeholder."
   ]
 }

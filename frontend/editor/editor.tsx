@@ -169,7 +169,13 @@ function Workspace({ view: v }: { view: View }) {
   // When both a group and its child are selected the group already moves the child.
   function movable(id: string) {
     const o = s.elements[id];
-    if (!o || o.type === "edge" || !surface.current?.geo.get(id)?.alpha)
+    if (
+      !o ||
+      o["x-master"] ||
+      o["x-locked"] ||
+      o.type === "edge" ||
+      !surface.current?.geo.get(id)?.alpha
+    )
       return false;
     for (
       let parent = o.parentId;
@@ -226,6 +232,8 @@ function Workspace({ view: v }: { view: View }) {
         s.order.filter(
           (id) =>
             !s.elements[id].parentId &&
+            !s.elements[id]["x-master"] &&
+            !s.elements[id]["x-locked"] &&
             s.elements[id].type !== "edge" &&
             surface.current?.geo.get(id)?.alpha,
         ),
@@ -452,6 +460,7 @@ function Workspace({ view: v }: { view: View }) {
             const [l, t, w, h] = box(g.box);
             if (
               g.alpha &&
+              !s.elements[id]?.["x-master"] &&
               w &&
               l + w >= r[0] &&
               l <= r[0] + r[2] &&

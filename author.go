@@ -53,12 +53,21 @@ func (b *Bridge) Authoring(scene string, revision uint64) (O, error) {
 			s := store.Obj(item)
 			steps = append(steps, O{"id": s["id"], "title": s["title"]})
 		}
-		for _, e := range r.Book.Scenes[sid].Base.Objects() {
-			ids = append(ids, O{"id": e["id"], "name": e["x-name"], "type": e["type"], "kind": e["x-kind"]})
+		for _, e := range store.Definitions(sc) {
+			panels := []O{}
+			if e["type"] == "figure" {
+				for _, v := range store.List(store.Obj(e["data"])["items"]) {
+					it := store.Obj(v)
+					panels = append(panels, O{"id": it["id"], "name": it["caption"]})
+				}
+			}
+			ids = append(ids, O{"id": e["id"], "name": e["name"], "type": e["type"], "kind": e["type"], "caption": e["caption"], "items": panels, "layerId": e["layerId"]})
 		}
-		summaries = append(summaries, O{"id": sc["id"], "title": sc["title"], "steps": steps, "elements": ids, "slideId": r.Book.Roots[sid]["id"]})
+		summaries = append(summaries, O{"id": sc["id"], "title": sc["title"], "steps": steps, "elements": ids, "slideId": r.Book.Roots[sid]["id"], "layers": sc["layers"], "stages": sc["stages"]})
 	}
 	data["scenes"] = summaries
+	data["cited"] = r.Book.Cited()
+	data["fonts"] = b.h.fonts
 	data["layoutsBuiltin"] = store.Layouts
 	data["warnings"] = r.Book.Warnings
 	return data, nil

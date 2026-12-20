@@ -10,7 +10,7 @@ import (
 const sceneOps = "create_base_element delete_base_element update_base_element insert_step delete_step reorder_steps update_step_meta insert_op update_op delete_op set_camera"
 
 var localCollections = strings.Fields("events views stages layers planes variables containers")
-var documentOps = strings.Fields("insert_slide update_slide delete_slide duplicate_slide move_slide insert_section update_section delete_section move_section set_meta resize apply_layout set_scene upsert_record delete_record upsert_scene_item delete_scene_item update_content reorder_elements reset_style")
+var documentOps = strings.Fields("insert_slide update_slide delete_slide duplicate_slide move_slide insert_section update_section delete_section move_section set_meta resize apply_layout set_scene upsert_record delete_record upsert_scene_item delete_scene_item update_content reorder_elements reset_style detach_references")
 
 func CommandNames() []string { return append(strings.Fields(sceneOps), documentOps...) }
 
@@ -197,6 +197,16 @@ func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result) (b
 	page, scene, section := Str(c["slide_id"]), Str(c["scene_id"]), Str(c["section_id"])
 	bad := func(key string) error { return issue("INVALID_COMMAND", fmt.Sprintf("/commands/%d/%s", i, key), k) }
 	patch := Obj(c["patch"])
+	unset := func(node O) error {
+		for _, raw := range List(c["unset"]) {
+			key := Str(raw)
+			if key == "" || slices.Contains([]string{"id", "type", "base", "steps", "slideIds", "sceneId", "elements"}, key) {
+				return bad("unset")
+			}
+			delete(node, key)
+		}
+		return nil
+	}
 	affect := func(id string) {
 		if id != "" && !slices.Contains(r.Affected, id) {
 			r.Affected = append(r.Affected, id)
@@ -220,10 +230,11 @@ func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result) (b
 	}
 	switch k {
 	case "set_meta":
-		if len(patch) == 0 {
+		if len(patch) == 0 && len(List(c["unset"])) == 0 {
 			return false, bad("patch")
 		}
 		deepMerge(Ensure(d, "meta"), patch)
+		err = unset(Obj(d["meta"]))
 		affect("meta")
 	case "insert_slide":
 		slide, sc := Obj(c["slide"]), Obj(c["scene"])
@@ -303,10 +314,11 @@ func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result) (b
 		if node == nil {
 			return false, issue("NOT_FOUND", "/"+which, id)
 		}
-		if len(patch) == 0 || Has(patch, "id") {
+		if (len(patch) == 0 && len(List(c["unset"])) == 0) || Has(patch, "id") {
 			return false, bad("patch")
 		}
 		deepMerge(node, patch)
+		err = unset(node)
 	case "upsert_record", "delete_record", "upsert_scene_item", "delete_scene_item":
 		root, allowed := d, collections[2:]
 		if strings.HasSuffix(k, "scene_item") {
@@ -332,6 +344,14 @@ func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result) (b
 		}
 	case "apply_layout":
 		err = ApplyLayout(d, page, Str(c["layout_id"]), Str(c["language"]))
+	case "detach_references":
+		if scene == "" {
+			scene = SlideScene(d, page)
+		}
+		if scene == "" {
+			return false, issue("AMBIGUOUS_TARGET", "/scene_id")
+		}
+		err = DetachReferences(d, scene, Str(c["element_id"]))
 	case "resize":
 		err = Resize(d, Num(c["width"], 0), Num(c["height"], 0), Str(c["mode"]))
 	default:
@@ -352,17 +372,48 @@ func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result) (b
 					return issue("NOT_FOUND", "/element_id", id)
 				}
 				if k == "reset_style" {
-					delete(Obj(node["style"]), Str(c["key"]))
+					key := Str(c["key"])
+					if key == "" {
+						return bad("key")
+					}
+					if target := Str(c["op_id"]); target != "" {
+						for _, row := range List(local["steps"]) {
+							step := Obj(row)
+							ops := List(step["ops"])
+							j := indexOf(ops, "op_id", target)
+							if j < 0 {
+								continue
+							}
+							op := Obj(ops[j])
+							set := Obj(op["set"])
+							if op["targetId"] != id || !Has(Obj(set["style"]), key) {
+								return bad("op_id")
+							}
+							delete(Obj(set["style"]), key)
+							if len(Obj(set["style"])) == 0 {
+								delete(set, "style")
+							}
+							if len(set) == 0 {
+								step["ops"] = slices.Delete(ops, j, j+1)
+							}
+							return nil
+						}
+						return issue("NOT_FOUND", "/op_id", target)
+					}
+					delete(Obj(node["style"]), key)
+					if len(Obj(node["style"])) == 0 {
+						delete(node, "style")
+					}
 					return nil
 				}
-				if len(patch) == 0 || Has(patch, "id") {
+				if (len(patch) == 0 && len(List(c["unset"])) == 0) || Has(patch, "id") {
 					return bad("patch")
 				}
 				if Has(patch, "type") && (!contentType(Str(node["type"])) || !contentType(Str(patch["type"]))) {
 					return bad("patch/type")
 				}
 				deepMerge(node, patch)
-				return nil
+				return unset(node)
 			case "reorder_elements":
 				base := Obj(local["base"])
 				elements := List(base["elements"])

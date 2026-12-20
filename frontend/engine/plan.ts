@@ -77,6 +77,15 @@ function write(s: State, t: Track, data: Obj, reset?: State) {
     const st = { ...o.style, ...data.style };
     for (const k in data.style) if (data.style[k] === null) delete st[k];
     out.style = st;
+    if(o["x-role"]&&o["x-styleSources"]){
+      const origins={...o["x-styleSources"]};
+      for (const key of Object.keys(data.style)){
+        const owner=reset?reset.elements[t.id]?.["x-styleSources"]?.[key]:"step";
+        if(owner)origins[key]=owner;
+        else delete origins[key];
+      }
+      out["x-styleSources"]=origins;
+    }
     if (reset && !reset.elements[t.id]?.style && !Object.keys(st).length)
       delete out.style;
   }

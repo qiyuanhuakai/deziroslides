@@ -258,7 +258,14 @@ func compileStep(prev Step, ops []any, path string, seen map[string]bool) (Step,
 		includeMissingKeys(a, b)
 		patch := O{}
 		for key := range a {
-			if reflect.DeepEqual(a[key], b[key]) || len(writes[leaf{id, key}]) > 0 {
+			// Source labels are derived, not animatable values. A temporary
+			// style reverts to its prior owner in the same restore as the value.
+			if key == "x-styleSources" && Has(from, "x-role") {
+				continue
+			}
+			name, isStyle := strings.CutPrefix(key, "style.")
+			ownerChange := isStyle && Has(from, "x-role") && !reflect.DeepEqual(Obj(from["x-styleSources"])[name], Obj(to["x-styleSources"])[name])
+			if (!ownerChange && reflect.DeepEqual(a[key], b[key])) || len(writes[leaf{id, key}]) > 0 {
 				continue
 			}
 			if sub, ok := strings.CutPrefix(key, "style."); ok {
@@ -400,9 +407,29 @@ func (st *Step) start(t *Track, seen map[string]bool) error {
 }
 func (st *Step) finish(t *Track) error {
 	id := t.ID
+	withStyle := func(current O) O {
+		out := With(current, t.Patch)
+		sources := Obj(current["x-styleSources"])
+		if sources == nil || !Has(current, "x-role") || len(Obj(t.Patch["style"])) == 0 {
+			return out
+		}
+		origins := maps.Clone(sources)
+		for key := range Obj(t.Patch["style"]) {
+			origins[key] = "step"
+			if t.Action == "restore" {
+				if v, ok := Obj(st.P.get(id)["x-styleSources"])[key]; ok {
+					origins[key] = v
+				} else {
+					delete(origins, key)
+				}
+			}
+		}
+		out["x-styleSources"] = origins
+		return out
+	}
 	switch t.Action {
 	case "restore":
-		v := With(st.S.get(id), t.Patch)
+		v := withStyle(st.S.get(id))
 		for k, x := range t.Patch {
 			if x == nil {
 				delete(v, k)
@@ -425,9 +452,9 @@ func (st *Step) finish(t *Track) error {
 			s.Order = slices.Delete(s.Order, i, i+1)
 		}
 	case "update", "camera", "hide":
-		st.S.set(id, With(st.S.get(id), t.Patch))
+		st.S.set(id, withStyle(st.S.get(id)))
 		if !t.Temp {
-			st.P.set(id, With(st.P.get(id), t.Patch))
+			st.P.set(id, withStyle(st.P.get(id)))
 		}
 	}
 	return nil

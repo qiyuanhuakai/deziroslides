@@ -79,6 +79,10 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 		meta["x-background"] = bg
 	}
 	base := Copy(Obj(scene["base"]))
+	if master != nil && slide != nil && slide["hideMaster"] != true {
+		decor := b.masterElements(doc, slide, master)
+		base["elements"] = append(decor, List(base["elements"])...)
+	}
 	steps := clone(List(scene["steps"])).([]any)
 	flat := O{"schemaVersion": "1.0.0", "meta": meta, "base": base, "steps": steps}
 	assets := O{}
@@ -107,6 +111,9 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 	}
 	process := func(o O, where string) error {
 		id := Str(o["id"])
+		if err := b.resolveReference(sid, o); err != nil {
+			return err
+		}
 		LowerObject(o)
 		if o["x-kind"] == "chart" && Has(roleTheme, "chartColors") {
 			o["x-chartColors"] = roleTheme["chartColors"]

@@ -11,19 +11,20 @@ import (
 // The schema exposed through tools/list and get_capabilities is built from
 // the same command set as the transaction executor. Optional fields use ?.
 var arguments = map[string]string{
+	"detach_references":   "element_id",
 	"create_base_element": "element", "delete_base_element": "element_id", "update_base_element": "element_id patch",
 	"insert_step": "step after_step_id", "delete_step": "step_id", "reorder_steps": "step_ids", "update_step_meta": "step_id patch",
 	"insert_op": "step_id after_op_id op", "update_op": "step_id op_id patch", "delete_op": "step_id op_id",
 	"set_camera":      "target ?patch ?op ?after_op_id ?step_id",
 	"insert_slide":    "slide ?scene ?section_id ?after_slide_id ?language",
 	"duplicate_slide": "slide_id ?new_slide_id ?new_scene_id ?continuity ?section_id ?after_slide_id",
-	"update_slide":    "slide_id patch", "delete_slide": "slide_id", "move_slide": "slide_id ?section_id ?after_slide_id",
+	"update_slide":    "slide_id patch ?unset", "delete_slide": "slide_id", "move_slide": "slide_id ?section_id ?after_slide_id",
 	"insert_section": "section ?after_section_id", "move_section": "section_id ?after_section_id",
-	"update_section": "section_id patch", "delete_section": "section_id ?delete_slides",
-	"set_meta": "patch", "resize": "width height mode", "apply_layout": "layout_id slide_id ?language", "set_scene": "patch",
+	"update_section": "section_id patch ?unset", "delete_section": "section_id ?delete_slides",
+	"set_meta": "patch ?unset", "resize": "width height mode", "apply_layout": "layout_id slide_id ?language", "set_scene": "patch ?unset",
 	"upsert_record": "collection record", "delete_record": "collection id",
 	"upsert_scene_item": "collection record", "delete_scene_item": "collection id",
-	"update_content": "element_id patch", "reorder_elements": "element_ids", "reset_style": "element_id key",
+	"update_content": "element_id patch ?unset", "reorder_elements": "element_ids", "reset_style": "element_id key ?op_id",
 }
 
 func commandSchema() O {
@@ -48,7 +49,7 @@ func commandSchema() O {
 				rule = O{"type": "boolean"}
 			case "width", "height":
 				rule = O{"type": "number", "exclusiveMinimum": 0}
-			case "step_ids", "element_ids":
+			case "step_ids", "element_ids", "unset":
 				rule = O{"type": "array", "uniqueItems": true, "items": O{"type": "string"}}
 			case "collection":
 				values := "scenes themes masters layouts assets datasets references routes variables links"

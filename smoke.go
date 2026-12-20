@@ -39,6 +39,10 @@ func init() {
 				}
 				status, err := page.Eval(`[document.readyState, location.href, typeof window.mygo, navigator.userAgent,
 					innerWidth, innerHeight, document.visibilityState,
+					document.querySelector(".editor-dialog .problem")?.textContent,
+					document.querySelector(".editor-dialog[open]")?.getAttribute("aria-label"),
+					document.querySelector(".slide-list .page[aria-current]")?.textContent,
+					[...document.querySelectorAll(".paper .atom")].map(x=>x.dataset.kind||x.querySelector("[data-kind]")?.dataset.kind||x.dataset.id).slice(0,8),
 					...["#main", "#next", "#next .frame", "#next [data-id=slot0]"].map(selector => {
 						const element = document.querySelector(selector);
 						if (!element) return selector + " missing";
@@ -149,6 +153,37 @@ func init() {
 				run("undo", "")
 				wait(`!document.querySelector(".paper .atom")`)
 			}
+			eval := func(js string) {
+				if _, err := v.Page().Eval(js); err != nil {
+					log.Fatal(err)
+				}
+			}
+			accept := func() {
+				wait(`!!document.querySelector(".editor-dialog[open] footer .primary:enabled")`)
+				eval(`document.querySelector(".editor-dialog footer .primary").click()`)
+				wait(`!document.querySelector(".editor-dialog[open]")`)
+			}
+			run("author", "citation")
+			wait(`!!document.querySelector(".library-list")`)
+			eval(`(() => {
+			   const text = document.querySelector(".editor-dialog details textarea");
+			   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(text, '@book{a, title={Demo},year=2026, author={Author}}');
+			   text.dispatchEvent(new Event("input", {bubbles:true}));
+			})()`)
+			wait(`!!document.querySelector(".editor-dialog details button:enabled")`)
+			eval(`document.querySelector(".editor-dialog details button").click()`)
+			wait(`!!document.querySelector(".library-list input:checked")`)
+			time.Sleep(185 * time.Millisecond)
+			snapshot("citations.png")
+			accept()
+			wait(`document.querySelector(".paper [data-kind=citation]")?.textContent==="[1]"`)
+			run("author", "bibliography")
+			accept()
+			wait(`document.querySelectorAll(".slide-list .page").length===3 && document.querySelector(".paper [data-kind=reference]")?.textContent.includes("Demo")`)
+			run("undo", "")
+			wait(`document.querySelectorAll(".slide-list .page").length===2`)
+			run("undo", "")
+			wait(`!document.querySelector(".paper .atom")`)
 			run("page.layout", "compare")
 			wait(`document.querySelectorAll(".paper .atom").length>=3`)
 			time.Sleep(240 * time.Millisecond)

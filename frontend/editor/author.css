@@ -137,3 +137,32 @@
 .editor-dialog button.primary {
   gap: 6px;
 }
+.editor-dialog footer.float .side-action {
+  margin-right: auto;
+}
+.editor-dialog footer.float .problem {
+  flex: 1;
+  color: #d44c4c;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.library-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 256px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.library-list label {
+  flex: 1;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.library-list .panel-line {
+  border-bottom: 1px solid var(--border);
+  padding: 4px 1px 8px;
+}
+.library-list input[type="checkbox"] {
+  flex: none;
+}

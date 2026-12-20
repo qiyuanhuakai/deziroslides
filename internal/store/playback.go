@@ -122,6 +122,25 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 			defs = append(defs, def)
 		}
 	}
+	cited := map[string]bool{}
+	for sid := range runtime {
+		for _, e := range allObjects(book.Get("scenes", sid)) {
+			if e["type"] == "citation" {
+				for _, key := range citationIDs(e) {
+					cited[Str(key)] = true
+				}
+			}
+			if k := Obj(e["referenceKey"]); k != nil {
+				if other := Str(k["sceneId"]); other != "" && runtime[other] == nil {
+					return nil, issue("EXCLUDED_TARGET", "/scenes/referenceKey", sid, Str(e["id"]), other, Str(k["elementId"]))
+				}
+			}
+		}
+	}
+	out.filterLists(book, p.Stops[0].SceneID, allowed, cited)
+	for sid, sub := range aux {
+		sub.(*Plan).filterLists(book, sid, allowed, cited)
+	}
 	for _, w := range book.Warnings {
 		if len(w.IDs) > 0 && runtime[w.IDs[0]] != nil && (w.Code == "MISSING_ASSET" || w.Code == "UNPLACED_CONTENT") {
 			return nil, &w
@@ -150,8 +169,70 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 	return &out, nil
 }
 
+// A dynamic list can mention data outside the route even when that data
+// wasn't selected for export. Replace only such objects on the wire copy.
+func (p *Plan) filterLists(book *Book, sid string, allowed, cited map[string]bool) {
+	object := func(o O) O {
+		if o["x-kind"] != "reference" {
+			return nil
+		}
+		data := Obj(o["x-data"])
+		if data["variant"] != "agenda" && data["variant"] != "bibliography" {
+			return nil
+		}
+		out := maps.Clone(o)
+		out["content"] = book.listText(sid, data, allowed, cited)
+		return out
+	}
+	filter := func(s State) State {
+		replaced := false
+		for id, o := range s.Elements {
+			if c := object(o); c != nil {
+				if !replaced {
+					s.Elements = maps.Clone(s.Elements)
+					replaced = true
+				}
+				s.Elements[id] = c
+			}
+		}
+		return s
+	}
+	p.Base = filter(p.Base)
+	p.Steps = append([]Step{}, p.Steps...)
+	for i := range p.Steps {
+		step := &p.Steps[i]
+		if len(p.Stops) > i+1 {
+			sid = p.Stops[i+1].SceneID
+		}
+		if step.Transition != nil {
+			tr := *step.Transition
+			tr.Base = filter(tr.Base)
+			step.Transition = &tr
+		}
+		replaced := false
+		for j, track := range step.Tracks {
+			if c := object(track.Patch); c != nil {
+				if !replaced {
+					step.Tracks = append([]*Track{}, step.Tracks...)
+					replaced = true
+				}
+				tr := *track
+				tr.Patch = c
+				step.Tracks[j] = &tr
+			}
+		}
+	}
+}
+
 func (b *Book) checkPublic(sceneID string) error {
 	for _, e := range allObjects(b.Get("scenes", sceneID)) {
+		if e["type"] == "citation" {
+			for _, v := range citationIDs(e) {
+				if b.Get("references", Str(v))["private"] == true {
+					return issue("PRIVATE_CITATION", "/references", Str(v))
+				}
+			}
+		}
 		if e["private"] == true || e["x-private"] == true {
 			return issue("PRIVATE_CONTENT", "/scenes", sceneID, Str(e["id"]))
 		}

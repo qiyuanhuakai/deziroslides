@@ -106,6 +106,7 @@ func (h *host) model() *desktop.Model {
 	w, ht := store.Viewport(r.Doc)
 	m := &desktop.Model{Prefs: h.prefs, Version: "v" + version, Title: store.Str(store.Obj(r.Doc["meta"])["title"]), Scope: h.scope, Index: h.index, Objects: scene.Objects(), Camera: scene.Camera, Selected: h.selection, Width: w, Height: ht, Dirty: r.Dirty, Undo: r.Undo, Redo: r.Redo, ReadOnly: h.readonly, Ortho: h.ortho, Fonts: h.fonts, Update: h.update}
 	m.Available = h.available
+	m.Objects = slices.DeleteFunc(slices.Clone(m.Objects), func(o O) bool { return store.Has(o, "x-master") })
 	m.Cards = []desktop.Card{{}}
 	h.pageModel(root, m)
 	for i, v := range store.List(r.Doc["steps"]) {

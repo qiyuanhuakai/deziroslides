@@ -225,6 +225,7 @@ export class Scene {
         this.stage.append(node);
       }
       const face = node.firstElementChild as HTMLElement;
+      node.style.pointerEvents = o["x-master"] ? "none" : "";
       const p = geo.get(id)!;
       node.style.display = p.alpha > 0 ? "" : "none";
       if (p.alpha <= 0) continue;

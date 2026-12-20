@@ -23,6 +23,7 @@ type pagePosition struct {
 type workspace struct {
 	slideID, sceneID, routeID, suggest string
 	positions                          map[string]pagePosition
+	visited                            []string
 }
 type Navigator struct {
 	Current  string          `json:"current"`
@@ -81,11 +82,18 @@ func (h *host) local(r store.Snapshot) store.Snapshot {
 	page, ok := b.Page(h.slideID)
 	if !ok {
 		page = b.Pages[0]
+		for _, id := range slices.Backward(h.visited) {
+			if other, found := b.Page(id); found {
+				page = other
+				break
+			}
+		}
 		h.slideID = page.ID()
 		h.sceneID = page.SceneID()
-		h.selection = nil
-		h.index = 0
-		h.scope = "global"
+		pos := h.positions[h.sceneID]
+		h.selection = slices.Clone(pos.selection)
+		h.index = min(pos.index, len(b.Scenes[h.sceneID].Steps))
+		h.scope = cmp.Or(pos.scope, "global")
 	}
 	if b.Scenes[h.sceneID] == nil || b.Roots[h.sceneID] != nil && h.sceneID != page.SceneID() {
 		h.sceneID = page.SceneID()
@@ -143,6 +151,9 @@ func (h *host) switchPage(id, scene string) error {
 		h.positions = map[string]pagePosition{}
 	}
 	h.positions[h.sceneID] = pagePosition{h.index, h.scope, slices.Clone(h.selection)}
+	if h.slideID != "" && h.slideID != id {
+		h.visited = append(slices.DeleteFunc(h.visited, func(s string) bool { return s == h.slideID }), h.slideID)
+	}
 	pos := h.positions[scene]
 	h.slideID, h.sceneID = id, scene
 	h.index, h.scope, h.selection = min(pos.index, len(local.Steps)), cmp.Or(pos.scope, "global"), slices.Clone(pos.selection)
@@ -335,6 +346,12 @@ func (h *host) pageAction(k, v string) error {
 	}
 	if len(commands) > 0 {
 		if _, err := h.doc.Commands(r.Revision, commands, false, false); err != nil {
+			if (k == "page.delete" || k == "page.cut" || k == "page.sectionDelete") && strings.HasPrefix(err.Error(), "DANGLING_REFERENCE /scenes/referenceKey") {
+				if k == "page.sectionDelete" {
+					ids = store.List(b.Get("sections", id)["slideIds"])
+				}
+				return h.author("unlink", O{"commands": append(b.UnlinkPages(ids), commands...), "focus": next})
+			}
 			return err
 		}
 	}

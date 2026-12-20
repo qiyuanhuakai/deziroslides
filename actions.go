@@ -132,6 +132,32 @@ func (h *host) act(k, v string) error {
 		return nil
 	}
 	i, ids := h.index, h.selection
+	if k == "unlinkDelete" {
+		var req struct {
+			Revision uint64
+			Scene    string
+			IDs      []string
+		}
+		if json.Unmarshal([]byte(v), &req) != nil || req.Revision != r.Revision || req.Scene != h.sceneID || !slices.Equal(req.IDs, ids) {
+			return errors.New("CONFLICT")
+		}
+		_, err := h.doc.Change(req.Revision, false, func(d O, _ *store.Plan) error {
+			for _, id := range ids {
+				if err := store.DetachReferences(d, h.sceneID, id); err != nil {
+					return err
+				}
+			}
+			return store.EditLocal(d, "", h.sceneID, func(local O) error {
+				store.Edit{Doc: local, Scope: "global", IDs: ids}.Delete()
+				return nil
+			})
+		})
+		if err == nil {
+			h.selection = nil
+			h.refresh()
+		}
+		return err
+	}
 	scene := r.At(i).S
 	next, sel, scope := i, ids, h.scope
 	_, err := h.changeScene(r.Revision, h.sceneID, func(d O, plan *store.Plan) error {
@@ -332,6 +358,9 @@ func (h *host) act(k, v string) error {
 		}
 		return nil
 	})
+	if k == "delete" && err != nil && strings.HasPrefix(err.Error(), "DANGLING_REFERENCE /scenes/referenceKey") {
+		return h.author("unlink", nil)
+	}
 	if err == nil {
 		h.index = next
 		h.selection = sel
