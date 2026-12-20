@@ -30,17 +30,17 @@ var version = "0.0.1"
 type O = store.O
 type host struct {
 	connections
-	show             *show
-	doc              *store.Store
-	win              *mygo.Window
-	shell            *desktop.Shell
-	prefs            desktop.Prefs
-	index            int
-	scope            string
-	selection, fonts []string
-	ortho, readonly  bool
-	update           string
-	actions          map[string]func() error
+	show              *show
+	doc               *store.Store
+	win               *mygo.Window
+	shell             *desktop.Shell
+	prefs             desktop.Prefs
+	index             int
+	scope             string
+	selection, fonts  []string
+	ortho, readonly   bool
+	update, available string
+	actions           map[string]func() error
 }
 type Bridge struct{ h *host }
 type CanvasView struct {
@@ -56,12 +56,22 @@ type CanvasView struct {
 var viewEvent = mygo.NewEvent[CanvasView]("view")
 var previewEvent = mygo.NewEvent[bool]("preview")
 
+// MyGo invokes bindings on independent goroutines. Serialize reads of the
+// editor and window state with user input and native signal updates.
 func (b *Bridge) View() CanvasView {
-	h := b.h
-	r := h.doc.Read()
-	return CanvasView{r.Plan, h.index, r.Revision, h.prefs, h.ortho, h.scope, h.selection}
+	var view CanvasView
+	mygo.RunOnMain(func() { view = b.h.canvas() })
+	return view
 }
-func (b *Bridge) Action(name, value string) error { return b.h.act(name, value) }
+func (h *host) canvas() CanvasView {
+	r := h.doc.Read()
+	return CanvasView{r.Plan, min(h.index, len(r.Steps)), r.Revision, h.prefs, h.ortho, h.scope, slices.Clone(h.selection)}
+}
+func (b *Bridge) Action(name, value string) error {
+	var err error
+	mygo.RunOnMain(func() { err = b.h.act(name, value) })
+	return err
+}
 func (h *host) model() *desktop.Model {
 	r := h.doc.Read()
 	h.index = min(max(0, h.index), len(r.Steps))
@@ -69,6 +79,7 @@ func (h *host) model() *desktop.Model {
 	h.selection = slices.DeleteFunc(slices.Clone(h.selection), func(id string) bool { return scene.Elements[id] == nil })
 	w, ht := store.Viewport(r.Doc)
 	m := &desktop.Model{Prefs: h.prefs, Version: "v" + version, Title: store.Str(store.Obj(r.Doc["meta"])["title"]), Scope: h.scope, Index: h.index, Objects: scene.Objects(), Camera: scene.Camera, Selected: h.selection, Width: w, Height: ht, Dirty: r.Dirty, Undo: r.Undo, Redo: r.Redo, ReadOnly: h.readonly, Ortho: h.ortho, Fonts: h.fonts, Update: h.update}
+	m.Available = h.available
 	m.Cards = []desktop.Card{{}}
 	for i, v := range store.List(r.Doc["steps"]) {
 		o := store.Obj(v)
@@ -82,7 +93,7 @@ func (h *host) model() *desktop.Model {
 }
 func (h *host) refresh() {
 	h.shell.Model.Set(h.model())
-	viewEvent.Emit(h.win, (&Bridge{h}).View())
+	viewEvent.Emit(h.win, h.canvas())
 }
 func (h *host) do(k, v string) {
 	if err := h.act(k, v); err != nil {
@@ -171,7 +182,20 @@ func (h *host) save(as bool) error {
 		}
 		path = p
 		if !strings.HasSuffix(strings.ToLower(path), ".deziro.json") {
-			path = strings.TrimSuffix(path, ".json") + ".deziro.json"
+			if strings.EqualFold(filepath.Ext(path), ".json") {
+				path = strings.TrimSuffix(path, filepath.Ext(path))
+			}
+			path += ".deziro.json"
+			// The dialog's overwrite confirmation only covered the exact name it returned.
+			if _, statErr := os.Stat(path); statErr == nil {
+				t := h.prefs.T
+				answer, e := mygo.Dialog.Message(mygo.MessageOptions{Parent: h.win, Type: mygo.MessageWarning, Title: "DeziroSlides", Message: t("overwrite") + "\n" + path, Buttons: []string{t("cancel"), t("yes")}, DestructiveButtons: []int{1}})
+				if e != nil || answer.Button != 1 {
+					return e
+				}
+			} else if !os.IsNotExist(statErr) {
+				return statErr
+			}
 		}
 	}
 	if err := h.doc.Save(path); err != nil {

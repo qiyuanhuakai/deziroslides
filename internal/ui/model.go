@@ -33,12 +33,13 @@ func init() {
 }
 
 type Prefs struct {
-	Language string `json:"language"`
-	Material string `json:"material"`
-	Dark     bool   `json:"dark"`
-	Strip    bool   `json:"strip"`
-	Auto     bool   `json:"auto"`
-	Keep     bool   `json:"keep"`
+	Language    string `json:"language"`
+	Material    string `json:"material"`
+	Dark        bool   `json:"dark"`
+	Strip       bool   `json:"strip"`
+	Auto        bool   `json:"auto"`
+	AutoInstall bool   `json:"autoInstall"`
+	Keep        bool   `json:"keep"`
 }
 
 func (p Prefs) T(key string) string {
@@ -94,15 +95,15 @@ type Card struct {
 }
 type Model struct {
 	Prefs
-	Title, Scope, Version, Update      string
-	Index                              int
-	Cards                              []Card // 0 is always Base
-	Objects                            []Object
-	Selected                           []string
-	Camera                             Object
-	Fonts                              []string
-	Width, Height                      float64
-	Dirty, Undo, Redo, Ortho, ReadOnly bool
+	Title, Scope, Version, Update, Available string
+	Index                                    int
+	Cards                                    []Card // 0 is always Base
+	Objects                                  []Object
+	Selected                                 []string
+	Camera                                   Object
+	Fonts                                    []string
+	Width, Height                            float64
+	Dirty, Undo, Redo, Ortho, ReadOnly       bool
 }
 type Action func(name, value string)
 type Shell struct {
@@ -136,11 +137,20 @@ func (p panel) heading(key string) {
 	ui.Text(p.T(key)).Style(s.FontSize(13), s.FontWeight(s.Bold), s.SingleLine(true))
 }
 func (p panel) choice(key string, options []string, cur string, fn func(string)) {
+	label := func(value string) string {
+		if key == "direction" {
+			return p.T("dir." + value)
+		}
+		if key == "fontFamily" {
+			return value
+		}
+		return p.T(value)
+	}
 	labels := make([]string, len(options))
 	for i, o := range options {
-		labels[i] = p.T(o)
+		labels[i] = label(o)
 	}
-	v := ui.NewSignal(p.T(cur))
+	v := ui.NewSignal(label(cur))
 	ui.Select(v, labels).Style(s.Grow(1), s.MinWidth(0), s.Height(31)).Label(p.T(key)).OnChange(func() {
 		for i, l := range labels {
 			if l == v.Peek() {

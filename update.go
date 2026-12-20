@@ -3,13 +3,17 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/egoist/mygo"
-	"github.com/qiyuanhuakai/deziroslides/internal/updates"
 	"io"
 	"log"
 	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"time"
+
+	"github.com/egoist/mygo"
+	"github.com/qiyuanhuakai/deziroslides/internal/updates"
 )
 
 func init() {
@@ -32,98 +36,129 @@ func init() {
 		}
 		return true
 	})
-	ready = append(ready, func(h *host) {
-		mygo.Updater.SetSource(updates.New())
-		var next *mygo.Update
-		busy := false
-		notice := func(msg string) { h.update = msg; h.shell.Model.Set(h.model()) }
-		check := func(manual bool) error {
-			if busy {
-				return nil
-			}
-			if !mygo.Updater.Enabled() {
-				if manual {
-					notice(h.prefs.T("disabled"))
+	ready = append(ready, setupUpdates)
+}
+
+// The app and all update UI state live on the MyGo main thread.
+// Network I/O and signature checks run in the background.
+func setupUpdates(h *host) {
+	mygo.Updater.SetSource(updates.New())
+	var next *mygo.Update
+	busy, installed := false, false
+	notice := func(status string) {
+		h.update = status
+		h.available = ""
+		if next != nil && !busy && !installed {
+			h.available = "v" + next.Version
+		}
+		h.shell.Model.Set(h.model())
+	}
+	install := func(manual bool) error {
+		if busy || installed || next == nil {
+			return nil
+		}
+		if manual && h.doc.Read().Dirty {
+			notice("saveFirst")
+			return nil
+		}
+		// The updater installs the original executable name next to the running app.
+		name := "DeziroSlides"
+		if runtime.GOOS == "windows" {
+			name += ".exe"
+		}
+		exe, err := os.Executable()
+		if err != nil || filepath.Base(exe) != name {
+			notice("renamed")
+			return nil
+		}
+		busy = true
+		up := next
+		notice("downloading")
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
+			defer cancel()
+			last := -1
+			err := up.Install(ctx, func(done, total int64) {
+				if total <= 0 {
+					return
 				}
-				return nil
-			}
-			busy = true
+				pct := int(done * 100 / total)
+				if pct/5 != last {
+					last = pct / 5
+					mygo.RunOnMain(func() { notice(fmt.Sprintf("%d%%", pct)) })
+				}
+			})
+			mygo.RunOnMain(func() {
+				busy = false
+				if err != nil {
+					notice("error")
+					if manual {
+						h.report(err)
+					}
+					return
+				}
+				installed = true
+				notice("installed")
+				r := h.doc.Read()
+				// A show or a new edit can start while the download is running.
+				if !manual || r.Dirty || h.show != nil || slices.Contains(os.Args, "--mcp") {
+					return
+				}
+				if r.Path != "" {
+					mygo.App.Relaunch(r.Path)
+				} else {
+					mygo.App.Relaunch()
+				}
+			})
+		}()
+		return nil
+	}
+	check := func(manual bool) error {
+		if busy || installed {
+			return nil
+		}
+		if !mygo.Updater.Enabled() {
 			if manual {
-				notice(h.prefs.T("checking"))
+				notice("disabled")
 			}
-			go func() {
-				ctx, cancel := context.WithTimeout(context.Background(), 38*time.Second)
-				defer cancel()
-				up, err := mygo.Updater.Check(ctx)
-				mygo.RunOnMain(func() {
-					busy = false
-					if err != nil {
-						if manual {
-							notice(h.prefs.T("error"))
-							h.report(err)
-						}
-						return
-					}
-					next = up
-					if up != nil {
-						notice("v" + strings.TrimPrefix(up.Version, "v"))
-					} else if manual {
-						notice(h.prefs.T("latest"))
-					} else {
-						notice("")
-					}
-				})
-			}()
 			return nil
 		}
-		h.actions["check"] = func() error { return check(true) }
-		h.actions["install"] = func() error {
-			if busy || next == nil {
-				return nil
-			}
-			if h.doc.Read().Dirty {
-				notice(h.prefs.T("saveFirst"))
-				return nil
-			}
-			busy = true
-			up := next
-			notice(h.prefs.T("downloading"))
-			go func() {
-				ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
-				defer cancel()
-				last := -1
-				e := up.Install(ctx, func(done, total int64) {
-					if total > 0 {
-						pct := int(done * 100 / total)
-						if pct/5 != last {
-							last = pct / 5
-							mygo.RunOnMain(func() { notice(fmt.Sprintf("%d%%", pct)) })
-						}
-					}
-				})
-				mygo.RunOnMain(func() {
-					busy = false
-					if e != nil {
-						notice("v" + up.Version)
-						h.report(e)
-						return
-					}
-					r := h.doc.Read()
-					if r.Dirty {
-						notice(h.prefs.T("saveFirst"))
-						return
-					}
-					if r.Path != "" {
-						mygo.App.Relaunch(r.Path)
-					} else {
-						mygo.App.Relaunch()
-					}
-				})
-			}()
-			return nil
+		busy = true
+		if manual {
+			notice("checking")
 		}
-		if h.prefs.Auto {
-			check(false)
-		}
-	})
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 38*time.Second)
+			defer cancel()
+			up, err := mygo.Updater.Check(ctx)
+			mygo.RunOnMain(func() {
+				busy = false
+				if err != nil {
+					if manual {
+						notice("error")
+						h.report(err)
+					}
+					return
+				}
+				next = up
+				if up != nil {
+					notice("v" + strings.TrimPrefix(up.Version, "v"))
+					if !manual && h.prefs.Auto && h.prefs.AutoInstall {
+						_ = install(false)
+					}
+				} else if manual {
+					notice("latest")
+				}
+			})
+		}()
+		return nil
+	}
+	h.actions["check"] = func() error { return check(true) }
+	h.actions["install"] = func() error { return install(true) }
+	if mygo.Updater.RolledBack() != "" {
+		notice("rollback")
+	}
+	if h.prefs.Auto && !slices.Contains(os.Args, "--mcp") {
+		_ = check(false)
+	}
 }

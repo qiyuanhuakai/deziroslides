@@ -101,20 +101,30 @@ func (s *show) emit() {
 	}
 }
 func (b *Bridge) Sync() (O, error) {
-	s := b.h.show
-	if s == nil {
+	var data O
+	mygo.RunOnMain(func() {
+		if s := b.h.show; s != nil {
+			data = O{"plan": s.leader.Plan, "prefs": b.h.prefs, "state": s.leader.Snapshot(s.now())}
+		}
+	})
+	if data == nil {
 		return nil, fmt.Errorf("no presentation")
 	}
-	return O{"plan": s.leader.Plan, "prefs": b.h.prefs, "state": s.leader.Snapshot(s.now())}, nil
+	return data, nil
 }
 func (b *Bridge) Clock() float64 {
-	if b.h.show == nil {
-		return 0
-	}
-	return b.h.show.now()
+	var ms float64
+	mygo.RunOnMain(func() {
+		if s := b.h.show; s != nil {
+			ms = s.now()
+		}
+	})
+	return ms
 }
 func (b *Bridge) Input(session string, in presenter.Input) {
-	h := b.h
+	mygo.RunOnMain(func() { b.h.input(session, in) })
+}
+func (h *host) input(session string, in presenter.Input) {
 	s := h.show
 	if s == nil || session != s.leader.Session {
 		return

@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -56,16 +57,45 @@ func (e Edit) Patch(id string, patch O, lock bool) error {
 		Apply(def, patch)
 		return nil
 	}
-	// Consecutive edits to the same property refine its keyframe. Do not
-	// coalesce across intervening keyframes or across scopes.
+	// Refine the existing keyframe. Edits to a newly inserted object belong
+	// in its initial definition, including when its entrance starts late.
 	ops := List(e.Step()["ops"])
+	start := 0
+	canMerge := true
 	for i := len(ops) - 1; i >= 0; i-- {
 		o := Obj(ops[i])
+		if Obj(o["element"])["id"] == id {
+			if canMerge && e.Scope == "from-step" {
+				Apply(def, patch)
+				return nil
+			}
+			for _, tr := range e.Plan.At(e.I).Tracks {
+				if tr.OpID == o["op_id"] {
+					start = tr.Start
+					break
+				}
+			}
+			break
+		}
 		if o["targetId"] != id {
 			continue
 		}
-		if o["action"] == "update" && (o["scope"] == e.Scope || o["scope"] == nil && e.Scope == "from-step") && Obj(o["anim"])["type"] == "morph" {
+		if !canMerge {
+			continue
+		}
+		if o["action"] == "update" && (o["scope"] == e.Scope || o["scope"] == nil && e.Scope == "from-step") {
 			set := Obj(o["set"])
+			kind := Str(Obj(o["anim"])["type"])
+			if kind != "morph" && kind != "" {
+				for k := range patch {
+					if !Has(set, k) {
+						canMerge = false
+					}
+				}
+				if !canMerge {
+					continue
+				}
+			}
 			for k, v := range patch {
 				if k == "style" {
 					for key, val := range Obj(v) {
@@ -77,9 +107,9 @@ func (e Edit) Patch(id string, patch O, lock bool) error {
 			}
 			return nil
 		}
-		break
+		canMerge = false
 	}
-	e.AddOp(O{"action": "update", "scope": e.Scope, "targetId": id, "set": patch, "anim": O{"type": "morph"}, "at": 0})
+	e.AddOp(O{"action": "update", "scope": e.Scope, "targetId": id, "set": patch, "anim": O{"type": "morph"}, "at": start})
 	return nil
 }
 func (e Edit) Camera(patch O) {
@@ -89,7 +119,7 @@ func (e Edit) Camera(patch O) {
 	}
 	for _, v := range slices.Backward(List(e.Step()["ops"])) {
 		o := Obj(v)
-		if o["action"] == "camera" && o["scope"] == e.Scope {
+		if o["action"] == "camera" && (o["scope"] == e.Scope || o["scope"] == nil && e.Scope == "from-step") {
 			Apply(Obj(o["to"]), patch)
 			return
 		}
@@ -234,13 +264,72 @@ func (e Edit) EditOp(index int, k, val string) error {
 		return nil
 	}
 	anim := Ensure(o, "anim")
+	// Calculate defaults from the state before this operation, not from
+	// the final displayed pose which already includes the animation.
+	before := func() O {
+		id := Str(o["targetId"])
+		base := e.Plan.At(e.I - 1).S.Elements[id]
+		step := e.Plan.At(e.I)
+		at := 0
+		for _, tr := range step.Tracks {
+			if tr.OpID == o["op_id"] {
+				at = tr.Start
+				break
+			}
+		}
+		for _, tr := range step.Tracks {
+			if tr.ID != id || tr.End > at || tr.OpID == o["op_id"] || (tr.Start == at && tr.index >= index) {
+				continue
+			}
+			if tr.Action == "create" {
+				base = tr.Patch
+			} else if base != nil {
+				base = With(base, tr.Patch)
+			}
+		}
+		return base
+	}
 	switch k {
+	case "axis":
+		if anim["type"] != "flip3d" || (val != "X" && val != "Y") {
+			return issue("INVALID_ANIMATION", "/anim/axis")
+		}
+		from := "rotateY"
+		if anim["axis"] == "X" {
+			from = "rotateX"
+		}
+		to := "rotate" + val
+		set := Obj(o["set"])
+		base := before()
+		delta := Num(set[from], 0) - Num(base[from], 0)
+		delete(set, from)
+		set[to] = Num(base[to], 0) + delta
+		anim["axis"] = val
 	case "type":
 		if val == "none" {
 			delete(o, "anim")
 			return nil
 		}
 		fresh := O{"type": val}
+		if o["action"] == "update" {
+			set, base := Obj(o["set"]), before()
+			switch val {
+			case "flip3d":
+				set["rotateY"] = Num(base["rotateY"], 0) + 180
+			case "elevate":
+				if !Has(set, "z") {
+					set["z"] = Num(base["z"], 0) + 100
+				}
+			case "tilt3d":
+				if !Has(set, "rotateX") && !Has(set, "rotateY") {
+					set["rotateX"] = Num(base["rotateX"], 0) + 25
+				}
+			case "highlight":
+				if !Has(set, "style") {
+					set["style"] = O{"color": "#ee6635"}
+				}
+			}
+		}
 		for _, f := range []string{"duration", "ease"} {
 			if Has(anim, f) {
 				fresh[f] = anim[f]
@@ -272,8 +361,8 @@ func (e Edit) EditOp(index int, k, val string) error {
 			delete(anim, k)
 			return nil
 		}
-		var n int
-		if _, err := fmt.Sscan(val, &n); err != nil {
+		n, err := strconv.Atoi(strings.TrimSpace(val))
+		if err != nil {
 			return err
 		}
 		anim[k] = n

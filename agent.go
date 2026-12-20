@@ -128,26 +128,33 @@ func (h *host) layout(ctx context.Context, req O) ([]O, error) {
 	}
 }
 func (b *Bridge) LayoutDone(id, raw string) {
-	if c, ok := b.h.layouts[id]; ok {
-		select {
-		case c <- raw:
-		default:
+	mygo.RunOnMain(func() {
+		if c, ok := b.h.layouts[id]; ok {
+			select {
+			case c <- raw:
+			default:
+			}
 		}
-	}
+	})
 }
 func (b *Bridge) Preview(id string) O {
-	if p := b.h.previews[id]; p != nil {
-		return p.data
-	}
-	return nil
+	var data O
+	mygo.RunOnMain(func() {
+		if p := b.h.previews[id]; p != nil {
+			data = p.data
+		}
+	})
+	return data
 }
 func (b *Bridge) Settled(id string) {
-	if p := b.h.previews[id]; p != nil {
-		select {
-		case p.ready <- true:
-		default:
+	mygo.RunOnMain(func() {
+		if p := b.h.previews[id]; p != nil {
+			select {
+			case p.ready <- true:
+			default:
+			}
 		}
-	}
+	})
 }
 func (h *host) release(id string) {
 	mygo.RunOnMain(func() {

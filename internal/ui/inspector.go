@@ -1,9 +1,11 @@
 package ui
 
 import (
+	"cmp"
 	"fmt"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/qiyuanhuakai/deziroslides/internal/store"
 	"slices"
 	"strings"
 )
@@ -106,9 +108,16 @@ func (p panel) object(o Object) {
 		if typ != "edge" {
 			ui.Row().Style(row).Children(func() {
 				p.caption("fontFamily")
-				p.choice("fontFamily", append([]string{"Arial", "Consolas", "Segoe UI"}, p.Fonts...), str(style["fontFamily"]), func(v string) { p.Do("style.fontFamily", v) })
+				font := cmp.Or(str(style["fontFamily"]), "Segoe UI")
+				fonts := []string{font}
+				for _, f := range p.Fonts {
+					if f != font {
+						fonts = append(fonts, f)
+					}
+				}
+				p.choice("fontFamily", fonts, font, func(v string) { p.Do("style.fontFamily", v) })
 			})
-			p.property("fontSize", style["fontSize"], "style.fontSize")
+			p.property("fontSize", store.Num(style["fontSize"], 26), "style.fontSize")
 			p.property("backContent", o["backContent"], "prop.backContent")
 		}
 		for _, key := range []string{"color", "bg", "border"} {
@@ -165,6 +174,7 @@ func (p panel) effects() {
 			ui.Text(fmt.Sprintf("%02d   %s   %s", i+1, p.T(a), id)).Style(flex, s.SingleLine(true), s.FontWeight(s.Bold))
 			p.tool("delStep", false, false, p.run(prefix+"remove")).Tooltip(p.T("removeOp"))
 		})
+		p.property("at", o["at"], prefix+"at")
 		if a == "reparent" {
 			continue
 		}
@@ -174,27 +184,53 @@ func (p panel) effects() {
 			typ = "none"
 		}
 		opts := "fade scale slide"
+		kind := str(store.Obj(o["element"])["type"])
+		for _, entry := range p.Objects {
+			if entry["id"] == id {
+				kind = str(entry["type"])
+				break
+			}
+		}
+		if kind == "edge" {
+			opts = "fade"
+		}
 		switch a {
 		case "camera":
 			opts = "camera3d"
 		case "create":
-			opts += " draw spawnFrom"
+			if kind == "edge" {
+				opts += " draw"
+			} else {
+				opts += " spawnFrom"
+			}
 		case "update":
-			opts = "morph flip3d highlight elevate tilt3d"
+			opts = "morph"
+			if kind == "text" || kind == "shape" {
+				opts += " flip3d"
+			}
+			if kind != "group" {
+				opts += " highlight"
+			}
+			if kind != "edge" {
+				opts += " elevate tilt3d"
+			}
 		}
 		ui.Row().Style(row).Children(func() {
 			p.caption("anim")
 			p.choice("anim", strings.Fields("none "+opts), typ, func(v string) { p.Do(prefix+"type", v) })
 		})
-		p.property("at", o["at"], prefix+"at")
 		if typ != "none" {
-			p.property("duration", anim["duration"], prefix+"duration")
-			p.property("ease", anim["ease"], prefix+"ease")
+			p.property("duration", store.Duration(anim), prefix+"duration")
+			ease := "inOutQuad"
+			if a == "camera" {
+				ease = "outCubic"
+			}
+			p.property("ease", cmp.Or(str(anim["ease"]), ease), prefix+"ease")
 			switch typ {
 			case "slide":
-				p.choice("direction", []string{"left", "right", "up", "down"}, str(anim["direction"]), func(v string) { p.Do(prefix+"direction", v) })
+				p.choice("direction", []string{"left", "right", "up", "down"}, cmp.Or(str(anim["direction"]), "left"), func(v string) { p.Do(prefix+"direction", v) })
 			case "flip3d":
-				p.choice("axis", []string{"X", "Y"}, str(anim["axis"]), func(v string) { p.Do(prefix+"axis", v) })
+				p.choice("axis", []string{"X", "Y"}, cmp.Or(str(anim["axis"]), "Y"), func(v string) { p.Do(prefix+"axis", v) })
 			case "spawnFrom":
 				src, _ := anim["source"].(Object)
 				p.property("source", src["elementId"], prefix+"source")

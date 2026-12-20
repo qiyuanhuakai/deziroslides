@@ -216,8 +216,8 @@
     "Duration"
   ],
   "at": [
-    "起点",
-    "Start"
+    "起点 (ms)",
+    "Start (ms)"
   ],
   "anim": [
     "动效",
@@ -570,5 +570,97 @@
   "exit": [
     "退出放映",
     "End show"
+  ],
+  "create": [
+    "创建",
+    "Create"
+  ],
+  "update": [
+    "修改",
+    "Update"
+  ],
+  "reparent": [
+    "更换父组",
+    "Reparent"
+  ],
+  "morph": [
+    "变形",
+    "Morph"
+  ],
+  "flip3d": [
+    "翻面",
+    "Flip"
+  ],
+  "elevate": [
+    "抬升",
+    "Elevate"
+  ],
+  "highlight": [
+    "高亮",
+    "Highlight"
+  ],
+  "tilt3d": [
+    "倾斜",
+    "Tilt"
+  ],
+  "camera3d": [
+    "运镜",
+    "Camera move"
+  ],
+  "fade": [
+    "淡入淡出",
+    "Fade"
+  ],
+  "slide": [
+    "滑动",
+    "Slide"
+  ],
+  "draw": [
+    "绘制连线",
+    "Draw edge"
+  ],
+  "spawnFrom": [
+    "提取字符",
+    "Spawn from"
+  ],
+  "dir.up": [
+    "上方",
+    "Up"
+  ],
+  "dir.down": [
+    "下方",
+    "Down"
+  ],
+  "dir.left": [
+    "左侧",
+    "Left"
+  ],
+  "dir.right": [
+    "右侧",
+    "Right"
+  ],
+  "readOnlyBadge": [
+    "只读",
+    "Read-only"
+  ],
+  "autoInstall": [
+    "后台安装，下次启动生效",
+    "Install in background for next launch"
+  ],
+  "installed": [
+    "已安装，下次启动生效",
+    "Installed for next launch"
+  ],
+  "rollback": [
+    "已回退到上一个可用版本",
+    "Restored the previous version"
+  ],
+  "overwrite": [
+    "同名项目已存在，确定覆盖吗？",
+    "This project exists. Replace it?"
+  ],
+  "renamed": [
+    "请恢复原始程序文件名后再更新",
+    "Restore the original app filename first"
   ]
 }

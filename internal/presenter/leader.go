@@ -106,7 +106,15 @@ func (l *Leader) advance(ms float64) {
 		}
 	}
 }
-func (l *Leader) Snapshot(ms float64) State { l.advance(ms); l.Sequence++; return l.State }
+func (l *Leader) Snapshot(ms float64) State {
+	l.advance(ms)
+	l.Sequence++
+	state := l.State
+	// Points are append-only. Copy the stroke headers so a point appended on
+	// the main thread cannot change a snapshot being serialized to a window.
+	state.Strokes = slices.Clone(l.Strokes)
+	return state
+}
 func (l *Leader) page(forward bool) bool {
 	dir := "forward"
 	if !forward {

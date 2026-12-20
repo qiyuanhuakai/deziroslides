@@ -19,7 +19,7 @@ func (h *host) act(k, v string) error {
 	p := &h.prefs
 	t := p.T
 	switch k {
-	case "dark", "language", "material", "private", "keep", "auto":
+	case "dark", "language", "material", "private", "keep", "auto", "autoInstall":
 		switch k {
 		case "dark":
 			p.Dark = !p.Dark
@@ -37,6 +37,8 @@ func (h *host) act(k, v string) error {
 			p.Keep = !p.Keep
 		case "auto":
 			p.Auto = !p.Auto
+		case "autoInstall":
+			p.AutoInstall = !p.AutoInstall
 		}
 		h.refresh()
 		return h.writePrefs()
@@ -204,6 +206,10 @@ func (h *host) act(k, v string) error {
 		case "effect":
 			if i == 0 {
 				return errors.New(t("needStep"))
+			}
+			if ed.Scope == "global" {
+				ed.Scope = "from-step"
+				scope = ed.Scope
 			}
 			ed.Effect(v)
 		case "patch":

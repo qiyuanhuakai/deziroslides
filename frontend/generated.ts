@@ -42,6 +42,7 @@ export interface Prefs {
   dark: boolean;
   strip: boolean;
   auto: boolean;
+  autoInstall: boolean;
   keep: boolean;
 }
 

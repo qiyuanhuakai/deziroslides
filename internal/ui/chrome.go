@@ -112,7 +112,7 @@ func (p panel) header() {
 				}
 			}
 		}).Style(s.Height(30))
-		p.tool("save", false, false, p.run("save"))
+		p.tool("save", false, false, p.run("save")).Disabled(p.ReadOnly)
 		p.tool("undo", false, false, p.run("undo")).Disabled(!p.Undo)
 		p.tool("redo", false, false, p.run("redo")).Disabled(!p.Redo)
 		ui.Spacer()
@@ -125,7 +125,13 @@ func (p panel) header() {
 		}
 		ui.Text(title).Style(s.FontSize(13), s.SingleLine(true), s.MaxWidth(290), s.TextColor(s.Palette.TextMuted))
 		ui.Spacer()
-		p.tool("settings", false, p.Update != "", func() { p.settings.Set(true) })
+		if p.ReadOnly {
+			p.caption("readOnlyBadge")
+		}
+		if p.Available != "" {
+			p.button(p.Available, false, func() { p.settings.Set(true) }).Tooltip(p.T("available"))
+		}
+		p.tool("settings", false, p.Available != "", func() { p.settings.Set(true) })
 		p.tool("export", false, false, p.run("export"))
 		p.button("play", true, p.run("play")).Tooltip("F5")
 	})
@@ -224,15 +230,18 @@ func (p panel) options() {
 		p.toggle("private", p.Strip)
 		p.toggle("keep", p.Keep)
 		p.toggle("auto", p.Auto)
+		if p.Auto {
+			p.toggle("autoInstall", p.AutoInstall)
+		}
 		ui.Row().Style(row).Children(func() {
 			p.button("check", false, p.run("check"))
 			ui.Spacer()
 			if p.Update != "" {
-				ui.Text(p.Update).Style(s.FontSize(12), s.MaxWidth(205))
+				ui.Text(p.T(p.Update)).Style(s.FontSize(12), s.MaxWidth(205))
 			}
 		})
 		ui.Row().Style(row).Children(func() {
-			if len(p.Update) > 0 && p.Update[0] == 'v' {
+			if p.Available != "" {
 				p.button("install", true, p.run("install"))
 			}
 			ui.Spacer()

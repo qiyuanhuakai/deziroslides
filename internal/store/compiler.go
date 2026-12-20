@@ -243,7 +243,7 @@ func compileStep(prev Step, ops []any, path string, seen map[string]bool) (Step,
 			continue
 		}
 		a, b := fields(from), fields(to)
-		aMissing(a, b)
+		includeMissingKeys(a, b)
 		patch := O{}
 		for key := range a {
 			if reflect.DeepEqual(a[key], b[key]) || len(writes[leaf{id, key}]) > 0 {
@@ -309,13 +309,12 @@ func compileStep(prev Step, ops []any, path string, seen map[string]bool) (Step,
 	}
 	return st, nil
 }
-func aMissing(a, b O) O {
+func includeMissingKeys(a, b O) {
 	for k := range b {
 		if !Has(a, k) {
 			a[k] = nil
 		}
 	}
-	return a
 }
 func (st *Step) start(t *Track, seen map[string]bool) error {
 	id := t.ID

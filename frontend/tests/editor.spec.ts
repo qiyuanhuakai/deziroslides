@@ -5,11 +5,15 @@ import {resolve,extname} from 'node:path'
 import {Obj} from '../engine/plan'
 const d=JSON.parse(readFileSync('../examples/traversal.deziro.json','utf8'))
 const plan=JSON.parse(execFileSync('go',['run','../cmd/conformance'],{input:JSON.stringify([{document:d}]),encoding:'utf8'}))[0].plan
+// Firefox rejects HTTP before Playwright can fulfil a route in offline mode.
+// Intercept every URL in this embedded-editor fixture. File exports stay offline.
+test.use({offline:false})
 
 test('drag gestures are single transactions and text is edited in-place',async({page})=>{
  const errors:string[]=[];page.on('pageerror',e=>{console.log(e.message);errors.push(e.message)})
- await page.route('http://editor.test/**',route=>{
-  const pathname=new URL(route.request().url()).pathname
+ await page.route('**/*',route=>{
+  const {pathname,origin}=new URL(route.request().url())
+  if(origin!=='http://editor.test')return route.abort()
   const path=resolve('dist','.'+pathname)
   if(!path.startsWith(resolve('dist')))return route.abort()
   return route.fulfill({body:readFileSync(path),contentType:({'.js':'text/javascript','.css':'text/css','.html':'text/html'} as Obj)[extname(path)]})
