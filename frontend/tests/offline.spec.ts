@@ -90,6 +90,10 @@ test("stripped notes, inert markup, blocked speaker fallback", async ({
   writeFileSync(json, JSON.stringify(data));
   execFileSync(cli, ["export", json, p, "--overwrite"]);
   expect(readFileSync(p, "utf8")).not.toContain("NEVER_EXPORT_123");
+  expect(readFileSync(p, "utf8")).toContain("KaTeX_Caligraphic");
+  expect(readFileSync(p, "utf8")).toContain(
+    "SIL OPEN FONT LICENSE Version 1.1",
+  );
   await page.addInitScript(() => {
     window.open = () => null;
   });

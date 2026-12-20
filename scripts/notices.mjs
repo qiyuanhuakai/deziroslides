@@ -35,5 +35,29 @@ for (const [key, p] of Object.entries(
   if (!key || p.dev) continue;
   const name = key.split("node_modules/").at(-1);
   add(name + " " + p.version, join("frontend", key), fallback[name]);
+  if (name === "katex") {
+    // The formula renderer is MIT. Its typefaces carry separate OFL
+    // notices (OpenType name ID 13). Keep these in the offline HTML too.
+    const fonts = readdirSync(join("frontend", key, "dist/fonts"))
+      .filter((file) => file.endsWith(".ttf"))
+      .map((file) => file.split("-")[0]);
+    const reserved = [...new Set(fonts)].sort();
+    if (!reserved.length || reserved.some((face) => !/^KaTeX_\w+$/.test(face)))
+      throw Error("Review the bundled KaTeX font names");
+    notices.push(
+      [
+        "KaTeX fonts",
+        "===========",
+        "Copyright (c) 2009-2010, Design Science, Inc. (<www.mathjax.org>)",
+        "Copyright (c) 2014-2018 Khan Academy (<www.khanacademy.org>)",
+        "Reserved Font Names: " + reserved.join(", "),
+        "",
+        "This Font Software is licensed under the SIL Open Font License, Version 1.1.",
+        "https://openfontlicense.org/open-font-license-official-text/",
+        "",
+        read("scripts/ofl.txt"),
+      ].join("\n"),
+    );
+  }
 }
 writeFileSync("THIRD_PARTY_NOTICES.txt", notices.join("\n\n") + "\n");
