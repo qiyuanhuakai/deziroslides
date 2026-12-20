@@ -23,7 +23,7 @@ func init() {
 		h.actions["export"] = func() error { return h.author("deliver", nil) }
 	})
 	cli = append(cli, func(args []string) bool {
-		if len(args) == 0 || args[0] != "export" && args[0] != "validate" {
+		if len(args) == 0 || args[0] != "export" && args[0] != "validate" && args[0] != "migrate" {
 			return false
 		}
 		if err := exportCLI(args); err != nil {
@@ -67,8 +67,8 @@ func parseExport(args []string) (exporter.Options, bool, bool, error) {
 }
 
 func exportCLI(args []string) error {
-	if len(args) < 2 || args[0] == "export" && len(args) < 3 {
-		return errors.New("validate file.deziro.json | export file.deziro.json out.html|out.pdf|out.png [--pages 1-3] [--states base|final|all] [--route ID] [--scale N] [--notes]")
+	if len(args) < 2 || args[0] == "export" && len(args) < 3 || args[0] == "validate" && len(args) != 2 || args[0] == "migrate" && len(args) != 3 {
+		return errors.New("validate file.deziro.json | migrate input.deziro.json new.deziro.json | export file.deziro.json out.html|out.pdf|out.png [--pages 1-3] [--states base|final|all] [--route ID] [--scale N] [--notes] [--overwrite]")
 	}
 	raw, err := os.ReadFile(args[1])
 	if err != nil {
@@ -77,6 +77,15 @@ func exportCLI(args []string) error {
 	doc, err := store.Parse(raw)
 	if err != nil {
 		return err
+	}
+	if args[0] == "migrate" {
+		if !strings.HasSuffix(strings.ToLower(args[2]), ".deziro.json") {
+			return outputProblem("UNSUPPORTED_FORMAT")
+		}
+		doc, err = store.Migrate(doc)
+		if err != nil {
+			return err
+		}
 	}
 	plan, err := store.Compile(doc)
 	if err != nil {
@@ -89,6 +98,12 @@ func exportCLI(args []string) error {
 		return nil
 	}
 	path := args[2]
+	if args[0] == "migrate" {
+		// Project copies preserve notes and authoring data. Never replace
+		// the source or an existing destination, even via an alias.
+		_, err = deliver(context.Background(), filepath.Dir(path), filepath.Base(path), plan, exporter.Options{}, "", false, false)
+		return err
+	}
 	extension := strings.ToLower(filepath.Ext(path))
 	if extension != ".html" && extension != ".png" && extension != ".pdf" {
 		return outputProblem("UNSUPPORTED_FORMAT")
@@ -105,7 +120,7 @@ func exportCLI(args []string) error {
 		return json.NewEncoder(os.Stdout).Encode(O{"pages": len(d.States), "width": d.Width, "height": d.Height, "states": d.States, "warnings": d.Warnings, "files": d.Names(filepath.Base(path))})
 	}
 	run := func() error {
-		result, err := deliver(context.Background(), filepath.Dir(path), filepath.Base(path), plan, opt, "zh", false, overwrite || extension == ".html")
+		result, err := deliver(context.Background(), filepath.Dir(path), filepath.Base(path), plan, opt, "zh", false, overwrite)
 		if err != nil {
 			return err
 		}

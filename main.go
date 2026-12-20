@@ -174,6 +174,7 @@ func (h *host) discard() bool {
 }
 
 var projects = []mygo.FileFilter{{Name: "DeziroSlides", Extensions: []string{"json"}}}
+var chooseProjectFile = mygo.Dialog.Save
 
 func (h *host) load(kind, path string) error {
 	var raw []byte
@@ -211,7 +212,13 @@ func (h *host) load(kind, path string) error {
 	// Never overwrite the original v1 file on the first Save.
 	suggest := ""
 	if legacy && path != "" {
-		suggest = strings.TrimSuffix(strings.TrimSuffix(path, ".json"), ".deziro") + "-v2.deziro.json"
+		suggest = path
+		for _, suffix := range []string{".json", ".deziro"} {
+			if strings.HasSuffix(strings.ToLower(suggest), suffix) {
+				suggest = suggest[:len(suggest)-len(suffix)]
+			}
+		}
+		suggest += "-v2.deziro.json"
 		path = ""
 	}
 	if err = h.doc.Load(d, path); err != nil {
@@ -235,7 +242,7 @@ func (h *host) save(as bool) error {
 				path = "Slides.deziro.json"
 			}
 		}
-		p, e := mygo.Dialog.Save(mygo.SaveDialogOptions{Parent: h.win, DefaultPath: path, Title: h.prefs.T("saveAs"), Filters: projects})
+		p, e := chooseProjectFile(mygo.SaveDialogOptions{Parent: h.win, DefaultPath: path, Title: h.prefs.T("saveAs"), Filters: projects})
 		if e != nil || p == "" {
 			return e
 		}

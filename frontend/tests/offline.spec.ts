@@ -17,6 +17,7 @@ test.beforeAll(() => {
     resolve(root, "examples/traversal.deziro.json"),
     path,
     "--notes",
+    "--overwrite",
   ]);
 });
 test("offline dual display, speaker controls, reverse, seek and annotations", async ({
@@ -87,7 +88,7 @@ test("stripped notes, inert markup, blocked speaker fallback", async ({
   const json = resolve(tmp, "strip.deziro.json"),
     p = resolve(tmp, "strip.html");
   writeFileSync(json, JSON.stringify(data));
-  execFileSync(cli, ["export", json, p]);
+  execFileSync(cli, ["export", json, p, "--overwrite"]);
   expect(readFileSync(p, "utf8")).not.toContain("NEVER_EXPORT_123");
   await page.addInitScript(() => {
     window.open = () => null;
@@ -109,7 +110,7 @@ test("UTF-16 range sample, reverse from arbitrary step, no accumulated drift", a
   const json = resolve(tmp, "range.deziro.json"),
     p = resolve(tmp, "range.html");
   writeFileSync(json, raw);
-  execFileSync(cli, ["export", json, p, "--notes"]);
+  execFileSync(cli, ["export", json, p, "--notes", "--overwrite"]);
   await page.goto(pathToFileURL(p).href);
   const node = page.locator("[data-id=node_atg]");
   await page.keyboard.press("3");
