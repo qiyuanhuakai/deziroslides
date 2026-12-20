@@ -13,6 +13,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 )
@@ -260,7 +261,16 @@ func main() {
 	}
 	mygo.App.WhenReady(func() {
 		h.shell = desktop.New(h.model(), h.do)
-		h.win = mygo.NewWindow(mygo.WindowOptions{Title: "DeziroSlides", Width: 1380, Height: 874, MinWidth: 1090, MinHeight: 670, Vibrancy: h.prefs.Vibrancy(), Content: ui.View(h.shell.View)})
+		// Windows only supports live changes on a window created with a
+		// backdrop. Reserve compositing even when starting in FlatWhite.
+		backdrop := h.prefs.Vibrancy()
+		if runtime.GOOS == "windows" && backdrop == mygo.VibrancyNone {
+			backdrop = mygo.VibrancyGlass
+		}
+		h.win = mygo.NewWindow(mygo.WindowOptions{Title: "DeziroSlides", Width: 1380, Height: 874, MinWidth: 1090, MinHeight: 670, Vibrancy: backdrop, Content: ui.View(h.shell.View)})
+		if backdrop != h.prefs.Vibrancy() {
+			h.win.SetVibrancy(h.prefs.Vibrancy())
+		}
 		h.win.SetIcon(icon)
 		h.win.OnClose(func(e *mygo.CloseEvent) {
 			if !h.discard() {

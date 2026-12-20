@@ -65,23 +65,26 @@ func init() {
 				}
 				return img
 			}
-			web, chrome := capture(v.CapturePage), capture(h.win.CapturePage)
-			out := image.NewRGBA(chrome.Bounds())
-			draw.Draw(out, out.Bounds(), chrome, image.Point{}, draw.Src)
-			mygo.RunOnMain(func() {
-				r := h.shell.Surface.Bounds()
-				scale := float64(web.Bounds().Dx()) / float64(r.W)
-				xy := image.Pt(int(math.Round(float64(r.X)*scale)), int(math.Round(float64(r.Y)*scale)))
-				draw.Draw(out, web.Bounds().Add(xy), web, image.Point{}, draw.Src)
-			})
-			file, err := os.Create(filepath.Join(dir, "editor.png"))
-			if err != nil {
-				log.Fatal(err)
+			snapshot := func(name string) {
+				web, chrome := capture(v.CapturePage), capture(h.win.CapturePage)
+				out := image.NewRGBA(chrome.Bounds())
+				draw.Draw(out, out.Bounds(), chrome, image.Point{}, draw.Src)
+				mygo.RunOnMain(func() {
+					r := h.shell.Surface.Bounds()
+					scale := float64(web.Bounds().Dx()) / float64(r.W)
+					xy := image.Pt(int(math.Round(float64(r.X)*scale)), int(math.Round(float64(r.Y)*scale)))
+					draw.Draw(out, web.Bounds().Add(xy), web, image.Point{}, draw.Src)
+				})
+				file, err := os.Create(filepath.Join(dir, name))
+				if err != nil {
+					log.Fatal(err)
+				}
+				if err = png.Encode(file, out); err != nil {
+					log.Fatal(err)
+				}
+				file.Close()
 			}
-			if err = png.Encode(file, out); err != nil {
-				log.Fatal(err)
-			}
-			file.Close()
+			snapshot("editor.png")
 			// Exercise live native surface changes without writing real preferences.
 			var original desktop.Prefs
 			mygo.RunOnMain(func() { original = h.prefs })
@@ -91,15 +94,27 @@ func init() {
 					h.win.SetVibrancy(next.Vibrancy())
 					h.refresh()
 				})
-				wait(fmt.Sprintf(`document.querySelector('.workspace')?.style.getPropertyValue('--bg') === %q &&
-					document.querySelector('[data-id="slot0"]')?.textContent === 'B' && !!document.querySelector('.moveable-control')`, next.CanvasTheme().Background))
+				canvas := next.CanvasTheme()
+				wait(fmt.Sprintf(`(() => {
+					const style = document.querySelector('.workspace')?.style;
+					return style?.getPropertyValue('--bg') === %q &&
+						style.getPropertyValue('--panel') === %q &&
+						Math.abs(parseFloat(style.getPropertyValue('--blur')) - %f) < 0.0001 &&
+						document.querySelector('[data-id="slot0"]')?.textContent === 'B' &&
+						!!document.querySelector('.moveable-control');
+				})()`, canvas.Background, canvas.Surface, canvas.Blur))
 			}
 			for _, material := range []string{"flat", "glass", "mica", "acrylic"} {
 				next := original
 				next.Material, next.Dark = material, false
 				applyAppearance(next)
 				next.Dark = true
+				next.Language = "en"
 				applyAppearance(next)
+				if material == "glass" {
+					time.Sleep(450 * time.Millisecond)
+					snapshot("liquid-glass.png")
+				}
 			}
 			applyAppearance(original)
 			log.Print("Native theme switches kept the selected node and canvas in sync")

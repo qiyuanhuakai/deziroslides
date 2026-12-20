@@ -12,6 +12,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/qiyuanhuakai/deziro-ui/packages/ui-native/controls"
+	"github.com/qiyuanhuakai/deziro-ui/packages/ui-native/patterns"
 	"github.com/qiyuanhuakai/deziro-ui/packages/ui-native/theme"
 )
 
@@ -46,7 +47,19 @@ func (p Prefs) T(key string) string {
 	return key
 }
 func (p Prefs) Vibrancy() mygo.Vibrancy {
-	return map[string]mygo.Vibrancy{"mica": mygo.VibrancyMica, "acrylic": mygo.VibrancyAcrylic, "glass": mygo.VibrancyGlass}[p.Material]
+	switch p.Material {
+	case "mica":
+		return mygo.VibrancyMica
+	case "acrylic":
+		return mygo.VibrancyAcrylic
+	}
+	// The UI kit draws the in-window material. MyGo independently enables
+	// the system backdrop only for a translucent, blurred window.
+	window := p.appearance().kit.DesktopWindow(true)
+	if window.BackdropBlur > 0 && window.Fill[3] < 255 {
+		return mygo.VibrancyGlass
+	}
+	return mygo.VibrancyNone
 }
 
 type Object = map[string]any
@@ -111,6 +124,13 @@ func (p panel) caption(key string) {
 func (p panel) heading(key string) {
 	ui.Text(p.T(key)).Style(s.FontSize(13), s.FontWeight(s.Bold), s.SingleLine(true))
 }
+func (p panel) menu(name string, keys []string, pick func(string)) ui.Element {
+	items := make([]controls.MenuChoice, len(keys))
+	for i, key := range keys {
+		items[i] = controls.MenuChoice{ID: key, Label: p.T(key), Disabled: key == "save" && p.ReadOnly}
+	}
+	return p.Kit.Menu(ui.Current(), ui.NewSignal(false), p.T(name), items, pick)
+}
 func (p panel) choice(key string, options []string, cur string, fn func(string)) {
 	label := func(value string) string {
 		if key == "direction" {
@@ -121,27 +141,34 @@ func (p panel) choice(key string, options []string, cur string, fn func(string))
 		}
 		return p.T(value)
 	}
-	labels := make([]string, len(options))
+	choices := make([]patterns.SelectOption, len(options))
 	for i, o := range options {
-		labels[i] = label(o)
-	}
-	v := ui.NewSignal(label(cur))
-	ui.Select(v, labels).Style(s.Grow(1), s.MinWidth(0), s.Height(31)).Label(p.T(key)).OnChange(func() {
-		for i, l := range labels {
-			if l == v.Peek() {
-				fn(options[i])
-				return
-			}
+		choices[i] = patterns.SelectOption{Value: o, Label: label(o)}
+		if key == "fontFamily" {
+			choices[i].FontFamily = o
 		}
-	})
+	}
+	c, inputs, v := ui.Current(), p.appearance().inputs, ui.NewSignal(cur)
+	var field ui.Element
+	if key == "fontFamily" {
+		field = inputs.SearchSelect(c, patterns.SearchSelectOptions{
+			Label: p.T(key), Placeholder: p.T("searchFont"), NoMatches: p.T("noFonts"),
+			Value: v, Choices: choices, OnChange: fn,
+		})
+	} else {
+		field = inputs.Select(c, v, p.T(key), choices, false).OnChange(func() { fn(v.Peek()) })
+	}
+	field.Style(s.Grow(1), s.MinWidth(0), s.Height(31))
+}
+func (p panel) segments(label, cur string, keys []string, fn func(string)) {
+	options := make([]controls.RadioOption, len(keys))
+	for i, key := range keys {
+		options[i] = controls.RadioOption{Value: key, Label: p.T(key)}
+	}
+	p.appearance().form.Choices(ui.Current(), p.T(label), func() string { return cur }, options, true, nil, fn)
 }
 func (p panel) toggle(key string, on bool) {
-	v := ui.NewSignal(on)
-	ui.Row().Style(row).Children(func() {
-		ui.Text(p.T(key)).Style(s.FontSize(13))
-		ui.Spacer()
-		ui.Switch(v, "").Label(p.T(key)).OnChange(p.run(key))
-	})
+	p.appearance().form.Toggle(ui.Current(), ui.NewSignal(on), p.T(key)).OnChange(p.run(key))
 }
 func str(v any) string {
 	if v == nil {
@@ -155,7 +182,13 @@ func str(v any) string {
 func (p panel) field(label string, initial any, key string) {
 	val := str(initial)
 	signal := ui.NewSignal(val)
-	p.Kit.CommitField(ui.Current(), signal, controls.FieldOptions{Label: p.T(label)}, nil, func(next string) {
+	c, inputs := ui.Current(), p.appearance().inputs
+	field := inputs.TextField
+	switch initial.(type) {
+	case int, float64:
+		field = inputs.NumberField
+	}
+	controls.BindFieldCommit(c, field(c, signal, p.T(label)), signal, nil, func(next string) {
 		if next != val {
 			p.Do(key, next)
 		}

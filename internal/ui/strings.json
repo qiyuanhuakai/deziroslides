@@ -87,6 +87,22 @@
     "复制副本",
     "Duplicate"
   ],
+  "scope": [
+    "编辑范围",
+    "Edit scope"
+  ],
+  "inspector": [
+    "检查器",
+    "Inspector"
+  ],
+  "searchFont": [
+    "搜索字体",
+    "Search fonts"
+  ],
+  "noFonts": [
+    "没有匹配的字体",
+    "No matching fonts"
+  ],
   "global": [
     "全局",
     "Global"

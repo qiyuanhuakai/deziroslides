@@ -12,10 +12,11 @@ import (
 
 func (p panel) inspector() {
 	tab := p.tab.Get()
-	ui.Row().Style(row, s.Padding(10, 12), s.Gap(4)).Children(func() {
-		for _, k := range []string{"properties", "motion", "layers"} {
-			p.button(k, k == tab, func() { p.inspectorScroll.ScrollTo(0, 0); p.tab.Set(k) }).Style(s.Grow(1), s.Padding(0, 6))
-		}
+	ui.Column().Style(s.Align(s.Stretch), s.Padding(10, 12), s.NoShrink(true)).Children(func() {
+		p.segments("inspector", tab, []string{"properties", "motion", "layers"}, func(key string) {
+			p.inspectorScroll.ScrollTo(0, 0)
+			p.tab.Set(key)
+		})
 	})
 	ui.Divider()
 	ui.ScrollView().TrackScroll(p.inspectorScroll).Style(flex, s.Padding(16), s.Gap(11)).Children(func() {
@@ -239,10 +240,8 @@ func (p panel) effects() {
 		}
 	}
 	if len(p.Selected) > 0 {
-		ui.PopoverMenuButton(p.T("addMotion"), func(m *ui.Menu) {
-			for _, k := range []string{"morph", "flip3d", "elevate", "tilt3d", "highlight", "hide", "show", "camera3d"} {
-				m.Item(p.T(k)).OnClick(func() { p.Do("effect", k) })
-			}
+		p.menu("addMotion", []string{"morph", "flip3d", "elevate", "tilt3d", "highlight", "hide", "show", "camera3d"}, func(k string) {
+			p.Do("effect", k)
 		})
 	}
 }

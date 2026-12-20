@@ -7,6 +7,8 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/qiyuanhuakai/deziro-ui/packages/ui-native/controls"
+	"github.com/qiyuanhuakai/deziro-ui/packages/ui-native/desktop"
+	"github.com/qiyuanhuakai/deziro-ui/packages/ui-native/patterns"
 	"github.com/qiyuanhuakai/deziro-ui/packages/ui-native/theme"
 	"github.com/qiyuanhuakai/deziro-ui/packages/ui-native/themes"
 )
@@ -27,6 +29,8 @@ type CanvasTheme struct {
 
 type appearance struct {
 	kit     controls.Kit
+	form    *patterns.Form
+	inputs  *patterns.Inputs
 	tokens  theme.Tokens
 	canvas  CanvasTheme
 	recipe  string
@@ -38,8 +42,7 @@ type variant struct {
 	dark     bool
 }
 
-// Keep the saved settings keys stable across upgrades. The native MIT module
-// calls FlatWhite "macos". ui-presets is not needed to load either recipe.
+// Keep user preference keys independent of the upstream recipe names.
 var appearances = loadAppearances()
 
 func loadAppearances() map[variant]*appearance {
@@ -77,6 +80,12 @@ func loadAppearances() map[variant]*appearance {
 		for _, dark := range []bool{false, true} {
 			result[variant{key, dark}] = customAppearance(key, dark)
 		}
+	}
+	// Keep pattern paint and window material bound to the very same kit.
+	// The patterns are stateless. Each mounted control owns its signals.
+	for _, a := range result {
+		styles := desktop.FromRecipe(a.kit, a.tokens, desktop.Options{}, nil)
+		a.form, a.inputs = styles.Form(), styles.Inputs()
 	}
 	return result
 }
@@ -116,11 +125,34 @@ func (p Prefs) appearance() *appearance {
 }
 func (p Prefs) CanvasTheme() CanvasTheme { return p.appearance().canvas }
 
+// DesktopTokens supplies the opaque fallback. Preserve the recipe's alpha
+// on chrome so that it doesn't cover the window material.
+func (a *appearance) chrome(c *ui.Context) s.Attr {
+	return s.Background(func() s.Color {
+		color := a.kit.Theme(c).Surface
+		if prefs := c.Preferences(); !prefs.HighContrast && !prefs.ReduceTransparency {
+			if surface, ok := a.kit.PaletteColor("surface"); ok {
+				return s.Color{R: surface[0], G: surface[1], B: surface[2], A: surface[3]}
+			}
+			color.A = a.opacity
+		}
+		return color
+	})
+}
+
 func (a *appearance) window(c *ui.Context) ui.Element {
 	if a.recipe != "" {
-		return a.kit.WindowSurface(c)
+		kit := a.kit
+		if a.canvas.Blur > 0 && !c.Vibrancy().Get() {
+			// Fall back only on the window. In-app overlays still have a
+			// backdrop to sample even without system compositing.
+			kit = kit.WithOpaqueOverlays()
+		}
+		return kit.WindowSurface(c)
 	}
 	bg := s.Hex(a.tokens.Background)
-	bg.A = a.opacity
+	if prefs := c.Preferences(); c.Vibrancy().Get() && !prefs.ReduceTransparency && !prefs.HighContrast {
+		bg.A = a.opacity
+	}
 	return a.kit.Scope(c).Style(s.Background(bg))
 }

@@ -6,7 +6,6 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/qiyuanhuakai/deziro-ui/packages/ui-native/controls"
 )
 
 var symbols = map[string]string{
@@ -70,6 +69,15 @@ func (w *Shell) View() {
 	ui.Shortcut(0, ui.KeyF5, func() { w.Do("play", "") })
 	ui.Shortcut(ui.Shift, ui.KeyF5, func() { w.Do("current", "") })
 	look := ui.NewMemo(func() *appearance { return w.Model.Get().appearance() })
+	// The MyGo root paints behind the scoped theme. Leave it clear while
+	// the compositor is active so the window tint can show the backdrop.
+	backdrop := c.Vibrancy()
+	c.Root().Style(s.Dynamic(func() s.Attr {
+		if prefs := c.Preferences(); backdrop.Get() && !prefs.ReduceTransparency && !prefs.HighContrast {
+			return s.Background(s.Transparent)
+		}
+		return s.Background(look.Get().kit.Theme(c).Background)
+	}))
 	ui.Dynamic(func() {
 		look.Get().window(c).Style(fill).Children(w.content)
 	})
@@ -89,7 +97,7 @@ func (w *Shell) content() {
 			ui.Dynamic(func() { w.panel().bottom() })
 		})
 		ui.Divider()
-		ui.Column().Style(s.Width(284), s.NoShrink(true), s.Background(s.Palette.Surface)).Children(func() {
+		ui.Column().Style(s.Width(284), s.NoShrink(true), w.Model.Peek().appearance().chrome(ui.Current())).Children(func() {
 			ui.Dynamic(func() { w.panel().inspector() })
 		})
 	})
@@ -106,14 +114,8 @@ func (p panel) header() {
 	bar.Children(func() {
 		ui.Box().Style(s.Width(30), s.Height(30), s.Radius(9), s.Align(s.Center), s.Justify(s.Center), s.TextColor(s.Hex("#ffffff")), s.Background(s.Hex("#3d5be0"))).Children(func() { icon("brand") })
 		ui.Text("DeziroSlides").Style(s.FontSize(16), s.FontWeight(s.Bold))
-		ui.PopoverMenuButton(p.T("file"), func(m *ui.Menu) {
-			for _, k := range []string{"new", "open", "example", "", "save", "saveAs", "export", "", "current", "reopen"} {
-				if k == "" {
-					m.Separator()
-				} else {
-					m.Item(p.T(k)).OnClick(p.run(k))
-				}
-			}
+		p.menu("file", []string{"new", "open", "example", "save", "saveAs", "export", "current", "reopen"}, func(k string) {
+			p.Do(k, "")
 		}).Style(s.Height(30))
 		p.tool("save", false, false, p.run("save")).Disabled(p.ReadOnly)
 		p.tool("undo", false, false, p.run("undo")).Disabled(!p.Undo)
@@ -139,19 +141,13 @@ func (p panel) header() {
 		p.button("play", true, p.run("play")).Tooltip("F5")
 	})
 	ui.Divider()
-	ui.Row().Style(row, s.Height(48), s.Padding(0, 14), s.Gap(4), s.Background(s.Palette.Surface)).Children(func() {
+	ui.Row().Style(row, s.Height(48), s.Padding(0, 14), s.Gap(4), p.appearance().chrome(ui.Current())).Children(func() {
 		for _, k := range []string{"text", "shape", "edge", "group"} {
 			p.tool(k, true, false, p.run(k))
 		}
 		ui.Spacer()
-		ui.Row().Style(s.Gap(2), s.Radius(p.palette.Radius), s.Padding(3), s.Background(s.Hex(p.palette.Background))).Children(func() {
-			for _, k := range []string{"global", "from-step", "step-only"} {
-				b := ui.ButtonBase().Label(p.T(k)).Style(s.Align(s.Center), s.Justify(s.Center), s.Height(26), s.Radius(6), s.Padding(0, 11), s.Hover(s.Background(s.Hex(p.palette.Selected)))).OnClick(func() { p.Do("scope", k) })
-				if k == p.Model.Scope {
-					b.Style(s.Background(s.Palette.Surface), s.TextColor(s.Palette.Accent), s.Shadow(s.BoxShadow{Y: 1, Blur: 3, Color: s.RGBA(12, 28, 60, 30)}))
-				}
-				b.Children(func() { ui.Text(p.T(k)).Style(s.FontSize(12), s.SingleLine(true)) })
-			}
+		ui.Column().Style(s.Width(264), s.Align(s.Stretch)).Children(func() {
+			p.segments("scope", p.Model.Scope, []string{"global", "from-step", "step-only"}, func(key string) { p.Do("scope", key) })
 		})
 		ui.Spacer()
 		p.tool("ortho", true, p.Ortho, p.run("ortho"))
@@ -161,7 +157,7 @@ func (p panel) header() {
 	ui.Divider()
 }
 func (p panel) bottom() {
-	ui.Row().Style(s.Height(151), s.NoShrink(true), s.Align(s.Stretch), s.Background(s.Palette.Surface)).Children(func() {
+	ui.Row().Style(s.Height(151), s.NoShrink(true), s.Align(s.Stretch), p.appearance().chrome(ui.Current())).Children(func() {
 		ui.Column().Style(flex, s.Padding(10, 14), s.Gap(6)).Children(func() {
 			ui.Row().Style(row).Children(func() {
 				icon("timeline")
@@ -224,7 +220,7 @@ func (p panel) bottom() {
 			if p.Index == 0 {
 				hint = p.T("base") + " · " + p.T("needStep")
 			}
-			p.Kit.TextArea(ui.Current(), note, controls.FieldOptions{Label: p.T("notes"), Placeholder: hint, ReadOnly: p.Index == 0 || p.ReadOnly}).Style(flex, s.Padding(9), s.FontSize(13)).OnFocus(func(on bool) {
+			p.appearance().inputs.TextArea(ui.Current(), note, p.T("notes")).Placeholder(hint).ReadOnly(p.Index == 0 || p.ReadOnly).Style(flex, s.Padding(9), s.FontSize(13)).OnFocus(func(on bool) {
 				if !on && p.note == note && note.Peek() != card.Note {
 					p.Do("note."+card.ID, note.Peek())
 				}
