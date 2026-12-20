@@ -4098,5 +4098,133 @@
   "compareNoStage": [
     "添加阶段，为每一列指定停驻点或一段动画。",
     "Add a stage to map a stop or range in each view."
+  ],
+  "rehearse": [
+    "排练计时",
+    "Rehearse"
+  ],
+  "timings": [
+    "自动推进与排练",
+    "Slide timings"
+  ],
+  "timingManual": [
+    "手动",
+    "Manual"
+  ],
+  "timingHold": [
+    "停驻秒数",
+    "Hold (sec)"
+  ],
+  "timingStart": [
+    "启动排练",
+    "Start rehearsal"
+  ],
+  "timingReset": [
+    "全部改为手动",
+    "Set all to manual"
+  ],
+  "timingActual": [
+    "实测用时",
+    "Time spent"
+  ],
+  "timingMotion": [
+    "其中动画",
+    "In motion"
+  ],
+  "timingMeasured": [
+    "应用实测时间",
+    "Use measurements"
+  ],
+  "timingImport": [
+    "导入排练记录",
+    "Load rehearsal"
+  ],
+  "timingSave": [
+    "保存计时文件",
+    "Save timings"
+  ],
+  "timingOverview": [
+    "排练结果",
+    "Rehearsal results"
+  ],
+  "timingAll": [
+    "总用时",
+    "Total time"
+  ],
+  "timingAllHold": [
+    "设为相同秒数",
+    "Set a common hold"
+  ],
+  "timingSeconds": [
+    "秒",
+    "sec"
+  ],
+  "timingRuns": [
+    "次",
+    "visits"
+  ],
+  "timingDesc": [
+    "停驻时间从动画结束后起算。填 0 保留手动推进。放映时按 A 暂停或继续自动推进。",
+    "Holds start after motion ends. Enter 0 for manual advance. Press A during the show to pause or resume automatic advance."
+  ],
+  "timingResultDesc": [
+    "建议秒数取每次停留的平均值，已扣除进场动画。取消勾选可保留原设定。",
+    "Suggested holds average all visits, excluding the incoming animation. Uncheck a row to keep its previous timing."
+  ],
+  "timingOfflineDesc": [
+    "保存计时文件后，在桌面应用的「文件 → 自动推进与排练」中导入。",
+    "Save the file and load it from File → Slide timings in the desktop app."
+  ],
+  "timingAuto": [
+    "自动推进",
+    "Auto-advance"
+  ],
+  "timingOn": [
+    "已继续自动推进",
+    "Auto-advance resumed"
+  ],
+  "timingOff": [
+    "已暂停自动推进",
+    "Auto-advance paused"
+  ],
+  "timingValue": [
+    "请输入 0 至 86400 秒的有效时间。",
+    "Enter a time from 0 to 86,400 seconds."
+  ],
+  "timingChanged": [
+    "排练期间文稿已更改。可保存计时文件后在新版本中核对。",
+    "The document changed during rehearsal. Save the timings and review them against the new version."
+  ],
+  "timingPending": [
+    "等待计时",
+    "Pending"
+  ],
+  "timingSkipped": [
+    "未排练",
+    "Not visited"
+  ],
+  "timingOpenFail": [
+    "无法读取计时文件。",
+    "Could not read the timing file."
+  ],
+  "timingOne": [
+    "应用本项",
+    "Apply this hold"
+  ],
+  "timingEmpty": [
+    "本路线没有停驻点。",
+    "No stops on this route."
+  ],
+  "INVALID_TIMINGS": [
+    "排练文件格式或时间值无效。",
+    "Invalid rehearsal file or timing value."
+  ],
+  "TIMING_MISMATCH": [
+    "文件中的页面或步骤与当前路线不一致。",
+    "The timing file refers to a different set of slides or steps."
+  ],
+  "fullscreenLeft": [
+    "已退出全屏，放映仍在继续。按 Esc 返回上层或结束放映。",
+    "Fullscreen closed. The show is still running. Press Esc to go back or end the show."
   ]
 }

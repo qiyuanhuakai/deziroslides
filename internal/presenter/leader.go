@@ -48,6 +48,9 @@ type State struct {
 	ClipMS      float64  `json:"clipMs,omitempty"`
 	ClipPlaying bool     `json:"clipPlaying,omitempty"`
 	Explore     store.O  `json:"explore,omitempty"`
+	Automatic   bool     `json:"automatic,omitempty"`
+	Rehearsing  bool     `json:"rehearsing,omitempty"`
+	Remaining   float64  `json:"remainingMs,omitempty"`
 }
 type Input struct {
 	ID     string  `json:"inputId"`
@@ -66,6 +69,7 @@ type Leader struct {
 	keep      bool
 	countdown float64
 	journey   *session
+	pace      pace
 }
 
 var normal = View{1, Point{.5, .5}}
@@ -93,7 +97,8 @@ func (l *Leader) seek(i int) {
 }
 func (l *Leader) advance(ms float64) {
 	dt := math.Max(0, ms-l.Sent)
-	l.Sent = ms
+	l.chargeTime(dt)
+	l.Sent = math.Max(l.Sent, ms)
 	if l.ClipPlaying {
 		l.ClipMS += dt
 	}
@@ -116,6 +121,7 @@ func (l *Leader) advance(ms float64) {
 		}
 		if l.Direction == "reverse" && l.Position == 0 || l.Direction == "forward" && l.Position == l.Duration {
 			l.apply(Input{Type: "settle"})
+			l.syncTiming()
 		}
 		return
 	}
@@ -133,6 +139,7 @@ func (l *Leader) advance(ms float64) {
 }
 func (l *Leader) Snapshot(ms float64) State {
 	l.advance(ms)
+	l.autoAdvance()
 	l.Sequence++
 	state := l.State
 	// Points are append-only. Copy the stroke headers so a point appended on
@@ -180,10 +187,18 @@ func (l *Leader) Dispatch(in Input, ms float64) (exit bool) {
 	}
 	l.seen[in.ID] = true
 	l.advance(ms)
+	defer l.syncTiming()
+	if in.Type == "jump" && l.index == int(in.Value) && l.index < len(l.pace.delays) {
+		l.Remaining = l.pace.delays[l.index]
+	}
 	if l.journey != nil && slices.Contains([]string{"event", "next", "prev", "jump", "reset"}, in.Type) {
 		return l.apply(in)
 	}
 	switch in.Type {
+	case "auto":
+		if !l.Rehearsing && l.pace.enabled {
+			l.Automatic = !l.Automatic
+		}
 	case "exit":
 		return true
 	case "next", "prev", "jump":

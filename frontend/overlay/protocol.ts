@@ -1,6 +1,7 @@
 import type { PresenterState, Input } from "../generated";
 import type { Plan, Obj } from "../engine/plan";
 import { Journey } from "../engine/journey";
+import { Pacing } from "../engine/timing";
 export type Action = Partial<Input> & { type: string };
 export type State = PresenterState;
 export type Session = { plan: Plan; prefs: Obj; state: State };
@@ -33,6 +34,7 @@ export function validInput(a: Obj): boolean {
       "clear",
       "reset",
       "timer",
+      "auto",
       "up",
       "down",
       "restart",
@@ -105,7 +107,10 @@ export function validState(s: Obj, p: Plan) {
     ["up", "down"].includes(s.timer?.mode) &&
     typeof s.timer.running === "boolean" &&
     num(s.timer.valueMs) &&
-    s.timer.valueMs >= 0
+    s.timer.valueMs >= 0 &&
+    (s.automatic === undefined || typeof s.automatic === "boolean") &&
+    (s.rehearsing === undefined || typeof s.rehearsing === "boolean") &&
+    (s.remainingMs === undefined || (num(s.remainingMs) && s.remainingMs >= 0))
   );
 }
 export function sampleTime(s: State, now: number) {
@@ -123,6 +128,7 @@ export function sampleTime(s: State, now: number) {
   };
 }
 export class Leader {
+  readonly pacing: Pacing;
   state: State;
   index = 0;
   private seen = new Set<string>();
@@ -133,6 +139,7 @@ export class Leader {
     readonly keep: boolean,
     sessionId = uid(),
   ) {
+    this.pacing = new Pacing(plan);
     this.state = {
       sessionId,
       revision: 1,
@@ -155,10 +162,14 @@ export class Leader {
       this.seek(0);
     }
   }
+  beginTiming(rehearse = false, now = performance.now()) {
+    this.pacing.start(this.state, this.index, rehearse, now);
+  }
   private run(input: Obj) {
     const { data, exit } = this.journey!.run(this.state, input);
     Object.assign(this.state, data);
     this.index = data.explore.index;
+    this.pacing.sync(this.state, this.index);
     if (["next", "prev", "jump", "reset"].includes(input.type))
       this.state.laser.active = false;
     if (exit) return "exit";
@@ -174,12 +185,15 @@ export class Leader {
     s.status = "idle";
     s.durationMs = this.plan.steps[this.index - 1]?.durationMs ?? 0;
     s.positionMs = s.durationMs;
+    this.pacing.sync(s, this.index);
   }
   advance(now: number) {
     const s = this.state,
       { positionMs, valueMs } = sampleTime(s, now);
-    if (s.clipPlaying) s.clipMs = (s.clipMs ?? 0) + Math.max(0, now - s.sentAt);
-    s.sentAt = now;
+    const dt = Math.max(0, now - s.sentAt);
+    this.pacing.charge(s, dt);
+    if (s.clipPlaying) s.clipMs = (s.clipMs ?? 0) + dt;
+    s.sentAt = Math.max(s.sentAt, now);
     s.positionMs = positionMs;
     s.timer.valueMs = valueMs;
     if (s.timer.mode === "down" && valueMs === 0) s.timer.running = false;
@@ -201,6 +215,13 @@ export class Leader {
   }
   snapshot(now = performance.now()) {
     this.advance(now);
+    if (this.pacing.due(this.state, now)) {
+      const prev = this.index;
+      if (this.journey) this.run({ type: "next" });
+      else this.dispatch({ type: "next", inputId: uid() }, now);
+      if (this.index === prev && this.state.status !== "ended")
+        this.state.automatic = false;
+    }
     this.state.sequence++;
     return structuredClone(this.state);
   }
@@ -209,12 +230,21 @@ export class Leader {
     this.seen.add(a.inputId);
     this.advance(now);
     if (
+      a.type === "jump" &&
+      this.index === a.value &&
+      this.state.remainingMs !== undefined
+    )
+      this.state.remainingMs = this.pacing.holds[this.index];
+    if (
       this.journey &&
       ["next", "prev", "jump", "event", "reset"].includes(a.type)
     )
       return this.run(a);
     const s = this.state;
     switch (a.type) {
+      case "auto":
+        if (!s.rehearsing && this.pacing.enabled) s.automatic = !s.automatic;
+        break;
       case "next":
       case "prev":
       case "jump": {

@@ -284,6 +284,59 @@ button.primary {
   padding: 12px 16px;
   pointer-events: none;
 }
+.pace-status {
+  font-size: 12px;
+  color: #8ddcd0;
+  font-variant-numeric: tabular-nums;
+}
+.timing-report {
+  width: min(650px, 88vw);
+  max-height: 90vh;
+  color: #f1f6fc;
+  background: #18243a;
+  border: 1px solid #43516c;
+  border-radius: 14px;
+  padding: 22px;
+  font-size: 14px;
+}
+.timing-report::backdrop {
+  background: #0b1526ad;
+}
+.timing-report h2 {
+  margin: 0 0 12px;
+  font-size: 20px;
+}
+.timing-report section {
+  max-height: 50vh;
+  overflow: auto;
+}
+.timing-report h3 {
+  font-size: 15px;
+  margin: 18px 0 8px;
+}
+.timing-report table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.timing-report :is(th, td) {
+  text-align: right;
+  padding: 6px 8px;
+  border-bottom: 1px solid #34435d;
+}
+.timing-report :is(th, td):first-child {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.timing-report :is(th, p) {
+  color: #b0c4dc;
+  font-size: 13px;
+}
+.timing-report footer {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
 #floating {
   right: 3%;
   bottom: 11%;

@@ -2,10 +2,14 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/egoist/mygo"
 	"github.com/qiyuanhuakai/deziroslides/internal/presenter"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
+	"os"
+	"strings"
 	"time"
 )
 
@@ -18,12 +22,27 @@ type show struct {
 	audience, speaker *mygo.Window
 	release           func()
 	stop              chan struct{}
+	rehearse          bool
 }
 
 func init() {
 	ready = append(ready, func(h *host) {
 		h.actions["play"] = func() error { return h.present(0) }
 		h.actions["current"] = func() error { return h.present(-1) }
+		h.actions["rehearse"] = func() error {
+			if h.readonly {
+				return fmt.Errorf("%s", h.prefs.T("readonly"))
+			}
+			return h.startPresentation(0, true)
+		}
+		h.actions["timings"] = func() error {
+			r := h.doc.Read()
+			p, err := r.Route(h.routeID, false)
+			if err != nil {
+				return err
+			}
+			return h.author("timings", O{"stops": p.Stops, "revision": r.Revision})
+		}
 		h.actions["reopen"] = func() error {
 			if h.show == nil {
 				return h.present(-1)
@@ -35,6 +54,9 @@ func init() {
 	})
 }
 func (h *host) present(index int) error {
+	return h.startPresentation(index, false)
+}
+func (h *host) startPresentation(index int, rehearse bool) error {
 	r := h.doc.Read()
 	route, err := r.Route(h.routeID, false)
 	if err != nil {
@@ -60,6 +82,7 @@ func (h *host) present(index int) error {
 	h.stopShow()
 	s := &show{leader: presenter.New(r, index, h.prefs.Keep), start: time.Now(), stop: make(chan struct{}), release: mygo.Power.KeepAwake("DeziroSlides", true)}
 	s.public = public
+	s.rehearse = rehearse
 	h.show = s
 	ds := mygo.Screen.Displays()
 	s.audience = mygo.NewWindow(mygo.WindowOptions{Title: h.prefs.T("audience"), Width: 1200, Height: 720, URL: "/?mode=audience", BackgroundColor: "#000000", Hidden: true})
@@ -68,7 +91,7 @@ func (h *host) present(index int) error {
 	}
 	s.audience.OnClosed(func() {
 		if h.show == s {
-			h.stopShow()
+			h.finishShow()
 		}
 	})
 	s.audience.Show()
@@ -77,18 +100,23 @@ func (h *host) present(index int) error {
 		h.speaker()
 	}
 	go func() {
-		tick := time.NewTicker(180 * time.Millisecond)
+		tick := time.NewTimer(180 * time.Millisecond)
 		defer tick.Stop()
 		for {
 			select {
 			case <-s.stop:
 				return
 			case <-tick.C:
+				next := 180 * time.Millisecond
 				mygo.RunOnMain(func() {
 					if h.show == s {
 						s.emit()
+						if s.leader.Automatic && s.leader.Remaining > 0 && s.leader.Status == "idle" {
+							next = max(18*time.Millisecond, min(next, time.Duration(s.leader.Remaining*1e6)))
+						}
 					}
 				})
+				tick.Reset(next)
 			}
 		}
 	}()
@@ -117,6 +145,24 @@ func (h *host) stopShow() {
 		}
 	}
 }
+func (h *host) finishShow() {
+	s := h.show
+	if s == nil {
+		return
+	}
+	review := s.rehearse && s.leader.Rehearsing
+	if review {
+		s.leader.Snapshot(s.now())
+	}
+	h.stopShow()
+	if review && !h.win.IsDestroyed() {
+		// Never write to the document from a presentation window. Reconcile
+		// the original revision only after the author reviews the measurements.
+		if err := h.author("timings", O{"stops": s.leader.Plan.Stops, "revision": s.leader.Revision, "visits": s.leader.Timings()}); err != nil {
+			h.report(err)
+		}
+	}
+}
 func (s *show) now() float64 { return float64(time.Since(s.start)) / 1e6 }
 func (s *show) emit() {
 	state := s.leader.Snapshot(s.now())
@@ -138,6 +184,9 @@ func (b *Bridge) Sync(ctx context.Context) (O, error) {
 			if plan == nil {
 				return
 			}
+			if w != nil && s.audience == w {
+				s.leader.BeginTiming(s.rehearse, s.now())
+			}
 			data = O{"plan": plan, "prefs": b.h.prefs, "state": s.leader.Snapshot(s.now())}
 		}
 	})
@@ -155,6 +204,30 @@ func (b *Bridge) Clock() float64 {
 	})
 	return ms
 }
+func (b *Bridge) SaveTimings(visits []presenter.Timing) error {
+	data, err := json.MarshalIndent(O{"format": "deziroslides.timings/1", "visits": visits}, "", "  ")
+	if err != nil {
+		return err
+	}
+	var path string
+	mygo.RunOnMain(func() {
+		h := b.h
+		path, err = mygo.Dialog.Save(mygo.SaveDialogOptions{Parent: h.win, Title: h.prefs.T("timingSave"), DefaultPath: "DeziroSlides.timings.json", Filters: []mygo.FileFilter{{Name: "JSON", Extensions: []string{"json"}}}})
+	})
+	if err != nil || path == "" {
+		return err
+	}
+	if strings.HasSuffix(strings.ToLower(path), ".deziro.json") {
+		return fmt.Errorf("INVALID_TIMINGS")
+	}
+	if !strings.HasSuffix(strings.ToLower(path), ".json") {
+		path += ".timings.json"
+		if _, stat := os.Lstat(path); !errors.Is(stat, os.ErrNotExist) {
+			return fmt.Errorf("FILE_EXISTS")
+		}
+	}
+	return store.AtomicWrite(path, data)
+}
 func (b *Bridge) Input(session string, in presenter.Input) {
 	mygo.RunOnMain(func() { b.h.input(session, in) })
 }
@@ -168,7 +241,7 @@ func (h *host) input(session string, in presenter.Input) {
 		return
 	}
 	if s.leader.Dispatch(in, s.now()) {
-		h.stopShow()
+		h.finishShow()
 		return
 	}
 	s.emit()

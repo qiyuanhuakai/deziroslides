@@ -29,7 +29,7 @@ func testExploration(h *host, until func(*mygo.Page, string)) {
 	if err != nil {
 		log.Fatal(err)
 	}
-	s, makeWindow := smokeScreen(h, desk.Read())
+	s, makeWindow := smokeScreen(h, desk.Read(), false)
 	defer mygo.RunOnMain(h.stopShow)
 	a, b := s.audience.Page(), s.speaker.Page()
 	eval := func(page *mygo.Page, js string) any {

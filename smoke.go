@@ -476,6 +476,35 @@ func init() {
 			log.Print("Native multi-page, layout, rich media and single-step undo passed")
 			testWindows(h, until)
 			testExploration(h, until)
+			rehearsal, _ := smokeScreen(h, h.doc.Read(), true)
+			until(rehearsal.speaker.Page(), `document.querySelector("#pace")?.hidden===false`)
+			time.Sleep(250 * time.Millisecond)
+			if _, err := rehearsal.audience.Page().Eval(`window.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight"}))`); err != nil {
+				log.Fatal(err)
+			}
+			until(rehearsal.speaker.Page(), `document.querySelector("#main .frame")?.dataset.stepIndex==="1"`)
+			time.Sleep(925 * time.Millisecond)
+			mygo.RunOnMain(h.finishShow)
+			wait(`document.querySelectorAll(".timing-form .timing-item input[type=checkbox]:checked").length===2 && !!document.querySelector(".timing-form.measured")`)
+			snapshot("rehearsal.png")
+			accept()
+			root := h.doc.Read()
+			if store.Num(root.Book.Get("slides", "p1")["advanceMs"], 0) < 100 || store.Num(store.Obj(store.List(root.Book.Get("scenes", "s1")["steps"])[0])["advanceMs"], 0) < 100 {
+				log.Fatal("missing applied rehearsal timing")
+			}
+			run("timings", "")
+			wait(`document.querySelectorAll(".timing-form .timing-item input[type=number]").length===6`)
+			eval(`document.querySelector(".timing-bulk button:last-child").click()`)
+			accept()
+			if store.Has(h.doc.Read().Book.Get("slides", "p1"), "advanceMs") {
+				log.Fatal("manual hold was not restored")
+			}
+			run("undo", "")
+			run("undo", "")
+			if h.doc.Read().Dirty {
+				log.Fatal("rehearsal undo")
+			}
+			log.Print("Native rehearse, review, apply, manual holds and undo passed")
 			log.Print("smoke complete")
 		}()
 	})
@@ -484,14 +513,14 @@ func init() {
 // GTK allocates a zero-size viewport for unmapped WebKit windows. Map them on
 // the test display so that resize observers run against the real layout.
 func testWindows(h *host, until func(*mygo.Page, string)) {
-	s, makeWindow := smokeScreen(h, h.doc.Read())
+	s, makeWindow := smokeScreen(h, h.doc.Read(), false)
 	defer mygo.RunOnMain(h.stopShow)
 	a, b := s.audience.Page(), s.speaker.Page()
 	until(a, `document.querySelector('#screen [data-id="slot0"]')?.textContent==="A"`)
 	until(b, `document.querySelector("#counter")?.textContent==="0 / 5"`)
 	checkWindowSync(h, s, a, b, makeWindow, until)
 }
-func smokeScreen(h *host, r store.Snapshot) (*show, func(string) *mygo.Window) {
+func smokeScreen(h *host, r store.Snapshot, rehearse bool) (*show, func(string) *mygo.Window) {
 	plan, err := r.Playback(true)
 	if err != nil {
 		log.Fatal(err)
@@ -502,6 +531,7 @@ func smokeScreen(h *host, r store.Snapshot) (*show, func(string) *mygo.Window) {
 	}
 	r.Plan = plan
 	s := &show{leader: presenter.New(r, 0, true), public: public, start: time.Now(), stop: make(chan struct{}), release: func() {}}
+	s.rehearse = rehearse
 	makeWindow := func(role string) *mygo.Window {
 		return mygo.NewWindow(mygo.WindowOptions{Title: role, Width: 1100, Height: 720, Hidden: runtime.GOOS != "linux", SkipTaskbar: true, DisableFocus: true, URL: "/?mode=" + role})
 	}

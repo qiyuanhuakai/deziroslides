@@ -6,6 +6,7 @@ import { Action, State, sampleTime, uid } from "./protocol";
 import { Movie } from "./movie";
 import { Display, subdeck } from "../engine/display";
 import { Journey, sceneDef, initExplore } from "../engine/journey";
+import { schedule } from "../engine/timing";
 import { PaintBudget } from "../engine/semantics";
 import { Controls, exploration } from "./controls";
 import "./show.css";
@@ -174,6 +175,7 @@ export class Show {
   private stepMap = new Map<string, number>();
   private stroke = false;
   private ctrlLaser = false;
+  private timed = false;
   constructor(
     readonly deck: Deck,
     readonly prefs: Obj,
@@ -181,6 +183,7 @@ export class Show {
     readonly dispatch: (a: Action) => void,
   ) {
     this.t = translate(prefs.language);
+    this.timed = schedule(deck.plan).some((v) => v > 0);
     deck.plan.document.steps.forEach((step, i) =>
       this.stepMap.set(step.id, i + 1),
     );
@@ -233,6 +236,19 @@ export class Show {
         b.dataset.cmd = k;
       }
       $("notesTitle").textContent = t("notes");
+      const status = make(
+        "span",
+        document.querySelector<HTMLElement>(".bottom")!,
+        "pace-status",
+      );
+      status.id = "pace";
+      status.hidden = true;
+      $("counter").after(status);
+      if (this.timed) {
+        const button = make("button", $("tools"));
+        button.dataset.cmd = "auto";
+        button.textContent = t("timingAuto") + "  A";
+      }
       for (let i = 0; i < deck.states.length; i++) {
         const b = make("button", $("steps"));
         b.dataset.step = String(i);
@@ -312,6 +328,25 @@ export class Show {
         "on",
         [s.tool, s.timer.mode, s.blackout].includes(b.dataset.cmd!),
       );
+    if (this.presenter) {
+      const button =
+        document.querySelector<HTMLButtonElement>("[data-cmd=auto]");
+      if (button) {
+        button.hidden = !!s.rehearsing;
+        button.classList.toggle("on", !!s.automatic);
+        button.setAttribute("aria-pressed", String(!!s.automatic));
+      }
+      $("pace").hidden = !(s.rehearsing || s.automatic);
+      $("pace").textContent = s.rehearsing
+        ? this.t("rehearse")
+        : this.t("timingAuto") +
+          " · " +
+          (s.remainingMs
+            ? Math.ceil(s.remainingMs / 1000) + "s"
+            : this.t("timingManual"));
+    }
+    if (prev && s.automatic !== prev.automatic && this.timed && !s.rehearsing)
+      this.tip(this.t(s.automatic ? "timingOn" : "timingOff"));
     if (this.presenter)
       $("toggle").textContent = this.t(s.timer.running ? "pause" : "resume");
     const noteKey = [dest, x?.local.sceneId, nested ?? 0].join("/");
@@ -535,7 +570,8 @@ export class Show {
     this.go(k);
   }
   private key(e: KeyboardEvent) {
-    if (e.isComposing || e.repeat) return;
+    if (e.isComposing || e.repeat || document.querySelector("dialog[open]"))
+      return;
     if (e.key === "Escape" && !$("overview").hidden) {
       this.grid();
       e.preventDefault();
@@ -635,6 +671,7 @@ export class Show {
       n: "notes",
       escape: "exit",
       s: "speaker",
+      a: this.timed && !this.snapshot?.rehearsing ? "auto" : undefined,
     };
     if (cmd[k]) {
       e.preventDefault();

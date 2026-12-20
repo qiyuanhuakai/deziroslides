@@ -125,6 +125,9 @@ export interface PresenterState {
   clipMs?: number;
   clipPlaying?: boolean;
   explore?: Record<string, unknown>;
+  automatic?: boolean;
+  rehearsing?: boolean;
+  remainingMs?: number;
 }
 
 export interface Problem {
@@ -190,6 +193,19 @@ export interface Timer {
   valueMs: number;
 }
 
+/**
+ * Timing is private rehearsal data. Only the opt-in dwell time is written
+ * to the document. Repeated visits are accumulated so the report can show
+ * total time and propose the mean dwell per visit.
+ */
+export interface Timing {
+  slideId: string;
+  stepId: string;
+  visits: number;
+  elapsedMs: number;
+  motionMs: number;
+}
+
 export interface Track {
   start: number;
   end: number;
@@ -232,6 +248,7 @@ export const Bridge = {
   preview: bind<[string], Record<string, unknown>>("Bridge.Preview", (arg0: string) => [arg0]),
   previewChanges: bind<[string], Plan | null>("Bridge.PreviewChanges", (arg0: string) => [arg0]),
   recoverDraft: bind<[string, boolean], boolean>("Bridge.RecoverDraft", (arg0: string, arg1: boolean) => [arg0, arg1]),
+  saveTimings: bind<[Timing[]], void>("Bridge.SaveTimings", (arg0: Timing[]) => [arg0]),
   settled: bind<[string, string], void>("Bridge.Settled", (arg0: string, arg1: string) => [arg0, arg1]),
   sync: bind<[], Record<string, unknown>>("Bridge.Sync", () => []),
   thumbnail: bind<[string, number], Plan | null>("Bridge.Thumbnail", (arg0: string, arg1: number) => [arg0, arg1]),

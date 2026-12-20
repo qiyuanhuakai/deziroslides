@@ -30,7 +30,13 @@ export type Plan = {
   base: State;
   document: {
     meta: Obj;
-    steps: { id: string; title?: string; note?: string; ops: Obj[] }[];
+    steps: {
+      id: string;
+      title?: string;
+      note?: string;
+      advanceMs?: number;
+      ops: Obj[];
+    }[];
   };
   steps: Timeline[];
   stops?: Stop[];

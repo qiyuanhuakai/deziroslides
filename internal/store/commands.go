@@ -309,8 +309,12 @@ func execute(d, c O, i int, guard map[string]bool, result *Result) (bool, error)
 			return bad("patch")
 		}
 		for k, v := range patch {
-			if k != "title" && k != "note" {
+			if k != "title" && k != "note" && k != "advanceMs" {
 				return bad("patch/" + k)
+			}
+			if k == "advanceMs" && v == nil {
+				delete(step, k)
+				continue
 			}
 			step[k] = v
 		}

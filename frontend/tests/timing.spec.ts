@@ -1,0 +1,81 @@
+import { test, expect } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+const cli =
+  process.env.SLIDES_BIN ??
+  resolve("../.tmp", process.platform === "win32" ? "dev.exe" : "dev");
+test("offline waits for Start, holds after animation, exports a rehearsal and resets for manual use", async ({
+  page,
+  context,
+}, info) => {
+  const data = JSON.parse(
+    readFileSync("../examples/route.deziro.json", "utf8"),
+  );
+  const file = info.outputPath("pace.deziro.json"),
+    html = info.outputPath("pace.html");
+  data.slides[0].advanceMs = 1600;
+  data.slides[1].advanceMs = 700;
+  data.slides[0].note = "TIMING_PRIVATE_NOTE";
+  writeFileSync(file, JSON.stringify(data));
+  execFileSync(cli, ["export", file, html], { windowsHide: true });
+  const errors: string[] = [];
+  context.on("weberror", (e) => errors.push(e.error().message));
+  context.on("request", (e) => {
+    if (/^https?:/.test(e.url())) errors.push(e.url());
+  });
+  await page.clock.install({ time: new Date("2026-05-01T09:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-05-01T09:00:01Z"));
+  await page.goto(pathToFileURL(html).href);
+  const frame = page.locator("#screen .frame");
+  await page.clock.runFor(2500);
+  await expect(frame).toHaveAttribute("data-step-index", "0");
+  await page
+    .locator("[data-cmd=start]")
+    .evaluate((n: HTMLElement) => n.click());
+  await page.clock.runFor(600);
+  await page.keyboard.press("a");
+  await page.clock.runFor(2250);
+  await expect(frame).toHaveAttribute("data-step-index", "0");
+  await page.keyboard.press("a");
+  await page.clock.runFor(1030);
+  await expect(frame).toHaveAttribute("data-step-index", "1");
+  await page.clock.runFor(1750);
+  await expect(frame).toHaveAttribute("data-step-index", "2");
+  const wasFull = await page.evaluate(() => !!document.fullscreenElement);
+  await page.keyboard.press("Escape");
+  if (wasFull && !(await page.locator(".bar").isVisible())) {
+    await expect
+      .poll(() => page.evaluate(() => !!document.fullscreenElement))
+      .toBe(false);
+    await expect(frame).toHaveAttribute("data-step-index", "2");
+    await page.keyboard.press("Escape");
+  }
+  await expect(page.locator("[data-cmd=rehearse]")).toBeVisible();
+  await page
+    .locator("[data-cmd=rehearse]")
+    .evaluate((n: HTMLElement) => n.click());
+  await page.clock.runFor(2450);
+  await expect(frame).toHaveAttribute("data-step-index", "0");
+  await page.keyboard.press("ArrowRight");
+  await page.clock.runFor(1580);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".timing-report")).toBeVisible();
+  await expect(page.locator(".timing-report td")).toHaveCount(8);
+  const save = page.waitForEvent("download");
+  await page
+    .locator(".timing-report .primary")
+    .evaluate((e: HTMLElement) => e.click());
+  const download = await save;
+  const contents = readFileSync(await download.path(), "utf8");
+  expect(contents).not.toContain("TIMING_PRIVATE_NOTE");
+  const { visits } = JSON.parse(contents);
+  expect(visits[0].elapsedMs).toBeCloseTo(2450, 0);
+  expect(visits[1].elapsedMs).toBeCloseTo(1580, 0);
+  expect(visits[1].motionMs).toBeGreaterThan(0);
+  expect(visits[2].visits).toBe(0);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-cmd=start]")).toBeVisible();
+  expect(errors).toEqual([]);
+});

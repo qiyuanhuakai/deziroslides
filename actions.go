@@ -39,7 +39,7 @@ func (h *host) act(k, v string) error {
 		return h.pageAction(k, v)
 	}
 	switch k {
-	case "save", "saveAs", "export", "play", "current", "reopen", "install", "seek", "add", "delStep", "reorder":
+	case "save", "saveAs", "export", "play", "current", "reopen", "rehearse", "timings", "install", "seek", "add", "delStep", "reorder":
 		if err := h.flushNote(); err != nil {
 			return err
 		}

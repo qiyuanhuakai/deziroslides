@@ -2,6 +2,7 @@ import { Deck, Plan, Obj } from "../engine/plan";
 import { Show } from "./show";
 import { Leader, uid, validInput, validState, Action } from "./protocol";
 import { translate } from "../i18n";
+import { report } from "./timingReport";
 const data = JSON.parse(
   document.getElementById("deziro-data")!.textContent!,
 ) as { plan: Plan; prefs: Obj };
@@ -58,6 +59,7 @@ function input(a: Action) {
   }
   if (!started && a.type !== "exit") start(false);
   if (leader!.dispatch(a) === "exit") {
+    const visits = leader!.pacing.finish(leader!.state);
     if (peer && !peer.closed && connected) peer.close();
     peer = null;
     connected = false;
@@ -75,6 +77,7 @@ function input(a: Action) {
       tool: "pointer",
       timer: { mode: "up", running: false, valueMs: 0 },
     });
+    if (visits.length) report(plan, visits, t);
   }
   sync();
 }
@@ -137,12 +140,19 @@ window.addEventListener("pagehide", () => {
 });
 const bar = document.createElement("div");
 bar.className = "bar";
-function start(full: boolean) {
+// In particular Firefox can consume Esc to leave fullscreen before the
+// page receives a keyboard event. Preserve the branch, tool and slide.
+document.addEventListener("fullscreenchange", () => {
+  if (!child && started && !document.fullscreenElement)
+    show.tip(t("fullscreenLeft"));
+});
+function start(full: boolean, rehearsal = false) {
   if (started) return;
   started = true;
   bar.hidden = true;
   leader!.state.timer.running = true;
   leader!.state.sentAt = performance.now();
+  leader!.beginTiming(rehearsal, leader!.state.sentAt);
   if (full) document.documentElement.requestFullscreen?.().catch(() => {});
   if (location.protocol !== "file:" && navigator.wakeLock)
     navigator.wakeLock
@@ -164,6 +174,7 @@ if (child) {
   document.body.append(bar);
   for (const [k, fn] of [
     ["start", () => start(true)],
+    ["rehearse", () => start(false, true)],
     [
       "presenter",
       () => {
@@ -174,6 +185,7 @@ if (child) {
     ["grid", () => show.command("grid")],
     ["notes", () => show.command("notes")],
   ] as const) {
+    if (k === "rehearse" && !plan.stops?.length) continue;
     const button = document.createElement("button");
     button.textContent = t(k);
     button.dataset.cmd = k;
@@ -190,13 +202,17 @@ if (child) {
   let last = 0;
   const tick = (now: number) => {
     const s = leader!.state;
-    if (s.status === "playing" || now - last >= 180) {
+    if (
+      s.status === "playing" ||
+      now - last >= 180 ||
+      leader!.pacing.due(s, now)
+    ) {
       const boundary =
         s.status === "playing" &&
         (s.direction === "forward"
           ? s.positionMs + now - s.sentAt >= s.durationMs
           : s.positionMs <= now - s.sentAt);
-      if (boundary || now - last >= 180) {
+      if (boundary || now - last >= 180 || leader!.pacing.due(s, now)) {
         sync();
         last = now;
       }

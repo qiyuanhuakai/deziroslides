@@ -27,6 +27,7 @@
   "additionalProperties":false,
   "$defs":{
     "id":{"type":"string","minLength":1},
+    "advance":{"type":"integer","minimum":0,"maximum":86400000},
     "named":{"type":"object","required":["id"],"properties":{"id":{"$ref":"#/$defs/id"},"title":{"type":"string"}}},
     "collection":{"type":"array","items":{"$ref":"#/$defs/named"}},
     "fraction":{"type":"number","minimum":0,"maximum":1},
@@ -50,6 +51,7 @@
     "slide":{"allOf":[{"$ref":"#/$defs/named"},{"required":["sceneId"],"properties":{
       "sceneId":{"$ref":"#/$defs/id"}, "masterId":{"$ref":"#/$defs/id"}, "layoutId":{"$ref":"#/$defs/id"},
       "hidden":{"type":"boolean"}, "private":{"type":"boolean"}, "note":{"type":"string"}, "background":{"type":"string"},
+      "advanceMs":{"$ref":"#/$defs/advance"},
       "transition":{"type":"object","properties":{
         "type":{"enum":["cut","fade","slide","morph"]},"duration":{"type":"integer","minimum":0,"maximum":600000},
         "direction":{"enum":["left","right","up","down"]}
@@ -67,6 +69,7 @@
       }},
       "steps":{"type":"array","items":{"type":"object","required":["id","ops"],"properties":{
         "id":{"$ref":"#/$defs/id"},"title":{"type":"string"},"note":{"type":"string"},
+        "advanceMs":{"$ref":"#/$defs/advance"},
         "ops":{"type":"array","items":{"type":"object","required":["op_id","action"]}}
       }}},
       "planes":{"$ref":"#/$defs/collection"},"layers":{"$ref":"#/$defs/collection"},

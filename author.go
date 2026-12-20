@@ -51,7 +51,7 @@ func (b *Bridge) Authoring(scene string, revision uint64) (O, error) {
 		steps := []O{}
 		for _, item := range store.List(sc["steps"]) {
 			s := store.Obj(item)
-			steps = append(steps, O{"id": s["id"], "title": s["title"]})
+			steps = append(steps, O{"id": s["id"], "title": s["title"], "advanceMs": s["advanceMs"]})
 		}
 		for _, e := range store.Definitions(sc) {
 			panels := []O{}

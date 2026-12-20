@@ -140,6 +140,73 @@
 .editor-dialog .section-tabs {
   flex-wrap: wrap;
 }
+.editor-dialog .timing-form {
+  font-variant-numeric: tabular-nums;
+  max-height: calc(100vh - 198px);
+}
+.editor-dialog .timing-form .panel-line {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.timing-list {
+  min-height: 120px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.editor-dialog .timing-item {
+  display: grid;
+  gap: 9px;
+  grid-template-columns: minmax(80px, 1fr) 96px;
+  align-items: center;
+  padding: 5px 9px;
+}
+.editor-dialog .measured .timing-item {
+  grid-template-columns:
+    minmax(86px, 1fr) minmax(75px, 18%) minmax(68px, 15%)
+    96px;
+}
+.timing-group {
+  background: var(--selected);
+  padding: 7px 10px;
+  display: flex;
+  gap: 6px;
+  font-size: 13px;
+  justify-content: space-between;
+  align-items: center;
+}
+.timing-group strong,
+.timing-item .check span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.timing-group > span {
+  flex: none;
+}
+.timing-item > span {
+  text-align: right;
+}
+.editor-dialog .timing-item input[type="number"] {
+  text-align: right;
+  padding: 5px 6px;
+}
+.editor-dialog .timing-item input[aria-invalid="true"] {
+  border-color: #d44c4c;
+}
+.timing-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg);
+  font-size: 12px;
+  font-weight: 600;
+}
+.editor-dialog .timing-bulk input {
+  max-width: 88px;
+}
+.editor-dialog .timing-bulk button {
+  flex: 1;
+}
 .editor-dialog .compare-form button[data-create] {
   gap: 5px;
 }
