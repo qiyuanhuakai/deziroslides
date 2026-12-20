@@ -14,11 +14,11 @@ func (p panel) inspector() {
 	tab := p.tab.Get()
 	ui.Row().Style(row, s.Padding(10, 12), s.Gap(4)).Children(func() {
 		for _, k := range []string{"properties", "motion", "layers"} {
-			p.button(k, k == tab, func() { p.tab.Set(k) }).Style(s.Grow(1), s.Padding(0, 6))
+			p.button(k, k == tab, func() { p.inspectorScroll.ScrollTo(0, 0); p.tab.Set(k) }).Style(s.Grow(1), s.Padding(0, 6))
 		}
 	})
 	ui.Divider()
-	ui.ScrollView().Style(flex, s.Padding(16), s.Gap(11)).Children(func() {
+	ui.ScrollView().TrackScroll(p.inspectorScroll).Style(flex, s.Padding(16), s.Gap(11)).Children(func() {
 		switch tab {
 		case "motion":
 			p.effects()

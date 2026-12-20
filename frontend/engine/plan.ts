@@ -1,119 +1,233 @@
-import {eases} from 'animejs'
-export type Obj=Record<string,any>
-export type ElementData=Obj & {id:string,type:'text'|'shape'|'edge'|'group'}
-export type State={camera:Obj,elements:Record<string,ElementData>,order:string[]}
-export type Track={id:string,action:string,temp?:boolean,opId?:string,start:number,end:number,patch?:Obj,anim?:Obj}
-export type Timeline={durationMs:number,tracks:Track[]}
-export type Plan={base:State,document:{meta:Obj,steps:{id:string,title?:string,note?:string,ops:Obj[]}[]},steps:Timeline[]}
-export type Snapshot={S:State,P:State}
-export type Effects={scale?:number,alpha?:number,dx?:number,dy?:number,draw?:number,spawn?:Track,progress?:number}
-export type Frame={state:State,fx:Map<string,Effects>}
-export const emptyFrame=(state:State):Frame=>({state,fx:new Map()})
-export const size=(p:Plan)=>p.document.meta.viewport??{width:1280,height:720}
-export function fork(s:State):State{return {elements:Object.assign(Object.create(null),s.elements),camera:{...s.camera},order:[...s.order]}}
-function write(s:State,t:Track,data:Obj,reset?:State){
- const o=t.id?s.elements[t.id]:s.camera
- const out={...o,...data}
- if(data.style){
-  const st={...o.style,...data.style}
-  for(const k in data.style)if(data.style[k]===null)delete st[k]
-  out.style=st
-  if(reset&&!reset.elements[t.id]?.style&&!Object.keys(st).length)delete out.style
- }
- if(reset)for(const k in data)if(data[k]===null)delete out[k]
- if(t.id)s.elements[t.id]=out as ElementData;else s.camera=out
+import { eases } from "animejs";
+export type Obj = Record<string, any>;
+export type ElementData = Obj & {
+  id: string;
+  type: "text" | "shape" | "edge" | "group";
+};
+export type State = {
+  camera: Obj;
+  elements: Record<string, ElementData>;
+  order: string[];
+};
+export type Track = {
+  id: string;
+  action: string;
+  temp?: boolean;
+  opId?: string;
+  start: number;
+  end: number;
+  patch?: Obj;
+  anim?: Obj;
+};
+export type Timeline = { durationMs: number; tracks: Track[] };
+export type Plan = {
+  base: State;
+  document: {
+    meta: Obj;
+    steps: { id: string; title?: string; note?: string; ops: Obj[] }[];
+  };
+  steps: Timeline[];
+};
+export type Snapshot = { S: State; P: State };
+export type Effects = {
+  scale?: number;
+  alpha?: number;
+  dx?: number;
+  dy?: number;
+  draw?: number;
+  spawn?: Track;
+  progress?: number;
+};
+export type Frame = { state: State; fx: Map<string, Effects> };
+export const emptyFrame = (state: State): Frame => ({ state, fx: new Map() });
+export const size = (p: Plan) =>
+  p.document.meta.viewport ?? { width: 1280, height: 720 };
+export function fork(s: State): State {
+  return {
+    elements: Object.assign(Object.create(null), s.elements),
+    camera: { ...s.camera },
+    order: [...s.order],
+  };
 }
-function commit(s:State,t:Track,reset:State){
- switch(t.action){
- case 'create':s.elements[t.id]=t.patch as ElementData;s.order.push(t.id);return
- case 'delete':delete s.elements[t.id];s.order.splice(s.order.indexOf(t.id),1);return
- default:write(s,t,t.patch!,t.action==='restore'?reset:undefined)
- }
-}
-const defaults:Obj={z:0,rotateX:0,rotateY:0,rotateZ:0,pivotX:0,pivotY:0,opacity:1,scale:1,visible:true}
-function rgb(x:unknown){
- if(typeof x!=='string'||!/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(x))return
- const hex=x.length===4?x.slice(1).split('').map(y=>y+y).join(''):x.slice(1)
- return [0,2,4].map(i=>parseInt(hex.slice(i,i+2),16))
-}
-function interpolate(a:Obj,b:Obj,r:number,style=false):Obj{
- const result:Obj={}
- for(const k of Object.keys(b)){
-  const v=a[k]??(style?undefined:defaults[k]),w=b[k]??(style?undefined:defaults[k])
-  if(k==='style'&&!style){result.style=interpolate(a.style||{},b.style,r,true);continue}
-  if(typeof v==='number'&&typeof w==='number')result[k]=v+(w-v)*r
-  else if(style){const c=rgb(v),d=rgb(w);if(c&&d)result[k]='rgb('+c.map((x,i)=>Math.round(x+r*(d[i]-x))).join(',')+')'}
- }
- return result
-}
-const easing=new Map<string,(r:number)=>number>()
-function ease(t:Track,r:number){
- const key=t.anim?.ease??(t.action==='camera'?'outCubic':'inOutQuad')
- let fn=easing.get(key)
- if(!fn){
-  const [name,param]=key.split('('),f=(eases as Obj)[name]
-  fn=name.endsWith('Back')?f(param?parseFloat(param):1.70158):f
-  easing.set(key,fn!)
- }
- return fn!(Math.max(0,Math.min(r,1)))
-}
-function animate(frame:Frame,t:Track,ms:number){
- const {state:s,fx}=frame,raw=(ms-t.start)/(t.end-t.start),r=ease(t,raw),o=t.id?s.elements[t.id]:s.camera
- const v=fx.get(t.id)??{}
- const entering=t.action==='create'||t.action==='show'
- if(t.action==='restore'||t.action==='update'||t.action==='camera') {
-  write(s,t,interpolate(o,t.patch!,r))
-  if(t.action==='restore'&&'visible' in t.patch!){
-   const visible=t.patch!.visible??true
-   write(s,t,{visible:true});v.alpha=visible?r:1-r
+function write(s: State, t: Track, data: Obj, reset?: State) {
+  const o = t.id ? s.elements[t.id] : s.camera;
+  const out = { ...o, ...data };
+  if (data.style) {
+    const st = { ...o.style, ...data.style };
+    for (const k in data.style) if (data.style[k] === null) delete st[k];
+    out.style = st;
+    if (reset && !reset.elements[t.id]?.style && !Object.keys(st).length)
+      delete out.style;
   }
- }
- const q=entering?r:1-r
- switch(t.anim?.type){
-  case 'fade':v.alpha=q;break
-  case 'scale':v.scale=q;break
-  case 'draw':v.draw=q;break
-  case 'slide':{
-   const dir=t.anim?.direction??'left',d=32*(1-q)
-   v.dx=dir==='left'?-d:dir==='right'?d:0
-   v.dy=dir==='up'?-d:dir==='down'?d:0
-   break
+  if (reset) for (const k in data) if (data[k] === null) delete out[k];
+  if (t.id) s.elements[t.id] = out as ElementData;
+  else s.camera = out;
+}
+function commit(s: State, t: Track, reset: State) {
+  switch (t.action) {
+    case "create":
+      s.elements[t.id] = t.patch as ElementData;
+      s.order.push(t.id);
+      return;
+    case "delete":
+      delete s.elements[t.id];
+      s.order.splice(s.order.indexOf(t.id), 1);
+      return;
+    default:
+      write(s, t, t.patch!, t.action === "restore" ? reset : undefined);
   }
-  case 'highlight':v.scale=1+0.08*Math.sin(Math.PI*raw);break
-  case 'spawnFrom':v.spawn=t;v.progress=r;break
- }
- fx.set(t.id,v)
+}
+const defaults: Obj = {
+  z: 0,
+  rotateX: 0,
+  rotateY: 0,
+  rotateZ: 0,
+  pivotX: 0,
+  pivotY: 0,
+  opacity: 1,
+  scale: 1,
+  visible: true,
+};
+function rgb(x: unknown) {
+  if (typeof x !== "string" || !/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(x)) return;
+  const hex =
+    x.length === 4
+      ? x
+          .slice(1)
+          .split("")
+          .map((y) => y + y)
+          .join("")
+      : x.slice(1);
+  return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+}
+function interpolate(a: Obj, b: Obj, r: number, style = false): Obj {
+  const result: Obj = {};
+  for (const k of Object.keys(b)) {
+    const v = a[k] ?? (style ? undefined : defaults[k]),
+      w = b[k] ?? (style ? undefined : defaults[k]);
+    if (k === "style" && !style) {
+      result.style = interpolate(a.style || {}, b.style, r, true);
+      continue;
+    }
+    if (typeof v === "number" && typeof w === "number")
+      result[k] = v + (w - v) * r;
+    else if (style) {
+      const c = rgb(v),
+        d = rgb(w);
+      if (c && d)
+        result[k] =
+          "rgb(" +
+          c.map((x, i) => Math.round(x + r * (d[i] - x))).join(",") +
+          ")";
+    }
+  }
+  return result;
+}
+const easing = new Map<string, (r: number) => number>();
+function ease(t: Track, r: number) {
+  const key =
+    t.anim?.ease ?? (t.action === "camera" ? "outCubic" : "inOutQuad");
+  let fn = easing.get(key);
+  if (!fn) {
+    const [name, param] = key.split("("),
+      f = (eases as Obj)[name];
+    fn = name.endsWith("Back") ? f(param ? parseFloat(param) : 1.70158) : f;
+    easing.set(key, fn!);
+  }
+  return fn!(Math.max(0, Math.min(r, 1)));
+}
+function animate(frame: Frame, t: Track, ms: number) {
+  const { state: s, fx } = frame,
+    raw = (ms - t.start) / (t.end - t.start),
+    r = ease(t, raw),
+    o = t.id ? s.elements[t.id] : s.camera;
+  const v = fx.get(t.id) ?? {};
+  const entering = t.action === "create" || t.action === "show";
+  if (
+    t.action === "restore" ||
+    t.action === "update" ||
+    t.action === "camera"
+  ) {
+    write(s, t, interpolate(o, t.patch!, r));
+    if (t.action === "restore" && "visible" in t.patch!) {
+      const visible = t.patch!.visible ?? true;
+      write(s, t, { visible: true });
+      v.alpha = visible ? r : 1 - r;
+    }
+  }
+  const q = entering ? r : 1 - r;
+  switch (t.anim?.type) {
+    case "fade":
+      v.alpha = q;
+      break;
+    case "scale":
+      v.scale = q;
+      break;
+    case "draw":
+      v.draw = q;
+      break;
+    case "slide": {
+      const dir = t.anim?.direction ?? "left",
+        d = 32 * (1 - q);
+      v.dx = dir === "left" ? -d : dir === "right" ? d : 0;
+      v.dy = dir === "up" ? -d : dir === "down" ? d : 0;
+      break;
+    }
+    case "highlight":
+      v.scale = 1 + 0.08 * Math.sin(Math.PI * raw);
+      break;
+    case "spawnFrom":
+      v.spawn = t;
+      v.progress = r;
+      break;
+  }
+  fx.set(t.id, v);
 }
 // Lower the Go compiler's absolute tracks into independent, seekable JS
 // timelines. The same evaluator runs in the editor and the offline file.
-export class Deck{
- readonly states:Snapshot[]=[]
- readonly tracks:Track[][]=[[]]
- readonly width:number
- readonly height:number
- constructor(readonly plan:Plan){
-  const {width,height}=size(plan);this.width=width;this.height=height
-  this.states.push({P:plan.base,S:plan.base})
-  for(const step of plan.steps){
-   const prev=this.states.at(-1)!,P=fork(prev.P),S=fork(prev.S)
-   const sorted=step.tracks.slice().sort((a,b)=>a.start-b.start)
-   this.tracks.push(sorted)
-   for(const t of sorted){
-    if(!t.temp&&t.action!=='restore')commit(P,t,prev.P)
-    commit(S,t,P)
-   }
-   this.states.push({P,S})
+export class Deck {
+  readonly states: Snapshot[] = [];
+  readonly tracks: Track[][] = [[]];
+  readonly width: number;
+  readonly height: number;
+  constructor(readonly plan: Plan) {
+    const { width, height } = size(plan);
+    this.width = width;
+    this.height = height;
+    this.states.push({ P: plan.base, S: plan.base });
+    for (const step of plan.steps) {
+      const prev = this.states.at(-1)!,
+        P = fork(prev.P),
+        S = fork(prev.S);
+      const sorted = step.tracks.slice().sort((a, b) => a.start - b.start);
+      this.tracks.push(sorted);
+      for (const t of sorted) {
+        if (!t.temp && t.action !== "restore") commit(P, t, prev.P);
+        commit(S, t, P);
+      }
+      this.states.push({ P, S });
+    }
   }
- }
- sample(i:number,ms:number,before?:Track):Frame{
-  if(!i||(!before&&ms>=this.plan.steps[i-1].durationMs))return emptyFrame(this.states[i].S)
-  const prev=this.states[i-1],state=fork(prev.S),frame=emptyFrame(state)
-  for(const t of this.tracks[i]){
-   if(t===before||ms<t.start)break
-   if(ms>=t.end){commit(state,t,this.states[i].P);continue}
-   if(t.action==='create'||t.action==='show'||t.action==='reparent')commit(state,t,prev.P)
-   animate(frame,t,ms)
+  sample(i: number, ms: number, before?: Track): Frame {
+    if (!i || (!before && ms >= this.plan.steps[i - 1].durationMs))
+      return emptyFrame(this.states[i].S);
+    const prev = this.states[i - 1],
+      state = fork(prev.S),
+      frame = emptyFrame(state);
+    for (const t of this.tracks[i]) {
+      if (t === before || ms < t.start) break;
+      if (ms >= t.end) {
+        commit(state, t, this.states[i].P);
+        continue;
+      }
+      if (
+        t.action === "create" ||
+        t.action === "show" ||
+        t.action === "reparent"
+      )
+        commit(state, t, prev.P);
+      animate(frame, t, ms);
+    }
+    return frame;
   }
-  return frame
- }
 }

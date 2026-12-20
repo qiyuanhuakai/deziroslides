@@ -1,8 +1,58 @@
-.stage{position:absolute;inset:0 auto auto 0;transform-origin:0 0;background:white;color:#17223b;font-family:"Segoe UI","Microsoft YaHei UI",sans-serif;isolation:isolate;user-select:none}
-.atom,.wires,.face{position:absolute;left:0;top:0;box-sizing:border-box;transform-origin:0 0}
-.atom{display:flex;align-items:center;justify-content:center}
-.face{position:relative;width:100%;overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.2;transform-origin:center}
-.face p{margin:0}.face img{max-width:100%;vertical-align:middle}
-.wires{width:100%;height:100%;overflow:visible;pointer-events:none;z-index:2147483000}
-.wires path,.wires text{pointer-events:visiblePainted}
-.wires text{dominant-baseline:central;text-anchor:middle;paint-order:stroke;stroke:#fff;stroke-width:6;stroke-linejoin:round}
+.stage {
+  position: absolute;
+  inset: 0 auto auto 0;
+  transform-origin: 0 0;
+  background: white;
+  color: #17223b;
+  font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  isolation: isolate;
+  user-select: none;
+}
+.atom,
+.wires,
+.face {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  transform-origin: 0 0;
+}
+.atom {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.face {
+  position: relative;
+  width: 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  line-height: 1.2;
+  transform-origin: center;
+}
+.face p {
+  margin: 0;
+}
+.face img {
+  max-width: 100%;
+  vertical-align: middle;
+}
+.wires {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 2147483000;
+}
+.wires path,
+.wires text {
+  pointer-events: visiblePainted;
+}
+.wires text {
+  dominant-baseline: central;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 6;
+  stroke-linejoin: round;
+}

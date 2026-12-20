@@ -1,94 +1,243 @@
-import type {PresenterState,Input} from '../generated'
-import type {Plan,Obj} from '../engine/plan'
-export type Action=Partial<Input>&{type:string}
-export type State=PresenterState
-export type Session={plan:Plan,prefs:Obj,state:State}
-export const uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
-export const normal=()=>({zoom:1,center:[.5,.5] as [number,number]})
-const tools=['pointer','laser','pen','highlighter']
-const num=(v:unknown)=>typeof v==='number'&&Number.isFinite(v)
-const point=(p:unknown)=>Array.isArray(p)&&p.length===2&&p.every(v=>num(v)&&v>=0&&v<=1)
-export function validInput(a:Obj):boolean{
- return !!a&&typeof a.inputId==='string'&&a.inputId.length===32&&
- ['next','prev','jump','black','white','tool','clear','reset','timer','up','down','restart','off','laser','stroke','point','zoom','exit','speaker'].includes(a.type)&&
- (!['jump','zoom','down'].includes(a.type)||num(a.value)&&a.value>=0&&a.value<=86400000)&&
- (a.type!=='tool'||tools.includes(a.tool))&&(!['laser','point','stroke','zoom'].includes(a.type)||point(a.point))
+import type { PresenterState, Input } from "../generated";
+import type { Plan, Obj } from "../engine/plan";
+export type Action = Partial<Input> & { type: string };
+export type State = PresenterState;
+export type Session = { plan: Plan; prefs: Obj; state: State };
+export const uid = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
+export const normal = () => ({
+  zoom: 1,
+  center: [0.5, 0.5] as [number, number],
+});
+const tools = ["pointer", "laser", "pen", "highlighter"];
+const num = (v: unknown) => typeof v === "number" && Number.isFinite(v);
+const point = (p: unknown) =>
+  Array.isArray(p) &&
+  p.length === 2 &&
+  p.every((v) => num(v) && v >= 0 && v <= 1);
+export function validInput(a: Obj): boolean {
+  return (
+    !!a &&
+    typeof a.inputId === "string" &&
+    a.inputId.length === 32 &&
+    [
+      "next",
+      "prev",
+      "jump",
+      "black",
+      "white",
+      "tool",
+      "clear",
+      "reset",
+      "timer",
+      "up",
+      "down",
+      "restart",
+      "off",
+      "laser",
+      "stroke",
+      "point",
+      "zoom",
+      "exit",
+      "speaker",
+    ].includes(a.type) &&
+    (!["jump", "zoom", "down"].includes(a.type) ||
+      (num(a.value) && a.value >= 0 && a.value <= 86400000)) &&
+    (a.type !== "tool" || tools.includes(a.tool)) &&
+    (!["laser", "point", "stroke", "zoom"].includes(a.type) || point(a.point))
+  );
 }
-export function validState(s:Obj,p:Plan){
- return !!s&&Number.isSafeInteger(s.sequence)&&num(s.sentAt)&&Number.isSafeInteger(s.revision)&&
- (s.stepId===null||p.document.steps.some(step=>step.id===s.stepId))&&
- ['forward','reverse'].includes(s.direction)&&['idle','playing','ended'].includes(s.status)&&
- num(s.positionMs)&&num(s.durationMs)&&s.positionMs>=0&&s.positionMs<=s.durationMs&&
- ['none','black','white'].includes(s.blackout)&&point([s.laser?.x,s.laser?.y])&&typeof s.laser.active==='boolean'&&
- Array.isArray(s.strokes)&&s.strokes.every((st:Obj)=>st&&typeof st.id==='string'&&['pen','highlighter'].includes(st.tool)&&Array.isArray(st.points)&&st.points.every(point))&&
- tools.includes(s.tool)&&num(s.view?.zoom)&&s.view.zoom>=1&&s.view.zoom<=8&&point(s.view.center)&&
- ['up','down'].includes(s.timer?.mode)&&typeof s.timer.running==='boolean'&&num(s.timer.valueMs)&&s.timer.valueMs>=0
+export function validState(s: Obj, p: Plan) {
+  return (
+    !!s &&
+    Number.isSafeInteger(s.sequence) &&
+    num(s.sentAt) &&
+    Number.isSafeInteger(s.revision) &&
+    (s.stepId === null ||
+      p.document.steps.some((step) => step.id === s.stepId)) &&
+    ["forward", "reverse"].includes(s.direction) &&
+    ["idle", "playing", "ended"].includes(s.status) &&
+    num(s.positionMs) &&
+    num(s.durationMs) &&
+    s.positionMs >= 0 &&
+    s.positionMs <= s.durationMs &&
+    ["none", "black", "white"].includes(s.blackout) &&
+    point([s.laser?.x, s.laser?.y]) &&
+    typeof s.laser.active === "boolean" &&
+    Array.isArray(s.strokes) &&
+    s.strokes.every(
+      (st: Obj) =>
+        st &&
+        typeof st.id === "string" &&
+        ["pen", "highlighter"].includes(st.tool) &&
+        Array.isArray(st.points) &&
+        st.points.every(point),
+    ) &&
+    tools.includes(s.tool) &&
+    num(s.view?.zoom) &&
+    s.view.zoom >= 1 &&
+    s.view.zoom <= 8 &&
+    point(s.view.center) &&
+    ["up", "down"].includes(s.timer?.mode) &&
+    typeof s.timer.running === "boolean" &&
+    num(s.timer.valueMs) &&
+    s.timer.valueMs >= 0
+  );
 }
-export function sampleTime(s:State,now:number){
- const dt=Math.max(0,now-s.sentAt)
- const ms=s.positionMs+(s.status==='playing'?(s.direction==='reverse'?-dt:dt):0)
- return {positionMs:Math.min(s.durationMs,Math.max(0,ms)),valueMs:Math.max(0,s.timer.valueMs+(s.timer.running?(s.timer.mode==='up'?dt:-dt):0))}
+export function sampleTime(s: State, now: number) {
+  const dt = Math.max(0, now - s.sentAt);
+  const ms =
+    s.positionMs +
+    (s.status === "playing" ? (s.direction === "reverse" ? -dt : dt) : 0);
+  return {
+    positionMs: Math.min(s.durationMs, Math.max(0, ms)),
+    valueMs: Math.max(
+      0,
+      s.timer.valueMs +
+        (s.timer.running ? (s.timer.mode === "up" ? dt : -dt) : 0),
+    ),
+  };
 }
-export class Leader{
- state:State
- index=0
- private seen=new Set<string>()
- private countdown=600000
- constructor(readonly plan:Plan,readonly keep:boolean,sessionId=uid()){
- this.state={sessionId,revision:1,sequence:0,sentAt:performance.now(),stepId:null,status:'idle',direction:'forward',positionMs:0,durationMs:0,strokes:[],laser:{active:false,x:0,y:0},blackout:'none',view:normal(),timer:{mode:'up',running:false,valueMs:0},tool:'pointer'}
- }
- seek(n:number){
-  this.index=Math.min(this.plan.steps.length,Math.max(0,Math.trunc(n)))
-  const s=this.state
-  s.stepId=this.plan.document.steps[this.index-1]?.id??null;s.status='idle';s.durationMs=this.plan.steps[this.index-1]?.durationMs??0;s.positionMs=s.durationMs
- }
- advance(now:number){
-  const s=this.state,{positionMs,valueMs}=sampleTime(s,now)
-  s.sentAt=now;s.positionMs=positionMs;s.timer.valueMs=valueMs
-  if(s.timer.mode==='down'&&valueMs===0)s.timer.running=false
-  if(s.status==='playing'){
-   if(s.direction==='forward'&&positionMs>=s.durationMs)this.seek(this.index)
-   if(s.direction==='reverse'&&positionMs<=0)this.seek(this.index-1)
+export class Leader {
+  state: State;
+  index = 0;
+  private seen = new Set<string>();
+  private countdown = 600000;
+  constructor(
+    readonly plan: Plan,
+    readonly keep: boolean,
+    sessionId = uid(),
+  ) {
+    this.state = {
+      sessionId,
+      revision: 1,
+      sequence: 0,
+      sentAt: performance.now(),
+      stepId: null,
+      status: "idle",
+      direction: "forward",
+      positionMs: 0,
+      durationMs: 0,
+      strokes: [],
+      laser: { active: false, x: 0, y: 0 },
+      blackout: "none",
+      view: normal(),
+      timer: { mode: "up", running: false, valueMs: 0 },
+      tool: "pointer",
+    };
   }
- }
- snapshot(now=performance.now()){this.advance(now);this.state.sequence++;return structuredClone(this.state)}
- dispatch(a:Action,now=performance.now()){
-  if(!a.inputId||this.seen.has(a.inputId))return
-  this.seen.add(a.inputId);this.advance(now)
-  const s=this.state
-  switch(a.type){
-  case 'next':case 'prev':case 'jump':{
-   if(!this.keep)s.strokes=[]
-   s.view=normal();s.laser.active=false
-   if(a.type==='jump'){this.seek(a.value!);break}
-   const forward=a.type==='next',dir=forward?'forward':'reverse'
-   if(s.status==='playing'){
-    if(s.direction!==dir){s.direction=dir;break}
-    this.seek(this.index-(forward?0:1))
-   }
-   if(forward){
-    if(s.status==='ended')return 'exit'
-    if(this.index===this.plan.steps.length){s.status='ended';break}
-    this.seek(this.index+1);s.positionMs=0
-   }else if(!this.index)break
-   s.direction=dir;s.status='playing';this.advance(now)
-   break
+  seek(n: number) {
+    this.index = Math.min(this.plan.steps.length, Math.max(0, Math.trunc(n)));
+    const s = this.state;
+    s.stepId = this.plan.document.steps[this.index - 1]?.id ?? null;
+    s.status = "idle";
+    s.durationMs = this.plan.steps[this.index - 1]?.durationMs ?? 0;
+    s.positionMs = s.durationMs;
   }
-  case 'exit':return 'exit'
-  case 'tool':s.tool=a.tool!;s.laser.active=false;break
-  case 'clear':s.strokes=[];break
-  case 'black':case 'white':s.blackout=s.blackout===a.type?'none':a.type;break
-  case 'zoom':s.view=a.value!<=1?normal():{zoom:Math.min(8,a.value!),center:a.point!};break
-  case 'reset':s.view=normal();break
-  case 'laser':s.laser={active:true,x:a.point![0],y:a.point![1]};break
-  case 'off':s.laser.active=false;break
-  case 'stroke':if(s.tool==='pen'||s.tool==='highlighter')s.strokes.push({id:a.inputId,tool:s.tool,points:[a.point!]});break
-  case 'point':s.strokes.at(-1)?.points.push(a.point!);break
-  case 'timer':s.timer.running=!s.timer.running;break
-  case 'up':case 'down':case 'restart':
-   if(a.type!=='restart')s.timer.mode=a.type
-   if(a.type==='down'&&a.value)this.countdown=a.value
-   s.timer.valueMs=s.timer.mode==='down'?this.countdown:0
+  advance(now: number) {
+    const s = this.state,
+      { positionMs, valueMs } = sampleTime(s, now);
+    s.sentAt = now;
+    s.positionMs = positionMs;
+    s.timer.valueMs = valueMs;
+    if (s.timer.mode === "down" && valueMs === 0) s.timer.running = false;
+    if (s.status === "playing") {
+      if (s.direction === "forward" && positionMs >= s.durationMs)
+        this.seek(this.index);
+      if (s.direction === "reverse" && positionMs <= 0)
+        this.seek(this.index - 1);
+    }
   }
- }
+  snapshot(now = performance.now()) {
+    this.advance(now);
+    this.state.sequence++;
+    return structuredClone(this.state);
+  }
+  dispatch(a: Action, now = performance.now()) {
+    if (!a.inputId || this.seen.has(a.inputId)) return;
+    this.seen.add(a.inputId);
+    this.advance(now);
+    const s = this.state;
+    switch (a.type) {
+      case "next":
+      case "prev":
+      case "jump": {
+        if (!this.keep) s.strokes = [];
+        s.view = normal();
+        s.laser.active = false;
+        if (a.type === "jump") {
+          this.seek(a.value!);
+          break;
+        }
+        const forward = a.type === "next",
+          dir = forward ? "forward" : "reverse";
+        if (s.status === "playing") {
+          if (s.direction !== dir) {
+            s.direction = dir;
+            break;
+          }
+          this.seek(this.index - (forward ? 0 : 1));
+        }
+        if (forward) {
+          if (s.status === "ended") return "exit";
+          if (this.index === this.plan.steps.length) {
+            s.status = "ended";
+            break;
+          }
+          this.seek(this.index + 1);
+          s.positionMs = 0;
+        } else if (!this.index) break;
+        s.direction = dir;
+        s.status = "playing";
+        this.advance(now);
+        break;
+      }
+      case "exit":
+        return "exit";
+      case "tool":
+        s.tool = a.tool!;
+        s.laser.active = false;
+        break;
+      case "clear":
+        s.strokes = [];
+        break;
+      case "black":
+      case "white":
+        s.blackout = s.blackout === a.type ? "none" : a.type;
+        break;
+      case "zoom":
+        s.view =
+          a.value! <= 1
+            ? normal()
+            : { zoom: Math.min(8, a.value!), center: a.point! };
+        break;
+      case "reset":
+        s.view = normal();
+        break;
+      case "laser":
+        s.laser = { active: true, x: a.point![0], y: a.point![1] };
+        break;
+      case "off":
+        s.laser.active = false;
+        break;
+      case "stroke":
+        if (s.tool === "pen" || s.tool === "highlighter")
+          s.strokes.push({ id: a.inputId, tool: s.tool, points: [a.point!] });
+        break;
+      case "point":
+        s.strokes.at(-1)?.points.push(a.point!);
+        break;
+      case "timer":
+        s.timer.running = !s.timer.running;
+        break;
+      case "up":
+      case "down":
+      case "restart":
+        if (a.type !== "restart") s.timer.mode = a.type;
+        if (a.type === "down" && a.value) this.countdown = a.value;
+        s.timer.valueMs = s.timer.mode === "down" ? this.countdown : 0;
+    }
+  }
 }

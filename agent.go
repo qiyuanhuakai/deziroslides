@@ -11,6 +11,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"time"
 )
 
@@ -178,7 +179,13 @@ func (h *host) preview(ctx context.Context, r store.Snapshot, i int) (out O, err
 		h.previews[id] = p
 		w, ht := store.Viewport(r.Doc)
 		scale := min(1., 1280/w, 900/ht)
-		p.window = mygo.NewWindow(mygo.WindowOptions{Title: id, URL: "/?mode=preview&id=" + id, Width: max(100, int(w*scale)), Height: max(100, int(ht*scale)), Frameless: true, DisableFocus: true, SkipTaskbar: true, Hidden: true, BackgroundColor: "#000000"})
+		p.window = mygo.NewWindow(mygo.WindowOptions{Title: id, URL: "/?mode=preview&id=" + id, Width: max(100, int(w*scale)), Height: max(100, int(ht*scale)), Frameless: true, DisableFocus: true, IgnoreMouseEvents: true, SkipTaskbar: true, Hidden: true, BackgroundColor: "#000000"})
+		// WebKitGTK cannot snapshot an unmapped view. Map a transparent,
+		// input-passthrough surface without activating it or taking focus.
+		if runtime.GOOS == "linux" && p.window != nil {
+			p.window.SetOpacity(0)
+			p.window.ShowInactive()
+		}
 	})
 	defer func() {
 		if err != nil {
@@ -194,7 +201,13 @@ func (h *host) preview(ctx context.Context, r store.Snapshot, i int) (out O, err
 		return nil, fmt.Errorf("CAPTURE_UNAVAILABLE")
 	}
 	png := make(chan []byte, 1)
-	go func() { raw, _ := p.window.CapturePage(); png <- raw }()
+	go func() {
+		raw, e := p.window.CapturePage()
+		if e != nil {
+			log.Printf("preview capture: %v", e)
+		}
+		png <- raw
+	}()
 	select {
 	case <-ctx.Done():
 		return nil, fmt.Errorf("TIMEOUT")

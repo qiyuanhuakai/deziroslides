@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"github.com/egoist/mygo"
+	"github.com/qiyuanhuakai/deziroslides/internal/presenter"
 	"image"
 	"image/draw"
 	"image/png"
@@ -25,17 +26,18 @@ func init() {
 		v.Page().OnDidFailLoad(func(err *mygo.LoadError) { log.Printf("load failed: %v", err) })
 		go func() {
 			defer mygo.App.Quit()
-			wait := func(code string) {
+			until := func(page *mygo.Page, code string) {
 				for range 150 {
-					ok, _ := v.Page().Eval(code)
+					ok, _ := page.Eval(code)
 					if ok == true {
 						return
 					}
 					time.Sleep(120 * time.Millisecond)
 				}
-				status, err := v.Page().Eval(`[document.readyState, location.href, typeof window.mygo, document.documentElement.outerHTML.slice(0,900),performance.getEntriesByType("resource").map(r=>r.name),navigator.userAgent]`)
+				status, err := page.Eval(`[document.readyState, location.href, typeof window.mygo, document.documentElement.outerHTML.slice(0,900),navigator.userAgent]`)
 				log.Fatalf("WebView check timed out: %s, page=%v, error=%v", code, status, err)
 			}
+			wait := func(code string) { until(v.Page(), code) }
 			run := func(k, val string) {
 				mygo.RunOnMain(func() {
 					if e := h.act(k, val); e != nil {
@@ -85,7 +87,60 @@ func init() {
 			if h.doc.Read().Dirty {
 				log.Fatal("undo did not restore")
 			}
+			testWindows(h, until)
 			log.Print("smoke complete")
 		}()
 	})
+}
+
+// Run the same audience and presenter pages as the fullscreen command, using
+// two independent hidden native windows so this test never takes focus.
+func testWindows(h *host, until func(*mygo.Page, string)) {
+	s := &show{leader: presenter.New(h.doc.Read(), 0, true), start: time.Now(), stop: make(chan struct{}), release: func() {}}
+	makeWindow := func(role string) *mygo.Window {
+		return mygo.NewWindow(mygo.WindowOptions{Title: role, Width: 1100, Height: 720, Hidden: true, SkipTaskbar: true, DisableFocus: true, URL: "/?mode=" + role})
+	}
+	mygo.RunOnMain(func() { h.show = s; s.audience = makeWindow("audience"); s.speaker = makeWindow("speaker") })
+	a, b := s.audience.Page(), s.speaker.Page()
+	until(a, `document.querySelector('#screen [data-id="slot0"]')?.textContent==="A"`)
+	until(b, `document.querySelector("#counter")?.textContent==="0 / 5"`)
+	press := func(page *mygo.Page, key string) {
+		if _, err := page.Eval(`window.dispatchEvent(new KeyboardEvent('keydown',{key:'` + key + `'}))`); err != nil {
+			log.Fatal(err)
+		}
+	}
+	press(b, "ArrowRight")
+	until(a, `document.querySelector("#screen .frame")?.dataset.stepIndex==="1"`)
+	// Stimulate frames explicitly since the OS can throttle animation callbacks
+	// in a hidden window. Read the two last painted positions concurrently.
+	peak := 0.
+	count := 0
+	for range 10 {
+		mygo.RunOnMain(s.emit)
+		time.Sleep(24 * time.Millisecond)
+		measures := make(chan float64, 2)
+		for _, page := range []*mygo.Page{a, b} {
+			go func() {
+				value, err := mygo.EvalAs[float64](page, `Number(document.querySelector(".frame").dataset.positionMs)`)
+				if err != nil {
+					log.Fatal(err)
+				}
+				measures <- value
+			}()
+		}
+		x, y := <-measures, <-measures
+		if min(x, y) > 0 && max(x, y) < float64(s.leader.Plan.At(1).Duration) {
+			count++
+			peak = max(peak, math.Abs(x-y))
+		}
+	}
+	log.Printf("Native windows: %d in-motion samples, max frame offset %.2f ms", count, peak)
+	press(a, "2")
+	press(a, "Enter")
+	until(b, `document.querySelector("#counter").textContent==="2 / 5" && document.querySelector("#main [data-id=slot0]").textContent==="C"`)
+	press(b, "b")
+	until(a, `!document.querySelector("#mask").hidden`)
+	mygo.RunOnMain(func() { s.speaker.Destroy(); s.speaker = makeWindow("speaker") })
+	until(s.speaker.Page(), `document.querySelector("#counter")?.textContent==="2 / 5" && document.querySelector("[data-cmd=black]")?.classList.contains("on")`)
+	mygo.RunOnMain(h.stopShow)
 }

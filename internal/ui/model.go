@@ -89,9 +89,9 @@ func (p Prefs) tokens() theme.Tokens {
 
 type Object = map[string]any
 type Card struct {
-	Title, Note string
-	Duration    int
-	Ops         []Object
+	ID, Title, Note string
+	Duration        int
+	Ops             []Object
 }
 type Model struct {
 	Prefs
@@ -107,16 +107,29 @@ type Model struct {
 }
 type Action func(name, value string)
 type Shell struct {
-	Surface  ui.Element
-	Model    *ui.Signal[*Model]
-	Web      *ui.Signal[*mygo.WebView]
-	Do       Action
-	tab      *ui.Signal[string]
-	settings *ui.Signal[bool]
+	Surface                   ui.Element
+	Model                     *ui.Signal[*Model]
+	Web                       *ui.Signal[*mygo.WebView]
+	Do                        Action
+	tab                       *ui.Signal[string]
+	settings                  *ui.Signal[bool]
+	timeline, inspectorScroll *ui.ScrollState
+	note                      *ui.Signal[string]
+	noteID, noteBase          string
+	lastIndex                 int
 }
 
 func New(m *Model, do Action) *Shell {
-	return &Shell{ui.Element{}, ui.NewSignal(m), ui.NewSignal[*mygo.WebView](nil), do, ui.NewSignal("properties"), ui.NewSignal(false)}
+	return &Shell{Model: ui.NewSignal(m), Web: ui.NewSignal[*mygo.WebView](nil), Do: do,
+		tab: ui.NewSignal("properties"), settings: ui.NewSignal(false), timeline: ui.NewScrollState(),
+		inspectorScroll: ui.NewScrollState(), lastIndex: -1}
+}
+
+func (w *Shell) PendingNote() (id, value string) {
+	if w.note != nil && w.noteID != "" && w.note.Peek() != w.noteBase {
+		return w.noteID, w.note.Peek()
+	}
+	return "", ""
 }
 
 type panel struct {

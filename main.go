@@ -25,7 +25,21 @@ var example []byte
 
 //go:embed docs/icon.png
 var icon []byte
-var version = "0.0.1"
+
+//go:embed frontend/package.json
+var packageJSON []byte
+
+var version string
+
+func init() {
+	if version == "" {
+		var info struct{ Version string }
+		if err := json.Unmarshal(packageJSON, &info); err != nil {
+			panic(err)
+		}
+		version = info.Version
+	}
+}
 
 type O = store.O
 type host struct {
@@ -83,7 +97,7 @@ func (h *host) model() *desktop.Model {
 	m.Cards = []desktop.Card{{}}
 	for i, v := range store.List(r.Doc["steps"]) {
 		o := store.Obj(v)
-		c := desktop.Card{Title: store.Str(o["title"]), Note: store.Str(o["note"]), Duration: r.Steps[i].Duration}
+		c := desktop.Card{ID: store.Str(o["id"]), Title: store.Str(o["title"]), Note: store.Str(o["note"]), Duration: r.Steps[i].Duration}
 		for _, u := range store.List(o["ops"]) {
 			c.Ops = append(c.Ops, store.Obj(u))
 		}
@@ -93,7 +107,9 @@ func (h *host) model() *desktop.Model {
 }
 func (h *host) refresh() {
 	h.shell.Model.Set(h.model())
-	viewEvent.Emit(h.win, h.canvas())
+	if h.win != nil {
+		viewEvent.Emit(h.win, h.canvas())
+	}
 }
 func (h *host) do(k, v string) {
 	if err := h.act(k, v); err != nil {
@@ -116,6 +132,10 @@ func (h *host) writePrefs() error {
 	return store.AtomicWrite(prefsPath(), data)
 }
 func (h *host) discard() bool {
+	if e := h.flushNote(); e != nil {
+		h.report(e)
+		return false
+	}
 	if !h.doc.Read().Dirty {
 		return true
 	}

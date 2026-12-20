@@ -12,7 +12,20 @@ import (
 	"strings"
 )
 
+func (h *host) flushNote() error {
+	if id, text := h.shell.PendingNote(); id != "" {
+		return h.act("note."+id, text)
+	}
+	return nil
+}
+
 func (h *host) act(k, v string) error {
+	switch k {
+	case "save", "saveAs", "export", "play", "current", "reopen", "install", "seek", "add", "delStep", "reorder":
+		if err := h.flushNote(); err != nil {
+			return err
+		}
+	}
 	if fn := h.actions[k]; fn != nil {
 		return fn()
 	}
@@ -247,7 +260,7 @@ func (h *host) act(k, v string) error {
 			a, key, _ := strings.Cut(k, ".")
 			switch a {
 			case "note":
-				n, _ := strconv.Atoi(key)
+				n := plan.Index(key)
 				if n > 0 && n <= len(steps) {
 					store.Obj(steps[n-1])["note"] = v
 				}
