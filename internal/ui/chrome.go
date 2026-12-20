@@ -134,13 +134,15 @@ func (w *Shell) content() {
 	})
 }
 func (p panel) header() {
-	bar := ui.Row().Style(row, s.Height(54), s.Padding(0, 16), s.Gap(10))
+	bar := ui.Row().Style(row, s.Height(54), s.Padding(0, 14), s.Gap(6))
 	bar.Children(func() {
 		ui.Box().Style(s.Width(30), s.Height(30), s.Radius(9), s.Align(s.Center), s.Justify(s.Center), s.TextColor(s.Hex("#ffffff")), s.Background(s.Hex("#3d5be0"))).Children(func() { icon("brand") })
 		ui.Text("DeziroSlides").Style(s.FontSize(16), s.FontWeight(s.Bold))
 		p.menu("file", []string{"new", "open", "example", "save", "saveAs", "export", "current", "reopen"}, func(k string) {
 			p.Do(k, "")
 		}).Style(s.Height(30))
+		author := func(k string) { p.Do("author", k) }
+		p.menu("insertMenu", []string{"image", "table", "chart", "equation", "code", "markdown", "figure"}, author).Style(s.Height(30))
 		p.iconButton("save", false, p.ReadOnly, p.run("save")).Tooltip(p.T("save") + "  Ctrl+S")
 		p.iconButton("undo", false, p.ReadOnly || !p.Undo, p.run("undo")).Tooltip(p.T("undo") + "  Ctrl+Z")
 		p.iconButton("redo", false, p.ReadOnly || !p.Redo, p.run("redo")).Tooltip(p.T("redo") + "  Ctrl+Y")
@@ -152,7 +154,7 @@ func (p panel) header() {
 		if p.Dirty {
 			title += "  •"
 		}
-		ui.Text(title).Style(s.FontSize(13), s.SingleLine(true), s.MaxWidth(290), s.TextColor(s.Palette.TextMuted))
+		ui.Text(title).Style(s.FontSize(13), s.SingleLine(true), s.MaxWidth(182), s.TextColor(s.Palette.TextMuted))
 		ui.Spacer()
 		if p.ReadOnly {
 			p.caption("readOnlyBadge")

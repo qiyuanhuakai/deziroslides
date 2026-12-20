@@ -133,6 +133,33 @@ func init() {
 			if h.doc.Read().Dirty {
 				log.Fatal("undo did not restore")
 			}
+			run("page.add", "")
+			wait(`document.querySelectorAll(".slide-list .page").length===2 && !document.querySelector(".paper .atom")`)
+			for _, kind := range []string{"equation", "code", "chart", "table", "markdown"} {
+				run("author", kind)
+				wait(`!!document.querySelector(".editor-dialog[open] .preview-card .atom")`)
+				if kind == "chart" {
+					time.Sleep(200 * time.Millisecond)
+					snapshot("chart.png")
+				}
+				if _, err := v.Page().Eval(`document.querySelector(".editor-dialog footer .primary").click()`); err != nil {
+					log.Fatal(err)
+				}
+				wait(fmt.Sprintf(`!document.querySelector(".editor-dialog[open]") && !!document.querySelector('.paper [data-kind="%s"]')`, kind))
+				run("undo", "")
+				wait(`!document.querySelector(".paper .atom")`)
+			}
+			run("page.layout", "compare")
+			wait(`document.querySelectorAll(".paper .atom").length>=3`)
+			time.Sleep(240 * time.Millisecond)
+			snapshot("pages.png")
+			run("undo", "")
+			run("undo", "")
+			wait(`document.querySelectorAll(".slide-list .page").length===1 && !!document.querySelector('.paper [data-id=slot0]')`)
+			if h.doc.Read().Dirty {
+				log.Fatal("undo page edit did not restore")
+			}
+			log.Print("Native multi-page, layout, rich media and single-step undo passed")
 			testWindows(h, until)
 			log.Print("smoke complete")
 		}()

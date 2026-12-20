@@ -53,6 +53,15 @@ func recompile(d O, old *Plan) (*Plan, error) {
 	if d["schemaVersion"] == PresentationVersion {
 		return compileBook(d, old)
 	}
+	return compileScene(d, old)
+}
+func compileProjection(d O, old *Plan) (*Plan, error) {
+	if err := validateAgainst(d, projectedContract()); err != nil {
+		return nil, err
+	}
+	return compileScene(d, old)
+}
+func compileScene(d O, old *Plan) (*Plan, error) {
 	w, h := Viewport(d)
 	base := Obj(d["base"])
 	c := O{"x": w / 2, "y": h / 2, "perspective": 1200., "zoom": 1., "tiltX": 0., "tiltY": 0., "roll": 0.}

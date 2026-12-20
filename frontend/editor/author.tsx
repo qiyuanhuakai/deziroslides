@@ -1,0 +1,96 @@
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { call, on, error, type View, send } from "../bridge";
+import { translate } from "../i18n";
+import type { Obj } from "../engine/plan";
+import { parseCells } from "../engine/data";
+import { importImage, type Request, type ToolProps } from "./authoring";
+import { Insert } from "./insert";
+import "./author.css";
+
+export function Author({ view }: { view: View }) {
+  const [open, show] = useState<{ request: Request; doc: Obj }>();
+  const count = useRef(0);
+  const openTool = useEffectEvent(async (payload: Partial<Request>) => {
+    if (
+      view.readOnly &&
+      payload.kind !== "inspect" &&
+      payload.kind !== "deliver"
+    )
+      return;
+    const token = ++count.current;
+    const ids = payload.ids ?? view.selection ?? [];
+    const request: Request = {
+      kind: payload.kind!,
+      scene: view.navigator!.scene,
+      revision: view.revision,
+      ...payload,
+      ids,
+    };
+    if (request.kind === "image" && request.extra?.assets?.length > 1)
+      request.kind = "figure";
+    const doc = await call<Obj>("Authoring", request.scene, request.revision);
+    if (count.current === token) show({ doc, request });
+  });
+  useEffect(() => {
+    const open = (e: Event) => openTool((e as CustomEvent).detail).catch(error);
+    window.addEventListener("open-tool", open);
+    const off = on("author", (data) => openTool(data).catch(error));
+    const paste = (e: ClipboardEvent) => {
+      if (
+        e.defaultPrevented ||
+        !e.clipboardData ||
+        (e.target as Element)?.closest?.(
+          ".slide-list,.editor-dialog,input,textarea,[contenteditable=true]",
+        ) ||
+        document.querySelector(".editor-dialog[open],.inline")
+      )
+        return;
+      const text = e.clipboardData.getData("text/plain");
+      const images = Array.from(e.clipboardData.files).filter((file) =>
+        file.type.startsWith("image/"),
+      );
+      if (text.startsWith("DeziroSlides:")) {
+        e.preventDefault();
+        send("paste");
+        return;
+      }
+      if (text.includes("\t")) {
+        e.preventDefault();
+        try {
+          openTool({
+            kind: "table",
+            extra: { cells: parseCells(text, "\t") },
+          }).catch(error);
+        } catch {
+          error("CSV_QUOTE");
+        }
+        return;
+      }
+      if (images.length) {
+        e.preventDefault();
+        Promise.all(images.map(importImage))
+          .then((assets) => openTool({ kind: "image", extra: { assets } }))
+          .catch(error);
+        return;
+      }
+      if (text && !text.startsWith("DeziroSlides/pages.v2:")) {
+        e.preventDefault();
+        openTool({ kind: "markdown", extra: { source: text } }).catch(error);
+      }
+    };
+    window.addEventListener("paste", paste);
+    return () => {
+      window.removeEventListener("open-tool", open);
+      window.removeEventListener("paste", paste);
+      off?.();
+    };
+  }, []);
+  if (!open) return null;
+  const props: ToolProps = {
+    ...open,
+    view,
+    t: translate(view.prefs.language),
+    close: () => show(undefined),
+  };
+  return <Insert key={count.current} {...props} />;
+}

@@ -1,0 +1,115 @@
+package main
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/egoist/mygo"
+	"github.com/qiyuanhuakai/deziroslides/internal/store"
+)
+
+var authorEvent = mygo.NewEvent[O]("author")
+
+func (h *host) author(kind string, extra O) error {
+	if h.readonly && kind != "inspect" && kind != "deliver" {
+		return errors.New(h.prefs.T("readonly"))
+	}
+	if err := h.flushNote(); err != nil {
+		return err
+	}
+	authorEvent.Emit(h.win, O{"kind": kind, "ids": h.selection, "scene": h.sceneID, "revision": h.doc.Read().Revision, "extra": extra})
+	return nil
+}
+func (b *Bridge) Authoring(scene string, revision uint64) (O, error) {
+	r := b.h.doc.Read()
+	if revision != r.Revision {
+		return nil, fmt.Errorf("CONFLICT")
+	}
+	if r.Book == nil || r.Book.Scenes[scene] == nil {
+		return nil, fmt.Errorf("NOT_FOUND")
+	}
+	data := maps.Clone(r.Doc)
+	delete(data, "scenes")
+	data["scene"] = r.Book.Get("scenes", scene)
+	data["assets"] = []any{}
+	summaries := []O{}
+	for _, v := range store.List(r.Doc["assets"]) {
+		o := maps.Clone(store.Obj(v))
+		delete(o, "data")
+		data["assets"] = append(store.List(data["assets"]), o)
+	}
+	for _, v := range store.List(r.Doc["scenes"]) {
+		sc := store.Obj(v)
+		ids := []O{}
+		sid := store.Str(sc["id"])
+		steps := []O{}
+		for _, item := range store.List(sc["steps"]) {
+			s := store.Obj(item)
+			steps = append(steps, O{"id": s["id"], "title": s["title"]})
+		}
+		for _, e := range r.Book.Scenes[sid].Base.Objects() {
+			ids = append(ids, O{"id": e["id"], "name": e["x-name"], "type": e["type"], "kind": e["x-kind"]})
+		}
+		summaries = append(summaries, O{"id": sc["id"], "title": sc["title"], "steps": steps, "elements": ids, "slideId": r.Book.Roots[sid]["id"]})
+	}
+	data["scenes"] = summaries
+	data["layoutsBuiltin"] = store.Layouts
+	data["warnings"] = r.Book.Warnings
+	return data, nil
+}
+
+// Only a data payload supplied by the picker, drop or clipboard is accepted.
+// The web surface cannot tell this bridge to read arbitrary files by path.
+func (b *Bridge) ImportAsset(name, media, alt, encoded string) (O, error) {
+	raw, e := base64.StdEncoding.DecodeString(encoded)
+	if e != nil {
+		return nil, fmt.Errorf("CORRUPT_ASSET")
+	}
+	if media == "" {
+		media = imageType(name)
+	}
+	return store.Resource(name, media, alt, raw)
+}
+func imageType(path string) string {
+	return map[string]string{".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".gif": "image/gif"}[strings.ToLower(filepath.Ext(path))]
+}
+func (h *host) dropImages(paths []string) error {
+	assets := []O{}
+	for _, path := range paths {
+		typ := imageType(path)
+		if typ == "" {
+			continue
+		}
+		raw, e := os.ReadFile(path)
+		if e != nil {
+			return e
+		}
+		a, e := store.Resource(filepath.Base(path), typ, "", raw)
+		if e != nil {
+			return e
+		}
+		assets = append(assets, a)
+	}
+	return h.author("image", O{"assets": assets})
+}
+func (b *Bridge) PreviewChanges(raw string) (*store.Plan, error) {
+	var args struct {
+		Revision uint64
+		Scene    string
+		Commands []any
+	}
+	if err := json.Unmarshal([]byte(raw), &args); err != nil {
+		return nil, err
+	}
+	r := b.h.doc.Read()
+	if r.Revision != args.Revision {
+		return nil, errors.New("CONFLICT")
+	}
+	return store.PreviewCommands(r.Plan, args.Scene, args.Commands)
+}

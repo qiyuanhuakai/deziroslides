@@ -23,6 +23,9 @@ func (h *host) flushNote() error {
 }
 
 func (h *host) act(k, v string) error {
+	if k == "author" {
+		return h.author(v, nil)
+	}
 	if strings.HasPrefix(k, "page.") || k == "pageNote" || k == "pageTitle" || k == "background" || k == "transition" {
 		if k != "pageNote" {
 			if err := h.flushNote(); err != nil {

@@ -355,8 +355,11 @@ func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result) (b
 					delete(Obj(node["style"]), Str(c["key"]))
 					return nil
 				}
-				if len(patch) == 0 || Has(patch, "id") || Has(patch, "type") {
+				if len(patch) == 0 || Has(patch, "id") {
 					return bad("patch")
+				}
+				if Has(patch, "type") && (!contentType(Str(node["type"])) || !contentType(Str(patch["type"]))) {
+					return bad("patch/type")
 				}
 				deepMerge(node, patch)
 				return nil
@@ -399,4 +402,7 @@ func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result) (b
 		affect(Str(obj["targetId"]))
 	}
 	return err == nil, err
+}
+func contentType(kind string) bool {
+	return slices.Contains(strings.Fields("text image svg code equation table chart figure citation reference markdown"), kind)
 }

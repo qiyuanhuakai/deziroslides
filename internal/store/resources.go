@@ -32,6 +32,10 @@ func Resource(filename, media, alt string, data []byte) (O, error) {
 	if err := checkAsset(asset, "/assets"); err != nil {
 		return nil, err
 	}
+	if info, _, err := image.DecodeConfig(bytes.NewReader(data)); err == nil {
+		asset["width"] = info.Width
+		asset["height"] = info.Height
+	}
 	return asset, nil
 }
 

@@ -221,6 +221,23 @@ input {
 .tiptap p {
   margin: 0;
 }
+.float.advanced-format {
+  left: 0;
+  flex-wrap: wrap;
+  width: 265px;
+}
+.format-url {
+  display: flex;
+  gap: 4px;
+  width: 100%;
+}
+.format-url input[type="url"] {
+  flex: 1;
+  min-width: 0;
+}
+.workspace .face a {
+  pointer-events: none;
+}
 .workspace .moveable-control-box {
   --moveable-color: var(--accent);
   z-index: 9000 !important;

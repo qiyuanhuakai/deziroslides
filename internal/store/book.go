@@ -161,7 +161,7 @@ func compileBook(d O, old *Plan) (*Plan, error) {
 			b.Scenes[id] = previous
 			continue
 		}
-		local, err := recompile(flat, previous)
+		local, err := compileProjection(flat, previous)
 		if err != nil {
 			if p, ok := err.(*Problem); ok {
 				p.Path = path + p.Path

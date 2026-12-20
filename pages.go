@@ -343,6 +343,12 @@ func (h *host) pageAction(k, v string) error {
 			return err
 		}
 	}
+	if k == "page.commands" && store.Has(req, "select") {
+		h.selection = nil
+		for _, x := range store.List(req["select"]) {
+			h.selection = append(h.selection, store.Str(x))
+		}
+	}
 	h.refresh()
 	return nil
 }

@@ -315,6 +315,12 @@ func main() {
 		h.win.OnFileDrop(func(event *mygo.FileDropEvent) {
 			paths := event.Paths
 			if len(paths) > 0 {
+				if imageType(paths[0]) != "" {
+					if err := h.dropImages(paths); err != nil {
+						h.report(err)
+					}
+					return
+				}
 				if err := h.load("open", paths[0]); err != nil {
 					h.report(err)
 				}

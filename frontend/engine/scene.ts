@@ -1,7 +1,8 @@
 import { getBoxToBoxArrow } from "perfect-arrows";
 import { Deck, Frame, Obj, Track, emptyFrame } from "./plan";
 import { geometry, Point, Projection } from "./project";
-import { rich, textRange } from "./content";
+import { textRange } from "./content";
+import { ensureFonts, mediaKey, renderMedia } from "./media";
 import "./scene.css";
 const svg = <K extends keyof SVGElementTagNameMap>(tag: K) =>
   document.createElementNS("http://www.w3.org/2000/svg", tag);
@@ -48,6 +49,7 @@ export class Scene {
     host: HTMLElement,
     public flat = false,
   ) {
+    void ensureFonts(deck.plan.document.meta);
     this.stage.className = "stage";
     this.stage.style.backgroundColor = color(
       deck.plan.document.meta["x-background"],
@@ -237,9 +239,10 @@ export class Scene {
       const content = p.back
         ? o.backContent || ""
         : (o.content ?? o.text ?? "");
-      if (this.contents.get(node) !== content) {
-        face.innerHTML = rich(content);
-        this.contents.set(node, content);
+      const token = mediaKey(o, content, p.back);
+      if (this.contents.get(node) !== token) {
+        renderMedia(face, o, content, this.deck.plan.document.meta, p.back);
+        this.contents.set(node, token);
       }
       const key = [
         o.type,
@@ -252,6 +255,7 @@ export class Scene {
       ].join("|");
       if (this.paintKeys.get(node) === key) continue;
       this.paintKeys.set(node, key);
+      face.style.lineHeight = String(style.lineHeight ?? 1.2);
       face.style.transform = p.back
         ? p.mat.m22 < 0
           ? "scaleY(-1)"
@@ -260,11 +264,26 @@ export class Scene {
       Object.assign(node.style, {
         width: px(o.w),
         height: px(o.h),
+        alignItems:
+          style.verticalAlign === "top"
+            ? "flex-start"
+            : style.verticalAlign === "bottom"
+              ? "flex-end"
+              : "center",
+        padding: [
+          style.paddingTop ?? style.padding ?? 0,
+          style.paddingRight ?? style.padding ?? 0,
+          style.paddingBottom ?? style.padding ?? 0,
+          style.paddingLeft ?? style.padding ?? 0,
+        ]
+          .map(px)
+          .join(" "),
+        overflow: style.clip ? "hidden" : "visible",
         borderRadius: radius(o),
         clipPath:
           o.shape === "diamond" ? "polygon(50% 0,100% 50%,50% 100%,0 50%)" : "",
         backgroundColor: color(
-          style.bg,
+          style.bg ?? style.fill,
           o.type === "text" ? "transparent" : "#e6edff",
         ),
         color: color(style.color, "#17223b"),
@@ -276,6 +295,8 @@ export class Scene {
         fontFamily: fontStack(style.fontFamily),
         fontSize: px(style.fontSize ?? 26),
         fontWeight: String(style.fontWeight ?? 400),
+        fontStyle: style.italic ? "italic" : "normal",
+        textDecoration: style.underline ? "underline" : "none",
         letterSpacing: px(style.letterSpacing ?? 0),
         textAlign: style.textAlign ?? (o.type === "shape" ? "center" : "left"),
         boxShadow:

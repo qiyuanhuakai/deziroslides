@@ -1102,5 +1102,417 @@
   "apply": [
     "应用",
     "Apply"
+  ],
+  "insertMenu": [
+    "插入",
+    "Insert"
+  ],
+  "designMenu": [
+    "设计",
+    "Design"
+  ],
+  "arrangeMenu": [
+    "排列",
+    "Arrange"
+  ],
+  "animateMenu": [
+    "动画",
+    "Animate"
+  ],
+  "image": [
+    "图片与 SVG",
+    "Image or SVG"
+  ],
+  "picture": [
+    "图片",
+    "Image"
+  ],
+  "equation": [
+    "公式",
+    "Equation"
+  ],
+  "code": [
+    "代码",
+    "Code"
+  ],
+  "table": [
+    "表格",
+    "Table"
+  ],
+  "chart": [
+    "数据图表",
+    "Chart"
+  ],
+  "markdown": [
+    "Markdown",
+    "Markdown"
+  ],
+  "figure": [
+    "组合子图",
+    "Figure grid"
+  ],
+  "citation": [
+    "文献引用",
+    "Citation"
+  ],
+  "reference": [
+    "交叉引用",
+    "Cross-reference"
+  ],
+  "importData": [
+    "粘贴数据",
+    "Paste data"
+  ],
+  "editData": [
+    "编辑数据",
+    "Edit data"
+  ],
+  "fromExisting": [
+    "复用数据源",
+    "Linked dataset"
+  ],
+  "createData": [
+    "新建数据源",
+    "New dataset"
+  ],
+  "series": [
+    "数值列",
+    "Value columns"
+  ],
+  "horizontal": [
+    "横轴",
+    "Horizontal axis"
+  ],
+  "line": [
+    "折线图",
+    "Line"
+  ],
+  "bar": [
+    "柱形图",
+    "Bar"
+  ],
+  "scatter": [
+    "散点图",
+    "Scatter"
+  ],
+  "pie": [
+    "饼图",
+    "Pie"
+  ],
+  "chartType": [
+    "图表类型",
+    "Chart type"
+  ],
+  "units": [
+    "单位",
+    "Units"
+  ],
+  "datasetName": [
+    "数据名称",
+    "Dataset name"
+  ],
+  "headerRow": [
+    "显示表头",
+    "Column headings"
+  ],
+  "threeLine": [
+    "三线表",
+    "Three-line table"
+  ],
+  "columnWidth": [
+    "列宽 (%)",
+    "Column width (%)"
+  ],
+  "selectRange": [
+    "按住 Shift 点击选择区域",
+    "Shift-click to extend the selection"
+  ],
+  "mergeCells": [
+    "合并",
+    "Merge"
+  ],
+  "splitCell": [
+    "拆分",
+    "Split"
+  ],
+  "seriesHint": [
+    "表格与图表共享此数据源，修改会同步到其他页面。",
+    "Edits also update the tables and charts linked to this dataset."
+  ],
+  "showLegend": [
+    "图例",
+    "Legend"
+  ],
+  "showValues": [
+    "数值",
+    "Values"
+  ],
+  "lineNumbers": [
+    "行号",
+    "Line numbers"
+  ],
+  "highlightLines": [
+    "强调行",
+    "Highlight lines"
+  ],
+  "equationSource": [
+    "LaTeX 源码",
+    "LaTeX source"
+  ],
+  "blockMath": [
+    "独立公式",
+    "Display equation"
+  ],
+  "editMarkdown": [
+    "Markdown 源码",
+    "Markdown source"
+  ],
+  "toRich": [
+    "转换为可编辑富文本",
+    "Convert to editable rich text"
+  ],
+  "addRow": [
+    "添加行",
+    "Add row"
+  ],
+  "addColumn": [
+    "添加列",
+    "Add column"
+  ],
+  "removeRow": [
+    "移除行",
+    "Remove row"
+  ],
+  "removeColumn": [
+    "移除列",
+    "Remove column"
+  ],
+  "csvError": [
+    "引号不匹配，请检查粘贴的数据。",
+    "Check unmatched quotes in pasted data."
+  ],
+  "imageFiles": [
+    "选择图片",
+    "Choose images"
+  ],
+  "changeImage": [
+    "替换图片",
+    "Replace image"
+  ],
+  "assetHint": [
+    "支持 PNG、JPEG、WebP、GIF 和 SVG，可直接拖放或粘贴。",
+    "Drop or paste PNG, JPEG, WebP, GIF or SVG."
+  ],
+  "altText": [
+    "替代文本",
+    "Alternative text"
+  ],
+  "caption": [
+    "图注",
+    "Caption"
+  ],
+  "subcaption": [
+    "子图注",
+    "Panel caption"
+  ],
+  "columns": [
+    "列数",
+    "Columns"
+  ],
+  "gap": [
+    "间距",
+    "Gap"
+  ],
+  "contain": [
+    "完整显示",
+    "Contain"
+  ],
+  "stretch": [
+    "拉伸",
+    "Stretch"
+  ],
+  "circle": [
+    "圆形",
+    "Circle"
+  ],
+  "rounded": [
+    "圆角",
+    "Rounded"
+  ],
+  "mask": [
+    "蒙版",
+    "Mask"
+  ],
+  "crop": [
+    "裁剪",
+    "Crop"
+  ],
+  "cropLeft": [
+    "左侧 (%)",
+    "Left (%)"
+  ],
+  "cropRight": [
+    "右侧 (%)",
+    "Right (%)"
+  ],
+  "cropTop": [
+    "顶部 (%)",
+    "Top (%)"
+  ],
+  "cropBottom": [
+    "底部 (%)",
+    "Bottom (%)"
+  ],
+  "svgLayers": [
+    "矢量分组与路径",
+    "SVG groups and paths"
+  ],
+  "svgData": [
+    "节点坐标与路径",
+    "Coordinates and path"
+  ],
+  "svgSource": [
+    "SVG 源码",
+    "SVG source"
+  ],
+  "svgHint": [
+    "可编辑分组、路径与颜色。其他安全属性会保留，脚本与外部链接会被清除。",
+    "Edit groups, paths and colors. Other supported attributes are retained. Scripts and external links are removed."
+  ],
+  "moveBefore": [
+    "前移",
+    "Move earlier"
+  ],
+  "moveAfter": [
+    "后移",
+    "Move later"
+  ],
+  "figureHint": [
+    "请先多选图片，或在这里选择多个图片文件。",
+    "Select images on the canvas or choose multiple files here."
+  ],
+  "sourcePreview": [
+    "内容预览",
+    "Content preview"
+  ],
+  "newSource": [
+    "新内容",
+    "New content"
+  ],
+  "addContent": [
+    "插入",
+    "Insert"
+  ],
+  "editContent": [
+    "编辑内容",
+    "Edit content"
+  ],
+  "link": [
+    "链接",
+    "Link"
+  ],
+  "subscript": [
+    "下标",
+    "Subscript"
+  ],
+  "superscript": [
+    "上标",
+    "Superscript"
+  ],
+  "listBullets": [
+    "项目符号",
+    "Bullet list"
+  ],
+  "listNumbers": [
+    "编号列表",
+    "Numbered list"
+  ],
+  "moreFormat": [
+    "更多格式",
+    "More formatting"
+  ],
+  "linkHint": [
+    "输入 HTTPS 链接，留空可移除",
+    "Enter an HTTPS link or clear to remove"
+  ],
+  "lineHeight": [
+    "行距",
+    "Line spacing"
+  ],
+  "noDataset": [
+    "请选择数值列。",
+    "Choose a value column."
+  ],
+  "pickImage": [
+    "请先选择图片。",
+    "Choose an image first."
+  ],
+  "fitPicture": [
+    "图片适配",
+    "Image fit"
+  ],
+  "cropCover": [
+    "填充裁剪",
+    "Cover"
+  ],
+  "stretchPicture": [
+    "拉伸",
+    "Stretch"
+  ],
+  "defaultDataName": [
+    "示例数据",
+    "Sample data"
+  ],
+  "dataCategory": [
+    "类别",
+    "Category"
+  ],
+  "dataValue": [
+    "数值",
+    "Value"
+  ],
+  "dataInput": [
+    "粘贴 CSV 或 Excel 表格",
+    "Paste CSV or Excel cells"
+  ],
+  "missingCell": [
+    "缺少数据行",
+    "Add at least one data row"
+  ],
+  "unitExample": [
+    "例如 ms",
+    "e.g. ms"
+  ],
+  "pictureAspect": [
+    "保持宽高比",
+    "Keep aspect ratio"
+  ],
+  "showHeader": [
+    "显示表头",
+    "Show header"
+  ],
+  "asFigure": [
+    "组成多子图",
+    "Combine as a figure"
+  ],
+  "dataSource": [
+    "数据源",
+    "Dataset"
+  ],
+  "cancelChanges": [
+    "放弃修改",
+    "Discard changes"
+  ],
+  "refreshList": [
+    "重新加载",
+    "Reload"
+  ],
+  "imageLayout": [
+    "多图排版",
+    "Image layout"
+  ],
+  "loading": [
+    "正在载入…",
+    "Loading…"
   ]
 }

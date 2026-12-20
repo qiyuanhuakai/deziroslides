@@ -29,6 +29,7 @@ const tags = [
   "hr",
   "img",
   "mark",
+  "a",
 ];
 const allowed = new Set([
   "color",
@@ -44,6 +45,8 @@ const allowed = new Set([
   "vertical-align",
 ]);
 DOMPurify.addHook("uponSanitizeAttribute", (_node, attr) => {
+  if (attr.attrName === "href" && !/^https:\/\/[^\s\\]+$/i.test(attr.attrValue))
+    attr.keepAttr = false;
   if (attr.attrName === "style") {
     attr.attrValue = attr.attrValue
       .split(";")
@@ -68,10 +71,13 @@ DOMPurify.addHook("uponSanitizeAttribute", (_node, attr) => {
 export function sanitize(text: string) {
   return DOMPurify.sanitize(text, {
     ALLOWED_TAGS: tags,
-    ALLOWED_ATTR: ["style", "src", "alt", "width", "height"],
+    ALLOWED_ATTR: ["style", "src", "alt", "width", "height", "href"],
     ALLOW_DATA_ATTR: false,
     ALLOW_ARIA_ATTR: false,
   });
+}
+export function fromMarkdown(text: string) {
+  return sanitize(md.render(text));
 }
 export function rich(text: string, markdown = false) {
   const safe = sanitize(markdown ? md.render(text) : text);

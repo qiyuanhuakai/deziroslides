@@ -27,6 +27,8 @@ import { View, send, on, call } from "../bridge";
 import { theme, translate } from "../i18n";
 import { Inline } from "./rich";
 import { SlideList } from "./pages";
+import { Author } from "./author";
+import { tool } from "./authoring";
 import { IconButton, colorHex } from "./toolbar";
 import { suggest } from "./layout";
 import "./editor.css";
@@ -80,6 +82,7 @@ export function Editor() {
       <Workspace view={view} />
       {!!view.navigator?.sections?.length && <SlideList view={view} />}
       {!!view.navigator?.sections?.length && <Recovery view={view} />}
+      {!!view.navigator?.sections?.length && <Author view={view} />}
     </div>
   );
 }
@@ -87,6 +90,15 @@ function Workspace({ view: v }: { view: View }) {
   const { index, prefs, revision, ortho, readOnly } = v,
     t = translate(prefs.language);
   const sceneId = v.navigator?.scene ?? "";
+  function editObject(id: string) {
+    const o = s.elements[id];
+    if (v.navigator && o["x-kind"]) return tool(o["x-kind"], id);
+    if (v.navigator && o["x-slotId"]?.startsWith("figure") && !o["x-filled"])
+      return tool("image", id);
+    if (v.navigator && o["x-slotId"]?.startsWith("chart") && !o["x-filled"])
+      return tool("chart", id);
+    edit(id);
+  }
   const deck = useMemo(() => new Deck(v.plan), [revision, sceneId]),
     s = deck.states[index].S;
   const host = useRef<HTMLDivElement>(null),
@@ -228,7 +240,7 @@ function Workspace({ view: v }: { view: View }) {
       }
       if (!readOnly && canEdit && (e.key === "Enter" || e.key === "F2")) {
         e.preventDefault();
-        if (!e.repeat) edit(first.id);
+        if (!e.repeat) editObject(first.id);
         return;
       }
     }
@@ -256,6 +268,7 @@ function Workspace({ view: v }: { view: View }) {
     }
     const id = command(e);
     if (!id) return;
+    if (id === "paste" && v.navigator && !readOnly && canCreate) return;
     e.preventDefault();
     if (
       e.repeat ||
@@ -477,7 +490,7 @@ function Workspace({ view: v }: { view: View }) {
           ?.dataset.id;
         if (id && ["text", "shape"].includes(s.elements[id].type)) {
           choose([id]);
-          edit(id);
+          editObject(id);
         }
       }}
       onWheel={(e) => {
@@ -585,7 +598,7 @@ function Workspace({ view: v }: { view: View }) {
             <IconButton
               label={t("editInline")}
               shortcut="F2"
-              onClick={() => edit(first.id)}
+              onClick={() => editObject(first.id)}
             >
               <TextCursorInput />
             </IconButton>

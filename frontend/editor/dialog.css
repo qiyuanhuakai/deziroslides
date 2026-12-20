@@ -6,7 +6,7 @@
   max-height: calc(100% - 28px);
   box-sizing: border-box;
   color: var(--ink);
-  background: var(--panel);
+  background: linear-gradient(var(--panel), var(--panel)), var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: 0 20px 58px #0f204644;

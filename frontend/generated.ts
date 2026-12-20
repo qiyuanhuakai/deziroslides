@@ -193,12 +193,15 @@ export interface View {
 
 export const Bridge = {
   action: bind<[string, string], void>("Bridge.Action", (arg0: string, arg1: string) => [arg0, arg1]),
+  authoring: bind<[string, number], Record<string, unknown>>("Bridge.Authoring", (arg0: string, arg1: number) => [arg0, arg1]),
   clock: bind<[], number>("Bridge.Clock", () => []),
   drafts: bind<[], Draft[]>("Bridge.Drafts", () => []),
+  importAsset: bind<[string, string, string, string], Record<string, unknown>>("Bridge.ImportAsset", (arg0: string, arg1: string, arg2: string, arg3: string) => [arg0, arg1, arg2, arg3]),
   input: bind<[string, Input], void>("Bridge.Input", (arg0: string, arg1: Input) => [arg0, arg1]),
   inspectDraft: bind<[string], Record<string, unknown>>("Bridge.InspectDraft", (arg0: string) => [arg0]),
   layoutDone: bind<[string, string], void>("Bridge.LayoutDone", (arg0: string, arg1: string) => [arg0, arg1]),
   preview: bind<[string], Record<string, unknown>>("Bridge.Preview", (arg0: string) => [arg0]),
+  previewChanges: bind<[string], Plan | null>("Bridge.PreviewChanges", (arg0: string) => [arg0]),
   recoverDraft: bind<[string, boolean], boolean>("Bridge.RecoverDraft", (arg0: string, arg1: boolean) => [arg0, arg1]),
   settled: bind<[string, string], void>("Bridge.Settled", (arg0: string, arg1: string) => [arg0, arg1]),
   sync: bind<[], Record<string, unknown>>("Bridge.Sync", () => []),
@@ -211,6 +214,7 @@ export const Bridge = {
 /** Events sent by the Go side. Subscribe with `events.name.on(listener)`. */
 export const events = {
   layout: event<Record<string, unknown>>("layout"),
+  author: event<Record<string, unknown>>("author"),
   view: event<CanvasView>("view"),
   preview: event<boolean>("preview"),
   playback: event<PresenterState>("playback"),

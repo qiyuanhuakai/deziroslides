@@ -21,6 +21,22 @@ type Result struct {
 	Warnings []Problem `json:"warnings,omitempty"`
 }
 
+// PreviewCommands compiles a candidate revision without touching the store,
+// undo stack, current selection or page positions.
+func PreviewCommands(source *Plan, scene string, commands []any) (*Plan, error) {
+	d := Copy(source.Doc)
+	for i, cmd := range commands {
+		if _, err := executeBook(d, Copy(Obj(cmd)), i, nil, &Result{}); err != nil {
+			return nil, err
+		}
+	}
+	p, err := recompile(d, source)
+	if err != nil {
+		return nil, err
+	}
+	return p.Local("", scene)
+}
+
 func (s *Store) Commands(expected uint64, commands []any, respect, check bool) (Result, error) {
 	result := Result{Skipped: []Skip{}}
 	index := 0

@@ -87,15 +87,27 @@ func schemaFor(name string) *js.Schema {
 		if err != nil {
 			panic(err)
 		}
+		if name == "projected" && file == "deziro.schema.json" {
+			// A v2 keyframe may consist entirely of lowered content fields,
+			// e.g. highlighted lines. Preserve the v1 on-disk contract.
+			patch := Obj(Obj(Obj(doc)["$defs"])["patch"])
+			for _, key := range strings.Fields("codeLines source language data assetId datasetId crop mask fit caption alt semanticZoom billboard anchor") {
+				patch["anyOf"] = append(List(patch["anyOf"]), O{"required": []any{"x-" + key}})
+			}
+		}
 		if err = c.AddResource(file, doc); err != nil {
 			panic(err)
 		}
+	}
+	if name == "projected" {
+		name = "deziro.schema.json"
 	}
 	return c.MustCompile(name)
 }
 
 var contract = sync.OnceValue(func() *js.Schema { return schemaFor("deziro.schema.json") })
 var presentationContract = sync.OnceValue(func() *js.Schema { return schemaFor("deziro-v2.schema.json") })
+var projectedContract = sync.OnceValue(func() *js.Schema { return schemaFor("projected") })
 
 func pointer(k string) string { return strings.ReplaceAll(strings.ReplaceAll(k, "~", "~0"), "/", "~1") }
 func Validate(d O) error {
@@ -105,7 +117,10 @@ func Validate(d O) error {
 	} else if v != "" && v != "1.0.0" {
 		return issue("READ_ONLY_VERSION", "/schemaVersion", v)
 	}
-	if err := validate().Validate(d); err != nil {
+	return validateAgainst(d, validate())
+}
+func validateAgainst(d O, spec *js.Schema) error {
+	if err := spec.Validate(d); err != nil {
 		v := err.(*js.ValidationError)
 		best := v
 		var visit func(*js.ValidationError)

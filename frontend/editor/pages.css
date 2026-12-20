@@ -177,7 +177,7 @@
   z-index: 10000000;
   width: 200px;
   padding: 5px;
-  background: var(--panel);
+  background: linear-gradient(var(--panel), var(--panel)), var(--bg);
   backdrop-filter: blur(var(--blur));
   border-radius: var(--radius);
   border: 1px solid var(--border);

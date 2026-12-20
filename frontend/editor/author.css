@@ -1,0 +1,113 @@
+.author-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.fields {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 11px;
+}
+.fields .float {
+  justify-content: flex-start;
+}
+.fields .inline-buttons {
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.fields textarea.code-source {
+  font:
+    13px/1.56 "Maple Mono NF CN",
+    Consolas,
+    monospace;
+  tab-size: 2;
+}
+.editor-dialog .problem {
+  font-size: 12px;
+  color: #d23d3d;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.editor-dialog footer .problem {
+  max-height: 44px;
+  overflow: auto;
+  flex: 1;
+}
+.editor-dialog summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+.preview-field {
+  position: sticky;
+  top: 0;
+}
+.preview-field .preview-card {
+  margin: 2px 0 4px;
+}
+.grid-input {
+  overflow: auto;
+  max-height: 226px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  scrollbar-width: thin;
+}
+.grid-input table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.grid-input td {
+  padding: 0;
+  border: 1px solid var(--border);
+}
+.grid-input th {
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 0.75;
+}
+.grid-input td input {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  min-width: 78px;
+}
+.grid-input td.marked {
+  background: var(--selected);
+}
+.grid-input tr:first-child input {
+  font-weight: 600;
+  background-color: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.grid-input td input:focus-visible {
+  outline-offset: -2px;
+}
+.panel-line {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.panel-line input {
+  flex: auto;
+}
+.file-name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 730px) {
+  .author-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .preview-field {
+    position: relative;
+    top: auto;
+  }
+  .preview-field .preview-card {
+    max-width: 410px;
+    align-self: center;
+  }
+}

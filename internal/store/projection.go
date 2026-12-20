@@ -55,6 +55,13 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 	if themeID != "" && theme == nil {
 		return nil, issue("DANGLING_THEME", path, themeID)
 	}
+	// Legacy projects can acquire layout slots without declaring a theme.
+	// Only new role-bound elements use the fallback. Existing geometry and
+	// explicit styles on the original slide are left untouched.
+	roleTheme := theme
+	if roleTheme == nil {
+		roleTheme = Theme("academic")
+	}
 	if masterID != "" && master == nil {
 		return nil, issue("DANGLING_MASTER", path, masterID)
 	}
@@ -97,6 +104,9 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 	process := func(o O, where string) error {
 		id := Str(o["id"])
 		LowerObject(o)
+		if o["x-kind"] == "chart" && Has(roleTheme, "chartColors") {
+			o["x-chartColors"] = roleTheme["chartColors"]
+		}
 		if cid := Str(o["x-continuityId"]); cid != "" {
 			if prev := continuity[cid]; prev != "" {
 				return issue("DUPLICATE_CONTINUITY", where+"/continuityId", cid, prev, id)
@@ -117,6 +127,18 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 				assets[asset] = PublicAsset(a)
 			}
 		}
+		if o["x-kind"] == "figure" {
+			for _, item := range List(Obj(o["x-data"])["items"]) {
+				key := Str(Obj(item)["assetId"])
+				if a := b.Get("assets", key); a != nil {
+					if assets[key] == nil {
+						assets[key] = PublicAsset(a)
+					}
+				} else {
+					b.Warnings = append(b.Warnings, Problem{Code: "MISSING_ASSET", Path: where + "/data/items", IDs: []string{sid, id, key}})
+				}
+			}
+		}
 		if key := Str(o["x-datasetId"]); key != "" {
 			data := b.Get("datasets", key)
 			if data == nil {
@@ -125,7 +147,10 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 			o["x-dataset"] = data
 		}
 		if role := Str(o["x-role"]); role != "" && o["type"] != "group" {
-			style, sources := ResolvedStyle(role, o, theme, master, layout, slide)
+			style, sources := ResolvedStyle(role, o, roleTheme, master, layout, slide)
+			if strings.HasPrefix(Str(o["x-slotId"]), "body") && !Has(style, "verticalAlign") {
+				style["verticalAlign"], sources["verticalAlign"] = "top", "layout"
+			}
 			o["style"] = style
 			o["x-styleSources"] = sources
 		}
@@ -156,6 +181,17 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 			}
 			if set := Obj(op["set"]); set != nil {
 				LowerObject(set)
+				if _, ok := set["x-assetId"]; ok || Has(set, "x-datasetId") || Has(set, "x-data") {
+					tmp := maps.Clone(set)
+					tmp["id"] = op["targetId"]
+					tmp["x-kind"] = Definition(flat, Str(op["targetId"]))["x-kind"]
+					if err := process(tmp, fmt.Sprintf("%s/steps/%d/ops/%d/set", path, i, j)); err != nil {
+						return nil, err
+					}
+					if Has(tmp, "x-dataset") {
+						set["x-dataset"] = tmp["x-dataset"]
+					}
+				}
 			}
 		}
 	}
