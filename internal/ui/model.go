@@ -67,6 +67,7 @@ type Card struct {
 	ID, Title, Note string
 	Duration        int
 	Ops             []Object
+	Starts          map[string]int
 }
 type Model struct {
 	Prefs
@@ -88,6 +89,12 @@ type Shell struct {
 	Do                        Action
 	tab                       *ui.Signal[string]
 	settings                  *ui.Signal[bool]
+	spatial, camera           *ui.Signal[bool]
+	compactTimeline           *ui.Signal[bool]
+	selectedEffects           *ui.Signal[bool]
+	openEffect                *ui.Signal[string]
+	effectContext             string
+	lastObject                string
 	timeline, inspectorScroll *ui.ScrollState
 	note                      *ui.Signal[string]
 	noteID, noteBase          string
@@ -97,6 +104,8 @@ type Shell struct {
 func New(m *Model, do Action) *Shell {
 	return &Shell{Model: ui.NewSignal(m), Web: ui.NewSignal[*mygo.WebView](nil), Do: do,
 		tab: ui.NewSignal("properties"), settings: ui.NewSignal(false), timeline: ui.NewScrollState(),
+		spatial: ui.NewSignal(false), camera: ui.NewSignal(false), compactTimeline: ui.NewSignal(false),
+		selectedEffects: ui.NewSignal(false), openEffect: ui.NewSignal(""),
 		inspectorScroll: ui.NewScrollState(), lastIndex: -1}
 }
 
@@ -127,7 +136,7 @@ func (p panel) heading(key string) {
 func (p panel) menu(name string, keys []string, pick func(string)) ui.Element {
 	items := make([]controls.MenuChoice, len(keys))
 	for i, key := range keys {
-		items[i] = controls.MenuChoice{ID: key, Label: p.T(key), Disabled: key == "save" && p.ReadOnly}
+		items[i] = controls.MenuChoice{ID: key, Label: p.T(key), Disabled: (key == "save" || key == "saveAs") && p.ReadOnly}
 	}
 	return p.Kit.Menu(ui.Current(), ui.NewSignal(false), p.T(name), items, pick)
 }
@@ -142,6 +151,7 @@ func (p panel) choice(key string, options []string, cur string, fn func(string))
 		return p.T(value)
 	}
 	choices := make([]patterns.SelectOption, len(options))
+	disabled := p.ReadOnly && key != "material" && key != "language"
 	for i, o := range options {
 		choices[i] = patterns.SelectOption{Value: o, Label: label(o)}
 		if key == "fontFamily" {
@@ -153,22 +163,23 @@ func (p panel) choice(key string, options []string, cur string, fn func(string))
 	if key == "fontFamily" {
 		field = inputs.SearchSelect(c, patterns.SearchSelectOptions{
 			Label: p.T(key), Placeholder: p.T("searchFont"), NoMatches: p.T("noFonts"),
-			Value: v, Choices: choices, OnChange: fn,
+			Value: v, Choices: choices, OnChange: fn, Disabled: disabled,
 		})
 	} else {
-		field = inputs.Select(c, v, p.T(key), choices, false).OnChange(func() { fn(v.Peek()) })
+		field = inputs.Select(c, v, p.T(key), choices, disabled).OnChange(func() { fn(v.Peek()) })
 	}
 	field.Style(s.Grow(1), s.MinWidth(0), s.Height(31))
 }
 func (p panel) segments(label, cur string, keys []string, fn func(string)) {
 	options := make([]controls.RadioOption, len(keys))
 	for i, key := range keys {
-		options[i] = controls.RadioOption{Value: key, Label: p.T(key)}
+		options[i] = controls.RadioOption{Value: key, Label: p.T(key), Disabled: label == "scope" && (p.ReadOnly || p.Index == 0 && key != "global")}
 	}
 	p.appearance().form.Choices(ui.Current(), p.T(label), func() string { return cur }, options, true, nil, fn)
 }
 func (p panel) toggle(key string, on bool) {
-	p.appearance().form.Toggle(ui.Current(), ui.NewSignal(on), p.T(key)).OnChange(p.run(key))
+	p.appearance().form.Toggle(ui.Current(), ui.NewSignal(on), p.T(key)).
+		Disabled(p.ReadOnly && (key == "lockedLayout" || key == "visible")).OnChange(p.run(key))
 }
 func str(v any) string {
 	if v == nil {
@@ -188,7 +199,7 @@ func (p panel) field(label string, initial any, key string) {
 	case int, float64:
 		field = inputs.NumberField
 	}
-	controls.BindFieldCommit(c, field(c, signal, p.T(label)), signal, nil, func(next string) {
+	controls.BindFieldCommit(c, field(c, signal, p.T(label)).ReadOnly(p.ReadOnly), signal, nil, func(next string) {
 		if next != val {
 			p.Do(key, next)
 		}
@@ -211,7 +222,18 @@ func (p panel) pair(o Object, prefix string, keys ...string) {
 						v = 1
 					}
 				}
-				p.caption(strings.ToUpper(strings.ReplaceAll(k, "rotate", "R")))
+				caption := strings.ToUpper(strings.ReplaceAll(k, "rotate", "R"))
+				switch k {
+				case "w":
+					caption = p.T("shortWidth")
+				case "h":
+					caption = p.T("shortHeight")
+				case "scale":
+					caption = p.T("scale")
+				case "pivotX", "pivotY":
+					caption = p.T(k)
+				}
+				p.caption(caption)
 				p.field(k, v, prefix+k)
 			})
 		}

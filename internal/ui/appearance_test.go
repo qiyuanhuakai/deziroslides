@@ -3,6 +3,7 @@ package ui
 import (
 	"encoding/json"
 	"math"
+	"reflect"
 	"testing"
 
 	"github.com/egoist/mygo"
@@ -37,7 +38,7 @@ func TestOfficialAppearances(t *testing.T) {
 			t.Run(material+"/"+mode, func(t *testing.T) {
 				p := Prefs{Material: material, Dark: mode == "dark"}
 				a := p.appearance()
-				if preset, variant := a.kit.DesktopPreset(); preset != id || variant != mode || a.form == nil || a.inputs == nil {
+				if preset, variant := a.kit.DesktopPreset(); preset != id || variant != mode || a.form == nil || a.inputs == nil || a.toolbar == nil {
 					t.Fatalf("missing desktop design %q/%q (got %q/%q)", id, mode, preset, variant)
 				}
 				strength, _ := a.kit.DesktopBlur()
@@ -64,7 +65,14 @@ func TestOfficialAppearances(t *testing.T) {
 					t.Errorf("wrong recipe or backdrop for %s: %s, %f (want %f)", material, p.appearance().recipe, got.Blur, want.Blur)
 				}
 				got.Blur = want.Blur
-				if got != want {
+				if got.Tools["--tool-size"] != "32px" || got.Tools["--tool-radius"] != "9px" || got.Tools["--tool-stroke"] != "2px" || got.Tools["--tool-pressed-offset"] != "2px 2px" || got.Tools["--tool-selected-fill"] == got.Tools["--tool-fill"] {
+					t.Errorf("missing toolbar recipe: %+v", got.Tools)
+				}
+				if material == "glass" && got.Tools["--tool-shadow"] == "" {
+					t.Error("missing glass highlights")
+				}
+				got.Tools = nil
+				if !reflect.DeepEqual(got, want) {
 					t.Errorf("canvas mismatch\ngot  %+v\nwant %+v", got, want)
 				}
 			})
@@ -101,7 +109,7 @@ func TestRecipeControlsAtMinimumSize(t *testing.T) {
 	for _, material := range []string{"flat", "glass", "mica", "acrylic"} {
 		for _, lang := range []string{"zh", "en"} {
 			t.Run(material+"/"+lang, func(t *testing.T) {
-				m := Model{Prefs: Prefs{Material: material, Language: lang, Auto: true, Dark: true}, Scope: "from-step", Cards: []Card{{}}}
+				m := Model{Prefs: Prefs{Material: material, Language: lang, Auto: true, Dark: true}, Scope: "from-step", Index: 1, Cards: []Card{{}, {ID: "s1"}}}
 				var key, value string
 				w := New(&m, func(k, v string) { key, value = k, v })
 				view := ui.NewTester(w.View, 1074, 630)

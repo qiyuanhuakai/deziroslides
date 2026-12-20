@@ -18,6 +18,7 @@ export interface CanvasTheme {
   border: string;
   radius: number;
   blur: number;
+  tools?: Record<string, string>;
 }
 
 export interface CanvasView {
@@ -26,6 +27,7 @@ export interface CanvasView {
   revision: number;
   prefs: Prefs;
   theme: CanvasTheme;
+  readOnly: boolean;
   ortho: boolean;
   scope: string;
   selection: string[];

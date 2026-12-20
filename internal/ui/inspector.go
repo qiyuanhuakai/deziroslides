@@ -3,15 +3,24 @@ package ui
 import (
 	"cmp"
 	"fmt"
+	"slices"
+	"strings"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
-	"slices"
-	"strings"
+	"golang.org/x/net/html"
 )
 
 func (p panel) inspector() {
 	tab := p.tab.Get()
+	if tab == "properties" {
+		id := strings.Join(p.Selected, "\x00")
+		if p.lastObject != id {
+			p.inspectorScroll.ScrollTo(0, 0)
+			p.lastObject = id
+		}
+	}
 	ui.Column().Style(s.Align(s.Stretch), s.Padding(10, 12), s.NoShrink(true)).Children(func() {
 		p.segments("inspector", tab, []string{"properties", "motion", "layers"}, func(key string) {
 			p.inspectorScroll.ScrollTo(0, 0)
@@ -19,32 +28,12 @@ func (p panel) inspector() {
 		})
 	})
 	ui.Divider()
-	ui.ScrollView().TrackScroll(p.inspectorScroll).Style(flex, s.Padding(16), s.Gap(11)).Children(func() {
+	ui.ScrollView().TrackScroll(p.inspectorScroll).Style(flex, s.Padding(14), s.Gap(9)).Children(func() {
 		switch tab {
 		case "motion":
 			p.effects()
 		case "layers":
-			if len(p.Objects) == 0 {
-				p.caption("emptyLayers")
-			}
-			for i := len(p.Objects) - 1; i >= 0; i-- {
-				o := p.Objects[i]
-				id := str(o["id"])
-				b := ui.ButtonBase().Style(row, s.Height(34), s.Padding(0, 8), s.Radius(7), s.Hover(s.Background(s.Hex(p.palette.Selected)))).OnClick(func() { p.Do("select", id) })
-				if slices.Contains(p.Selected, id) {
-					b.Style(s.Background(s.Hex(p.palette.Selected)), s.TextColor(s.Palette.Accent))
-				}
-				b.Children(func() {
-					icon(str(o["type"]))
-					ui.Text(id).Style(s.SingleLine(true), flex)
-					if o["visible"] == false {
-						p.caption("hide")
-					}
-				})
-			}
-			if len(p.Objects) > 1 {
-				p.button("layout", false, p.run("layout"))
-			}
+			p.layers()
 		default:
 			for _, o := range p.Objects {
 				if slices.Contains(p.Selected, str(o["id"])) {
@@ -58,190 +47,433 @@ func (p panel) inspector() {
 			if p.Index > 0 {
 				p.property("step", p.Cards[p.Index].Title, "stepTitle")
 			}
+			p.disclosure("camera", p.camera, func() {
+				p.pair(p.Camera, "camera.", "x", "y")
+				for _, k := range []string{"zoom", "perspective", "tiltX", "tiltY", "roll"} {
+					p.property(k, p.Camera[k], "camera."+k)
+				}
+			})
 			ui.Divider()
-			p.heading("camera")
-			p.pair(p.Camera, "camera.", "x", "y")
-			for _, k := range []string{"zoom", "perspective", "tiltX", "tiltY", "roll"} {
-				p.property(k, p.Camera[k], "camera."+k)
+			if len(p.Objects) == 0 {
+				p.caption("insertTip")
+			} else {
+				p.caption("empty")
 			}
-			ui.Divider()
-			p.caption("empty")
 		}
 	})
 }
+
+func (p panel) disclosure(label string, open *ui.Signal[bool], content func()) {
+	p.appearance().form.Disclosure(ui.Current(), p.T(label), open, func() {
+		ui.Column().Style(s.Align(s.Stretch), s.Gap(9), s.NoShrink(true)).Children(content)
+	})
+}
+
+// Prefer a recognisable caption in the layer list. The document ID remains
+// available in the tooltip even when the caption is abbreviated.
+func layerName(o Object) string {
+	if o["type"] == "edge" && str(o["label"]) == "" {
+		return str(o["from"]) + " → " + str(o["to"])
+	}
+	raw := cmp.Or(str(o["content"]), str(o["text"]), str(o["label"]))
+	if raw != "" {
+		var out strings.Builder
+		z := html.NewTokenizer(strings.NewReader(raw))
+		for out.Len() < 140 {
+			kind := z.Next()
+			if kind == html.ErrorToken {
+				break
+			}
+			if kind == html.TextToken {
+				out.Write(z.Text())
+			}
+			if kind == html.EndTagToken || kind == html.StartTagToken {
+				if name, _ := z.TagName(); string(name) == "p" || string(name) == "br" {
+					out.WriteByte(' ')
+				}
+			}
+		}
+		title := []rune(strings.Join(strings.Fields(out.String()), " "))
+		if len(title) > 64 {
+			return string(title[:64]) + "…"
+		}
+		if len(title) > 0 {
+			return string(title)
+		}
+	}
+	return str(o["id"])
+}
+
+func (p panel) layers() {
+	if len(p.Objects) == 0 {
+		p.caption("emptyLayers")
+		return
+	}
+	if len(p.Objects) > 1 {
+		p.button("layout", false, p.run("layout")).Disabled(p.ReadOnly)
+	}
+	for i := len(p.Objects) - 1; i >= 0; i-- {
+		o := p.Objects[i]
+		id, name := str(o["id"]), layerName(o)
+		active := slices.Contains(p.Selected, id)
+		ui.Row().Style(row, s.Gap(6)).Children(func() {
+			b := ui.ButtonBase().Label(name).Tooltip(name+" · "+id).AccessSelected(active).FocusRing(true).Style(row, flex, s.Height(36), s.Padding(0, 8), s.Radius(7), s.Hover(s.Background(s.Hex(p.palette.Selected)))).OnClick(func() { p.Do("select", id) })
+			if p.appearance().recipe != "" {
+				p.Kit.PaintCard(ui.Current(), b, func() bool { return active }, true)
+			}
+			if active {
+				b.Style(s.Background(s.Hex(p.palette.Selected)), s.TextColor(s.Palette.Accent))
+			}
+			b.Children(func() {
+				icon(str(o["type"]))
+				ui.Text(name).Style(flex, s.SingleLine(true))
+			})
+			action := "hide"
+			if o["visible"] == false {
+				b.Style(s.Opacity(.6))
+				action = "show"
+			}
+			p.iconButton(action, false, p.ReadOnly, func() { p.Do("layerVisibility", id) }).Tooltip(p.T(action) + " · " + name)
+		})
+	}
+}
+
 func (p panel) object(o Object) {
 	typ := str(o["type"])
-	ui.Row().Style(row).Children(func() {
-		icon(typ)
-		p.heading(typ)
-		ui.Spacer()
-		if len(p.Selected) > 1 {
+	multi := len(p.Selected) > 1
+	blocked := p.ReadOnly || p.Model.Scope == "step-only"
+	ui.Row().Style(row, s.Gap(6)).Children(func() {
+		if multi {
+			p.heading("selection")
 			p.caption("× " + str(len(p.Selected)))
 		} else {
-			p.caption(str(o["id"]))
+			icon(typ)
+			ui.Text(p.T(typ)).Style(s.FontWeight(s.Bold), s.FontSize(13))
+			ui.Text(str(o["id"])).Style(flex, s.TextColor(s.Palette.TextMuted), s.FontSize(12), s.SingleLine(true)).Tooltip(str(o["id"]))
 		}
+		ui.Spacer()
+		if !multi && typ == "group" {
+			p.iconButton("ungroup", false, blocked, p.run("ungroup"))
+		}
+		p.iconButton("duplicate", false, blocked, p.run("duplicate")).Tooltip(p.T("duplicate") + "  Ctrl+D")
+		k := "delete"
+		if p.Model.Scope == "step-only" {
+			k = "hide"
+		}
+		p.iconButton(k, false, p.ReadOnly, p.run("delete")).Tooltip(p.T(k) + "  Del")
 	})
-	if typ != "edge" {
+	style := store.Obj(o["style"])
+	if p.selectedKinds("shape", "text") {
+		p.typography(o, style)
+		ui.Divider()
+	}
+	if p.selectedKinds("edge") && !multi {
+		p.property("label", o["label"], "prop.label")
+		p.property("curve", store.Num(o["curve"], 0), "prop.curve")
+		p.colorField("color", "stroke", style)
+	}
+	if p.selectedKinds("shape") {
+		ui.Row().Style(row).Children(func() {
+			p.caption("shape")
+			p.choice("shape", []string{"rect", "pill", "ellipse", "diamond"}, cmp.Or(str(o["shape"]), "rect"), func(v string) { p.Do("prop.shape", v) })
+		})
+	}
+	if p.selectedKinds("shape", "text") {
+		p.colorField("bg", "bg", style)
+		p.colorField("border", "border", style)
+	}
+	if !multi && typ != "edge" {
+		ui.Divider()
 		p.heading("geometry")
 		p.pair(o, "prop.", "x", "y")
-		if typ == "group" {
-			p.pair(o, "prop.", "pivotX", "pivotY")
-		} else {
+		if typ != "group" {
 			p.pair(o, "prop.", "w", "h")
 		}
-		meta, _ := o["meta"].(Object)
-		p.toggle("lockedLayout", meta["lockedLayout"] == true)
-		ui.Divider()
-		p.heading("spatial")
-		p.pair(o, "prop.", "z", "scale")
-		p.pair(o, "prop.", "rotateX", "rotateY", "rotateZ")
-	} else {
-		p.property("label", o["label"], "prop.label")
-		p.property("curve", o["curve"], "prop.curve")
+		p.disclosure("spatial", p.spatial, func() {
+			p.pair(o, "prop.", "z", "scale")
+			p.pair(o, "prop.", "rotateX", "rotateY", "rotateZ")
+			if typ == "group" {
+				p.pair(o, "prop.", "pivotX", "pivotY")
+			} else {
+				p.property("backContent", o["backContent"], "prop.backContent")
+			}
+		})
 	}
 	ui.Divider()
-	p.heading("style")
-	if typ == "shape" {
-		p.choice("shape", []string{"rect", "pill", "ellipse", "diamond"}, str(o["shape"]), func(v string) { p.Do("prop.shape", v) })
-	}
-	if typ != "group" {
-		style, _ := o["style"].(Object)
-		if typ != "edge" {
-			ui.Row().Style(row).Children(func() {
-				p.caption("fontFamily")
-				font := cmp.Or(str(style["fontFamily"]), "Segoe UI")
-				fonts := []string{font}
-				for _, f := range p.Fonts {
-					if f != font {
-						fonts = append(fonts, f)
-					}
-				}
-				p.choice("fontFamily", fonts, font, func(v string) { p.Do("style.fontFamily", v) })
-			})
-			p.property("fontSize", store.Num(style["fontSize"], 26), "style.fontSize")
-			p.property("backContent", o["backContent"], "prop.backContent")
-		}
-		for _, key := range []string{"color", "bg", "border"} {
-			if typ == "edge" && key != "color" {
-				continue
-			}
-			ui.Row().Style(row).Children(func() {
-				val := str(style[key])
-				c, err := s.ParseHex(val)
-				if err != nil {
-					c = s.Hex(p.palette.Background)
-				}
-				ui.Box().Style(s.Width(18), s.Height(18), s.Radius(5), s.Background(c), s.BorderWidth(1), s.BorderColor(s.Palette.Border))
-				ui.Text(p.T(key)).Style(s.Width(66), s.FontSize(12))
-				p.field(key, val, "style."+key)
-			})
+	p.property("opacity", store.Num(o["opacity"], 1), "prop.opacity")
+	visible, locked := true, true
+	for _, entry := range p.Objects {
+		if slices.Contains(p.Selected, str(entry["id"])) {
+			visible = visible && entry["visible"] != false
+			locked = locked && store.Obj(entry["meta"])["lockedLayout"] == true
 		}
 	}
-	opacity := o["opacity"]
-	if opacity == nil {
-		opacity = 1
+	p.toggle("visible", visible)
+	if p.selectedKinds("shape", "text", "group") {
+		p.toggle("lockedLayout", locked)
 	}
-	p.property("opacity", opacity, "prop.opacity")
-	p.toggle("visible", o["visible"] != false)
+}
+
+func (p panel) typography(o, style Object) {
 	ui.Row().Style(row).Children(func() {
-		if typ == "group" {
-			p.button("ungroup", false, p.run("ungroup"))
-		} else {
-			p.button("duplicate", false, p.run("duplicate"))
+		p.caption("fontFamily")
+		font := cmp.Or(str(style["fontFamily"]), "Segoe UI")
+		fonts := []string{font}
+		for _, f := range p.Fonts {
+			if !strings.EqualFold(f, font) {
+				fonts = append(fonts, f)
+			}
 		}
-		p.button("delete", false, p.run("delete"))
+		p.choice("fontFamily", fonts, font, func(v string) { p.Do("style.fontFamily", v) })
+	})
+	ui.Row().Style(row, s.Gap(5)).Children(func() {
+		p.caption("fontSize")
+		p.field("fontSize", store.Num(style["fontSize"], 26), "style.fontSize")
+		bold := store.Num(style["fontWeight"], 400) >= 600 || style["fontWeight"] == "bold"
+		p.iconButton("bold", bold, p.ReadOnly, func() {
+			weight := "700"
+			if bold {
+				weight = "400"
+			}
+			p.Do("style.fontWeight", weight)
+		})
+		align := str(style["textAlign"])
+		if align == "" {
+			align = "left"
+			if o["type"] == "shape" {
+				align = "center"
+			}
+		}
+		for _, option := range []struct{ key, value string }{{"alignLeft", "left"}, {"alignCenter", "center"}, {"alignRight", "right"}} {
+			p.iconButton(option.key, align == option.value, p.ReadOnly, func() { p.Do("style.textAlign", option.value) })
+		}
+	})
+	p.colorField("color", "color", style)
+}
+
+func (p panel) colorField(key, label string, style Object) {
+	val := str(style[key])
+	c, err := s.ParseHex(val)
+	if err != nil {
+		c = s.Hex(p.palette.Background)
+	}
+	ui.Row().Style(row).Children(func() {
+		open := ui.NewSignal(false)
+		chip := ui.ButtonBase().Label(p.T("editColors")+" · "+p.T(label)).Tooltip(p.T("editColors")).Disabled(p.ReadOnly).FocusRing(true).
+			Style(s.Width(26), s.Height(26), s.NoShrink(true), s.Radius(7), s.Background(c), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Cursor(s.CursorPointer)).
+			OnClick(func() { open.Set(true) })
+		ui.Popover(chip, open, func(panel ui.Element) {
+			picked := ui.NewSignal(c)
+			panel.Style(s.Padding(10), s.Gap(8))
+			ui.ColorPicker(picked).Label(p.T(label))
+			ui.Row().Style(row).Children(func() {
+				ui.Spacer()
+				p.button("cancel", false, func() { open.Set(false) })
+				p.button("yes", true, func() {
+					next := picked.Peek()
+					open.Set(false)
+					hex := fmt.Sprintf("#%02x%02x%02x", next.R, next.G, next.B)
+					if next.A != 255 {
+						hex += fmt.Sprintf("%02x", next.A)
+					}
+					if next != c || val == "" {
+						p.Do("style."+key, hex)
+					}
+				})
+			})
+		})
+		ui.Text(p.T(label)).Style(s.Width(62), s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+		p.field(label, val, "style."+key)
 	})
 }
+
+func (p panel) effectOptions() []string {
+	var options []string
+	if p.selectedKinds("text", "shape", "group") {
+		options = append(options, "morph", "elevate", "tilt3d")
+	}
+	if p.selectedKinds("text", "shape") {
+		options = append(options, "flip3d")
+	}
+	if p.selectedKinds("text", "shape", "edge") {
+		options = append(options, "highlight")
+	}
+	if len(p.Selected) > 0 {
+		options = append(options, "hide", "show")
+	}
+	return append(options, "camera3d")
+}
+
 func (p panel) effects() {
 	if p.Index == 0 {
 		p.caption("needStep")
-		p.button("add", true, p.run("add"))
+		p.button("add", true, p.run("add")).Disabled(p.ReadOnly)
 		return
 	}
 	c := p.Cards[p.Index]
-	p.property("step", c.Title, "stepTitle")
-	if len(c.Ops) == 0 {
-		p.caption("noMotion")
+	context := c.ID + "\x00" + strings.Join(p.Selected, "\x00")
+	if p.effectContext != context {
+		p.effectContext = context
+		p.openEffect = ui.NewSignal("")
+		p.inspectorScroll.ScrollTo(0, 0)
 	}
+	p.property("step", c.Title, "stepTitle")
+	ui.Row().Style(row).Children(func() {
+		p.menu("addMotion", p.effectOptions(), func(k string) {
+			if k == "camera3d" {
+				p.selectedEffects.Set(false)
+			}
+			p.Do("effect", k)
+			next := p.lastEffect()
+			if next != "" {
+				p.openEffect.Set(next)
+			}
+		}).Disabled(p.ReadOnly)
+		ui.Spacer()
+		p.action("preview", len(c.Ops) == 0 && c.Duration == 0)
+	})
+	if len(p.Selected) > 0 {
+		p.appearance().form.Toggle(ui.Current(), p.selectedEffects, p.T("onlySelected"))
+	} else {
+		p.caption("selectForMotion")
+	}
+	filter := len(p.Selected) > 0 && p.selectedEffects.Get()
+	objects := make(map[string]Object, len(p.Objects))
+	for _, entry := range p.Objects {
+		objects[str(entry["id"])] = entry
+	}
+	expanded := p.openEffect.Get()
+	shown := 0
 	for i, o := range c.Ops {
-		a := str(o["action"])
+		action := str(o["action"])
 		id := str(o["targetId"])
-		if e, ok := o["element"].(Object); ok {
-			id = str(e["id"])
+		elem := store.Obj(o["element"])
+		if elem != nil {
+			id = str(elem["id"])
 		}
-		prefix := fmt.Sprintf("op.%d.", i)
-		ui.Divider()
-		ui.Row().Style(row).Children(func() {
-			ui.Text(fmt.Sprintf("%02d   %s   %s", i+1, p.T(a), id)).Style(flex, s.SingleLine(true), s.FontWeight(s.Bold))
-			p.tool("delStep", false, false, p.run(prefix+"remove")).Tooltip(p.T("removeOp"))
-		})
-		p.property("at", o["at"], prefix+"at")
-		if a == "reparent" {
+		if filter && !slices.Contains(p.Selected, id) {
 			continue
 		}
-		anim, _ := o["anim"].(Object)
-		typ := str(anim["type"])
-		if typ == "" {
-			typ = "none"
+		if obj := objects[id]; obj != nil {
+			elem = obj
 		}
-		opts := "fade scale slide"
-		kind := str(store.Obj(o["element"])["type"])
-		for _, entry := range p.Objects {
-			if entry["id"] == id {
-				kind = str(entry["type"])
-				break
-			}
+		shown++
+		opID := str(o["op_id"])
+		prefix := fmt.Sprintf("op.%d.", i)
+		title := cmp.Or(layerName(elem), id, p.T(action))
+		anim := store.Obj(o["anim"])
+		typ := cmp.Or(str(anim["type"]), "none")
+		summary := p.T(action)
+		if typ != "none" {
+			summary = p.T(typ)
 		}
-		if kind == "edge" {
-			opts = "fade"
+		open := expanded == opID || (expanded == "" && shown == 1)
+		at := c.Starts[opID]
+		ui.Divider()
+		ui.Row().Style(row, s.Gap(6)).Children(func() {
+			key := "expandOp"
+			if open {
+				key = "collapseOp"
+			}
+			toggle := func() {
+				if open {
+					p.openEffect.Set("-")
+				} else {
+					p.openEffect.Set(opID)
+				}
+			}
+			p.iconButton(key, open, false, toggle)
+			ui.Column().Style(flex, s.Gap(3), s.Cursor(s.CursorPointer)).Tooltip(title + " · " + id).OnClick(toggle).Children(func() {
+				ui.Text(fmt.Sprintf("%02d   %s", i+1, title)).Style(s.SingleLine(true), s.FontWeight(s.Bold))
+				ui.Text(fmt.Sprintf("%s · %d–%d ms", summary, at, at+store.Duration(anim))).Style(s.SingleLine(true), s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+			})
+			p.iconButton("removeOp", false, p.ReadOnly, p.run(prefix+"remove")).Tooltip(p.T("removeOp") + " · " + title)
+		})
+		if !open {
+			continue
 		}
-		switch a {
-		case "camera":
-			opts = "camera3d"
-		case "create":
-			if kind == "edge" {
-				opts += " draw"
-			} else {
-				opts += " spawnFrom"
-			}
-		case "update":
-			opts = "morph"
-			if kind == "text" || kind == "shape" {
-				opts += " flip3d"
-			}
-			if kind != "group" {
-				opts += " highlight"
-			}
-			if kind != "edge" {
-				opts += " elevate tilt3d"
-			}
+		timing := []string{"atStep", "atEnd"}
+		if i > 0 {
+			timing = append(timing, "withPrev", "afterPrev")
 		}
 		ui.Row().Style(row).Children(func() {
-			p.caption("anim")
-			p.choice("anim", strings.Fields("none "+opts), typ, func(v string) { p.Do(prefix+"type", v) })
+			p.menu("startTime", timing, func(k string) {
+				p.Do(prefix+"at", map[string]string{"atStep": "0", "withPrev": "<<", "afterPrev": "<", "atEnd": ""}[k])
+			}).Disabled(p.ReadOnly)
+			// Keep relative syntax editable, even when the current start is numeric.
+			p.field("at", str(o["at"]), prefix+"at")
+			p.caption("ms")
 		})
-		if typ != "none" {
-			p.property("duration", store.Duration(anim), prefix+"duration")
-			ease := "inOutQuad"
-			if a == "camera" {
-				ease = "outCubic"
-			}
-			p.property("ease", cmp.Or(str(anim["ease"]), ease), prefix+"ease")
-			switch typ {
-			case "slide":
-				p.choice("direction", []string{"left", "right", "up", "down"}, cmp.Or(str(anim["direction"]), "left"), func(v string) { p.Do(prefix+"direction", v) })
-			case "flip3d":
-				p.choice("axis", []string{"X", "Y"}, cmp.Or(str(anim["axis"]), "Y"), func(v string) { p.Do(prefix+"axis", v) })
-			case "spawnFrom":
-				src, _ := anim["source"].(Object)
-				p.property("source", src["elementId"], prefix+"source")
-				p.property("range", strings.Trim(str(src["range"]), "[]"), prefix+"range")
-			}
+		if action != "reparent" {
+			p.animation(prefix, action, str(elem["type"]), typ, anim)
 		}
 	}
-	if len(p.Selected) > 0 {
-		p.menu("addMotion", []string{"morph", "flip3d", "elevate", "tilt3d", "highlight", "hide", "show", "camera3d"}, func(k string) {
-			p.Do("effect", k)
+	if shown == 0 {
+		p.caption("noMotion")
+	}
+}
+
+func (p panel) lastEffect() string {
+	m := p.Shell.Model.Peek()
+	if m.Index <= 0 || m.Index >= len(m.Cards) {
+		return ""
+	}
+	ops := m.Cards[m.Index].Ops
+	if len(ops) == 0 {
+		return ""
+	}
+	return str(ops[len(ops)-1]["op_id"])
+}
+
+func (p panel) animation(prefix, a, kind, typ string, anim Object) {
+	opts := "fade scale slide"
+	if kind == "edge" {
+		opts = "fade"
+	}
+	switch a {
+	case "camera":
+		opts = "camera3d"
+	case "create":
+		if kind == "edge" {
+			opts += " draw"
+		} else {
+			opts += " spawnFrom"
+		}
+	case "update":
+		opts = "morph"
+		if kind == "text" || kind == "shape" {
+			opts += " flip3d"
+		}
+		if kind != "group" {
+			opts += " highlight"
+		}
+		if kind != "edge" {
+			opts += " elevate tilt3d"
+		}
+	}
+	ui.Row().Style(row).Children(func() {
+		p.caption("anim")
+		p.choice("anim", strings.Fields("none "+opts), typ, func(v string) { p.Do(prefix+"type", v) })
+	})
+	if typ != "none" {
+		p.property("duration", store.Duration(anim), prefix+"duration")
+		ease := "inOutQuad"
+		if a == "camera" {
+			ease = "outCubic"
+		}
+		ui.Row().Style(row).Children(func() {
+			p.menu("ease", []string{"linear", "inOutQuad", "inCubic", "outCubic", "outBounce"}, func(v string) { p.Do(prefix+"ease", v) }).Disabled(p.ReadOnly)
+			p.field("ease", cmp.Or(str(anim["ease"]), ease), prefix+"ease")
 		})
+		switch typ {
+		case "slide":
+			p.choice("direction", []string{"left", "right", "up", "down"}, cmp.Or(str(anim["direction"]), "left"), func(v string) { p.Do(prefix+"direction", v) })
+		case "flip3d":
+			p.choice("axis", []string{"X", "Y"}, cmp.Or(str(anim["axis"]), "Y"), func(v string) { p.Do(prefix+"axis", v) })
+		case "spawnFrom":
+			src, _ := anim["source"].(Object)
+			p.property("source", src["elementId"], prefix+"source")
+			p.property("range", strings.Trim(str(src["range"]), "[]"), prefix+"range")
+		}
 	}
 }

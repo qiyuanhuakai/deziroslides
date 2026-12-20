@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve, extname } from "node:path";
@@ -14,9 +14,7 @@ const plan = JSON.parse(
 // Intercept every URL in this embedded-editor fixture. File exports stay offline.
 test.use({ offline: false });
 
-test("drag gestures are single transactions and text is edited in-place", async ({
-  page,
-}) => {
+async function openEditor(page: Page) {
   const errors: string[] = [];
   page.on("pageerror", (e) => {
     console.log(e.message);
@@ -53,6 +51,16 @@ test("drag gestures are single transactions and text is edited in-place", async 
         selected: "#e1e7fc",
         radius: 11,
         blur: 1,
+        tools: {
+          "--tool-size": "32px",
+          "--tool-radius": "9px",
+          "--tool-stroke": "2px",
+          "--tool-fill": "#ffffffb3",
+          "--tool-ink": "#1d1d1fff",
+          "--tool-border": "#3b3b433d",
+          "--tool-hover-fill": "#0d80ff14",
+          "--tool-selected-fill": "#0a84ffff",
+        },
       },
       scope: "global",
       revision: 1,
@@ -61,6 +69,11 @@ test("drag gestures are single transactions and text is edited in-place", async 
     };
     const win = window as any;
     win.inputs = [];
+    win.actions = [];
+    win.setView = (data: any) => {
+      Object.assign(view, data);
+      events.view(structuredClone(view));
+    };
     const events: any = {};
     win.mygo = {
       on: (key: string, fn: any) => (events[key] = fn),
@@ -68,6 +81,7 @@ test("drag gestures are single transactions and text is edited in-place", async 
       callWith: async (method: string, args: any[]) => {
         if (method === "Bridge.Action") {
           const [k, val] = args;
+          win.actions.push(k);
           if (k === "patch") {
             const payload = JSON.parse(val);
             win.inputs.push(payload);
@@ -88,6 +102,13 @@ test("drag gestures are single transactions and text is edited in-place", async 
     "rgb(229, 243, 236)",
   );
   await expect(page.locator(".workspace")).toHaveCSS("--radius", "11px");
+  return { a, errors };
+}
+
+test("drag gestures are single transactions and text is edited in-place", async ({
+  page,
+}) => {
+  const { a, errors } = await openEditor(page);
   const first = (await a.boundingBox())!;
   await a.hover();
   await page.mouse.down();
@@ -111,5 +132,112 @@ test("drag gestures are single transactions and text is edited in-place", async 
   await page.keyboard.press("Control+Enter");
   await expect(page.locator(".atom[data-id=title]")).toHaveText("Edited title");
   expect(await page.evaluate(() => (window as any).inputs.length)).toBe(2);
+  expect(errors).toEqual([]);
+});
+
+test("recipe buttons, keyboard editing, IME and save", async ({ page }) => {
+  const { a, errors } = await openEditor(page);
+  await a.click();
+  const duplicate = page.getByRole("button", { name: "Duplicate" });
+  await expect(duplicate).toHaveCSS("width", "32px");
+  await expect(duplicate).toHaveCSS("border-top-width", "2px");
+  await expect(duplicate).toHaveCSS("border-radius", "9px");
+  await expect(duplicate).toHaveCSS(
+    "background-color",
+    "rgba(255, 255, 255, 0.7)",
+  );
+  await expect(duplicate.locator("svg")).toHaveCSS("width", "16px");
+  await page.keyboard.press("F2");
+  const text = page.locator(".tiptap");
+  await expect(text).toBeFocused();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.type("Draft");
+  await text.dispatchEvent("keydown", {
+    key: "Enter",
+    ctrlKey: true,
+    isComposing: true,
+    bubbles: true,
+  });
+  await expect(text).toBeVisible();
+  const bold = page.getByRole("button", { name: "Bold" });
+  await page.keyboard.press("Control+a");
+  await bold.click();
+  await expect(bold).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Cancel editing" }).click();
+  await expect(a).toHaveText("A");
+  expect(await page.evaluate(() => (window as any).inputs)).toEqual([]);
+  await page.keyboard.press("Enter");
+  await expect(text).toBeFocused();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.insertText("手动编辑");
+  await page.keyboard.press("Control+s");
+  await expect(page.locator(".atom[data-id=A]")).toHaveText("手动编辑");
+  expect(await page.evaluate(() => (window as any).actions.slice(-2))).toEqual([
+    "patch",
+    "save",
+  ]);
+  expect(errors).toEqual([]);
+});
+
+test("one undoable move per key hold, multiple selection and cancellation", async ({
+  page,
+}) => {
+  const { a, errors } = await openEditor(page);
+  await a.click();
+  await page.keyboard.down("ArrowRight");
+  await page.keyboard.down("ArrowRight");
+  await page.keyboard.down("ArrowRight");
+  const inputs = () => page.evaluate(() => (window as any).inputs);
+  expect(await inputs()).toEqual([]);
+  await page.keyboard.up("ArrowRight");
+  await expect.poll(async () => (await inputs()).length).toBe(1);
+  const [patch] = await inputs();
+  expect(patch.patches.A.x).toBe(plan.base.elements.A.x + 3);
+  expect(patch.lock).toBe(true);
+  await page.keyboard.down("ArrowDown");
+  await page.keyboard.press("Escape");
+  await page.keyboard.up("ArrowDown");
+  expect((await inputs()).length).toBe(1);
+  await page.locator(".atom[data-id=B]").click({ modifiers: ["Shift"] });
+  await expect(
+    page.getByRole("button", { name: "Group", exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("Shift+ArrowUp");
+  await expect.poll(async () => (await inputs()).length).toBe(2);
+  const [, batch] = await inputs();
+  for (const id of ["A", "B"])
+    expect(batch.patches[id].y).toBe(plan.base.elements[id].y - 10);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".selection-tools")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("actual size and fit work independently and read-only mode keeps navigation", async ({
+  page,
+}) => {
+  const { a, errors } = await openEditor(page);
+  const actual = page.getByRole("button", { name: "Actual size" });
+  const fit = await actual.textContent();
+  await actual.click();
+  await expect(actual).toHaveText("100%");
+  await page.keyboard.press("Control+0");
+  await expect(actual).toHaveText(fit!);
+  await page.evaluate(() => (window as any).setView({ readOnly: true }));
+  await expect(page.locator(".readonly")).toBeVisible();
+  await a.dblclick();
+  await page.keyboard.press("F2");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Delete");
+  await page.keyboard.press("Control+d");
+  await expect(
+    page.locator(".selection-tools,.tiptap,.moveable-control"),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  expect(await actual.textContent()).not.toBe(fit);
+  expect(
+    await page.evaluate(() =>
+      (window as any).actions.filter((x: string) => x !== "selection"),
+    ),
+  ).toEqual([]);
   expect(errors).toEqual([]);
 });

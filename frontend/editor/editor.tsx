@@ -1,4 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import Moveable from "react-moveable";
 import {
   Minus,
@@ -9,7 +16,9 @@ import {
   Lock,
   Unlock,
   Unlink,
-  AlignCenter,
+  TextCursorInput,
+  Group,
+  EyeOff,
 } from "lucide-react";
 import { Deck, Obj, emptyFrame, fork } from "../engine/plan";
 import { localDelta, Box } from "../engine/project";
@@ -17,12 +26,13 @@ import { Scene } from "../engine/scene";
 import { View, send, on, call } from "../bridge";
 import { theme, translate } from "../i18n";
 import { Inline } from "./rich";
+import { IconButton, colorHex } from "./toolbar";
 import { suggest } from "./layout";
 import "./editor.css";
 const snap = (v: number) => Math.round(v * 1000) / 1000;
 const dim = (b: Box) => ({ left: b[0], top: b[1], width: b[2], height: b[3] });
 const act = (name: string) => () => send(name);
-function keyboard(e: KeyboardEvent) {
+function command(e: KeyboardEvent) {
   const ctrl = e.ctrlKey || e.metaKey,
     k = e.key.toLowerCase();
   const id =
@@ -47,10 +57,7 @@ function keyboard(e: KeyboardEvent) {
         : k === "delete" || k === "backspace"
           ? "delete"
           : "";
-  if (id) {
-    e.preventDefault();
-    if (!e.repeat) send(id);
-  }
+  return id;
 }
 export function Editor() {
   const [view, set] = useState<View>();
@@ -68,7 +75,7 @@ export function Editor() {
   return view ? <Workspace view={view} /> : null;
 }
 function Workspace({ view: v }: { view: View }) {
-  const { index, prefs, revision, ortho } = v,
+  const { index, prefs, revision, ortho, readOnly } = v,
     t = translate(prefs.language);
   const deck = useMemo(() => new Deck(v.plan), [revision]),
     s = deck.states[index].S;
@@ -85,11 +92,13 @@ function Workspace({ view: v }: { view: View }) {
     [playing, play] = useState(false);
   const space = useRef(false);
   const ids = selection.filter((id) => Object.hasOwn(s.elements, id));
-  const scale =
-    Math.min((bounds[0] - 86) / deck.width, (bounds[1] - 90) / deck.height) *
-    pan[2];
+  const fit = Math.max(
+      0.01,
+      Math.min((bounds[0] - 86) / deck.width, (bounds[1] - 112) / deck.height),
+    ),
+    scale = fit * pan[2];
   const X = (bounds[0] - scale * deck.width) / 2 + pan[0],
-    Y = (bounds[1] - scale * deck.height) / 2 + pan[1] - 5;
+    Y = (bounds[1] - scale * deck.height) / 2 + pan[1];
   const box = (b: Box): Box => [
     X + b[0] * scale,
     Y + b[1] * scale,
@@ -97,11 +106,13 @@ function Workspace({ view: v }: { view: View }) {
     b[3] * scale,
   ];
   function choose(a: string[]) {
+    if (ids.join("\0") === a.join("\0")) return;
     select(a);
     send("selection", a);
   }
   useLayoutEffect(() => {
     select(v.selection ?? []);
+    edit("");
   }, [JSON.stringify(v.selection), index, revision]);
   useLayoutEffect(() => {
     const scene = (surface.current = new Scene(deck, host.current!, ortho));
@@ -109,30 +120,148 @@ function Workspace({ view: v }: { view: View }) {
     changed((n) => n + 1);
     return () => scene.destroy();
   }, [deck, index, ortho]);
+  const selected = ids.map((id) => s.elements[id]);
+  const first = selected[0];
+  const canEdit =
+    ids.length === 1 && (first.type === "text" || first.type === "shape");
+  const canCreate = !readOnly && v.scope !== "step-only";
+  const canGroup =
+    selected.length > 0 && selected.every((o) => o.type !== "edge");
+  // When both a group and its child are selected the group already moves the child.
+  function movable(id: string) {
+    const o = s.elements[id];
+    if (!o || o.type === "edge" || !surface.current?.geo.get(id)?.alpha)
+      return false;
+    for (
+      let parent = o.parentId;
+      parent;
+      parent = s.elements[parent]?.parentId
+    ) {
+      if (ids.includes(parent)) return false;
+    }
+    return true;
+  }
+  const draft = useRef<Record<string, Obj>>({});
+  const nudging = useRef<[number, number] | null>(null);
+  useLayoutEffect(() => {
+    nudging.current = null;
+    draft.current = {};
+  }, [index, revision, ortho, readOnly]);
+  const commitNudge = useEffectEvent(() => {
+    if (!nudging.current) return;
+    nudging.current = null;
+    finish();
+  });
+  const down = useEffectEvent((e: KeyboardEvent) => {
+    if (
+      editing ||
+      e.isComposing ||
+      e.defaultPrevented ||
+      e.keyCode === 229 ||
+      (e.target instanceof Element &&
+        e.target.closest("input,textarea,select,[contenteditable=true]"))
+    )
+      return;
+    const ctrl = e.ctrlKey || e.metaKey;
+    if (e.key === "Escape") {
+      if (nudging.current) {
+        nudging.current = null;
+        draft.current = {};
+        surface.current?.show(index);
+        changed((n) => n + 1);
+      } else if (playing) play(false);
+      else choose([]);
+      return;
+    }
+    if (playing || e.altKey) return;
+    if (ctrl && e.key === "0") {
+      e.preventDefault();
+      setPan([0, 0, 1]);
+      return;
+    }
+    if (ctrl && e.key.toLowerCase() === "a") {
+      e.preventDefault();
+      choose(
+        s.order.filter(
+          (id) =>
+            !s.elements[id].parentId &&
+            s.elements[id].type !== "edge" &&
+            surface.current?.geo.get(id)?.alpha,
+        ),
+      );
+      return;
+    }
+    if (!ctrl && !(e.target instanceof Element && e.target.closest("button"))) {
+      if (e.code === "Space") {
+        space.current = true;
+        e.preventDefault();
+        return;
+      }
+      if (!readOnly && canEdit && (e.key === "Enter" || e.key === "F2")) {
+        e.preventDefault();
+        if (!e.repeat) edit(first.id);
+        return;
+      }
+    }
+    if (!readOnly && !ctrl && e.key.startsWith("Arrow") && ids.some(movable)) {
+      e.preventDefault();
+      const [x, y] = nudging.current ?? [0, 0];
+      const step = e.shiftKey ? 10 : 1;
+      const dx =
+          x +
+          (e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0),
+        dy =
+          y + (e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0);
+      nudging.current = [dx, dy];
+      const state = fork(s),
+        patches: Record<string, Obj> = Object.create(null);
+      for (const id of ids.filter(movable)) {
+        const patch = position(id, dx, dy);
+        patches[id] = patch;
+        state.elements[id] = { ...s.elements[id], ...patch };
+      }
+      draft.current = dx || dy ? patches : {};
+      surface.current?.draw(emptyFrame(state), index);
+      changed((n) => n + 1);
+      return;
+    }
+    const id = command(e);
+    if (!id) return;
+    e.preventDefault();
+    if (
+      e.repeat ||
+      (readOnly && !["play", "current", "open", "new"].includes(id))
+    )
+      return;
+    if (["group", "duplicate", "paste"].includes(id) && !canCreate) return;
+    if (
+      (["copy", "duplicate", "delete"].includes(id) && !ids.length) ||
+      (id === "group" && !canGroup)
+    )
+      return;
+    send(id);
+  });
   useEffect(() => {
     const fn = () => resize([innerWidth, innerHeight]);
     window.addEventListener("resize", fn);
-    const up = () => {
-      space.current = false;
+    const up = (e: KeyboardEvent) => {
+      if (e.code === "Space") space.current = false;
+      if (e.key.startsWith("Arrow")) commitNudge();
     };
-    function down(e: KeyboardEvent) {
-      if (editing) return;
-      if (e.code === "Space") space.current = true;
-      if (e.key === "Escape") {
-        choose([]);
-        play(false);
-      } else keyboard(e);
+    function blur() {
+      space.current = false;
+      commitNudge();
     }
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
-    window.addEventListener("blur", up);
+    window.addEventListener("blur", blur);
     return () => {
       window.removeEventListener("resize", fn);
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
-      window.removeEventListener("blur", up);
+      window.removeEventListener("blur", blur);
     };
-  }, [editing]);
+  }, []);
   useEffect(() => {
     on("preview", () => play(true));
   }, []);
@@ -154,8 +283,6 @@ function Workspace({ view: v }: { view: View }) {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [playing, index, deck]);
-  const selected = ids.map((id) => s.elements[id]);
-  const first = selected[0];
   const boxes = selected.map((o) => {
     const geo = surface.current?.geo;
     if (!geo?.has(o.id) || !geo.get(o.id)?.alpha) return;
@@ -184,8 +311,22 @@ function Workspace({ view: v }: { view: View }) {
   useLayoutEffect(() => {
     setTargets(Array.from(handles.current?.children ?? []) as HTMLElement[]);
     mov.current?.updateRect();
-  }, [epoch, selection, scale, X, Y, playing, editing]);
-  const draft = useRef<Record<string, Obj>>({});
+  }, [epoch, selection, scale, X, Y, playing, editing, readOnly]);
+  function position(id: string, x: number, y: number) {
+    const scene = surface.current!,
+      o = s.elements[id];
+    const [dx, dy] = localDelta(
+      x,
+      y,
+      o,
+      scene.geo,
+      ortho
+        ? s.camera.zoom
+        : (s.camera.zoom * s.camera.perspective) /
+            Math.max(100, s.camera.perspective - scene.geo.get(id)!.depth),
+    );
+    return { x: snap((o.x ?? 0) + dx), y: snap((o.y ?? 0) + dy) };
+  }
   function alter(events: any[], kind: string) {
     const scene = surface.current!,
       state = fork(s),
@@ -194,17 +335,11 @@ function Workspace({ view: v }: { view: View }) {
       const id = e.target.dataset.target,
         o = s.elements[id],
         move = kind === "move" ? e : e.drag;
-      const [dx, dy] = localDelta(
+      const patch: Obj = position(
+        id,
         move.beforeTranslate[0] / scale,
         move.beforeTranslate[1] / scale,
-        o,
-        scene.geo,
-        ortho
-          ? s.camera.zoom
-          : (s.camera.zoom * s.camera.perspective) /
-              Math.max(100, s.camera.perspective - scene.geo.get(id)!.depth),
       );
-      const patch: Obj = { x: snap(o.x + dx), y: snap(o.y + dy) };
       if (kind === "size") {
         patch.w = Math.max(1, snap((o.w * e.width) / e.target.offsetWidth));
         patch.h = Math.max(1, snap((o.h * e.height) / e.target.offsetHeight));
@@ -220,31 +355,33 @@ function Workspace({ view: v }: { view: View }) {
   const commit = (patches: Record<string, Obj>, lock = false) =>
     send("patch", { revision, patches, lock });
   function finish() {
-    if (Object.keys(draft.current).length) commit(draft.current, true);
+    if (!readOnly && Object.keys(draft.current).length)
+      commit(draft.current, true);
     draft.current = {};
   }
   function pointer(e: React.MouseEvent) {
     if (
       playing ||
       editing ||
+      e.button > 1 ||
       (e.target as Element).closest(".float,.inline,.moveable-control-box")
     )
       return;
     const isPan = e.button === 1 || space.current,
       id = (e.target as Element).closest<HTMLElement>("[data-id]")?.dataset.id;
     if (id && !isPan) {
-      if (e.shiftKey || e.ctrlKey) {
+      if (e.shiftKey || e.ctrlKey || e.metaKey) {
         choose(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
         return;
       }
       if (!ids.includes(id)) {
         const m = mov.current;
         choose([id]);
-        if (s.elements[id].type !== "edge")
+        if (!readOnly && s.elements[id].type !== "edge")
           m?.waitToChangeTarget().then(() =>
             mov.current?.dragStart(e.nativeEvent),
           );
-      } else if (s.elements[id].type !== "edge")
+      } else if (!readOnly && s.elements[id].type !== "edge")
         mov.current?.dragStart(e.nativeEvent);
       return;
     }
@@ -291,11 +428,11 @@ function Workspace({ view: v }: { view: View }) {
     window.addEventListener("pointerup", end);
   }
   function zoom(f: number, x = bounds[0] / 2, y = bounds[1] / 2) {
-    const z = Math.max(0.15, Math.min(10, pan[2] * f)),
+    const z = Math.max(0.15, Math.min(Math.max(10, 1 / fit), pan[2] * f)),
       k = z / pan[2];
     setPan([
       pan[0] * k + (x - bounds[0] / 2) * (1 - k),
-      pan[1] * k + (y - bounds[1] / 2 + 5) * (1 - k),
+      pan[1] * k + (y - bounds[1] / 2) * (1 - k),
       z,
     ]);
   }
@@ -303,10 +440,11 @@ function Workspace({ view: v }: { view: View }) {
     obj = s.elements[editing];
   return (
     <main
-      className="workspace"
+      className={readOnly ? "workspace readonly" : "workspace"}
       style={theme(v.theme) as React.CSSProperties}
       onMouseDown={pointer}
       onDoubleClick={(e) => {
+        if (readOnly || playing || editing) return;
         const id = (e.target as Element).closest<HTMLElement>("[data-id]")
           ?.dataset.id;
         if (id && ["text", "shape"].includes(s.elements[id].type)) {
@@ -314,7 +452,9 @@ function Workspace({ view: v }: { view: View }) {
           edit(id);
         }
       }}
-      onWheel={(e) => zoom(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY)}
+      onWheel={(e) => {
+        if (!editing) zoom(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY);
+      }}
     >
       <div
         className="paper"
@@ -327,10 +467,12 @@ function Workspace({ view: v }: { view: View }) {
       />
       <div ref={handles}>
         {!playing &&
+          !readOnly &&
           !editing &&
           boxes.map(
             (b, i) =>
-              b && (
+              b &&
+              movable(ids[i]) && (
                 <div
                   className="hit"
                   data-target={ids[i]}
@@ -340,128 +482,187 @@ function Workspace({ view: v }: { view: View }) {
               ),
           )}
       </div>
-      <Moveable
-        ref={mov}
-        target={targets}
-        draggable
-        resizable={selected.every((o) => o.w)}
-        rotatable={ids.length === 1}
-        origin={false}
-        snappable
-        verticalGuidelines={[
-          X,
-          X + (scale * deck.width) / 2,
-          X + scale * deck.width,
-        ]}
-        horizontalGuidelines={[
-          Y,
-          Y + (scale * deck.height) / 2,
-          Y + scale * deck.height,
-        ]}
-        elementGuidelines={[...(surface.current?.nodes.values() ?? [])].filter(
-          (el) => !ids.includes(el.dataset.id!),
-        )}
-        snapDirections={{
-          top: true,
-          left: true,
-          bottom: true,
-          right: true,
-          center: true,
-          middle: true,
-        }}
-        hideDefaultLines={false}
-        onDrag={(e) => alter([e], "move")}
-        onDragGroup={(e) => alter(e.events, "move")}
-        onDragEnd={finish}
-        onDragGroupEnd={finish}
-        onResize={(e) => alter([e], "size")}
-        onResizeGroup={(e) => alter(e.events, "size")}
-        onResizeEnd={finish}
-        onResizeGroupEnd={finish}
-        onRotate={(e) => alter([e], "turn")}
-        onRotateEnd={finish}
-      />
+      {!readOnly && (
+        <Moveable
+          ref={mov}
+          target={targets}
+          draggable
+          resizable={selected.every((o) => o.w)}
+          rotatable={ids.length === 1}
+          origin={false}
+          snappable
+          verticalGuidelines={[
+            X,
+            X + (scale * deck.width) / 2,
+            X + scale * deck.width,
+          ]}
+          horizontalGuidelines={[
+            Y,
+            Y + (scale * deck.height) / 2,
+            Y + scale * deck.height,
+          ]}
+          elementGuidelines={[
+            ...(surface.current?.nodes.values() ?? []),
+          ].filter((el) => !ids.includes(el.dataset.id!))}
+          snapDirections={{
+            top: true,
+            left: true,
+            bottom: true,
+            right: true,
+            center: true,
+            middle: true,
+          }}
+          hideDefaultLines={false}
+          onDrag={(e) => alter([e], "move")}
+          onDragGroup={(e) => alter(e.events, "move")}
+          onDragEnd={finish}
+          onDragGroupEnd={finish}
+          onResize={(e) => alter([e], "size")}
+          onResizeGroup={(e) => alter(e.events, "size")}
+          onResizeEnd={finish}
+          onResizeGroupEnd={finish}
+          onRotate={(e) => alter([e], "turn")}
+          onRotateEnd={finish}
+        />
+      )}
       {band && <div className="band" style={dim(band)} />}
       {obj && b && (
         <Inline
           obj={obj}
           box={b}
           t={t}
-          finish={(html) => {
+          finish={async (html) => {
             edit("");
             if (html !== undefined)
-              commit({
+              await commit({
                 [editing]: { [obj.type === "text" ? "content" : "text"]: html },
               });
           }}
         />
       )}
-      {first && b && !editing && !playing && (
+      {first && b && !editing && !playing && !readOnly && (
         <div
-          className="float"
-          style={{
-            left: Math.max(6, Math.min(bounds[0] - 180, b[0] + b[2] / 2 - 85)),
-            top: 5,
-          }}
+          className="float selection-tools"
+          role="group"
+          aria-label={t("selection")}
+          style={{ "--center": b[0] + b[2] / 2 + "px" } as React.CSSProperties}
         >
-          {first.type !== "group" && (
-            <>
-              <input
-                title={t("color")}
-                type="color"
-                defaultValue={first.style?.color ?? "#182338"}
-                onChange={(e) => send("style.color", e.target.value)}
-              />
-              <button
-                title={t("align")}
-                onClick={() =>
-                  send(
-                    "style.textAlign",
-                    first.style?.textAlign === "center" ? "left" : "center",
-                  )
-                }
-              >
-                <AlignCenter />
-              </button>
-            </>
+          {canEdit && (
+            <IconButton
+              label={t("editInline")}
+              shortcut="F2"
+              onClick={() => edit(first.id)}
+            >
+              <TextCursorInput />
+            </IconButton>
           )}
-          <button title={t("lockedLayout")} onClick={act("lockedLayout")}>
-            {first.meta?.lockedLayout ? <Lock /> : <Unlock />}
-          </button>
-          {first.type === "group" ? (
-            <button title={t("ungroup")} onClick={act("ungroup")}>
+          {selected.every((o) => o.type !== "group") && (
+            <input
+              aria-label={t("color")}
+              title={t("color")}
+              type="color"
+              value={colorHex(first.style?.color)}
+              onChange={(e) => send("style.color", e.target.value)}
+            />
+          )}
+          {canGroup && (
+            <IconButton
+              label={t("lockedLayout")}
+              active={selected.every((o) => o.meta?.lockedLayout)}
+              onClick={act("lockedLayout")}
+            >
+              {selected.every((o) => o.meta?.lockedLayout) ? (
+                <Lock />
+              ) : (
+                <Unlock />
+              )}
+            </IconButton>
+          )}
+          <span className="divider" />
+          {ids.length > 1 && canGroup && (
+            <IconButton
+              label={t("group")}
+              shortcut="Ctrl+G"
+              disabled={!canCreate}
+              onClick={act("group")}
+            >
+              <Group />
+            </IconButton>
+          )}
+          {ids.length === 1 && first.type === "group" && (
+            <IconButton
+              label={t("ungroup")}
+              disabled={!canCreate}
+              onClick={act("ungroup")}
+            >
               <Unlink />
-            </button>
-          ) : (
-            <button title={t("duplicate")} onClick={act("duplicate")}>
-              <Copy />
-            </button>
+            </IconButton>
           )}
-          <button title={t("delete")} onClick={act("delete")}>
-            <Trash2 />
-          </button>
+          <IconButton
+            label={t("duplicate")}
+            shortcut="Ctrl+D"
+            disabled={!canCreate}
+            onClick={act("duplicate")}
+          >
+            <Copy />
+          </IconButton>
+          <IconButton
+            label={t(v.scope === "step-only" ? "hide" : "delete")}
+            shortcut="Del"
+            onClick={act("delete")}
+          >
+            {v.scope === "step-only" ? <EyeOff /> : <Trash2 />}
+          </IconButton>
         </div>
       )}
       <div className="canvas-info">
         <span>
           {deck.width} × {deck.height}
         </span>
-        <span>{t("pan")}</span>
-        <span>{t("edit")}</span>
+        <span>
+          {t(
+            readOnly
+              ? "readOnlyBadge"
+              : editing
+                ? "typing"
+                : v.scope === "step-only"
+                  ? "stepOnlyHint"
+                  : ids.some(movable)
+                    ? "nudge"
+                    : "pan",
+          )}
+        </span>
       </div>
-      <div className="float zoom">
-        <button onClick={() => zoom(0.85)}>
+      <div className="float zoom" role="group" aria-label={t("zoom")}>
+        <IconButton
+          label={t("zoomOut")}
+          disabled={pan[2] <= 0.15}
+          onClick={() => zoom(1 / 1.15)}
+        >
           <Minus />
-        </button>
-        <button onClick={() => setPan([0, 0, 1])}>
+        </IconButton>
+        <button
+          className="percent"
+          title={t("actualSize")}
+          aria-label={t("actualSize")}
+          onClick={() => setPan([0, 0, 1 / fit])}
+        >
           {Math.round(scale * 100)}%
         </button>
-        <button onClick={() => zoom(1.15)}>
+        <IconButton
+          label={t("zoomIn")}
+          disabled={pan[2] >= Math.max(10, 1 / fit)}
+          onClick={() => zoom(1.15)}
+        >
           <Plus />
-        </button>
-        <button title={t("fit")} onClick={() => setPan([0, 0, 1])}>
+        </IconButton>
+        <IconButton
+          label={t("fit")}
+          shortcut="Ctrl+0"
+          onClick={() => setPan([0, 0, 1])}
+        >
           <Maximize2 />
-        </button>
+        </IconButton>
       </div>
     </main>
   );

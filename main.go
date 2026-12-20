@@ -4,9 +4,9 @@ package main
 import (
 	"embed"
 	"encoding/json"
-	"github.com/adrg/sysfont"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/qiyuanhuakai/deziroslides/internal/fontlist"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 	desktop "github.com/qiyuanhuakai/deziroslides/internal/ui"
 	"io/fs"
@@ -64,6 +64,7 @@ type CanvasView struct {
 	Revision  uint64              `json:"revision"`
 	Prefs     desktop.Prefs       `json:"prefs"`
 	Theme     desktop.CanvasTheme `json:"theme"`
+	ReadOnly  bool                `json:"readOnly"`
 	Ortho     bool                `json:"ortho"`
 	Scope     string              `json:"scope"`
 	Selection []string            `json:"selection"`
@@ -81,7 +82,7 @@ func (b *Bridge) View() CanvasView {
 }
 func (h *host) canvas() CanvasView {
 	r := h.doc.Read()
-	return CanvasView{Plan: r.Plan, Index: min(h.index, len(r.Steps)), Revision: r.Revision, Prefs: h.prefs, Theme: h.prefs.CanvasTheme(), Ortho: h.ortho, Scope: h.scope, Selection: slices.Clone(h.selection)}
+	return CanvasView{Plan: r.Plan, Index: min(h.index, len(r.Steps)), Revision: r.Revision, Prefs: h.prefs, Theme: h.prefs.CanvasTheme(), ReadOnly: h.readonly, Ortho: h.ortho, Scope: h.scope, Selection: slices.Clone(h.selection)}
 }
 func (b *Bridge) Action(name, value string) error {
 	var err error
@@ -100,6 +101,12 @@ func (h *host) model() *desktop.Model {
 	for i, v := range store.List(r.Doc["steps"]) {
 		o := store.Obj(v)
 		c := desktop.Card{ID: store.Str(o["id"]), Title: store.Str(o["title"]), Note: store.Str(o["note"]), Duration: r.Steps[i].Duration}
+		if i+1 == h.index {
+			c.Starts = make(map[string]int)
+			for _, tr := range r.Steps[i].Tracks {
+				c.Starts[tr.OpID] = tr.Start
+			}
+		}
 		for _, u := range store.List(o["ops"]) {
 			c.Ops = append(c.Ops, store.Obj(u))
 		}
@@ -300,14 +307,8 @@ func main() {
 			}
 		}
 		go func() {
-			var fonts []string
-			for _, f := range sysfont.NewFinder(nil).List() {
-				if f.Family != "" {
-					fonts = append(fonts, f.Family)
-				}
-			}
-			slices.Sort(fonts)
-			mygo.RunOnMain(func() { h.fonts = slices.Compact(fonts); h.shell.Model.Set(h.model()) })
+			fonts := fontlist.Installed()
+			mygo.RunOnMain(func() { h.fonts = fonts; h.shell.Model.Set(h.model()) })
 		}()
 	})
 	if err = mygo.App.Run(); err != nil {

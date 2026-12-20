@@ -10,6 +10,20 @@ const attr = (e: Element, k: string, v: string | number) => {
   if (e.getAttribute(k) !== x) e.setAttribute(k, x);
 };
 const px = (n: number) => n + "px";
+// Keep authored CSS stacks and generic families, but quote a single installed
+// face so names with punctuation, leading digits or spaces resolve reliably.
+export function fontStack(family?: unknown) {
+  const name = (typeof family === "string" && family.trim()) || "Segoe UI";
+  const head =
+    /[,"']/.test(name[0]) ||
+    name.includes(",") ||
+    /^(serif|sans-serif|monospace|system-ui|cursive|fantasy|math|emoji|ui-(sans-serif|serif|monospace|rounded))$/i.test(
+      name,
+    )
+      ? name
+      : JSON.stringify(name);
+  return head + ', "Microsoft YaHei UI", system-ui, sans-serif';
+}
 const cache = new WeakMap<Track, Point>();
 const color = (v: unknown, def: string) =>
   typeof v === "string" && CSS.supports("color", v) && !v.includes("(" + "--")
@@ -180,6 +194,7 @@ export class Scene {
           attr(label, "y", (y + 2 * d + v) / 4 - 12);
           attr(label, "fill", stroke);
           attr(label, "font-size", style.fontSize ?? 19);
+          attr(label, "font-family", fontStack(style.fontFamily));
         }
         continue;
       }
@@ -244,9 +259,7 @@ export class Scene {
             " solid " +
             color(style.border, "transparent")
           : "none",
-        fontFamily:
-          (style.fontFamily || "Segoe UI") +
-          ', "Microsoft YaHei UI", system-ui, sans-serif',
+        fontFamily: fontStack(style.fontFamily),
         fontSize: px(style.fontSize ?? 26),
         fontWeight: String(style.fontWeight ?? 400),
         letterSpacing: px(style.letterSpacing ?? 0),

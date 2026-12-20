@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 
 	s "github.com/egoist/mygo/style"
@@ -9,24 +10,36 @@ import (
 )
 
 var symbols = map[string]string{
-	"brand":    "M3 5L12 1L21 5L12 9Z M3 11L12 15L21 11 M3 17L12 21L21 17",
-	"undo":     "M9 5L3 11L9 17 M3 11H14C18 11 21 13 21 19",
-	"redo":     "M15 5L21 11L15 17 M21 11H10C6 11 3 13 3 19",
-	"save":     "M4 3H16L21 8V21H3V3Z M8 3V9H15V3 M7 21V14H17V21",
-	"text":     "M4 8V4H20V8 M12 4V20 M8 20H16",
-	"shape":    "M3 3H15V15H3Z M10 17A6 6 0 1 0 17 10",
-	"edge":     "M4 19L19 4 M8 4H19V15 M3 17V21H7",
-	"group":    "M3 3H7V7H3Z M17 3H21V7H17Z M3 17H7V21H3Z M17 17H21V21H17Z M7 5H17 M19 7V17 M17 19H7 M5 17V7",
-	"ortho":    "M3 3H21V21H3Z M3 12H21 M12 3V21",
-	"preview":  "M6 3L20 12L6 21Z",
-	"export":   "M4 14V20H20V14 M12 15V3 M6 9L12 3L18 9",
-	"settings": "M3 6H7 M12 6H21 M3 17H12 M17 17H21 M7 4H12V9H7Z M12 15H17V20H12Z",
-	"add":      "M4 12H20 M12 4V20",
-	"prev":     "M15 5L8 12L15 19",
-	"next":     "M9 5L16 12L9 19",
-	"delStep":  "M3 6H21 M9 6V3H15V6 M5 6L6 21H18L19 6 M10 10V17 M14 10V17",
-	"notes":    "M4 3H20V16L15 21H4Z M14 21V15H20 M8 8H16 M8 12H13",
-	"timeline": "M3 6H21 M3 12H13 M3 18H18 M7 3V21",
+	"brand":            "M3 5L12 1L21 5L12 9Z M3 11L12 15L21 11 M3 17L12 21L21 17",
+	"undo":             "M9 5L3 11L9 17 M3 11H14C18 11 21 13 21 19",
+	"redo":             "M15 5L21 11L15 17 M21 11H10C6 11 3 13 3 19",
+	"save":             "M4 3H16L21 8V21H3V3Z M8 3V9H15V3 M7 21V14H17V21",
+	"text":             "M4 8V4H20V8 M12 4V20 M8 20H16",
+	"shape":            "M3 3H15V15H3Z M10 17A6 6 0 1 0 17 10",
+	"edge":             "M4 19L19 4 M8 4H19V15 M3 17V21H7",
+	"group":            "M3 3H7V7H3Z M17 3H21V7H17Z M3 17H7V21H3Z M17 17H21V21H17Z M7 5H17 M19 7V17 M17 19H7 M5 17V7",
+	"ortho":            "M3 3H21V21H3Z M3 12H21 M12 3V21",
+	"bold":             "M6 4H14A4 4 0 0 1 14 12H6Z M6 12H15A4 4 0 0 1 15 20H6Z",
+	"alignLeft":        "M4 5H20 M4 10H14 M4 15H20 M4 20H11",
+	"alignCenter":      "M4 5H20 M7 10H17 M4 15H20 M8 20H16",
+	"alignRight":       "M4 5H20 M10 10H20 M4 15H20 M13 20H20",
+	"show":             "M2 12Q12 -4 22 12Q12 28 2 12Z M9 12A3 3 0 1 0 15 12A3 3 0 1 0 9 12",
+	"hide":             "M3 3L21 21 M9 5Q17 3 22 12L19 16 M5 8L2 12Q8 22 16 18 M10 10A3 3 0 0 0 14 14",
+	"duplicate":        "M9 9H21V21H9Z M5 15H3V3H15V5",
+	"ungroup":          "M3 3H10V10H3Z M14 14H21V21H14Z M15 4H20V9 M4 15V20H9",
+	"preview":          "M6 3L20 12L6 21Z",
+	"export":           "M4 14V20H20V14 M12 15V3 M6 9L12 3L18 9",
+	"settings":         "M3 6H7 M12 6H21 M3 17H12 M17 17H21 M7 4H12V9H7Z M12 15H17V20H12Z",
+	"add":              "M4 12H20 M12 4V20",
+	"prev":             "M15 5L8 12L15 19",
+	"next":             "M9 5L16 12L9 19",
+	"delStep":          "M3 6H21 M9 6V3H15V6 M5 6L6 21H18L19 6 M10 10V17 M14 10V17",
+	"notes":            "M4 3H20V16L15 21H4Z M14 21V15H20 M8 8H16 M8 12H13",
+	"timeline":         "M3 6H21 M3 12H13 M3 18H18 M7 3V21",
+	"collapseTimeline": "M5 9L12 16L19 9",
+	"expandTimeline":   "M5 15L12 8L19 15",
+	"expandOp":         "M9 5L16 12L9 19",
+	"collapseOp":       "M5 9L12 16L19 9",
 }
 var icons = map[string]*ui.SVG{}
 
@@ -38,22 +51,28 @@ func init() {
 		}
 		icons[k] = v
 	}
+	icons["removeOp"], icons["delete"] = icons["delStep"], icons["delStep"]
 }
 func icon(id string) { ui.Icon(icons[id]).Style(s.Width(17), s.Height(17), s.NoShrink(true)) }
-func (p panel) tool(id string, label, active bool, fn func()) ui.Element {
-	b := ui.ButtonBase().Style(row, s.Justify(s.Center), s.Padding(0, 8), s.Height(32), s.Radius(p.palette.Radius), s.Hover(s.Background(s.Hex(p.palette.Selected))), s.Pressed(s.Opacity(.65)), s.Disabled(s.Opacity(.38))).Label(p.T(id)).Tooltip(p.T(id)).OnClick(fn)
-	if p.appearance().recipe != "" {
-		b.Style(p.Kit.ActionButtonPaint(ui.Current(), func() bool { return active }))
-	} else if active {
-		b.Style(s.Background(s.Hex(p.palette.Selected)), s.TextColor(s.Palette.Accent))
+func (p panel) iconButton(id string, active, disabled bool, fn func()) ui.Element {
+	return p.appearance().toolbar.IconButton(ui.Current(), icons[id], p.T(id), active, disabled).OnClick(fn)
+}
+
+func (p panel) action(id string, disabled bool) ui.Element {
+	return p.appearance().form.Action(ui.Current(), p.T(id), icons[id], disabled).
+		Style(s.Height(32), s.Disabled(s.Opacity(.42))).OnClick(p.run(id))
+}
+
+func (p panel) selectedKinds(kinds ...string) bool {
+	if len(p.Selected) == 0 {
+		return false
 	}
-	b.Children(func() {
-		icon(id)
-		if label {
-			ui.Text(p.T(id)).Style(s.SingleLine(true), s.FontSize(13))
+	for _, obj := range p.Objects {
+		if slices.Contains(p.Selected, str(obj["id"])) && !slices.Contains(kinds, str(obj["type"])) {
+			return false
 		}
-	})
-	return b
+	}
+	return true
 }
 func (w *Shell) panel() panel {
 	m := w.Model.Get()
@@ -117,9 +136,9 @@ func (p panel) header() {
 		p.menu("file", []string{"new", "open", "example", "save", "saveAs", "export", "current", "reopen"}, func(k string) {
 			p.Do(k, "")
 		}).Style(s.Height(30))
-		p.tool("save", false, false, p.run("save")).Disabled(p.ReadOnly)
-		p.tool("undo", false, false, p.run("undo")).Disabled(!p.Undo)
-		p.tool("redo", false, false, p.run("redo")).Disabled(!p.Redo)
+		p.iconButton("save", false, p.ReadOnly, p.run("save")).Tooltip(p.T("save") + "  Ctrl+S")
+		p.iconButton("undo", false, p.ReadOnly || !p.Undo, p.run("undo")).Tooltip(p.T("undo") + "  Ctrl+Z")
+		p.iconButton("redo", false, p.ReadOnly || !p.Redo, p.run("redo")).Tooltip(p.T("redo") + "  Ctrl+Y")
 		ui.Spacer()
 		title := p.Title
 		if title == "" {
@@ -136,43 +155,68 @@ func (p panel) header() {
 		if p.Available != "" {
 			p.button(p.Available, false, func() { p.settings.Set(true) }).Tooltip(p.T("available"))
 		}
-		p.tool("settings", false, p.Available != "", func() { p.settings.Set(true) })
-		p.tool("export", false, false, p.run("export"))
+		p.iconButton("settings", p.Available != "", false, func() { p.settings.Set(true) })
+		p.iconButton("export", false, false, p.run("export"))
 		p.button("play", true, p.run("play")).Tooltip("F5")
 	})
 	ui.Divider()
 	ui.Row().Style(row, s.Height(48), s.Padding(0, 14), s.Gap(4), p.appearance().chrome(ui.Current())).Children(func() {
-		for _, k := range []string{"text", "shape", "edge", "group"} {
-			p.tool(k, true, false, p.run(k))
-		}
+		blocked := p.ReadOnly || p.Model.Scope == "step-only"
+		p.action("text", blocked)
+		p.action("shape", blocked)
+		p.action("edge", blocked || len(p.Selected) != 2 || !p.selectedKinds("shape", "text")).Tooltip(p.T("pair"))
+		p.action("group", blocked || !p.selectedKinds("shape", "text", "group")).Tooltip(p.T("group") + "  Ctrl+G")
 		ui.Spacer()
 		ui.Column().Style(s.Width(296), s.Align(s.Stretch)).Children(func() {
 			p.segments("scope", p.Model.Scope, []string{"global", "from-step", "step-only"}, func(key string) { p.Do("scope", key) })
 		})
 		ui.Spacer()
-		p.tool("ortho", true, p.Ortho, p.run("ortho"))
-		p.tool("preview", true, false, p.run("preview")).Disabled(p.Index == 0)
+		p.iconButton("ortho", p.Ortho, false, p.run("ortho"))
+		p.action("preview", p.Index == 0)
 		p.button("current", false, p.run("current")).Tooltip("Shift + F5")
 	})
 	ui.Divider()
 }
 func (p panel) bottom() {
-	ui.Row().Style(s.Height(151), s.NoShrink(true), s.Align(s.Stretch), p.appearance().chrome(ui.Current())).Children(func() {
+	compact := p.compactTimeline.Get()
+	height := float32(151)
+	if compact {
+		height = 52
+	}
+	card := p.Cards[p.Index]
+	if p.note == nil || p.noteID != card.ID || p.noteBase != card.Note {
+		p.note, p.noteID, p.noteBase = ui.NewSignal(card.Note), card.ID, card.Note
+	}
+	ui.Row().Style(s.Height(height), s.NoShrink(true), s.Align(s.Stretch), p.appearance().chrome(ui.Current())).Children(func() {
 		ui.Column().Style(flex, s.Padding(10, 14), s.Gap(6)).Children(func() {
 			ui.Row().Style(row).Children(func() {
-				icon("timeline")
+				toggle := "collapseTimeline"
+				if compact {
+					toggle = "expandTimeline"
+				}
+				p.iconButton(toggle, false, false, func() { p.lastIndex = -1; p.compactTimeline.Set(!compact) })
 				p.heading("timeline")
-				p.caption(fmt.Sprintf("%d / %d", p.Index, len(p.Cards)-1))
+				if len(p.Cards) > 1 {
+					p.caption(fmt.Sprintf("%d / %d", p.Index, len(p.Cards)-1))
+				}
+				if compact {
+					title := p.stepName(p.Index)
+					ui.Text(title).Style(flex, s.SingleLine(true), s.FontWeight(s.Bold)).Tooltip(title)
+				}
 				ui.Spacer()
-				p.tool("prev", false, false, func() { p.Do("seek", str(p.Index-1)) }).Disabled(p.Index == 0)
-				p.tool("next", false, false, func() { p.Do("seek", str(p.Index+1)) }).Disabled(p.Index >= len(p.Cards)-1)
-				p.tool("delStep", false, false, p.run("delStep")).Disabled(p.Index == 0)
-				p.tool("add", true, true, p.run("add"))
+				p.iconButton("prev", false, p.Index == 0, func() { p.Do("seek", str(p.Index-1)) })
+				p.iconButton("next", false, p.Index >= len(p.Cards)-1, func() { p.Do("seek", str(p.Index+1)) })
+				p.iconButton("delStep", false, p.ReadOnly || p.Index == 0, p.run("delStep"))
+				p.action("add", p.ReadOnly)
 			})
+			if compact {
+				return
+			}
 			ui.Row().TrackScroll(p.timeline).Style(flex, s.Overflow(s.ScrollX), s.Gap(9), s.Align(s.Start)).Children(func() {
 				for i, card := range p.Cards {
 					cur := i == p.Index
-					b := ui.ButtonBase().Style(s.Direction(s.Vertical), s.Align(s.Stretch), s.Justify(s.Center), s.Width(135), s.Height(76), s.NoShrink(true), s.Gap(10), s.Padding(10, 11), s.BorderWidth(1), s.Radius(p.palette.Radius), s.BorderColor(s.Palette.Border), s.Hover(s.Background(s.Hex(p.palette.Selected)))).Label(card.Title).OnClick(func() { p.Do("seek", strconv.Itoa(i)) })
+					title := p.stepName(i)
+					b := ui.ButtonBase().Style(s.Direction(s.Vertical), s.Align(s.Stretch), s.Justify(s.Center), s.Width(135), s.Height(76), s.NoShrink(true), s.Gap(10), s.Padding(10, 11), s.BorderWidth(1), s.Radius(p.palette.Radius), s.BorderColor(s.Palette.Border), s.Hover(s.Background(s.Hex(p.palette.Selected)))).Label(title).Tooltip(title).AccessSelected(cur).FocusRing(true).OnClick(func() { p.Do("seek", strconv.Itoa(i)) })
 					if p.appearance().recipe != "" {
 						p.Kit.PaintCard(ui.Current(), b, func() bool { return cur }, true)
 					}
@@ -186,7 +230,7 @@ func (p panel) bottom() {
 							b.ScrollIntoView(ui.ScrollIntoViewOptions{NearestContainer: true})
 						}
 					}
-					if i > 0 {
+					if i > 0 && !p.ReadOnly {
 						b.Drag(i).OnDrop(func(from int, _ ui.Point) { p.Do("reorder", fmt.Sprintf("%d,%d", from, i)) })
 					}
 					b.Children(func() {
@@ -197,24 +241,17 @@ func (p panel) bottom() {
 								p.caption(fmt.Sprintf("%.2g s", float64(card.Duration)/1000))
 							}
 						})
-						t := card.Title
-						if i == 0 {
-							t = p.T("base")
-						} else if t == "" {
-							t = p.T("step") + " " + str(i)
-						}
-						ui.Text(t).Style(s.FontSize(13), s.FontWeight(s.Bold), s.SingleLine(true))
+						ui.Text(title).Style(s.FontSize(13), s.FontWeight(s.Bold), s.SingleLine(true))
 					})
 				}
 			})
 		})
+		if compact {
+			return
+		}
 		ui.Divider()
 		ui.Column().Style(s.Width(296), s.NoShrink(true), s.Gap(8), s.Padding(12, 14)).Children(func() {
 			ui.Row().Style(row, s.Height(24)).Children(func() { icon("notes"); p.heading("notes"); ui.Spacer(); p.caption("Markdown") })
-			card := p.Cards[p.Index]
-			if p.note == nil || p.noteID != card.ID || p.noteBase != card.Note {
-				p.note, p.noteID, p.noteBase = ui.NewSignal(card.Note), card.ID, card.Note
-			}
 			note := p.note
 			hint := p.T("addNote")
 			if p.Index == 0 {
@@ -227,6 +264,15 @@ func (p panel) bottom() {
 			})
 		})
 	})
+}
+func (p panel) stepName(i int) string {
+	if i == 0 {
+		return p.T("base")
+	}
+	if title := p.Cards[i].Title; title != "" {
+		return title
+	}
+	return p.T("step") + " " + str(i)
 }
 func (p panel) options() {
 	ui.Column().Style(s.Width(370), s.Gap(14), s.Padding(8)).Children(func() {

@@ -219,6 +219,14 @@
     "时间轴",
     "Timeline"
   ],
+  "collapseTimeline": [
+    "收起时间轴",
+    "Collapse timeline"
+  ],
+  "expandTimeline": [
+    "展开时间轴",
+    "Expand timeline"
+  ],
   "add": [
     "添加步骤",
     "Add step"
@@ -228,8 +236,8 @@
     "Delete step"
   ],
   "duration": [
-    "时长",
-    "Duration"
+    "时长 (ms)",
+    "Time (ms)"
   ],
   "at": [
     "起点 (ms)",
@@ -258,6 +266,58 @@
   "removeOp": [
     "移除操作",
     "Remove operation"
+  ],
+  "expandOp": [
+    "编辑动画",
+    "Edit effect"
+  ],
+  "collapseOp": [
+    "收起参数",
+    "Collapse effect"
+  ],
+  "onlySelected": [
+    "只看选中对象",
+    "Selected objects only"
+  ],
+  "startTime": [
+    "开始",
+    "Start"
+  ],
+  "atStep": [
+    "步骤开始时",
+    "At step start"
+  ],
+  "withPrev": [
+    "与上一项同时",
+    "With previous"
+  ],
+  "afterPrev": [
+    "紧随上一项",
+    "After previous"
+  ],
+  "atEnd": [
+    "接在所有动画之后",
+    "After all effects"
+  ],
+  "inOutQuad": [
+    "平滑进出",
+    "Ease in and out"
+  ],
+  "linear": [
+    "匀速",
+    "Linear"
+  ],
+  "inCubic": [
+    "加速",
+    "Ease in"
+  ],
+  "outCubic": [
+    "减速",
+    "Ease out"
+  ],
+  "outBounce": [
+    "弹跳",
+    "Bounce"
   ],
   "settings": [
     "设置",
@@ -678,5 +738,105 @@
   "renamed": [
     "请恢复原始程序文件名后再更新",
     "Restore the original app filename first"
+  ],
+  "alignLeft": [
+    "左对齐",
+    "Align left"
+  ],
+  "alignCenter": [
+    "居中对齐",
+    "Center text"
+  ],
+  "alignRight": [
+    "右对齐",
+    "Align right"
+  ],
+  "shortWidth": [
+    "宽",
+    "W"
+  ],
+  "shortHeight": [
+    "高",
+    "H"
+  ],
+  "pivotX": [
+    "轴心 X",
+    "Pivot X"
+  ],
+  "pivotY": [
+    "轴心 Y",
+    "Pivot Y"
+  ],
+  "mixed": [
+    "多种值",
+    "Mixed"
+  ],
+  "selection": [
+    "已选对象",
+    "Selection"
+  ],
+  "editColors": [
+    "选择颜色",
+    "Choose color"
+  ],
+  "editInline": [
+    "编辑文字",
+    "Edit text"
+  ],
+  "finishEdit": [
+    "完成编辑",
+    "Finish editing"
+  ],
+  "cancelEdit": [
+    "取消编辑",
+    "Cancel editing"
+  ],
+  "zoomIn": [
+    "放大",
+    "Zoom in"
+  ],
+  "zoomOut": [
+    "缩小",
+    "Zoom out"
+  ],
+  "actualSize": [
+    "实际大小",
+    "Actual size"
+  ],
+  "nudge": [
+    "方向键微调 · Shift 加速",
+    "Arrows to nudge · Shift for 10"
+  ],
+  "typing": [
+    "Ctrl+Enter 完成 · Esc 取消",
+    "Ctrl+Enter to finish · Esc to cancel"
+  ],
+  "selectForMotion": [
+    "选中对象即可添加动画",
+    "Select an object to add an effect"
+  ],
+  "insertTip": [
+    "先插入文本或形状",
+    "Start with text or a shape"
+  ],
+  "chooseLayer": [
+    "选择图层",
+    "Select layer"
+  ],
+  "textStyle": [
+    "文字",
+    "Text"
+  ],
+  "stroke": [
+    "线条颜色",
+    "Line color"
+  ],
+  "stepOnlyHint": [
+    "仅本步 · 新增对象请切换编辑范围",
+    "This step only · Change scope to insert"
+  ],
+  "toggleVisibility": [
+    "显示或隐藏",
+    "Toggle visibility"
   ]
 }

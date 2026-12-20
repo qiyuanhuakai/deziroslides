@@ -9,6 +9,7 @@ export interface View {
   ortho: boolean;
   revision: number;
   scope: string;
+  readOnly: boolean;
 }
 export const call = <T = any>(name: string, ...args: any[]): Promise<T> =>
   window.mygo!.call("Bridge." + name, ...args);

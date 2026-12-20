@@ -1,0 +1,83 @@
+package store
+
+// SelectionObjects includes descendants of selected groups, and connectors
+// whose endpoints are both copied. Parents must precede children when the
+// paste becomes a sequence of create operations in the current step.
+func (s State) SelectionObjects(ids []string) []O {
+	selected := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		selected[id] = true
+	}
+	added := make(map[string]bool)
+	var result []O
+	var include func(string) bool
+	include = func(id string) bool {
+		if id == "" {
+			return false
+		}
+		if added[id] {
+			return true
+		}
+		o := s.Elements[id]
+		if o == nil {
+			return false
+		}
+		parent := Str(o["parentId"])
+		if !include(parent) && !selected[id] {
+			return false
+		}
+		added[id] = true
+		result = append(result, o)
+		return true
+	}
+	for _, id := range s.Order {
+		if s.Elements[id]["type"] != "edge" {
+			include(id)
+		}
+	}
+	for _, id := range s.Order {
+		o := s.Elements[id]
+		if o["type"] == "edge" && (selected[id] || added[Str(o["from"])] && added[Str(o["to"])]) {
+			result = append(result, o)
+		}
+	}
+	return result
+}
+
+// Paste remaps references within the copied subgraph. Offset only its roots,
+// keeping the local coordinates of grouped objects and their connectors.
+func (e Edit) Paste(objects []O) ([]string, error) {
+	names := make(map[string]string, len(objects))
+	for _, o := range objects {
+		id := Str(o["id"])
+		if id == "" || names[id] != "" {
+			return nil, issue("DUPLICATE_ID", "/clipboard", id)
+		}
+		names[id] = Unique(Str(o["type"]))
+	}
+	var roots, edges []string
+	for _, src := range objects {
+		o := Copy(src)
+		id := names[Str(o["id"])]
+		o["id"] = id
+		if o["type"] == "edge" {
+			edges = append(edges, id)
+			for _, k := range []string{"from", "to"} {
+				if endpoint := names[Str(o[k])]; endpoint != "" {
+					o[k] = endpoint
+				}
+			}
+		} else if parent := names[Str(o["parentId"])]; parent != "" {
+			o["parentId"] = parent
+		} else {
+			o["x"] = Num(o["x"], 0) + 24
+			o["y"] = Num(o["y"], 0) + 24
+			roots = append(roots, id)
+		}
+		e.Add(o)
+	}
+	if len(roots) > 0 {
+		return roots, nil
+	}
+	return edges, nil
+}

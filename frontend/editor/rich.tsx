@@ -1,10 +1,14 @@
-import { useEditor, EditorContent } from "@tiptap/react";
+import { useEditor, useEditorState, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { TextStyleKit } from "@tiptap/extension-text-style";
-import { Bold, Italic, Check } from "lucide-react";
+import { Bold, Italic, Check, X } from "lucide-react";
 import { sanitize } from "../engine/content";
+import { fontStack } from "../engine/scene";
 import { Obj } from "../engine/plan";
 import { useEffect, useRef } from "react";
+import { send } from "../bridge";
+import { IconButton, colorHex } from "./toolbar";
+
 export function Inline({
   obj,
   box,
@@ -13,7 +17,7 @@ export function Inline({
 }: {
   obj: Obj;
   box: number[];
-  finish: (html?: string) => void;
+  finish: (html?: string) => Promise<void>;
   t: (k: string) => string;
 }) {
   const [x, y, w, h] = box,
@@ -23,25 +27,56 @@ export function Inline({
     extensions: [StarterKit.configure({ link: false }), TextStyleKit],
     content: sanitize(obj.content ?? obj.text ?? ""),
     autofocus: "all",
+    editorProps: {
+      attributes: {
+        role: "textbox",
+        "aria-label": t("editInline"),
+        "aria-multiline": "true",
+      },
+    },
   });
-  function commit(cancel = false) {
+  const marks = useEditorState({
+    editor,
+    selector: ({ editor }) => ({
+      bold: editor?.isActive("bold"),
+      italic: editor?.isActive("italic"),
+      size: editor?.getAttributes("textStyle").fontSize,
+      color: editor?.getAttributes("textStyle").color,
+    }),
+  });
+  async function commit(cancel = false, after?: string) {
     if (done.current) return;
     done.current = true;
-    finish(!cancel && editor?.can().undo() ? editor?.getHTML() : undefined);
+    await finish(
+      !cancel && editor?.can().undo() ? editor.getHTML() : undefined,
+    );
+    if (after) await send(after);
   }
   useEffect(() => {
     if (!editor) return;
     const outside = (e: PointerEvent) => {
       if (!ref.current?.contains(e.target as Node)) commit();
     };
+    // A system color dialog temporarily deactivates the WebView.
+    const blur = () => {
+      if (!document.activeElement?.matches(".format input[type=color]"))
+        commit();
+    };
     document.addEventListener("pointerdown", outside, true);
-    const blur = () => commit();
     window.addEventListener("blur", blur);
     return () => {
       document.removeEventListener("pointerdown", outside, true);
       window.removeEventListener("blur", blur);
     };
   }, [editor]);
+  const baseSize = obj.style?.fontSize ?? 26;
+  const size = parseFloat(marks?.size) || baseSize;
+  const sizeInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const input = sizeInput.current;
+    if (input && input !== document.activeElement) input.value = String(size);
+  }, [size]);
+  const scale = Math.max(w / obj.w, 12 / baseSize);
   return (
     <div
       ref={ref}
@@ -51,69 +86,110 @@ export function Inline({
         top: y,
         width: Math.max(w, 90),
         minHeight: h,
-        fontSize: Math.max(12, ((obj.style?.fontSize ?? 26) * w) / obj.w),
         textAlign:
           obj.style?.textAlign ?? (obj.type === "shape" ? "center" : "left"),
-        fontFamily: obj.style?.fontFamily,
+        fontFamily: fontStack(obj.style?.fontFamily),
+        fontWeight: obj.style?.fontWeight,
+        fontSize: baseSize,
+        color: obj.style?.color,
+        backgroundColor:
+          obj.style?.bg || (obj.type === "shape" ? "#e6edff" : "white"),
       }}
-      onKeyDown={(e) => {
-        if (e.key === "Escape" || (e.ctrlKey && e.key === "Enter"))
-          commit(e.key === "Escape");
-        e.stopPropagation();
+      onKeyDownCapture={(e) => {
+        if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+        const ctrl = e.ctrlKey || e.metaKey;
+        const save = ctrl && e.key.toLowerCase() === "s";
+        if (e.key === "Escape" || (ctrl && e.key === "Enter") || save) {
+          e.preventDefault();
+          e.stopPropagation();
+          commit(
+            e.key === "Escape",
+            save ? (e.shiftKey ? "saveAs" : "save") : undefined,
+          );
+        }
       }}
+      onKeyDown={(e) => e.stopPropagation()}
     >
       <div
         className="float format"
+        role="group"
+        aria-label={t("textStyle")}
         style={{
-          top: y > 52 ? -47 : h + 6,
-          left: Math.max(-x + 6, Math.min(0, innerWidth - x - 225)),
+          top: y > 54 ? -49 : h + 6,
+          left: Math.max(-x + 6, Math.min(0, innerWidth - x - 287)),
         }}
         onMouseDown={(e) => {
-          if (
-            e.target instanceof HTMLButtonElement ||
-            e.target instanceof SVGElement
-          )
-            e.preventDefault();
+          if ((e.target as Element).closest("button")) e.preventDefault();
         }}
       >
-        <button
-          title={t("bold")}
+        <IconButton
+          label={t("bold")}
+          shortcut="Ctrl+B"
+          active={marks?.bold}
           onClick={() => editor?.chain().focus().toggleBold().run()}
         >
           <Bold />
-        </button>
-        <button
-          title={t("italic")}
+        </IconButton>
+        <IconButton
+          label={t("italic")}
+          shortcut="Ctrl+I"
+          active={marks?.italic}
           onClick={() => editor?.chain().focus().toggleItalic().run()}
         >
           <Italic />
-        </button>
+        </IconButton>
         <input
           type="color"
+          aria-label={t("color")}
           title={t("color")}
+          value={colorHex(marks?.color ?? obj.style?.color)}
           onChange={(e) =>
             editor?.chain().focus().setColor(e.target.value).run()
           }
         />
         <input
           type="number"
+          ref={sizeInput}
           min={5}
           max={512}
-          defaultValue={obj.style?.fontSize ?? 26}
+          defaultValue={size}
           title={t("fontSize")}
+          aria-label={t("fontSize")}
+          onFocus={(e) => e.currentTarget.select()}
+          onBlur={(e) => {
+            e.currentTarget.value = String(size);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              editor?.commands.focus();
+            }
+          }}
           onChange={(e) => {
-            if (+e.target.value > 0)
+            if (e.target.value && e.target.validity.valid)
               editor
                 ?.chain()
                 .setFontSize(e.target.value + "px")
                 .run();
           }}
         />
-        <button title={t("yes")} onClick={() => commit()}>
+        <span className="divider" />
+        <IconButton
+          label={t("cancelEdit")}
+          shortcut="Esc"
+          onClick={() => commit(true)}
+        >
+          <X />
+        </IconButton>
+        <IconButton
+          label={t("finishEdit")}
+          shortcut="Ctrl+Enter"
+          onClick={() => commit()}
+        >
           <Check />
-        </button>
+        </IconButton>
       </div>
-      <EditorContent editor={editor} />
+      <EditorContent editor={editor} style={{ zoom: scale, lineHeight: 1.2 }} />
     </div>
   );
 }

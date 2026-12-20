@@ -3,6 +3,7 @@ package ui
 import (
 	"bytes"
 	"fmt"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -16,20 +17,22 @@ import (
 // CanvasTheme is resolved next to the native Kit. The embedded editor gets
 // the exact same palette, including the recipe's translucent surface color.
 type CanvasTheme struct {
-	Background string  `json:"background"`
-	Surface    string  `json:"surface"`
-	Text       string  `json:"text"`
-	Muted      string  `json:"muted"`
-	Accent     string  `json:"accent"`
-	Selected   string  `json:"selected"`
-	Border     string  `json:"border"`
-	Radius     int     `json:"radius"`
-	Blur       float64 `json:"blur"`
+	Background string            `json:"background"`
+	Surface    string            `json:"surface"`
+	Text       string            `json:"text"`
+	Muted      string            `json:"muted"`
+	Accent     string            `json:"accent"`
+	Selected   string            `json:"selected"`
+	Border     string            `json:"border"`
+	Radius     int               `json:"radius"`
+	Blur       float64           `json:"blur"`
+	Tools      map[string]string `json:"tools,omitempty"`
 }
 
 type appearance struct {
 	kit     controls.Kit
 	form    *patterns.Form
+	toolbar *patterns.Toolbar
 	inputs  *patterns.Inputs
 	tokens  theme.Tokens
 	canvas  CanvasTheme
@@ -56,6 +59,11 @@ func loadAppearances() map[variant]*appearance {
 		if err != nil {
 			panic(err)
 		}
+		material := map[string]string{"flat": "opaque", "glass": "liquid-glass"}[key]
+		skin, err := desktop.CompileSkin(compiled, []byte(`{"material":"`+material+`"}`), nil)
+		if err != nil {
+			panic(err)
+		}
 		for dark, mode := range map[bool]string{false: "light", true: "dark"} {
 			kit, err := compiled.Kit(mode)
 			if err != nil {
@@ -73,6 +81,11 @@ func loadAppearances() map[variant]*appearance {
 			canvas.Surface = color("surface")
 			canvas.Border = color("border")
 			canvas.Blur = float64(kit.DesktopWindow(true).BackdropBlur)
+			look, err := skin.Appearance(mode)
+			if err != nil {
+				panic(err)
+			}
+			canvas.Tools = toolbarVars(look.Toolbar())
 			result[variant{key, dark}] = &appearance{kit: kit, tokens: t, canvas: canvas, recipe: id, opacity: 255}
 		}
 	}
@@ -85,9 +98,48 @@ func loadAppearances() map[variant]*appearance {
 	// The patterns are stateless. Each mounted control owns its signals.
 	for _, a := range result {
 		styles := desktop.FromRecipe(a.kit, a.tokens, desktop.Options{}, nil)
-		a.form, a.inputs = styles.Form(), styles.Inputs()
+		a.form, a.inputs, a.toolbar = styles.Form(), styles.Inputs(), styles.Toolbar()
 	}
 	return result
+}
+
+// The WebView cannot mount MyGo widgets. Project their state paints from the
+// same bundled desktop recipe, without exposing arbitrary CSS to documents.
+func toolbarVars(t theme.ToolbarAppearance) map[string]string {
+	css := map[string]string{
+		"--tool-size":     fmt.Sprintf("%gpx", t.Button.Width),
+		"--tool-radius":   fmt.Sprintf("%gpx", t.Button.Radius),
+		"--tool-stroke":   fmt.Sprintf("%gpx", t.Button.BorderWidth),
+		"--tool-duration": fmt.Sprintf("%dms", t.TransitionMs),
+	}
+	hex := func(c [4]uint8) string { return fmt.Sprintf("#%02x%02x%02x%02x", c[0], c[1], c[2], c[3]) }
+	state := func(key string, w *theme.WidgetStyle) {
+		if w == nil {
+			return
+		}
+		prefix := "--tool-" + key
+		css[prefix+"fill"] = hex(w.Fill)
+		css[prefix+"ink"] = hex(w.Text)
+		css[prefix+"border"] = hex(w.Border)
+		css[prefix+"offset"] = fmt.Sprintf("%gpx %gpx", w.TranslateX, w.TranslateY)
+		var shadows []string
+		for _, s := range w.Shadows {
+			v := s.Values
+			shadow := fmt.Sprintf("%gpx %gpx %gpx %gpx %s", v[0], v[1], v[2], v[3], hex(s.Color))
+			if s.Inset {
+				shadow = "inset " + shadow
+			}
+			shadows = append(shadows, shadow)
+		}
+		if len(shadows) > 0 {
+			css[prefix+"shadow"] = strings.Join(shadows, ", ")
+		}
+	}
+	state("", &t.Button)
+	state("hover-", t.Hover)
+	state("pressed-", t.Pressed)
+	state("selected-", &t.Selected)
+	return css
 }
 func canvasPalette(t theme.Tokens, alpha uint8) CanvasTheme {
 	return CanvasTheme{Background: t.Background, Surface: fmt.Sprintf("%s%02x", t.Panel, alpha), Text: t.Text, Muted: t.Muted, Accent: t.Accent, Selected: t.Selected, Border: t.Border, Radius: t.Radius, Blur: 20}

@@ -109,9 +109,9 @@ func (h *host) act(k, v string) error {
 	case "save", "saveAs":
 		return h.save(k == "saveAs")
 	case "copy":
-		var data []O
-		for _, id := range h.selection {
-			data = append(data, r.At(h.index).S.Elements[id])
+		data := r.At(h.index).S.SelectionObjects(h.selection)
+		if len(data) == 0 {
+			return nil
 		}
 		b, _ := json.Marshal(data)
 		mygo.Clipboard.WriteText("DeziroSlides:" + string(b))
@@ -183,7 +183,7 @@ func (h *host) act(k, v string) error {
 			}
 			ed.Add(o)
 			sel = []string{id}
-		case "copy", "duplicate", "paste":
+		case "duplicate", "paste":
 			var list []O
 			if k == "paste" {
 				data, ok := strings.CutPrefix(mygo.Clipboard.ReadText(), "DeziroSlides:")
@@ -194,21 +194,14 @@ func (h *host) act(k, v string) error {
 					return e
 				}
 			} else {
-				for _, id := range ids {
-					list = append(list, store.Copy(scene.Elements[id]))
-				}
+				list = scene.SelectionObjects(ids)
 			}
-			sel = nil
-			for _, o := range list {
-				id := store.Unique(store.Str(o["type"]))
-				o["id"] = id
-				if o["type"] != "edge" {
-					o["x"] = store.Num(o["x"], 0) + 24
-					o["y"] = store.Num(o["y"], 0) + 24
-				}
-				ed.Add(o)
-				sel = append(sel, id)
+			if len(list) == 0 {
+				return nil
 			}
+			var err error
+			sel, err = ed.Paste(list)
+			return err
 		case "group", "ungroup":
 			var e error
 			sel, e = ed.Group(k == "ungroup")
@@ -247,12 +240,27 @@ func (h *host) act(k, v string) error {
 					return e
 				}
 			}
+		case "layerVisibility":
+			if o := scene.Elements[v]; o != nil {
+				return ed.Patch(v, O{"visible": o["visible"] == false}, false)
+			}
+			return errors.New(t("invalid"))
 		case "visible", "lockedLayout":
+			// A mixed selection should converge on one state, never invert each
+			// object's value independently.
+			on := false
+			for _, id := range ids {
+				if k == "lockedLayout" {
+					on = on || store.Obj(scene.Elements[id]["meta"])[k] != true
+				} else {
+					on = on || scene.Elements[id][k] == false
+				}
+			}
 			for _, id := range ids {
 				if k == "lockedLayout" {
 					o := store.Ensure(store.Definition(d, id), "meta")
-					o[k] = o[k] != true
-				} else if err := ed.Patch(id, O{k: scene.Elements[id][k] == false}, false); err != nil {
+					o[k] = on
+				} else if err := ed.Patch(id, O{k: on}, false); err != nil {
 					return err
 				}
 			}
@@ -270,7 +278,7 @@ func (h *host) act(k, v string) error {
 				return ed.EditOp(n, field, v)
 			case "prop", "style", "camera", "viewport":
 				var val any = v
-				if store.Geometric(key) || key == "opacity" || key == "fontSize" || a == "camera" || a == "viewport" || key == "curve" {
+				if store.Geometric(key) || key == "opacity" || key == "fontSize" || key == "fontWeight" || a == "camera" || a == "viewport" || key == "curve" {
 					f, e := strconv.ParseFloat(v, 64)
 					if e != nil || math.IsNaN(f) || math.IsInf(f, 0) {
 						return errors.New(t("invalid"))

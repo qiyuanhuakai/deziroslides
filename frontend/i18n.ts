@@ -15,5 +15,6 @@ export function theme(palette: CanvasTheme) {
     "--border": palette.border,
     "--radius": palette.radius + "px",
     "--blur": palette.blur + "px",
+    ...palette.tools,
   };
 }
