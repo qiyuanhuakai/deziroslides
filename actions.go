@@ -161,6 +161,9 @@ func (h *host) act(k, v string) error {
 		return errors.New(t("usePainter"))
 	}
 	if k == "delete" || k == "group" || k == "ungroup" || k == "effect" || strings.HasPrefix(k, "prop.") || strings.HasPrefix(k, "style.") {
+		if k == "delete" && (h.scope == "global" || i == 0) && slices.ContainsFunc(ids, func(key string) bool { return r.At(i).S.Elements[key]["x-plane"] == true }) {
+			return h.author("spacePlanes", nil)
+		}
 		if slices.ContainsFunc(ids, func(key string) bool { return r.At(i).S.Elements[key]["x-locked"] == true }) {
 			return errors.New(t("unlockFirst"))
 		}

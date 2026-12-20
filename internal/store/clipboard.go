@@ -58,6 +58,12 @@ func (e Edit) Paste(objects []O) ([]string, error) {
 	var roots, edges []string
 	for _, src := range objects {
 		o := Copy(src)
+		// A clipboard selection is self-contained. A copied plane becomes
+		// an ordinary independent group, not a second virtual plane.
+		delete(o, "x-plane")
+		delete(o, "x-planeId")
+		delete(o, "x-styleSources")
+		delete(o, "x-continuityId")
 		id := names[Str(o["id"])]
 		o["id"] = id
 		if o["type"] == "edge" {

@@ -2886,5 +2886,341 @@
   "outBack": [
     "弹性减速",
     "Overshoot"
+  ],
+  "spaceMotion": [
+    "空间动作",
+    "Spatial effects"
+  ],
+  "spacePlanes": [
+    "平面管理",
+    "Planes"
+  ],
+  "spaceTags": [
+    "标注与语义缩放",
+    "Labels and semantic zoom"
+  ],
+  "spaceLayers": [
+    "信息层",
+    "Information layers"
+  ],
+  "spaceStyle": [
+    "空间显示选项",
+    "Spatial appearance"
+  ],
+  "space_explode": [
+    "展开",
+    "Explode"
+  ],
+  "space_assemble": [
+    "合拢",
+    "Assemble"
+  ],
+  "space_stack": [
+    "堆叠",
+    "Stack"
+  ],
+  "space_peel": [
+    "逐层移开",
+    "Peel"
+  ],
+  "space_focus": [
+    "聚焦",
+    "Focus"
+  ],
+  "space_front": [
+    "对齐正面",
+    "Face forward"
+  ],
+  "space_orbit": [
+    "环绕",
+    "Orbit"
+  ],
+  "space_flip": [
+    "翻面",
+    "Flip"
+  ],
+  "space_camera": [
+    "相机关键帧",
+    "Camera keyframe"
+  ],
+  "space_restoreCamera": [
+    "返回上一个视角",
+    "Restore previous view"
+  ],
+  "motionAxis": [
+    "方向轴",
+    "Axis"
+  ],
+  "resetPose": [
+    "重置变换",
+    "Reset transform"
+  ],
+  "replacePreset": [
+    "调整本步已有的空间动作",
+    "Adjust the spatial effect on this step"
+  ],
+  "presetReplacesTiming": [
+    "重新生成本动作的关键帧，保留单独添加的动作。",
+    "Updates this effect and keeps other actions."
+  ],
+  "presetInsertsStep": [
+    "在当前停驻点之后添加一步，可在时间轴中继续调整。",
+    "Adds one editable step after this stop."
+  ],
+  "restoreOrigin": [
+    "还原到动作前",
+    "Restore pose before"
+  ],
+  "noSpaceOrigin": [
+    "没有可还原的空间动作",
+    "No earlier spatial effect to restore"
+  ],
+  "missingSpatialTarget": [
+    "需要还原的对象已不存在",
+    "An object in the saved pose is missing"
+  ],
+  "pickOneTarget": [
+    "请至少选择一个对象",
+    "Choose at least one object"
+  ],
+  "pickTwoTargets": [
+    "请至少选择两个对象或平面",
+    "Choose at least two objects or planes"
+  ],
+  "angleX": [
+    "俯仰角 (°)",
+    "Pitch (°)"
+  ],
+  "angleY": [
+    "偏转角 (°)",
+    "Yaw (°)"
+  ],
+  "orbitDistance": [
+    "镜头距离",
+    "Camera distance"
+  ],
+  "faceOn": [
+    "正面查看选区",
+    "Face the selection"
+  ],
+  "spacePadding": [
+    "画面留白 (px)",
+    "Frame margin (px)"
+  ],
+  "planeGap": [
+    "间距 (px)",
+    "Spacing (px)"
+  ],
+  "targetObjects": [
+    "目标对象",
+    "Objects"
+  ],
+  "allPlanes": [
+    "选择全部平面",
+    "All planes"
+  ],
+  "clearSelection": [
+    "清空选择",
+    "Deselect"
+  ],
+  "planeName": [
+    "平面",
+    "Plane"
+  ],
+  "layerName": [
+    "信息层",
+    "Layer"
+  ],
+  "addPlane": [
+    "新建平面",
+    "New plane"
+  ],
+  "addLayer": [
+    "新建信息层",
+    "New layer"
+  ],
+  "name": [
+    "名称",
+    "Name"
+  ],
+  "initiallyVisible": [
+    "初始可见",
+    "Initially visible"
+  ],
+  "layerHelp": [
+    "勾选的对象加入信息层。放映中可单独切换。",
+    "Checked objects join this layer. Toggle it during a show."
+  ],
+  "planeHelp": [
+    "勾选要放在同一平面上的对象。跨平面移动将保留初始画面的位置。",
+    "Choose objects for this plane. Moving preserves their world position."
+  ],
+  "dropLayerHelp": [
+    "移除后保留成员并解除关联。若仍有动作引用此项，请先修改动作。",
+    "Keeps the members. Update any actions referencing this item first."
+  ],
+  "rotateX": [
+    "绕 X 轴 (°)",
+    "Rotate X (°)"
+  ],
+  "rotateY": [
+    "绕 Y 轴 (°)",
+    "Rotate Y (°)"
+  ],
+  "rotateZ": [
+    "绕 Z 轴 (°)",
+    "Rotate Z (°)"
+  ],
+  "x": [
+    "X",
+    "X"
+  ],
+  "y": [
+    "Y",
+    "Y"
+  ],
+  "z": [
+    "深度 Z",
+    "Depth Z"
+  ],
+  "inOutCubic": [
+    "三次缓入缓出",
+    "Cubic in and out"
+  ],
+  "space_depthOfField": [
+    "景深",
+    "Depth of field"
+  ],
+  "space_shadows": [
+    "阴影",
+    "Shadows"
+  ],
+  "space_parallax": [
+    "指针视差",
+    "Pointer parallax"
+  ],
+  "space_transparency": [
+    "半透明切面",
+    "Transparent sections"
+  ],
+  "focusZ": [
+    "焦点深度",
+    "Focus depth"
+  ],
+  "spatialSummary": [
+    "空间关系说明",
+    "Spatial description"
+  ],
+  "spatialSummaryHint": [
+    "用于减少动态效果和二维回退，简要说明前后位置和层次。",
+    "Describe depth and order for reduced motion and the 2D fallback."
+  ],
+  "billboard": [
+    "始终朝向相机",
+    "Keep facing the camera"
+  ],
+  "slice": [
+    "作为半透明切面",
+    "Use as a translucent section"
+  ],
+  "anchorTarget": [
+    "标注跟随",
+    "Attach label to"
+  ],
+  "noAnchor": [
+    "独立放置",
+    "No attachment"
+  ],
+  "anchorRatio": [
+    "锚点比例",
+    "Anchor ratio"
+  ],
+  "offsetdx": [
+    "水平偏移",
+    "Horizontal offset"
+  ],
+  "offsetdy": [
+    "垂直偏移",
+    "Vertical offset"
+  ],
+  "fixedLabel": [
+    "保持标注尺寸",
+    "Keep label size"
+  ],
+  "edgeAnchors": [
+    "指定两端锚点",
+    "Custom endpoints"
+  ],
+  "anchor_from": [
+    "起点",
+    "Start"
+  ],
+  "anchor_to": [
+    "终点",
+    "End"
+  ],
+  "hiddenAnchor": [
+    "当目标隐藏时",
+    "When the target is hidden"
+  ],
+  "toEdge": [
+    "收至画面边缘",
+    "Move to boundary"
+  ],
+  "semanticZoom": [
+    "语义缩放",
+    "Semantic zoom"
+  ],
+  "semanticHint": [
+    "按投影后的长边像素切换内容。设置回差可防止临界处反复跳动。",
+    "Switch content by projected length in pixels. Hysteresis prevents flicker near a threshold."
+  ],
+  "labelAt": [
+    "标签阈值",
+    "Label at"
+  ],
+  "detailAt": [
+    "细节阈值",
+    "Detail at"
+  ],
+  "hysteresis": [
+    "回差",
+    "Hysteresis"
+  ],
+  "level_overview": [
+    "概览",
+    "Overview"
+  ],
+  "level_label": [
+    "标签",
+    "Label"
+  ],
+  "level_detail": [
+    "细节",
+    "Detail"
+  ],
+  "useOriginal": [
+    "保留原文",
+    "Use original"
+  ],
+  "ANCHOR_CYCLE": [
+    "标注之间存在循环依赖",
+    "Cyclic label attachments"
+  ],
+  "DANGLING_ANCHOR": [
+    "找不到可跟随的标注对象",
+    "Label target is missing or invalid"
+  ],
+  "INVALID_ZOOM_LEVEL": [
+    "细节阈值必须大于标签阈值",
+    "Detail threshold must exceed label threshold"
+  ],
+  "INVALID_PLANE_MEMBER": [
+    "请选择独立图形或组，先解除布局约束",
+    "Choose a free object or group. Detach it from layout first."
+  ],
+  "centerSpread": [
+    "沿原平面两侧展开",
+    "Spread to both sides of the original plane"
   ]
 }

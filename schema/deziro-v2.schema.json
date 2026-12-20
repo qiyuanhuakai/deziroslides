@@ -29,6 +29,20 @@
     "id":{"type":"string","minLength":1},
     "named":{"type":"object","required":["id"],"properties":{"id":{"$ref":"#/$defs/id"},"title":{"type":"string"}}},
     "collection":{"type":"array","items":{"$ref":"#/$defs/named"}},
+    "fraction":{"type":"number","minimum":0,"maximum":1},
+    "point":{"type":"object","properties":{
+      "u":{"$ref":"#/$defs/fraction"},"v":{"$ref":"#/$defs/fraction"}
+    }},
+    "anchor":{"allOf":[{"$ref":"#/$defs/point"},{"properties":{
+      "targetId":{"$ref":"#/$defs/id"},"dx":{"type":"number"},"dy":{"type":"number"},"fixed":{"type":"boolean"},
+      "hidden":{"enum":["hide","boundary"]},"from":{"$ref":"#/$defs/point"},"to":{"$ref":"#/$defs/point"}
+    }}]},
+    "zoomLabel":{"oneOf":[{"type":"string"},{"const":false}]},
+    "semanticZoom":{"type":"object","properties":{
+      "overview":{"$ref":"#/$defs/zoomLabel"},"label":{"$ref":"#/$defs/zoomLabel"},"detail":{"$ref":"#/$defs/zoomLabel"},
+      "labelAt":{"type":"number","minimum":0},"detailAt":{"type":"number","exclusiveMinimum":0},
+      "hysteresis":{"type":"number","minimum":0}
+    }},
     "section":{"allOf":[{"$ref":"#/$defs/named"},{"required":["slideIds"],"properties":{
       "slideIds":{"type":"array","items":{"$ref":"#/$defs/id"}},
       "hidden":{"type":"boolean"},"collapsed":{"type":"boolean"}
@@ -51,6 +65,10 @@
         "ops":{"type":"array","items":{"type":"object","required":["op_id","action"]}}
       }}},
       "planes":{"$ref":"#/$defs/collection"},"layers":{"$ref":"#/$defs/collection"},
+      "spatial":{"type":"object","properties":{
+        "depthOfField":{"type":"boolean"},"focusZ":{"type":"number"},"shadows":{"type":"boolean"},
+        "parallax":{"type":"boolean"},"transparency":{"type":"boolean"},"description":{"type":"string"}
+      }},
       "views":{"$ref":"#/$defs/collection"},"stages":{"$ref":"#/$defs/collection"},
       "events":{"type":"array","items":{"$ref":"#/$defs/event"}},
       "bindings":{"type":"array","items":{"type":"object","required":["targetId","property","expr"]}},
@@ -59,6 +77,8 @@
     "element":{"allOf":[{"$ref":"#/$defs/named"},{"required":["type"],"properties":{
       "type":{"enum":["text","shape","edge","group","markdown","equation","code","image","svg","table","chart","citation","reference","figure"]},
       "continuityId":{"$ref":"#/$defs/id"},"assetId":{"$ref":"#/$defs/id"},"planeId":{"$ref":"#/$defs/id"},
+      "anchor":{"$ref":"#/$defs/anchor"},"semanticZoom":{"$ref":"#/$defs/semanticZoom"},"layerId":{"$ref":"#/$defs/id"},
+      "billboard":{"type":"boolean"},"slice":{"type":"boolean"},
       "slotId":{"$ref":"#/$defs/id"},"role":{"type":"string"},"data":{"type":"object"},"style":{"type":"object"}
     }}]},
     "asset":{"allOf":[{"$ref":"#/$defs/named"},{"required":["mediaType","digest","data"],"properties":{

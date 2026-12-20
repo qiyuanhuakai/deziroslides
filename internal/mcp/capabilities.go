@@ -18,6 +18,7 @@ var arguments = map[string]string{
 	"insert_step": "step after_step_id", "delete_step": "step_id", "reorder_steps": "step_ids", "update_step_meta": "step_id patch",
 	"insert_op": "step_id after_op_id op", "update_op": "step_id op_id patch", "delete_op": "step_id op_id",
 	"set_camera":      "target ?patch ?op ?after_op_id ?step_id",
+	"assign_plane":    "element_ids ?plane_id",
 	"insert_slide":    "slide ?scene ?section_id ?after_slide_id ?language",
 	"duplicate_slide": "slide_id ?new_slide_id ?new_scene_id ?continuity ?section_id ?after_slide_id",
 	"update_slide":    "slide_id patch ?unset", "delete_slide": "slide_id", "move_slide": "slide_id ?section_id ?after_slide_id",

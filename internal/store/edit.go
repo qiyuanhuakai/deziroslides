@@ -157,9 +157,15 @@ func (e Edit) Group(ungroup bool) ([]string, error) {
 		return nil, issue("NOT_FOUND", "/selection")
 	}
 	s := e.Plan.At(e.I).S
+	for _, k := range e.IDs {
+		if s.Elements[k]["x-plane"] == true {
+			return nil, issue("INVALID_PLANE_MEMBER", "/selection", k)
+		}
+	}
 	id := Unique("group")
 	var parent any = id
 	ids := e.IDs
+	shared := !slices.ContainsFunc(ids, func(k string) bool { return s.Elements[k]["parentId"] != s.Elements[ids[0]]["parentId"] })
 	if ungroup {
 		id = ids[0]
 		parent = s.Elements[id]["parentId"]
@@ -171,6 +177,11 @@ func (e Edit) Group(ungroup bool) ([]string, error) {
 		}
 	} else {
 		g := O{"id": id, "type": "group", "x": 0., "y": 0.}
+		// When grouping siblings on the same plane keep the group's origin
+		// in that plane. Their local keys remain valid at every stop.
+		if common := Str(s.Elements[ids[0]]["parentId"]); common != "" && shared {
+			g["parentId"] = common
+		}
 		if e.Global() {
 			e.Add(g)
 		} else {
@@ -183,13 +194,16 @@ func (e Edit) Group(ungroup bool) ([]string, error) {
 		}
 		if e.Global() {
 			origin := Definition(e.Doc, key)
+			if origin == nil {
+				return nil, issue("NOT_FOUND", "/elements", key)
+			}
 			if ungroup {
 				patch, ok := s.reparent(key, parent)
 				if !ok {
 					return nil, issue("INVALID_TRANSFORM", "/parentId", key)
 				}
 				Apply(origin, patch)
-			} else if origin["parentId"] == nil {
+			} else if s.Elements[key]["parentId"] == nil || shared {
 				origin["parentId"] = parent
 			} else {
 				patch, ok := s.reparent(key, nil)
@@ -199,6 +213,7 @@ func (e Edit) Group(ungroup bool) ([]string, error) {
 				patch["parentId"] = parent
 				Apply(origin, patch)
 			}
+			delete(origin, "planeId")
 		} else {
 			e.AddOp(O{"action": "reparent", "targetId": key, "parentId": parent})
 		}

@@ -1,6 +1,7 @@
 import { getBoxToBoxArrow } from "perfect-arrows";
 import { Deck, Frame, Obj, Track, emptyFrame } from "./plan";
-import { geometry, Point, Projection } from "./project";
+import { boundary, geometry, Point, Projection } from "./project";
+import { detailLevel, type Detail } from "./semantics";
 import { textRange } from "./content";
 import { ensureFonts, mediaKey, renderMedia } from "./media";
 import "./scene.css";
@@ -80,6 +81,8 @@ export class Scene {
   readonly lines = new Map<string, SVGGElement>();
   private paintKeys = new WeakMap<HTMLElement, string>();
   private contents = new WeakMap<HTMLElement, string>();
+  private detail = new Map<string, Detail>();
+  private sceneKey = "";
   geo = new Map<string, Projection>();
   constructor(
     readonly deck: Deck,
@@ -151,6 +154,24 @@ export class Scene {
   }
   draw(frame: Frame, i: number) {
     const { elements, order } = frame.state;
+    const meta = this.deck.plan.document.meta;
+    const sid = this.deck.plan.stops?.[i]?.sceneId ?? meta["x-sceneId"] ?? "";
+    const config = meta["x-scenes"]?.[sid];
+    const settings =
+      frame.spatial ?? config?.spatial ?? meta["x-spatial"] ?? {};
+    const quality = frame.quality ?? 0;
+    if (!frame.continuous || sid !== this.sceneKey) this.detail.clear();
+    this.sceneKey = sid;
+    const layers: Obj[] = config?.layers ?? meta["x-layers"] ?? [];
+    if (layers.length) {
+      frame = {
+        ...frame,
+        layers: {
+          ...Object.fromEntries(layers.map((l) => [l.id, l.visible !== false])),
+          ...frame.layers,
+        },
+      };
+    }
     this.stage.style.backgroundColor = color(
       frame.background ??
         this.deck.plan.stops?.[i]?.background ??
@@ -178,6 +199,17 @@ export class Scene {
       (id) => this.origin(frame.fx.get(id)!.spawn!, i),
     ));
     let orderNo = 0;
+    for (const [id, p] of geo) {
+      const z = elements[id]["x-semanticZoom"];
+      if (!z || this.flat) continue;
+      const level = detailLevel(
+        Math.max(p.box[2], p.box[3]),
+        z,
+        this.detail.get(id),
+      );
+      this.detail.set(id, level);
+      if (z[level] === false) p.alpha = 0;
+    }
     for (const id of order) {
       const o = elements[id],
         style = o.style ?? {},
@@ -194,8 +226,12 @@ export class Scene {
         }
         const a = geo.get(o.from),
           b = geo.get(o.to);
+        const anchors = o["x-anchor"];
+        const keep = anchors?.hidden === "boundary" && (a?.alpha || b?.alpha);
         const alpha =
-          o.visible === false || !a?.alpha || !b?.alpha
+          o.visible === false ||
+          frame.layers?.[o["x-layerId"]] === false ||
+          (!keep && (!a?.alpha || !b?.alpha))
             ? 0
             : (o.opacity ?? 1) * (f?.alpha ?? 1);
         g.style.display = alpha ? "" : "none";
@@ -212,7 +248,20 @@ export class Scene {
           padEnd: 9,
           flip: curve < 0,
         });
-        if (o.from === o.to) {
+        if (anchors) {
+          const endpoint = (p: Projection, anchor?: Obj): Point => {
+            const pt = p.point(anchor?.u ?? 0.5, anchor?.v ?? 0.5);
+            return p.alpha
+              ? pt
+              : boundary(pt, this.deck.width, this.deck.height);
+          };
+          [x, y] = endpoint(a, anchors.from);
+          [u, v] = endpoint(b, anchors.to);
+          const len = Math.max(0.001, Math.hypot(u - x, v - y));
+          c = (x + u) / 2 - ((v - y) * curve) / len;
+          d = (y + v) / 2 + ((u - x) * curve) / len;
+          r = Math.atan2(v - d, u - c);
+        } else if (o.from === o.to) {
           const [l, t, w] = a.box;
           x = l + w * 0.2;
           y = t;
@@ -273,16 +322,33 @@ export class Scene {
       node.style.display = p.alpha > 0 ? "" : "none";
       if (p.alpha <= 0) continue;
       node.style.transform = p.css;
-      node.style.opacity = String(p.alpha);
+      node.style.opacity = String(
+        o["x-slice"]
+          ? quality >= 3 || settings.transparency === false
+            ? p.alpha / (o.opacity || 1)
+            : p.alpha * (o.opacity === undefined ? 0.56 : 1)
+          : p.alpha,
+      );
+      const blur =
+        quality === 0 && settings.depthOfField && !this.flat
+          ? Math.min(7, Math.abs(p.depth - (settings.focusZ ?? 0)) / 120)
+          : 0;
+      node.style.filter = blur > 0.15 ? "blur(" + blur.toFixed(2) + "px)" : "";
       node.style.zIndex = String(
         Math.min(
           2100000000,
           Math.max(0, 1000000000 + Math.round(p.depth * 10000) + orderNo++),
         ),
       );
+      const level = this.detail.get(id);
+      if (level) node.dataset.detail = level;
+      else if (node.dataset.detail) delete node.dataset.detail;
+      const override = level && o["x-semanticZoom"]?.[level];
       const content = p.back
         ? o.backContent || ""
-        : (o.content ?? o.text ?? "");
+        : typeof override === "string"
+          ? override
+          : (o.content ?? o.text ?? "");
       const token = mediaKey(o, content, p.back);
       if (this.contents.get(node) !== token) {
         renderMedia(face, o, content, this.deck.plan.document.meta, p.back);
@@ -290,6 +356,7 @@ export class Scene {
       }
       const key = [
         o.type,
+        quality >= 2 || settings.shadows === false,
         o.w,
         o.h,
         o.shape,
@@ -346,11 +413,13 @@ export class Scene {
         letterSpacing: px(style.letterSpacing ?? 0),
         textAlign: style.textAlign ?? (o.type === "shape" ? "center" : "left"),
         boxShadow:
-          style.shadow === "lg"
-            ? "0 14px 28px #1c386726"
-            : style.shadow
-              ? "0 5px 12px #1426461a"
-              : "none",
+          quality >= 2 || settings.shadows === false
+            ? "none"
+            : style.shadow === "lg"
+              ? "0 14px 28px #1c386726"
+              : style.shadow
+                ? "0 5px 12px #1426461a"
+                : "none",
       });
       if (o["x-autoFit"] === true) {
         node.dataset.fit = String(style.fontSize ?? 26);

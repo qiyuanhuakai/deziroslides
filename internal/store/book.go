@@ -247,6 +247,9 @@ func EditLocal(d O, slide, scene string, edit func(O) error) error {
 		return issue("NOT_FOUND", "/scene_id", scene)
 	}
 	local := O{"schemaVersion": "1.0.0", "meta": d["meta"], "base": o["base"], "steps": o["steps"]}
+	if Has(o, "planes") {
+		local["planes"] = o["planes"]
+	}
 	if Has(o, "containers") {
 		local["containers"] = o["containers"]
 	}

@@ -210,6 +210,17 @@
   overflow-wrap: anywhere;
   line-height: 1.4;
 }
+.editor-dialog .space-targets {
+  max-height: min(36vh, 275px);
+  gap: 1px;
+}
+.space-targets .panel-line > label.check {
+  min-height: 26px;
+  padding: 2px 0;
+}
+.space-targets .panel-line > label.check input {
+  margin-right: 4px;
+}
 .library-list .panel-line {
   border-bottom: 1px solid var(--border);
   padding: 4px 1px 8px;

@@ -117,7 +117,7 @@ func TestTimelineAndEffects(t *testing.T) {
 	}
 	click("Properties")
 	click("Transform")
-	if !a.HasText("rotateX") {
+	if !a.HasText("Rotate X (°)") || !a.HasText("Depth Z") {
 		t.Fatal(a.Texts())
 	}
 }

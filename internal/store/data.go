@@ -165,6 +165,9 @@ func Viewport(d O) (float64, float64) {
 	return Num(v["width"], 1280), Num(v["height"], 720)
 }
 func Definition(doc O, id string) O {
+	if plane := Find(doc, "planes", id); plane != nil {
+		return plane
+	}
 	for _, v := range List(Obj(doc["base"])["elements"]) {
 		if Obj(v)["id"] == id {
 			return Obj(v)

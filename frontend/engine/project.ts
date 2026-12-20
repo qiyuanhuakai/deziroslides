@@ -11,6 +11,7 @@ export type Projection = {
   back: boolean;
   css: string;
   offset: Point;
+  point: (u: number, v: number) => Point;
 };
 export function geometry(
   frame: Frame,
@@ -29,6 +30,7 @@ export function geometry(
       .rotateSelf(0, c.tiltY, 0);
   cam.translateSelf(-c.x, -c.y);
   const result = new Map<string, Projection>();
+  const active = new Set<string>();
   const mix = frame.mix;
   const project = (state: Frame["state"]) =>
     geometry({ state, fx: new Map() }, width, height, flat);
@@ -37,6 +39,7 @@ export function geometry(
   function element(id: string): Projection {
     const done = result.get(id);
     if (done) return done;
+    active.add(id);
     const o = s.elements[id],
       f = fx.get(id);
     const p: Projection | undefined = o.parentId
@@ -67,7 +70,48 @@ export function geometry(
         height / 2 + z * (a.m12 * u + a.m22 * v + a.m42),
       ];
     };
-    let corners = [point(0, 0), point(w, 0), point(w, h), point(0, h)];
+    const anchor: Obj | undefined = o["x-anchor"];
+    const target = anchor?.targetId;
+    // A label uses one projected point on its subject. Only the visual
+    // rectangle becomes screen-aligned; the object's world matrix is kept.
+    const attached =
+      w &&
+      h &&
+      target &&
+      target !== id &&
+      Object.hasOwn(s.elements, target) &&
+      !active.has(target) &&
+      !["edge", "group"].includes(s.elements[target].type)
+        ? element(target)
+        : undefined;
+    let projectPoint = point;
+    let attachedHidden = false;
+    if (w && h && (o["x-billboard"] || attached)) {
+      const pivot =
+        attached?.point(anchor?.u ?? 0.5, anchor?.v ?? 0.5) ??
+        point(w / 2, h / 2);
+      let cx = pivot[0] + (anchor?.dx ?? 0),
+        cy = pivot[1] + (anchor?.dy ?? 0);
+      if (attached && !attached.alpha) {
+        if (anchor?.hidden === "boundary") {
+          [cx, cy] = boundary([cx, cy], width, height, w / 2, h / 2);
+        } else attachedHidden = true;
+      }
+      const ratio =
+        anchor?.fixed === true
+          ? 1
+          : (c.zoom * Math.hypot(m.m11, m.m12, m.m13)) / d(w / 2, h / 2);
+      projectPoint = (u, v) => [
+        cx + (u - w / 2) * ratio,
+        cy + (v - h / 2) * ratio,
+      ];
+    }
+    let corners = [
+      projectPoint(0, 0),
+      projectPoint(w, 0),
+      projectPoint(w, h),
+      projectPoint(0, h),
+    ];
     let opacity: number | undefined, depth: number | undefined;
     if (mix) {
       // Project each end with its own camera and hierarchy. Interpolate in
@@ -100,25 +144,38 @@ export function geometry(
       Math.max(tl[1], tr[1], br[1], bl[1]) - t,
     ];
     const offset: Point = [
-      (p?.offset[0] ?? 0) + (f?.dx ?? 0),
-      (p?.offset[1] ?? 0) + (f?.dy ?? 0),
+      (attached ? 0 : (p?.offset[0] ?? 0)) + (f?.dx ?? 0),
+      (attached ? 0 : (p?.offset[1] ?? 0)) + (f?.dy ?? 0),
     ];
     const g: Projection = {
       world: m,
       mat: a,
       alpha:
         opacity ??
-        (o.visible === false
+        (o.visible === false ||
+        attachedHidden ||
+        frame.layers?.[o["x-layerId"]] === false
           ? 0
           : (o.opacity ?? 1) * (p?.alpha ?? 1) * (f?.alpha ?? 1)),
       box,
       corners,
-      depth: depth ?? a.m13 * x + a.m23 * y + a.m43,
+      depth:
+        depth ??
+        (attached ? attached.depth + 0.1 : a.m13 * x + a.m23 * y + a.m43),
       back:
         (tr[0] - tl[0]) * (bl[1] - tl[1]) < (tr[1] - tl[1]) * (bl[0] - tl[0]),
       css: "",
       offset,
+      point: (u, v) => {
+        const [x, y] = projectPoint(w * u, h * v);
+        return [x + offset[0], y + offset[1]];
+      },
     };
+    if (frame.parallax && !flat && !attached && o.type !== "group") {
+      const amount = Math.max(-1, Math.min(1, g.depth / c.perspective));
+      offset[0] += frame.parallax[0] * amount;
+      offset[1] += frame.parallax[1] * amount;
+    }
     if (f?.spawn && spawn) {
       const [u, v] = spawn(id, g);
       offset[0] += (u - point(x, y)[0]) * (1 - f.progress!);
@@ -152,11 +209,40 @@ export function geometry(
         ) +
         ")";
     }
+    if (mix && w && h)
+      g.point = (s, t) => {
+        const z = 1 + u * s + v * t;
+        return [
+          (tl[0] * (1 - s - t) + tr[0] * (1 + u) * s + bl[0] * (1 + v) * t) /
+            z +
+            offset[0],
+          (tl[1] * (1 - s - t) + tr[1] * (1 + u) * s + bl[1] * (1 + v) * t) /
+            z +
+            offset[1],
+        ];
+      };
+    active.delete(id);
     result.set(id, g);
     return g;
   }
   for (const id of s.order) if (s.elements[id].type !== "edge") element(id);
   return result;
+}
+export function boundary(
+  [x, y]: Point,
+  width: number,
+  height: number,
+  px = 8,
+  py = 8,
+): Point {
+  const dx = x - width / 2,
+    dy = y - height / 2;
+  const factor = Math.min(
+    Math.max(0, width / 2 - px) / Math.max(0.00001, Math.abs(dx)),
+    Math.max(0, height / 2 - py) / Math.max(0.00001, Math.abs(dy)),
+  );
+  if (!dx && !dy) return [width / 2, py];
+  return [width / 2 + dx * factor, height / 2 + dy * factor];
 }
 export function localDelta(
   dx: number,

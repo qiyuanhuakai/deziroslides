@@ -10,7 +10,7 @@ import (
 
 // Keep the authoring model intact. Compile resolved styles, layouts, rich
 // content and plane groups to the same motion primitives used by 1.0 files.
-var extendedFields = strings.Fields("role slotId continuityId planeId layerId name data assetId datasetId referenceId citationIds source language crop mask alt fit caption codeLines semanticZoom billboard anchor layout containerId autoFit locked bindings styleId referenceKey dataKey")
+var extendedFields = strings.Fields("role slotId continuityId planeId layerId name data assetId datasetId referenceId citationIds source language crop mask alt fit caption codeLines semanticZoom billboard anchor slice layout containerId autoFit locked bindings styleId referenceKey dataKey")
 
 func LowerObject(o O) {
 	if o == nil {
@@ -103,7 +103,7 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 		for _, v := range List(scene["planes"]) {
 			plane := Obj(v)
 			group := O{"type": "group", "id": plane["id"], "x": 0, "y": 0, "x-plane": true, "x-name": Str(plane["title"])}
-			for _, k := range []string{"x", "y", "z", "scale", "rotateX", "rotateY", "rotateZ", "pivotX", "pivotY", "parentId", "visible", "opacity"} {
+			for _, k := range []string{"x", "y", "z", "scale", "rotateX", "rotateY", "rotateZ", "pivotX", "pivotY", "parentId", "visible", "opacity", "meta", "locked", "layerId", "continuityId"} {
 				if Has(plane, k) {
 					group[k] = plane[k]
 				}
@@ -256,6 +256,9 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 	}
 	if len(layers) > 0 {
 		meta["x-layers"] = scene["layers"]
+	}
+	if Has(scene, "spatial") {
+		meta["x-spatial"] = scene["spatial"]
 	}
 	if err := applyContainers(flat, scene, path); err != nil {
 		return nil, err

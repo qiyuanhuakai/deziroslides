@@ -1,0 +1,201 @@
+import { test, expect } from "@playwright/test";
+import { writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { execFileSync } from "node:child_process";
+const binary =
+  process.env.SLIDES_BIN ??
+  resolve("../.tmp", process.platform === "win32" ? "dev.exe" : "dev");
+
+test("plane anchors follow the projected face, labels stay upright and only the front object receives a hit", async ({
+  page,
+  context,
+}, info) => {
+  const camera = {
+    x: 640,
+    y: 360,
+    zoom: 1.12,
+    tiltX: 13,
+    tiltY: -10,
+    roll: 1,
+    perspective: 1300,
+  };
+  const shape = {
+    type: "shape",
+    shape: "rect",
+    w: 160,
+    h: 105,
+    style: { bg: "#146850" },
+  };
+  const doc = {
+    schemaVersion: "2.0.0",
+    meta: { viewport: { width: 1280, height: 720 } },
+    sections: [{ id: "sec", slideIds: ["a"] }],
+    slides: [{ id: "a", sceneId: "s" }],
+    scenes: [
+      {
+        id: "s",
+        planes: [
+          {
+            id: "near",
+            z: 30,
+            x: 18,
+            y: 32,
+            rotateY: 21,
+            pivotX: 210,
+            pivotY: 330,
+          },
+          { id: "far", z: -80, rotateZ: -8, pivotX: 900, pivotY: 300 },
+        ],
+        layers: [{ id: "quiet", visible: false }],
+        base: {
+          camera,
+          elements: [
+            {
+              ...shape,
+              id: "one",
+              planeId: "near",
+              x: 200,
+              y: 265,
+              rotateX: 18,
+              semanticZoom: {
+                labelAt: 85,
+                detailAt: 290,
+                overview: "O",
+                label: "L",
+                detail: "D",
+              },
+            },
+            { ...shape, id: "two", planeId: "far", x: 868, y: 250 },
+            { ...shape, id: "back", x: 561, y: 505, z: 0, text: "REAR" },
+            { ...shape, id: "front", x: 561, y: 505, z: 35, text: "FRONT" },
+            {
+              id: "title",
+              type: "text",
+              x: 0,
+              y: 0,
+              w: 140,
+              h: 36,
+              content: "Marker",
+              anchor: {
+                targetId: "one",
+                u: 0.25,
+                v: 0,
+                dx: 11,
+                dy: -50,
+                fixed: true,
+                hidden: "hide",
+              },
+              billboard: true,
+            },
+            {
+              id: "wire",
+              type: "edge",
+              from: "one",
+              to: "two",
+              anchor: { from: { u: 1, v: 0.2 }, to: { u: 0, v: 0.78 } },
+            },
+            { ...shape, id: "hide", x: 560, y: 500, z: 50, layerId: "quiet" },
+          ],
+        },
+        steps: [
+          {
+            id: "swing",
+            ops: [
+              {
+                op_id: "zoom",
+                action: "camera",
+                to: { tiltY: 14, zoom: 1.05 },
+                anim: { type: "camera3d", duration: 600 },
+                at: 0,
+              },
+              {
+                op_id: "move",
+                action: "update",
+                targetId: "near",
+                set: { rotateY: 8, z: 98 },
+                anim: { type: "morph", duration: 600 },
+                at: 0,
+              },
+            ],
+          },
+          {
+            id: "hideA",
+            ops: [{ op_id: "hideA", action: "hide", targetId: "one" }],
+          },
+        ],
+      },
+    ],
+  };
+  const input = info.outputPath("poses.json"),
+    html = info.outputPath("poses.html");
+  writeFileSync(input, JSON.stringify(doc));
+  execFileSync(binary, ["export", input, html], { windowsHide: true });
+  const errors: string[] = [];
+  context.on("weberror", (e) => errors.push(e.error().message));
+  context.on("request", (r) => {
+    if (/^https?:/.test(r.url())) errors.push(r.url());
+  });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
+  await page.goto(pathToFileURL(html).href);
+  const screen = page.locator("#screen");
+  await expect(screen.locator('[data-id="one"]')).toHaveText("L");
+  await expect(screen.locator('[data-id="hide"]')).toBeHidden();
+  const check = async () => {
+    const { dist, hit } = await page.evaluate(() => {
+      const root = document.querySelector("#screen")!;
+      const node = (id: string) =>
+        root.querySelector<HTMLElement>('[data-id="' + id + '"]')!;
+      function probe(id: string, u: number, v: number) {
+        const n = node(id),
+          mark = document.createElement("div");
+        Object.assign(mark.style, {
+          position: "absolute",
+          left: u * 100 + "%",
+          top: v * 100 + "%",
+          width: "0",
+          height: "0",
+          padding: 0,
+        });
+        n.append(mark);
+        const rect = mark.getBoundingClientRect();
+        mark.remove();
+        return [rect.x, rect.y];
+      }
+      const path = node("wire").querySelector("path")!;
+      const pixel = (n: number) =>
+        path.getPointAtLength(n).matrixTransform(path.getScreenCTM()!);
+      const err = (p: number[], pt: { x: number; y: number }) =>
+        Math.hypot(p[0] - pt.x, p[1] - pt.y);
+      const m = probe("one", 0.25, 0);
+      const dist = [
+        err(probe("one", 1, 0.2), pixel(0)),
+        err(probe("two", 0, 0.78), pixel(path.getTotalLength())),
+        err(probe("title", 0.5, 0.5), { x: m[0] + 11, y: m[1] - 50 }),
+        Math.abs(probe("title", 0, 0)[1] - probe("title", 1, 0)[1]),
+      ];
+      const [x, y] = probe("front", 0.45, 0.47);
+      const hit = document.elementFromPoint(x, y)?.closest<HTMLElement>(".atom")
+        ?.dataset.id;
+      return { dist, hit };
+    });
+    expect(hit).toBe("front");
+    expect(Math.max(...dist)).toBeLessThanOrEqual(1);
+  };
+  await check();
+  await page.keyboard.press("ArrowRight");
+  for (const ms of [145, 148, 144, 221]) {
+    await page.clock.runFor(ms);
+    await check();
+  }
+  await page.keyboard.press("ArrowRight");
+  await page.clock.runFor(60);
+  await expect(screen.locator('[data-id="title"]')).toBeHidden();
+  await expect(screen.locator('[data-id="wire"] path').first()).toBeHidden();
+  await page.keyboard.press("ArrowLeft");
+  await page.clock.runFor(60);
+  await check();
+  expect(errors).toEqual([]);
+});

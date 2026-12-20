@@ -44,6 +44,9 @@ func (b *Book) validateInteractions(d O) error {
 		scenes = append(scenes, id)
 		where := fmt.Sprintf("/scenes/%d", idx)
 		local := b.Scenes[id]
+		if err := validateSpace(s, local, where); err != nil {
+			return err
+		}
 		for _, field := range []string{"events", "views", "stages", "variables"} {
 			if _, err := indexCollection(List(s[field]), where+"/"+field); err != nil {
 				return err

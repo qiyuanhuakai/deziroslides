@@ -147,6 +147,72 @@ func init() {
 			run("seek", "1")
 			run("select", "B")
 			log.Print("Native timeline editing, scrubbing, reverse playback and undo passed")
+			run("selection", `["B","C"]`)
+			run("author", "spaceMotion")
+			wait(`document.querySelectorAll(".space-targets input:checked").length===2 && document.querySelector(".playhead")?.max==="720"`)
+			snapshot("space.png")
+			accept()
+			if r := h.doc.Read(); len(r.Steps) != 6 || r.At(2).S.Elements["B"]["z"] != 0. || r.At(2).S.Elements["C"]["z"] != 96. {
+				log.Fatal("spatial movement")
+			}
+			run("author", "spaceMotion")
+			wait(`!!document.querySelector(".editor-dialog option[value=assemble]")`)
+			eval(`(() => { const o=document.querySelector(".editor-dialog option[value=assemble]").parentElement;o.value="assemble";o.dispatchEvent(new Event("change",{bubbles:true})); })()`)
+			wait(`!document.querySelector(".space-targets") && !!document.querySelector(".playhead")`)
+			accept()
+			if r := h.doc.Read(); len(r.Steps) != 7 || r.At(3).S.Elements["B"]["z"] != 0. || r.At(3).S.Elements["C"]["z"] != 0. {
+				log.Fatal("spatial assembly")
+			}
+			run("undo", "")
+			run("undo", "")
+			run("seek", "0")
+			run("select", "B")
+			run("author", "spacePlanes")
+			wait(`!!document.querySelector(".space-targets input:checked")`)
+			accept()
+			if r := h.doc.Read(); r.Base.Elements["B"]["parentId"] == nil {
+				log.Fatal("plane membership")
+			}
+			run("undo", "")
+			if h.doc.Read().Dirty {
+				log.Fatal("spatial undo")
+			}
+			spatialStep := func(action string) {
+				run("author", "spaceMotion")
+				wait(fmt.Sprintf(`!!document.querySelector(".editor-dialog option[value=%s]")`, action))
+				eval(fmt.Sprintf(`(() => { const o=document.querySelector(".editor-dialog option[value=%s]").parentElement;o.value="%s";o.dispatchEvent(new Event("change",{bubbles:true})); })()`, action, action))
+				wait(`!!document.querySelector(".playhead")`)
+				accept()
+			}
+			run("seek", "1")
+			run("select", "B")
+			origin := h.doc.Read().At(1).S.Camera
+			spatialStep("focus")
+			if s := h.doc.Read().At(2).S; s.Camera["zoom"].(float64) <= 1 {
+				log.Fatal("focus should magnify a single small shape")
+			}
+			spatialStep("restoreCamera")
+			for k, v := range origin {
+				if h.doc.Read().At(3).S.Camera[k] != v {
+					log.Fatal("camera restore mismatch ", k)
+				}
+			}
+			run("undo", "")
+			run("undo", "")
+			for _, action := range []string{"orbit", "stack", "peel", "flip"} {
+				run("seek", "1")
+				run("selection", `["B","C"]`)
+				spatialStep(action)
+				r := h.doc.Read()
+				s := r.At(2).S
+				if len(r.Steps) != 6 || action == "orbit" && s.Camera["tiltX"] != 16. || action == "flip" && s.Elements["B"]["rotateY"] != 180. || action == "stack" && s.Elements["C"]["z"] != 96. || action == "peel" && (s.Elements["B"]["z"] != 96. || r.Steps[1].Duration <= 720) {
+					log.Fatal("wrong preset result ", action)
+				}
+				run("undo", "")
+			}
+			run("seek", "1")
+			run("select", "B")
+			log.Print("Native plane assignment and reversible spatial effects passed")
 
 			// Exercise live native surface changes without writing real preferences.
 			var original desktop.Prefs

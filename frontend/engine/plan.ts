@@ -59,6 +59,11 @@ export type Frame = {
   fx: Map<string, Effects>;
   mix?: Mix;
   background?: string;
+  spatial?: Obj;
+  layers?: Record<string, boolean>;
+  continuous?: boolean;
+  quality?: number;
+  parallax?: [number, number];
 };
 export const emptyFrame = (state: State): Frame => ({ state, fx: new Map() });
 export const size = (p: Plan) =>

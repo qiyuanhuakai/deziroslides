@@ -10,7 +10,7 @@ import (
 const sceneOps = "create_base_element delete_base_element update_base_element insert_step delete_step reorder_steps update_step_meta insert_op update_op delete_op set_camera"
 
 var localCollections = strings.Fields("events views stages layers planes variables containers")
-var documentOps = strings.Fields("insert_slide update_slide delete_slide duplicate_slide move_slide insert_section update_section delete_section move_section set_meta resize apply_layout set_scene upsert_record delete_record upsert_scene_item delete_scene_item update_content reorder_elements reset_style detach_references replace_font replace_asset")
+var documentOps = strings.Fields("insert_slide update_slide delete_slide duplicate_slide move_slide insert_section update_section delete_section move_section set_meta resize apply_layout set_scene upsert_record delete_record upsert_scene_item delete_scene_item update_content reorder_elements reset_style detach_references replace_font replace_asset assign_plane")
 
 func CommandNames() []string { return append(strings.Fields(sceneOps), documentOps...) }
 
@@ -214,7 +214,7 @@ func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result) (b
 	}
 	var err error
 	switch k {
-	case "set_scene", "upsert_scene_item", "delete_scene_item":
+	case "set_scene", "upsert_scene_item", "delete_scene_item", "assign_plane":
 		if scene == "" && page != "" {
 			scene = SlideScene(d, page)
 		}
@@ -229,6 +229,20 @@ func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result) (b
 		}
 	}
 	switch k {
+	case "assign_plane":
+		plane := Str(c["plane_id"])
+		ids := List(c["element_ids"])
+		if len(ids) == 0 {
+			return false, bad("element_ids")
+		}
+		if Has(c, "plane_id") && plane == "" {
+			return false, bad("plane_id")
+		}
+		err = assignPlane(d, scene, ids, plane)
+		for _, id := range ids {
+			affect(Str(id))
+		}
+		affect(plane)
 	case "replace_asset":
 		old, target := Str(c["id"]), Str(c["replacement"])
 		asset := Find(d, "assets", target)

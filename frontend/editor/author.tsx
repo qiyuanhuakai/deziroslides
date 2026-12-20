@@ -7,6 +7,7 @@ import { importImage, type Request, type ToolProps } from "./authoring";
 import { Insert } from "./insert";
 import { Deliver } from "./deliver";
 import { Timeline } from "./timeline";
+import { Space, spaceTools } from "./space";
 import { References } from "./references";
 import { Design, designTools } from "./design";
 import { Arrange, arrangeTools } from "./arrange";
@@ -111,6 +112,8 @@ export function Author({ view }: { view: View }) {
     return <Deliver key={count.current} {...props} />;
   if (["timeEditor", "pagePreview"].includes(open.request.kind))
     return <Timeline key={count.current} {...props} />;
+  if (spaceTools.includes(open.request.kind))
+    return <Space key={count.current} {...props} />;
   if (designTools.includes(open.request.kind))
     return <Design key={count.current} {...props} />;
   if (arrangeTools.includes(open.request.kind))
