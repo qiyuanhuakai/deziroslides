@@ -20,6 +20,9 @@ func TestPrivate(t *testing.T) {
 		if e != nil || bytes.Contains(html, []byte("private-Q743")) == strip || bytes.Contains(html, []byte("<script>bad()")) || bytes.Contains(html, []byte(marker)) {
 			t.Fatal(e)
 		}
+		if !bytes.Contains(html, []byte("LicenseRef-MITNC-1.0")) || !bytes.Contains(html, []byte("github.com/qiyuanhuakai/deziro-ui/packages/ui-native v")) {
+			t.Fatal("player license or dependency notices missing")
+		}
 	}
 	if e := check(`<IMG src="https://example.org/private.png">`, "/steps/0/ops/0/set/content"); e == nil || !strings.Contains(e.Error(), "/set/content") {
 		t.Fatal(e)

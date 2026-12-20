@@ -9,17 +9,28 @@ const fallback = {
   keycon: "Daybrush",
 };
 const notices = [];
+// The application uses MITNC. SPDX MIT dependencies that omit a license
+// file in their npm tarball still need the original MIT grant.
+const go = (...a) => execFileSync("go", a, { encoding: "utf8" }).trim();
+const uiModule = go(
+  "list",
+  "-m",
+  "-f",
+  "{{.Dir}}",
+  "github.com/qiyuanhuakai/deziro-ui/packages/ui-native",
+);
+const mit = read(join(uiModule, "LICENSE"));
+if (!mit.startsWith("MIT License") || !mit.includes("2026 qiyuanhuakai"))
+  throw Error("Review upstream MIT license");
 function add(name, dir, author) {
   const file = readdirSync(dir).find((p) =>
     /^licen[sc]e(\.md|\.txt|-MIT\.txt)?$/i.test(p),
   );
   let text = file ? read(join(dir, file)) : "";
-  if (!text && author)
-    text = read("LICENSE").replace("2026 qiyuanhuakai", author);
+  if (!text && author) text = mit.replace("2026 qiyuanhuakai", author);
   if (!text) throw Error("Missing license: " + name);
   notices.push(name + "\n" + "=".repeat(name.length) + "\n" + text);
 }
-const go = (...a) => execFileSync("go", a, { encoding: "utf8" }).trim();
 add("Go " + go("env", "GOVERSION"), go("env", "GOROOT"));
 for (const entry of JSON.parse(
   "[" + go("list", "-m", "-json", "all").replace(/}\s*\n\s*{/g, "},{") + "]",
