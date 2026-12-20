@@ -47,7 +47,7 @@ jobs:
       - name: Verify bindings and native editor
         run: |
           mkdir -p .tmp
-          go build -tags e2e -o .tmp/dev$(go env GOEXE) .
+          go build -trimpath -tags e2e -o .tmp/dev$(go env GOEXE) .
           .tmp/dev$(go env GOEXE) --bindings
           git diff --exit-code -- frontend/generated.ts
           if [[ "$RUNNER_OS" == "Linux" ]]; then
@@ -73,4 +73,5 @@ jobs:
             .tmp/editor.png
             .tmp/preview.png
             frontend/test-results/**/trace.zip
-          if-no-files-found: ignore
+          include-hidden-files: true
+

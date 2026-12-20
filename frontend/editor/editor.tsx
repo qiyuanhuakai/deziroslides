@@ -100,7 +100,7 @@ function Workspace({view:v}:{view:View}){
   if(Object.keys(draft.current).length)commit(draft.current,true)
   draft.current={}
  }
- function pointer(e:React.PointerEvent){
+ function pointer(e:React.MouseEvent){
   if(playing||editing||(e.target as Element).closest('.float,.inline,.moveable-control-box'))return
   const isPan=e.button===1||space.current,id=(e.target as Element).closest<HTMLElement>('[data-id]')?.dataset.id
   if(id&&!isPan){
@@ -137,7 +137,7 @@ function Workspace({view:v}:{view:View}){
   setPan([pan[0]*k+(x-bounds[0]/2)*(1-k),pan[1]*k+(y-bounds[1]/2+5)*(1-k),z])
  }
  const b=boxes[0],obj=s.elements[editing]
- return <main className="workspace" style={theme(prefs) as React.CSSProperties} onPointerDown={pointer}
+ return <main className="workspace" style={theme(prefs) as React.CSSProperties} onMouseDown={pointer}
  onDoubleClick={e=>{const id=(e.target as Element).closest<HTMLElement>('[data-id]')?.dataset.id;if(id&&['text','shape'].includes(s.elements[id].type)){choose([id]);edit(id)}}}
  onWheel={e=>zoom(Math.exp(-e.deltaY*.0015),e.clientX,e.clientY)}>
  <div className="paper" ref={host} style={{width:deck.width,height:deck.height,transform:'translate('+X+'px,'+Y+'px) scale('+scale+')'}}/>
@@ -162,4 +162,5 @@ function Workspace({view:v}:{view:View}){
  <div className="float zoom"><button onClick={()=>zoom(.85)}><Minus/></button><button onClick={()=>setPan([0,0,1])}>{Math.round(scale*100)}%</button><button onClick={()=>zoom(1.15)}><Plus/></button><button title={t('fit')} onClick={()=>setPan([0,0,1])}><Maximize2/></button></div>
  </main>
 }
+
 
