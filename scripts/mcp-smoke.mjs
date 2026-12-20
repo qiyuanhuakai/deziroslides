@@ -1,14 +1,21 @@
 // Run against an isolated project. The process stays attached to stdio.
 import { spawn, execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+} from "node:fs";
 import { createInterface } from "node:readline";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
 mkdirSync(".tmp", { recursive: true });
 const auto = process.env.MYGO_CLI;
+const output = mkdtempSync(resolve(".tmp", "mcp-"));
 const proc = spawn(
   process.argv[2],
-  ["--mcp", "examples/traversal.deziro.json"],
+  ["--mcp", "examples/traversal.deziro.json", "--output-dir", output],
   {
     windowsHide: true,
     stdio: ["pipe", "pipe", "inherit"],
@@ -48,8 +55,29 @@ try {
   });
   await request("notifications/initialized", {}, true);
   const { tools } = await request("tools/list", {});
-  assert.equal(tools.length, 9);
+  assert(
+    tools.some((t) => t.name === "history") &&
+      tools.some((t) => t.name === "export_document"),
+  );
+  const capabilities = await tool("get_capabilities");
+  assert(
+    capabilities.command_names.includes("insert_slide") &&
+      capabilities.command_schema.oneOf.length ===
+        capabilities.command_names.length,
+  );
   const doc = await tool("get_document");
+  assert.equal(doc.document.schemaVersion, "2.0.0");
+  assert(capabilities.export_enabled);
+  const requestExport = (filename) =>
+    tool("export_document", { expected_revision: doc.revision, filename });
+  await requestExport("out.html");
+  await assert.rejects(requestExport("out.html"), /OUTPUT_EXISTS/);
+  await assert.rejects(requestExport("../out.html"), /INVALID_OUTPUT_NAME/);
+  await requestExport("edit.deziro.json");
+  assert.deepEqual(
+    JSON.parse(readFileSync(resolve(output, "edit.deziro.json"), "utf8")),
+    doc.document,
+  );
   const p = await tool("wait_for_render_settle", {
     step_index: 2,
     timeout_ms: 10000,
@@ -57,6 +85,11 @@ try {
   try {
     assert.equal(p.revision, doc.revision);
     assert.equal(p.step_id, "step_2");
+    assert(
+      p.bounds?.A?.length === 4 &&
+        Array.isArray(p.layout) &&
+        Array.isArray(p.fonts),
+    );
     assert(existsSync(p.capture_target));
     const image = readFileSync(p.capture_target);
     assert.equal(image.readUInt32BE(0), 0x89504e47);
@@ -86,6 +119,11 @@ try {
   assert(!existsSync(p.capture_target));
   const summary = await tool("get_scene_summary");
   assert.equal(summary.step_index, 0);
+  const state = await tool("get_step_state", {
+    slide_id: summary.slide_id,
+    step_index: 2,
+  });
+  assert.equal(state.step_id, "step_2");
   for (const algo of ["dagre", "force"]) {
     const result = await tool("auto_layout_graph", {
       step_index: 1,

@@ -3,6 +3,7 @@ package store
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -22,7 +23,8 @@ func TestAtomicAcrossSlides(t *testing.T) {
 	if r, e := s.Commands(v.Revision, broken, true, false); e == nil || e.(*Problem).Code != "AMBIGUOUS_TARGET" || *e.(*Problem).Index != 9 || r.Applied != 0 || s.Read() != v {
 		t.Fatal(e, r)
 	}
-	if r, e := s.Commands(v.Revision, batch, true, true); e != nil || len(r.Affected) != 3 || s.Read() != v {
+	// Include all three slides and scenes along with the 20 new object IDs.
+	if r, e := s.Commands(v.Revision, batch, true, true); e != nil || len(r.Affected) != 26 || !slices.Contains(r.Affected, "item19") || !slices.Contains(r.Affected, "p2") || !slices.Contains(r.Affected, "s3") || s.Read() != v {
 		t.Fatal(e, r)
 	}
 	r, e := s.Commands(v.Revision, batch, true, false)

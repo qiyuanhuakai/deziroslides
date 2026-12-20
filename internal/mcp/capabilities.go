@@ -1,0 +1,164 @@
+package mcp
+
+import (
+	"encoding/json"
+	"github.com/qiyuanhuakai/deziroslides/internal/store"
+	contract "github.com/qiyuanhuakai/deziroslides/schema"
+	"slices"
+	"strings"
+)
+
+// The schema exposed through tools/list and get_capabilities is built from
+// the same command set as the transaction executor. Optional fields use ?.
+var arguments = map[string]string{
+	"create_base_element": "element", "delete_base_element": "element_id", "update_base_element": "element_id patch",
+	"insert_step": "step after_step_id", "delete_step": "step_id", "reorder_steps": "step_ids", "update_step_meta": "step_id patch",
+	"insert_op": "step_id after_op_id op", "update_op": "step_id op_id patch", "delete_op": "step_id op_id",
+	"set_camera":      "target ?patch ?op ?after_op_id ?step_id",
+	"insert_slide":    "slide ?scene ?section_id ?after_slide_id ?language",
+	"duplicate_slide": "slide_id ?new_slide_id ?new_scene_id ?continuity ?section_id ?after_slide_id",
+	"update_slide":    "slide_id patch", "delete_slide": "slide_id", "move_slide": "slide_id ?section_id ?after_slide_id",
+	"insert_section": "section ?after_section_id", "move_section": "section_id ?after_section_id",
+	"update_section": "section_id patch", "delete_section": "section_id ?delete_slides",
+	"set_meta": "patch", "resize": "width height mode", "apply_layout": "layout_id slide_id ?language", "set_scene": "patch",
+	"upsert_record": "collection record", "delete_record": "collection id",
+	"upsert_scene_item": "collection record", "delete_scene_item": "collection id",
+	"update_content": "element_id patch", "reorder_elements": "element_ids", "reset_style": "element_id key",
+}
+
+func commandSchema() O {
+	variants := []O{}
+	for _, name := range store.CommandNames() {
+		props := O{"type": O{"const": name}, "scene_id": O{"type": "string"}, "slide_id": O{"type": "string"}}
+		required := []string{"type"}
+		for _, param := range strings.Fields(arguments[name]) {
+			k := strings.TrimPrefix(param, "?")
+			if k == param {
+				required = append(required, k)
+			}
+			rule := O{"type": "string", "minLength": 1}
+			switch k {
+			case "element", "step", "op", "slide", "scene", "section", "patch", "record":
+				rule = O{"type": "object"}
+			case "target":
+				rule = O{"enum": []string{"base", "step"}}
+			case "after_step_id", "after_op_id", "after_slide_id", "after_section_id":
+				rule = O{"type": []string{"string", "null"}}
+			case "delete_slides", "continuity":
+				rule = O{"type": "boolean"}
+			case "width", "height":
+				rule = O{"type": "number", "exclusiveMinimum": 0}
+			case "step_ids", "element_ids":
+				rule = O{"type": "array", "uniqueItems": true, "items": O{"type": "string"}}
+			case "collection":
+				values := "scenes themes masters layouts assets datasets references routes variables links"
+				if strings.HasSuffix(name, "scene_item") {
+					values = "events views stages layers planes variables containers"
+				}
+				rule = O{"enum": strings.Fields(values)}
+			}
+			props[k] = rule
+		}
+		variants = append(variants, O{"properties": props, "required": required})
+	}
+	return O{"type": "object", "oneOf": variants}
+}
+func (s *Service) capabilities() O {
+	return O{"schema_version": store.PresentationVersion, "command_names": store.CommandNames(), "command_schema": commandSchema(),
+		"document_schema": json.RawMessage(contract.Presentation), "legacy_schema": json.RawMessage(contract.Document),
+		"layouts": store.Layouts, "content_types": strings.Fields("shape group text edge markdown image svg code equation table chart figure citation reference"),
+		"selectors": strings.Fields("slide_id scene_id view_id step_id step_index stop route"), "export_enabled": s.Export != nil}
+}
+func hasSelector(a O) bool {
+	return store.Has(a, "slide_id") || store.Has(a, "scene_id") || store.Has(a, "view_id") || store.Has(a, "stop")
+}
+func (s *Service) target(r store.Snapshot, a O, out O) (store.Snapshot, error) {
+	slide, scene, view := store.Str(a["slide_id"]), store.Str(a["scene_id"]), store.Str(a["view_id"])
+	if r.Book == nil {
+		if hasSelector(a) {
+			return r, invalid("scene_id")
+		}
+		return r, nil
+	}
+	if stop := store.Obj(a["stop"]); stop != nil {
+		if slide != "" || scene != "" || store.Has(a, "step_index") || store.Has(a, "step_id") {
+			return r, invalid("stop")
+		}
+		route, err := r.Route(store.Str(a["route"]), false)
+		if err != nil {
+			return r, err
+		}
+		idx := store.Num(stop["routeIndex"], -1)
+		pos := slices.IndexFunc(route.Stops, func(t store.Stop) bool {
+			return (idx < 0 || float64(t.Route) == idx) && t.SlideID == store.Str(stop["slideId"]) && t.StepID == store.Str(stop["stepId"])
+		})
+		if pos < 0 {
+			return r, &store.Problem{Code: "OFF_ROUTE", Path: "/stop"}
+		}
+		z := route.Stops[pos]
+		slide = z.SlideID
+		a["step_index"] = float64(z.Index)
+		out["stop"] = z
+	}
+	if !hasSelector(a) && s.Active != nil {
+		scene = s.Active()
+	}
+	if slide != "" && scene == "" {
+		scene = store.SlideScene(r.Doc, slide)
+	}
+	if slide == "" && scene == "" && len(r.Book.Pages) == 1 {
+		scene = r.Book.Pages[0].SceneID()
+	}
+	local, err := r.Local(slide, scene)
+	if err != nil {
+		return r, err
+	}
+	if view != "" {
+		v := store.Find(r.Book.Get("scenes", scene), "views", view)
+		if v == nil {
+			return r, &store.Problem{Code: "NOT_FOUND", Path: "/view_id", IDs: []string{view}}
+		}
+		scene = store.Str(v["sceneId"])
+		local, err = r.Local("", scene)
+		if err != nil {
+			return r, err
+		}
+		out["view_id"] = view
+	}
+	if page := r.Book.Roots[scene]; page != nil {
+		out["slide_id"] = page["id"]
+	}
+	out["scene_id"] = scene
+	r.Plan = local
+	return r, nil
+}
+func (s *Service) targetCommands(r store.Snapshot, a O) ([]any, error) {
+	cmds := store.List(a["commands"])
+	if !hasSelector(a) {
+		return cmds, nil
+	}
+	dest := O{}
+	if _, err := s.target(r, a, dest); err != nil {
+		return nil, err
+	}
+	scoped := make([]any, 0, len(cmds))
+	for _, item := range cmds {
+		c := store.Copy(store.Obj(item))
+		if c == nil {
+			return nil, invalid("commands")
+		}
+		if !store.Has(c, "slide_id") && !store.Has(c, "scene_id") {
+			switch c["type"] {
+			case "update_slide", "move_slide", "delete_slide", "duplicate_slide", "apply_layout":
+				if dest["slide_id"] == nil {
+					return nil, invalid("slide_id")
+				}
+				c["slide_id"] = dest["slide_id"]
+			default:
+				c["scene_id"] = dest["scene_id"]
+			}
+		}
+		scoped = append(scoped, c)
+	}
+	return scoped, nil
+}

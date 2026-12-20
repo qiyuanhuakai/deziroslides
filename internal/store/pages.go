@@ -204,6 +204,21 @@ func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result) (b
 	}
 	var err error
 	switch k {
+	case "set_scene", "upsert_scene_item", "delete_scene_item":
+		if scene == "" && page != "" {
+			scene = SlideScene(d, page)
+		}
+		if scene == "" && page == "" && len(List(d["slides"])) == 1 {
+			scene = Str(Obj(List(d["slides"])[0])["sceneId"])
+		}
+		if scene == "" && page == "" {
+			return false, issue("AMBIGUOUS_TARGET", "/scene_id")
+		}
+		if page != "" && scene != SlideScene(d, page) {
+			return false, issue("AMBIGUOUS_TARGET", "/scene_id", page, scene)
+		}
+	}
+	switch k {
 	case "set_meta":
 		if len(patch) == 0 {
 			return false, bad("patch")
@@ -371,6 +386,17 @@ func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result) (b
 			return false, err
 		}
 	}
-	affect(cmp.Or(scene, page, section))
+	affect(page)
+	affect(scene)
+	affect(section)
+	affect(Str(c["element_id"]))
+	affect(Str(c["step_id"]))
+	affect(Str(c["op_id"]))
+	for _, key := range []string{"element", "step", "op"} {
+		obj := Obj(c[key])
+		affect(Str(obj["id"]))
+		affect(Str(obj["op_id"]))
+		affect(Str(obj["targetId"]))
+	}
 	return err == nil, err
 }

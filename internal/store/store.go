@@ -92,6 +92,18 @@ func (s *Store) change(rev uint64, preview bool, edit func(O, *Plan) error, chec
 func (s *Store) History(redo bool) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.history(redo)
+}
+func (s *Store) HistoryAt(rev uint64, redo bool) (uint64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if rev != s.revision {
+		return s.revision, issue("CONFLICT", "/expected_revision")
+	}
+	s.history(redo)
+	return s.revision, nil
+}
+func (s *Store) history(redo bool) bool {
 	from, to := &s.undo, &s.redo
 	if redo {
 		from, to = to, from

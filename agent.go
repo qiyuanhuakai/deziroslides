@@ -12,13 +12,14 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 )
 
 type preview struct {
 	window *mygo.Window
 	data   O
-	ready  chan bool
+	ready  chan O
 	file   string
 }
 type connections struct {
@@ -95,12 +96,20 @@ func init() {
 		if len(os.Args) < 2 || os.Args[1] != "--mcp" {
 			return
 		}
-		if len(os.Args) > 2 {
-			if e := h.load("open", os.Args[2]); e != nil {
+		project, dir, err := mcpArguments(os.Args[2:])
+		if err != nil {
+			log.Fatal(err)
+		}
+		if project != "" {
+			if e := h.load("open", project); e != nil {
 				log.Fatal(e)
 			}
 		}
 		svc := agent.Service{Store: h.doc, Current: func() (i int) { mygo.RunOnMain(func() { i = h.index }); return }, ReadOnly: func() (v bool) { mygo.RunOnMain(func() { v = h.readonly }); return }, Edited: func() { mygo.RunOnMain(h.refresh) }, Layout: h.layout, Preview: h.preview, Release: h.release}
+		svc.Active = func() (id string) { mygo.RunOnMain(func() { id = h.sceneID }); return }
+		if dir != "" {
+			svc.Export = h.exportGrant(dir)
+		}
 		go func() {
 			err := server.NewStdioServer(svc.Server(version)).Listen(context.Background(), os.Stdin, os.Stdout)
 			if err != nil {
@@ -113,6 +122,33 @@ func init() {
 			})
 		}()
 	})
+}
+func mcpArguments(args []string) (string, string, error) {
+	var path, dir string
+	for i := 0; i < len(args); i++ {
+		v := args[i]
+		switch {
+		case v == "--output-dir" && i+1 < len(args):
+			i++
+			dir = args[i]
+		case !strings.HasPrefix(v, "-") && path == "":
+			path = v
+		default:
+			return "", "", fmt.Errorf("INVALID_ARGUMENT --mcp [project] [--output-dir directory]")
+		}
+	}
+	if dir != "" {
+		p, err := filepath.Abs(dir)
+		if err != nil {
+			return "", "", err
+		}
+		info, err := os.Stat(p)
+		if err != nil || !info.IsDir() {
+			return "", "", fmt.Errorf("INVALID_OUTPUT_DIR")
+		}
+		dir = p
+	}
+	return path, dir, nil
 }
 func (h *host) layout(ctx context.Context, req O) ([]O, error) {
 	token := store.Unique("layout")
@@ -148,11 +184,15 @@ func (b *Bridge) Preview(id string) O {
 	})
 	return data
 }
-func (b *Bridge) Settled(id string) {
+func (b *Bridge) Settled(id, diagnostics string) {
+	var report O
+	if json.Unmarshal([]byte(diagnostics), &report) != nil {
+		return
+	}
 	mygo.RunOnMain(func() {
 		if p := b.h.previews[id]; p != nil {
 			select {
-			case p.ready <- true:
+			case p.ready <- report:
 			default:
 			}
 		}
@@ -173,9 +213,15 @@ func (h *host) release(id string) {
 		}
 	})
 }
-func (h *host) preview(ctx context.Context, r store.Snapshot, i int) (out O, err error) {
+func (h *host) preview(ctx context.Context, r store.Snapshot, i int, a O) (out O, err error) {
+	if r.Book != nil {
+		r.Plan, err = r.InspectScene(store.Str(a["scene_id"]))
+		if err != nil {
+			return nil, err
+		}
+	}
 	id := store.Unique("preview")
-	p := &preview{data: O{"plan": r.Plan, "index": i}, ready: make(chan bool, 1)}
+	p := &preview{data: O{"plan": r.Plan, "index": i, "options": a}, ready: make(chan O, 1)}
 	mygo.RunOnMain(func() {
 		h.previews[id] = p
 		w, ht := store.Viewport(r.Doc)
@@ -193,10 +239,14 @@ func (h *host) preview(ctx context.Context, r store.Snapshot, i int) (out O, err
 			h.release(id)
 		}
 	}()
+	var details O
 	select {
 	case <-ctx.Done():
 		return nil, fmt.Errorf("TIMEOUT")
-	case <-p.ready:
+	case details = <-p.ready:
+	}
+	if code := store.Str(details["error"]); code != "" {
+		return nil, &store.Problem{Code: code, Path: "/interactions"}
 	}
 	if p.window == nil {
 		return nil, fmt.Errorf("CAPTURE_UNAVAILABLE")
@@ -241,6 +291,6 @@ func (h *host) preview(ctx context.Context, r store.Snapshot, i int) (out O, err
 			return nil, fmt.Errorf("CAPTURE_UNAVAILABLE")
 		}
 		time.AfterFunc(time.Minute, func() { h.release(id) })
-		return O{"ready": true, "preview_id": id, "capture_target": filepath.Clean(path), "capture_source": "mygo.CapturePage", "automation_window": fmt.Sprintf("w%d", p.window.ID())}, nil
+		return O{"ready": true, "preview_id": id, "capture_target": filepath.Clean(path), "capture_source": "mygo.CapturePage", "automation_window": fmt.Sprintf("w%d", p.window.ID()), "bounds": details["bounds"], "layout": details["layout"], "fonts": details["fonts"], "state": details["state"]}, nil
 	}
 }

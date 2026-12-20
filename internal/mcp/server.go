@@ -1,11 +1,12 @@
 // Package mcp exposes the editor's current document over an opt-in stdio
-// transport. There is deliberately no network listener or file-write tool.
+// transport. Delivery is confined to an explicitly granted directory.
 package mcp
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
@@ -19,9 +20,11 @@ type O = store.O
 type Service struct {
 	Store    *store.Store
 	Current  func() int
+	Active   func() string
 	Edited   func()
 	Layout   func(context.Context, O) ([]O, error)
-	Preview  func(context.Context, store.Snapshot, int) (O, error)
+	Preview  func(context.Context, store.Snapshot, int, O) (O, error)
+	Export   func(context.Context, store.Snapshot, O) (O, error)
 	Release  func(string)
 	ReadOnly func() bool
 }
@@ -32,6 +35,9 @@ func (s *Service) Server(version string) *server.MCPServer {
 	list := O{"type": "array", "items": str, "uniqueItems": true}
 	for name, desc := range map[string]string{
 		"get_document":           "Read the complete editable document and current revision.",
+		"get_capabilities":       "Read command and file schemas, selectors, layouts, content types and export availability.",
+		"export_document":        "Export a revision to a new file inside the operator's --output-dir. Pass a basename with extension.",
+		"history":                "Undo or redo one complete transaction against expected_revision.",
 		"get_step_definition":    "Return a step's original ops and notes. Supply step_id or step_index (1..N).",
 		"get_scene_summary":      "List steps, visible objects, text, projected bounds and layout locks. Defaults to current step.",
 		"get_step_state":         "Read immutable P and S states by step_id or step_index (0 is Base).",
@@ -45,11 +51,29 @@ func (s *Service) Server(version string) *server.MCPServer {
 		required := []string{}
 		schema := O{"type": "object", "properties": props, "additionalProperties": false}
 		switch name {
-		case "get_document":
+		case "get_document", "get_capabilities":
+		case "history":
+			props["expected_revision"] = O{"type": "integer", "minimum": 0}
+			props["direction"] = O{"enum": []string{"undo", "redo"}}
+			required = []string{"expected_revision", "direction"}
+		case "export_document":
+			props["expected_revision"] = O{"type": "integer", "minimum": 0}
+			props["filename"] = str
+			required = []string{"expected_revision", "filename"}
+			for _, k := range []string{"pages", "states", "route", "stage", "scene_id"} {
+				props[k] = str
+			}
+			for _, k := range []string{"notes", "include_hidden", "supplements"} {
+				props[k] = O{"type": "boolean", "default": false}
+			}
+			for _, k := range []string{"scale", "width", "height", "position_ms", "progress"} {
+				props[k] = O{"type": "number", "minimum": 0}
+			}
+			props["camera"] = O{"type": "object"}
 		case "mutate_scene", "validate_commands":
 			props["expected_revision"] = O{"type": "integer", "minimum": 0}
 			props["respect_user_layout"] = O{"type": "boolean", "default": true}
-			props["commands"] = O{"type": "array", "minItems": 1, "items": O{"type": "object", "required": []string{"type"}, "properties": O{"type": O{"enum": strings.Fields("create_base_element delete_base_element update_base_element insert_step delete_step reorder_steps update_step_meta insert_op update_op delete_op set_camera")}}}}
+			props["commands"] = O{"type": "array", "minItems": 1, "items": commandSchema()}
 			required = []string{"commands", "expected_revision"}
 		case "release_preview":
 			props["preview_id"] = str
@@ -58,7 +82,7 @@ func (s *Service) Server(version string) *server.MCPServer {
 			props["step_id"] = str
 			props["step_index"] = O{"type": "integer", "minimum": 0}
 			if name != "get_scene_summary" {
-				schema["oneOf"] = []O{{"required": []string{"step_id"}}, {"required": []string{"step_index"}}}
+				schema["oneOf"] = []O{{"required": []string{"step_id"}}, {"required": []string{"step_index"}}, {"required": []string{"stop"}}}
 			}
 			if name == "auto_layout_graph" {
 				props["node_ids"] = list
@@ -67,7 +91,22 @@ func (s *Service) Server(version string) *server.MCPServer {
 				required = []string{"node_ids", "edge_ids", "algo"}
 			}
 			if name == "wait_for_render_settle" {
+				props["position_ms"] = O{"type": "number", "minimum": 0}
+				props["camera"] = O{"type": "object"}
+				props["interactions"] = O{"type": "array", "items": O{"type": "object"}}
+				props["stage"] = str
+				props["progress"] = O{"type": "number", "minimum": 0, "maximum": 1}
 				props["timeout_ms"] = O{"type": "integer", "minimum": 1, "maximum": 60000, "default": 5000}
+			}
+		}
+		if props["step_index"] != nil || props["commands"] != nil {
+			for _, k := range []string{"scene_id", "slide_id", "view_id"} {
+				props[k] = str
+			}
+			if props["step_index"] != nil {
+				props["route"] = str
+				props["expected_revision"] = O{"type": "integer", "minimum": 0}
+				props["stop"] = O{"type": "object", "required": []string{"slideId"}, "properties": O{"slideId": str, "stepId": O{"type": "string"}, "routeIndex": O{"type": "integer", "minimum": 0}}}
 			}
 		}
 		schema["required"] = required
@@ -84,8 +123,16 @@ func (s *Service) Server(version string) *server.MCPServer {
 				}
 				r := s.Store.Read()
 				data["revision"] = r.Revision
+				data["message_key"] = "error." + store.Str(data["code"])
+				if strings.HasPrefix(store.Str(data["code"]), "DANGLING_") {
+					data["repair"] = "Retarget the indicated IDs or remove their references in the same batch."
+				}
 				if data["code"] == "CONFLICT" {
-					data["summary"] = summary(r, 0)
+					if r.Book == nil {
+						data["summary"] = summary(r, 0)
+					} else {
+						data["summary"] = O{"stops": r.Stops, "warnings": r.Book.Warnings}
+					}
 				}
 				payload, _ := json.Marshal(data)
 				return mcp.NewToolResultError(string(payload)), nil
@@ -99,9 +146,49 @@ func invalid(field string) error { return &store.Problem{Code: "INVALID_ARGUMENT
 func (s *Service) Call(ctx context.Context, name string, a O) (O, error) {
 	r := s.Store.Read()
 	out := O{"revision": r.Revision}
+	if store.Has(a, "expected_revision") || name == "history" || name == "export_document" {
+		v := store.Num(a["expected_revision"], -1)
+		if v < 0 || v != float64(uint64(v)) {
+			return nil, invalid("expected_revision")
+		}
+		if uint64(v) != r.Revision {
+			return nil, &store.Problem{Code: "CONFLICT", Path: "/expected_revision"}
+		}
+	}
+	a = maps.Clone(a)
 	switch name {
+	case "get_capabilities":
+		maps.Copy(out, s.capabilities())
+		return out, nil
+	case "export_document":
+		if s.Export == nil {
+			return nil, &store.Problem{Code: "OUTPUT_NOT_GRANTED", Path: "/filename"}
+		}
+		result, err := s.Export(ctx, r, a)
+		maps.Copy(out, result)
+		return out, err
+	case "history":
+		if s.ReadOnly != nil && s.ReadOnly() {
+			return nil, fmt.Errorf("READ_ONLY_VERSION")
+		}
+		if a["direction"] != "undo" && a["direction"] != "redo" {
+			return nil, invalid("direction")
+		}
+		rev, e := s.Store.HistoryAt(r.Revision, a["direction"] == "redo")
+		if e != nil {
+			return nil, e
+		}
+		if rev != r.Revision && s.Edited != nil {
+			s.Edited()
+		}
+		out["revision"] = rev
+		return out, nil
 	case "get_document":
 		out["document"] = r.Doc
+		out["stops"] = r.Stops
+		if r.Book != nil {
+			out["warnings"] = r.Book.Warnings
+		}
 		return out, nil
 	case "release_preview":
 		id := store.Str(a["preview_id"])
@@ -124,14 +211,24 @@ func (s *Service) Call(ctx context.Context, name string, a O) (O, error) {
 		if _, ok := a["respect_user_layout"].(bool); !ok && store.Has(a, "respect_user_layout") {
 			return nil, invalid("respect_user_layout")
 		}
-		res, err := s.Store.Commands(uint64(rev), store.List(a["commands"]), a["respect_user_layout"] != false, name == "validate_commands")
+		cmds, e := s.targetCommands(r, a)
+		if e != nil {
+			return nil, e
+		}
+		res, err := s.Store.Commands(uint64(rev), cmds, a["respect_user_layout"] != false, name == "validate_commands")
 		if err != nil {
 			return nil, err
 		}
 		if name == "mutate_scene" && res.Revision != r.Revision && s.Edited != nil {
 			s.Edited()
 		}
-		return O{"applied": res.Applied, "skipped": res.Skipped, "revision": res.Revision}, nil
+		return O{"applied": res.Applied, "skipped": res.Skipped, "revision": res.Revision, "affected": res.Affected, "warnings": res.Warnings}, nil
+	}
+	root := r
+	var err error
+	r, err = s.target(r, a, out)
+	if err != nil {
+		return nil, err
 	}
 	i := -1
 	switch {
@@ -151,7 +248,7 @@ func (s *Service) Call(ctx context.Context, name string, a O) (O, error) {
 		}
 	case name == "get_scene_summary":
 		i = 0
-		if s.Current != nil {
+		if s.Current != nil && !hasSelector(a) {
 			i = s.Current()
 		}
 	default:
@@ -168,11 +265,15 @@ func (s *Service) Call(ctx context.Context, name string, a O) (O, error) {
 	switch name {
 	case "get_step_definition":
 		out["step"] = store.List(r.Doc["steps"])[i-1]
+		if root.Book != nil {
+			out["step"] = store.List(root.Book.Get("scenes", store.Str(out["scene_id"]))["steps"])[i-1]
+		}
 	case "get_step_state":
 		out["P"] = step.P
 		out["S"] = step.S
 	case "get_scene_summary":
-		return summary(r, i), nil
+		maps.Copy(out, summary(r, i))
+		return out, nil
 	case "auto_layout_graph":
 		if s.Layout == nil {
 			return nil, fmt.Errorf("LAYOUT_UNAVAILABLE")
@@ -198,7 +299,17 @@ func (s *Service) Call(ctx context.Context, name string, a O) (O, error) {
 		}
 		timed, cancel := context.WithTimeout(ctx, time.Duration(ms)*time.Millisecond)
 		defer cancel()
-		v, err := s.Preview(timed, r, i)
+		if store.Has(a, "position_ms") {
+			pos := store.Num(a["position_ms"], -1)
+			if pos < 0 || pos > float64(step.Duration) {
+				return nil, invalid("position_ms")
+			}
+		}
+		if root.Book != nil {
+			a["scene_id"] = out["scene_id"]
+			r = root
+		}
+		v, err := s.Preview(timed, r, i, a)
 		if err != nil {
 			return nil, err
 		}
@@ -291,7 +402,11 @@ func summary(r store.Snapshot, i int) O {
 		}
 		o := s.Elements[id]
 		text := store.Str(o["content"]) + store.Str(o["text"]) + store.Str(o["label"])
-		objects = append(objects, O{"id": id, "type": o["type"], "bounds": s.Bounds(id, w, h), "text": plain(text), "locked_layout": store.Obj(o["meta"])["lockedLayout"] == true})
+		kind := o["type"]
+		if o["x-kind"] != nil {
+			kind = o["x-kind"]
+		}
+		objects = append(objects, O{"id": id, "type": kind, "bounds": s.Bounds(id, w, h), "text": plain(text), "locked_layout": store.Obj(o["meta"])["lockedLayout"] == true, "style_sources": o["x-styleSources"]})
 	}
 	return O{"revision": r.Revision, "steps": steps, "step_index": i, "elements": objects, "viewport": O{"width": w, "height": h}}
 }
