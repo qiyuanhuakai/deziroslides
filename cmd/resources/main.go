@@ -64,6 +64,11 @@ func main() {
 	rs := winres.ResourceSet{}
 	icon, e := winres.NewIconFromResizedImage(art, nil)
 	must(e)
+	must(os.MkdirAll("build", 0755))
+	ico, e := os.Create("build/DeziroSlides.ico")
+	must(e)
+	must(icon.SaveICO(ico))
+	must(ico.Close())
 	must(rs.SetIcon(winres.ID(1), icon))
 	vi := version.Info{FileVersion: n, ProductVersion: n}
 	vi.Set(0, version.ProductName, "DeziroSlides")

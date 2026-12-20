@@ -1,10 +1,9 @@
-// Command package signs release manifests and portable archives. Only the
+// Command package signs manifests and in-app update payloads. Only the
 // release job has the private key. Verification needs the repository key only.
 package main
 
 import (
 	"archive/tar"
-	"archive/zip"
 	"bytes"
 	"compress/gzip"
 	"crypto/ed25519"
@@ -12,12 +11,13 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"github.com/qiyuanhuakai/deziroslides/internal/updates"
 	"log"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/qiyuanhuakai/deziroslides/internal/updates"
 )
 
 func must(e error) {
@@ -40,7 +40,9 @@ func main() {
 		target := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(os.Args[2]), "update-"), ".json")
 		must(m.Verify(target, updates.PublicKey()))
 		name := filepath.Base(os.Args[3])
-		if name != "DeziroSlides-"+m.Version+"-"+target+".tar.gz" || m.URL != updates.Releases+"/download/v"+m.Version+"/"+name {
+		// v0.0.1 is still independently verifiable with its original filename.
+		legacy := m.Version == "0.0.1" && name == "DeziroSlides-0.0.1-"+target+".tar.gz"
+		if (!legacy && name != payload(m.Version, target)) || m.URL != updates.Releases+"/download/v"+m.Version+"/"+name {
 			log.Fatal("archive name or URL mismatch")
 		}
 		raw := read(os.Args[3])
@@ -70,35 +72,25 @@ func main() {
 		if windows {
 			file += ".exe"
 		}
-		name := "DeziroSlides-" + ver + "-" + target
 		raw := read(filepath.Join("build", target, file))
 		files := []struct {
 			path string
 			mode int64
 			b    []byte
 		}{{file, 0755, raw}, {"DeziroSlides-LICENSE.txt", 0644, read("LICENSE")}, {"DeziroSlides-NOTICES.txt", 0644, read("THIRD_PARTY_NOTICES.txt")}}
-		var archive, win bytes.Buffer
+		// MyGo consumes a gzip-compressed tar stream, including on v0.0.1.
+		// Never include setup programs or uninstallers in its managed files.
+		var archive bytes.Buffer
 		gz := gzip.NewWriter(&archive)
 		t := tar.NewWriter(gz)
-		z := zip.NewWriter(&win)
 		for _, entry := range files {
 			must(t.WriteHeader(&tar.Header{Name: entry.path, Mode: entry.mode, Size: int64(len(entry.b)), ModTime: now}))
 			_, err = t.Write(entry.b)
 			must(err)
-			if windows {
-				f, e := z.Create("DeziroSlides/" + entry.path)
-				must(e)
-				_, e = f.Write(entry.b)
-				must(e)
-			}
 		}
 		must(t.Close())
 		must(gz.Close())
-		must(z.Close())
-		if windows {
-			save(name+".zip", win.Bytes())
-		}
-		archiveName := name + ".tar.gz"
+		archiveName := payload(ver, target)
 		save(archiveName, archive.Bytes())
 		digest := sha256.Sum256(archive.Bytes())
 		sign := func(b []byte) string { return base64.StdEncoding.EncodeToString(ed25519.Sign(key, b)) }
@@ -109,4 +101,8 @@ func main() {
 		must(e)
 		save("update-"+target+".json", append(data, '\n'))
 	}
+}
+
+func payload(version, target string) string {
+	return "DeziroSlides-" + version + "-" + target + ".update"
 }

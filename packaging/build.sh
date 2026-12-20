@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Package binaries produced by scripts/build.mjs. Run from the repository root.
+set -euo pipefail
+version=${1:?usage: bash packaging/build.sh VERSION ARCH}
+arch=${2:?missing architecture}
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$arch" =~ ^(amd64|arm64)$ ]]
+mkdir -p dist
+makensis -WX -V2 -NOCD -DVERSION="$version" -DARCH="$arch" packaging/windows.nsi
+
+root=$(mktemp -d)
+trap 'rm -rf -- "$root"' EXIT
+app="$root/usr/lib/deziroslides"
+doc="$root/usr/share/doc/deziroslides"
+install -Dm755 "build/linux-$arch/DeziroSlides" "$app/DeziroSlides"
+install -Dm644 LICENSE "$app/DeziroSlides-LICENSE.txt"
+install -Dm644 THIRD_PARTY_NOTICES.txt "$app/DeziroSlides-NOTICES.txt"
+printf '%s\n' "$version" > "$app/version"
+install -Dm755 packaging/launcher.sh "$root/usr/bin/deziroslides"
+install -Dm644 docs/icon.png "$root/usr/share/icons/hicolor/256x256/apps/deziroslides.png"
+desktop-file-validate packaging/deziroslides.desktop
+install -Dm644 packaging/deziroslides.desktop "$root/usr/share/applications/deziroslides.desktop"
+mkdir -p "$doc" "$root/DEBIAN"
+cat LICENSE THIRD_PARTY_NOTICES.txt > "$doc/copyright"
+cat > "$root/DEBIAN/control" <<EOF
+Package: deziroslides
+Version: $version
+Architecture: $arch
+Maintainer: qiyuanhuakai <qiyuanhuakai@users.noreply.github.com>
+Section: graphics
+Priority: optional
+Homepage: https://github.com/qiyuanhuakai/deziroslides
+Installed-Size: $(du -sk "$root/usr" | cut -f1)
+Depends: libgtk-4-1, libwebkitgtk-6.0-4, libvulkan1, util-linux
+Recommends: mesa-vulkan-drivers, fonts-noto-cjk
+Description: Desktop editor for step-by-step presentations
+ Create animated slides with a visual timeline, speaker notes and offline
+ HTML export. Present with separate audience and speaker windows.
+EOF
+chmod 755 "$root"
+dpkg-deb --root-owner-group -Zxz -z6 --build "$root" "dist/DeziroSlides-$version-linux-$arch.deb"

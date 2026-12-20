@@ -78,8 +78,79 @@ jobs:
           name: editor-${{ runner.os }}
           path: |
             .tmp/editor.png
+            .tmp/liquid-glass.png
             .tmp/preview.png
             frontend/test-results/**/trace.zip
           include-hidden-files: true
 
+  installers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Prepare installer tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends nsis desktop-file-utils
+      - run: npm ci --prefix frontend --no-audit --no-fund && npm run build --prefix frontend
+      - name: Build Windows setup and Debian packages
+        run: |
+          version=$(node -p 'require("./frontend/package.json").version')
+          for arch in amd64 arm64; do
+            node scripts/build.mjs windows "$arch" "$version"
+            node scripts/build.mjs linux "$arch" "$version"
+            bash packaging/build.sh "$version" "$arch"
+          done
+      - uses: actions/upload-artifact@v6
+        with:
+          name: installer-candidates
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true
+          compression-level: 1
+          path: |
+            dist/*-setup.exe
+            dist/*.deb
+            build/windows-*/DeziroSlides.exe
+            build/linux-*/DeziroSlides
 
+  verify-install:
+    needs: installers
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            arch: amd64
+          - os: windows-11-arm
+            arch: arm64
+          - os: ubuntu-24.04
+            arch: amd64
+          - os: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: installer-candidates
+      - name: Check Windows setup, upgrade and removal
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./packaging/test-windows.ps1 -Arch ${{ matrix.arch }}
+      - name: Check Debian installation, upgrade and removal
+        if: runner.os == 'Linux'
+        run: bash packaging/test-linux.sh
