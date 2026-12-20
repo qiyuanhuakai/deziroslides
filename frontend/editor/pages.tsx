@@ -87,10 +87,28 @@ export function SlideList({ view }: { view: View }) {
   const [rename, edit] = useState<Rename>();
   const [picked, pick] = useState([nav.current]);
   const [over, dragOver] = useState("");
+  const [selectedSections, setSections] = useState<string[]>([]);
+  const sectionAnchor = useRef("");
+  const selected = nav.sections.filter((s) => selectedSections.includes(s.id));
+  const selectedSlides = selected.flatMap((s) => s.pages);
+  const activeSection = selectedSections.at(-1);
+  const sectionIds = (id: string) =>
+    selectedSections.includes(id) ? selected.map((s) => s.id) : [id];
+  const visible = nav.sections.flatMap((s) => (s.collapsed ? [] : s.pages));
+  useLayoutEffect(() => {
+    setSections([]);
+    sectionAnchor.current = "";
+  }, [nav.current]);
+  useLayoutEffect(() => {
+    setSections((old) =>
+      old.filter((id) => nav.sections.some((s) => s.id === id)),
+    );
+  }, [view.revision]);
+
   const rail = useRef<HTMLElement>(null),
     anchor = useRef(nav.current);
   const pages = nav.sections.flatMap((s) => s.pages ?? []);
-  const current = pages.findIndex((p) => p.id === nav.current);
+
   const locked = view.readOnly;
   useLayoutEffect(() => {
     pick((old) =>
@@ -113,6 +131,12 @@ export function SlideList({ view }: { view: View }) {
   function context(e: React.MouseEvent, id: string, section = false) {
     e.preventDefault();
     e.stopPropagation();
+    if (section) {
+      if (!selectedSections.includes(id)) {
+        setSections([id]);
+        sectionAnchor.current = id;
+      }
+    } else setSections([]);
     if (!section && !picked.includes(id)) {
       pick([id]);
       anchor.current = id;
@@ -120,7 +144,31 @@ export function SlideList({ view }: { view: View }) {
     rail.current?.focus({ preventScroll: true });
     open({ id, section, x: e.clientX, y: e.clientY });
   }
+  function selectSection(
+    e: React.MouseEvent | React.KeyboardEvent,
+    id: string,
+  ) {
+    rail.current?.focus({ preventScroll: true });
+    const keys = nav.sections.map((s) => s.id);
+    const start = keys.indexOf(sectionAnchor.current),
+      end = keys.indexOf(id);
+    if (e.shiftKey && start >= 0) {
+      const range = keys.slice(Math.min(start, end), Math.max(start, end) + 1);
+      setSections(start > end ? range.reverse() : range);
+    } else {
+      sectionAnchor.current = id;
+      if (e.ctrlKey || e.metaKey)
+        setSections((values) =>
+          values.includes(id)
+            ? values.filter((k) => k !== id)
+            : [...values, id],
+        );
+      else setSections([id]);
+    }
+  }
   function choose(e: React.MouseEvent, p: PageInfo) {
+    setSections([]);
+
     rail.current?.focus({ preventScroll: true });
     if (e.shiftKey) {
       const start = pages.findIndex((page) => page.id === anchor.current);
@@ -150,9 +198,11 @@ export function SlideList({ view }: { view: View }) {
       ? nav.sections.find((s) => s.id === id)
       : pages.find((p) => p.id === id);
     if (!entry) return;
-    const ids = picked.includes(id)
-      ? pages.filter((p) => picked.includes(p.id)).map((p) => p.id)
-      : [id];
+    const ids = section
+      ? sectionIds(id)
+      : picked.includes(id)
+        ? pages.filter((p) => picked.includes(p.id)).map((p) => p.id)
+        : [id];
     const cmd = (k: string, extra = {}) =>
       send("page." + k, { id, ids, ...extra });
     switch (action) {
@@ -163,17 +213,25 @@ export function SlideList({ view }: { view: View }) {
       case "newSlide":
         return cmd("add");
       case "newSection":
-        return cmd("section");
+        return cmd("section", section ? { section: id } : {});
       case "newSectionPage":
         return cmd("add", { section: id });
+      case "expandSection":
+      case "collapseSection":
+        return cmd("sectionEdit", {
+          patch: { collapsed: action === "collapseSection" },
+        });
+      case "pasteHere":
+        return cmd("paste", { section: id });
       case "hideSection":
       case "showSection":
         return cmd("sectionEdit", { patch: { hidden: !entry.hidden } });
       case "sectionMoveUp":
       case "sectionMoveDown": {
-        const at =
-          nav.sections.findIndex((s) => s.id === id) +
-          (action === "sectionMoveUp" ? -2 : 1);
+        const keys = nav.sections.map((s) => s.id),
+          first = keys.indexOf(ids[0]),
+          last = keys.indexOf(ids.at(-1)!);
+        const at = action === "sectionMoveUp" ? first - 2 : last + 1;
         return cmd("sectionMove", { after: nav.sections[at]?.id ?? null });
       }
       case "hiddenPage":
@@ -197,12 +255,27 @@ export function SlideList({ view }: { view: View }) {
     const ctrl = e.ctrlKey || e.metaKey;
     if (e.key === "Escape") {
       open(undefined);
+      setSections([]);
       pick([nav.current]);
       return;
     }
     if (e.key === "ArrowUp" || e.key === "ArrowDown") {
       e.preventDefault();
-      const go = pages[current + (e.key === "ArrowUp" ? -1 : 1)];
+      const offset = e.key === "ArrowUp" ? -1 : 1;
+      if (activeSection) {
+        const i =
+          nav.sections.findIndex((s) => s.id === activeSection) + offset;
+        const next = nav.sections[i];
+        if (next) {
+          selectSection(e, next.id);
+          rail.current
+            ?.querySelectorAll(".section-heading")
+            [i]?.scrollIntoView({ block: "nearest" });
+        }
+        return;
+      }
+      const go =
+        visible[visible.findIndex((p) => p.id === nav.current) + offset];
       if (go) {
         pick([go.id]);
         anchor.current = go.id;
@@ -213,7 +286,8 @@ export function SlideList({ view }: { view: View }) {
     if (locked) return;
     if (ctrl && e.key.toLowerCase() === "a") {
       e.preventDefault();
-      pick(pages.map((p) => p.id));
+      if (activeSection) setSections(nav.sections.map((s) => s.id));
+      else pick(pages.map((p) => p.id));
       return;
     }
     const op = ctrl
@@ -238,7 +312,18 @@ export function SlideList({ view }: { view: View }) {
     e.preventDefault();
     if (!e.repeat) {
       if (["undo", "redo", "save", "saveAs"].includes(op)) send(op);
-      else run(op);
+      else if (activeSection) {
+        const commands: Record<string, string> = {
+          newSlide: "newSectionPage",
+          duplicate: "sectionDuplicate",
+          copy: "sectionCopy",
+          paste: "pasteHere",
+          cutPage: "sectionCut",
+          delete: "sectionDelete",
+          rename: "sectionRename",
+        };
+        if (commands[op]) run(commands[op], activeSection, true);
+      } else run(op);
     }
   }
   function title(item: PageInfo | Section, section = false) {
@@ -292,9 +377,39 @@ export function SlideList({ view }: { view: View }) {
   function drop(e: React.DragEvent, section: Section, p?: PageInfo) {
     e.preventDefault();
     dragOver("");
-    const text = e.dataTransfer.getData("application/x-deziro-pages");
-    if (locked || !text) return;
-    const list = JSON.parse(text) as string[];
+    if (locked) return;
+    const payload = (kind: string, allowed: { id: string }[]) => {
+      const raw = e.dataTransfer.getData(kind);
+      if (!raw) return [];
+      try {
+        const ids: unknown = JSON.parse(raw);
+        if (!Array.isArray(ids)) return [];
+        const ordered = allowed
+          .filter((x) => ids.includes(x.id))
+          .map((x) => x.id);
+        return ordered.length === ids.length ? ordered : [];
+      } catch {
+        return [];
+      }
+    };
+    const parts = payload("application/x-deziro-sections", nav.sections);
+    if (parts.length) {
+      if (parts.includes(section.id)) return;
+      const i = nav.sections.indexOf(section);
+      const below =
+        e.clientY >
+        e.currentTarget.getBoundingClientRect().top +
+          e.currentTarget.clientHeight / 2;
+      const after =
+        nav.sections
+          .slice(0, i + (below ? 1 : 0))
+          .filter((s) => !parts.includes(s.id))
+          .at(-1)?.id ?? null;
+      send("page.sectionMove", { ids: parts, after });
+      return;
+    }
+    const list = payload("application/x-deziro-pages", pages);
+    if (!list.length) return;
     const pos = p
       ? section.pages.indexOf(p) +
         (e.clientY >
@@ -318,8 +433,15 @@ export function SlideList({ view }: { view: View }) {
         "sectionRename",
         "newSectionPage",
         "newSection",
+        "sectionDuplicate",
+        "sectionCopy",
+        "sectionCut",
+        "pasteHere",
         "sectionMoveUp",
         "sectionMoveDown",
+        nav.sections.find((s) => s.id === menu.id)?.collapsed
+          ? "expandSection"
+          : "collapseSection",
         hidden ? "showSection" : "hideSection",
         "sectionDelete",
       ]
@@ -346,17 +468,21 @@ export function SlideList({ view }: { view: View }) {
         {!collapsed && (
           <>
             <IconButton
-              label={t("newSlide")}
+              label={t(activeSection ? "newSectionPage" : "newSlide")}
               shortcut="Ctrl+M"
               disabled={locked}
-              onClick={() => run("newSlide")}
+              onClick={() =>
+                activeSection
+                  ? run("newSectionPage", activeSection, true)
+                  : run("newSlide")
+              }
             >
               <Plus />
             </IconButton>
             <IconButton
               label={t("newSection")}
               disabled={locked}
-              onClick={() => run("newSection")}
+              onClick={() => run("newSection", activeSection, !!activeSection)}
             >
               <FolderPlus />
             </IconButton>
@@ -369,31 +495,72 @@ export function SlideList({ view }: { view: View }) {
           {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
         </IconButton>
       </div>
+      {!collapsed &&
+        (selected.length > 1 || (!selected.length && picked.length > 1)) && (
+          <div className="picked-count" role="status">
+            {t(selected.length ? "selectedSections" : "selectedPages")} ·{" "}
+            {selected.length || picked.length}
+          </div>
+        )}
       {!collapsed && (
         <div className="page-scroll">
           {nav.sections.map((sec) => (
             <div key={sec.id}>
               <div
-                className="section-heading"
+                className={
+                  "section-heading" +
+                  (selectedSections.includes(sec.id) ? " picked" : "") +
+                  (over === "section:" + sec.id ? " drag-over" : "")
+                }
+                role="option"
+                title={t("sectionPickHint")}
+                aria-selected={selectedSections.includes(sec.id)}
+                aria-label={sec.title || t("sectionName")}
+                draggable={!locked && !rename}
+                onClick={(e) => selectSection(e, sec.id)}
+                onDragStart={(e) => {
+                  const ids = sectionIds(sec.id);
+                  setSections(ids);
+                  e.dataTransfer.setData(
+                    "application/x-deziro-sections",
+                    JSON.stringify(ids),
+                  );
+                  e.dataTransfer.effectAllowed = "move";
+                }}
+                onDragEnd={() => dragOver("")}
                 onContextMenu={(e) => context(e, sec.id, true)}
-                onDragOver={(e) => e.preventDefault()}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  dragOver("section:" + sec.id);
+                }}
                 onDrop={(e) => drop(e, sec)}
               >
                 <div className="section-name">
-                  <button
-                    aria-label={sec.title || t("sectionName")}
-                    onClick={() =>
-                      send("page.sectionEdit", {
-                        id: sec.id,
-                        patch: { collapsed: !sec.collapsed },
-                      })
-                    }
-                    aria-expanded={!sec.collapsed}
-                    disabled={locked}
-                  >
-                    <ChevronRight size={13} />
-                  </button>
+                  <span className="float disclosure">
+                    <IconButton
+                      label={
+                        t(sec.collapsed ? "expandSection" : "collapseSection") +
+                        " · " +
+                        (sec.title || t("sectionName"))
+                      }
+                      expanded={!sec.collapsed}
+                      disabled={locked}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        send("page.sectionEdit", {
+                          id: sec.id,
+                          patch: { collapsed: !sec.collapsed },
+                        });
+                      }}
+                    >
+                      <ChevronRight />
+                    </IconButton>
+                  </span>
                   {title(sec, true)}
+                  {sec.hidden && (
+                    <EyeOff size={13} aria-label={t("hiddenMark")} />
+                  )}
+                  {sec.collapsed && <small>{sec.pages.length}</small>}
                 </div>
                 <span className="float nav-more">
                   <IconButton
@@ -412,16 +579,27 @@ export function SlideList({ view }: { view: View }) {
                     className={
                       "page" +
                       (p.id === nav.current ? " active" : "") +
-                      (picked.includes(p.id) ? " picked" : "") +
+                      ((
+                        selected.length
+                          ? selectedSlides.includes(p)
+                          : picked.includes(p.id)
+                      )
+                        ? " picked"
+                        : "") +
                       (p.hidden ? " hidden-page" : "") +
                       (p.id === over ? " drag-over" : "")
                     }
                     role="option"
                     aria-current={p.id === nav.current ? "page" : undefined}
-                    aria-selected={picked.includes(p.id)}
+                    aria-selected={
+                      selected.length
+                        ? selectedSlides.includes(p)
+                        : picked.includes(p.id)
+                    }
                     aria-label={p.number + " " + p.title}
                     draggable={!locked && !rename}
                     onDragStart={(e) => {
+                      setSections([]);
                       const ids = picked.includes(p.id)
                         ? pages
                             .filter((q) => picked.includes(q.id))
@@ -436,7 +614,13 @@ export function SlideList({ view }: { view: View }) {
                     onDragEnd={() => dragOver("")}
                     onDragOver={(e) => {
                       e.preventDefault();
-                      dragOver(p.id);
+                      dragOver(
+                        e.dataTransfer.types.includes(
+                          "application/x-deziro-sections",
+                        )
+                          ? "section:" + sec.id
+                          : p.id,
+                      );
                     }}
                     onDrop={(e) => drop(e, sec, p)}
                     onClick={(e) => choose(e, p)}
@@ -493,11 +677,15 @@ export function SlideList({ view }: { view: View }) {
               key={op}
               role="menuitem"
               disabled={
-                (op === "delete" && picked.length >= pages.length) ||
-                (op === "sectionDelete" && nav.sections.length === 1) ||
-                (op === "sectionMoveUp" && nav.sections[0]?.id === menu.id) ||
+                (["delete", "cutPage"].includes(op) &&
+                  picked.length >= pages.length) ||
+                (["sectionCut", "sectionDelete"].includes(op) &&
+                  (selected.length === nav.sections.length ||
+                    selectedSlides.length >= pages.length)) ||
+                (op === "sectionMoveUp" &&
+                  selected[0]?.id === nav.sections[0]?.id) ||
                 (op === "sectionMoveDown" &&
-                  nav.sections.at(-1)?.id === menu.id)
+                  selected.at(-1)?.id === nav.sections.at(-1)?.id)
               }
               onClick={() => run(op, menu.id, menu.section)}
             >

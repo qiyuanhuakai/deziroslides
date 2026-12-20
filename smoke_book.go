@@ -117,3 +117,101 @@ func testBook(h *host, until func(*mygo.Page, string)) {
 	}
 	log.Print("Native book layout, inheritance, references, previews, short route and undo passed")
 }
+
+// Exercise the real key routing and transactions without using the user's
+// clipboard. The injected transport also covers failed clipboard writes.
+func testChapters(h *host, until func(*mygo.Page, string), snapshot func(string)) {
+	p := h.shell.Web.Peek().Page()
+	base := h.doc.Read()
+	wait := func(s string) { until(p, s) }
+	exec := func(js string) {
+		if _, e := p.Eval(js); e != nil {
+			log.Fatal(e)
+		}
+	}
+	count := func(n int) {
+		wait(fmt.Sprintf(`document.querySelectorAll(".slide-list .section-heading").length===%d`, n))
+	}
+	act := func(k string) {
+		mygo.RunOnMain(func() {
+			if err := h.act(k, ""); err != nil {
+				log.Fatal(err)
+			}
+		})
+	}
+	savedWrite, savedRead := writePageClip, readPageClip
+	var clip string
+	mygo.RunOnMain(func() {
+		readPageClip = func() string { return clip }
+		writePageClip = func(s string) error { clip = s; return nil }
+	})
+	defer mygo.RunOnMain(func() { writePageClip, readPageClip = savedWrite, savedRead })
+	key := func(k string) {
+		exec(fmt.Sprintf(`document.querySelector(".slide-list").dispatchEvent(new KeyboardEvent("keydown",{key:%q,ctrlKey:true,bubbles:true,cancelable:true}))`, k))
+	}
+	selectPair := func() {
+		exec(`document.querySelectorAll(".section-heading")[1].click()`)
+		wait(`document.querySelectorAll(".section-heading.picked").length===1`)
+		exec(`document.querySelectorAll(".section-heading")[2].dispatchEvent(new MouseEvent("click",{shiftKey:true,bubbles:true}))`)
+		wait(`document.querySelectorAll(".section-heading.picked").length===2 && !!document.querySelector(".picked-count")`)
+	}
+	act("page.section")
+	count(2)
+	act("page.section")
+	count(3)
+	original := h.doc.Read()
+	selectPair()
+	exec(`document.querySelectorAll(".section-heading .nav-more button")[1].click()`)
+	wait(`(()=>{const m=document.querySelector(".page-menu");if(!m)return false;const r=m.getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight&&m.querySelectorAll("button:enabled").length>=9})()`)
+	snapshot("chapters.png")
+	exec(`document.querySelector(".slide-list").dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))`)
+	wait(`!document.querySelector(".page-menu,.section-heading.picked")`)
+	selectPair()
+	key("d")
+	count(5)
+	act("undo")
+	count(3)
+	if h.doc.Read().Plan != original.Plan {
+		log.Fatal("group duplicate was not atomic")
+	}
+	// Move both sections ahead of the first using the browser's drag payload.
+	selectPair()
+	exec(`(()=>{
+    const nodes=document.querySelectorAll(".section-heading")
+    const dataTransfer=new DataTransfer()
+    for(const [target,type] of [[nodes[1],"dragstart"],[nodes[0],"dragover"],[nodes[0],"drop"],[nodes[1],"dragend"]])
+      target.dispatchEvent(new DragEvent(type,{bubbles:true,cancelable:true,dataTransfer,clientY:0}))
+ })()`)
+	wait(`document.querySelectorAll(".slide-list .page")[2]?.querySelector("small")?.textContent==="5"`)
+	act("undo")
+	wait(`document.querySelectorAll(".slide-list .page")[0]?.querySelector("small")?.textContent==="5"`)
+	selectPair()
+	key("x")
+	count(1)
+	key("v")
+	count(3)
+	if len(h.doc.Read().Book.Pages) != 3 {
+		log.Fatal("page count after chapter paste")
+	}
+	act("undo")
+	count(1)
+	act("undo")
+	count(3)
+	if h.doc.Read().Plan != original.Plan {
+		log.Fatal("clipboard undo")
+	}
+	mygo.RunOnMain(func() {
+		writePageClip = func(string) error { return fmt.Errorf("test write failed") }
+		if h.act("page.cut", "") == nil || h.doc.Read().Plan != original.Plan {
+			log.Fatal("cut after failed clipboard write")
+		}
+	})
+	act("undo")
+	count(2)
+	act("undo")
+	count(1)
+	if h.doc.Read().Plan != base.Plan {
+		log.Fatal("chapter undo")
+	}
+	log.Print("Native multi-section selection, menu bounds, drag, clipboard, duplicate and undo passed")
+}

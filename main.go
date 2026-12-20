@@ -287,7 +287,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	h := &host{doc: doc, scope: "global", prefs: desktop.Prefs{Language: "zh", Material: "flat", Strip: true, Auto: true}, actions: map[string]func() error{}}
+	h := &host{doc: doc, workspace: workspace{token: store.Unique("work")}, scope: "global", prefs: desktop.Prefs{Language: "zh", Material: "flat", Strip: true, Auto: true}, actions: map[string]func() error{}}
 	if data, e := os.ReadFile(prefsPath()); e == nil {
 		json.Unmarshal(data, &h.prefs)
 	}

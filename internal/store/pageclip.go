@@ -57,6 +57,11 @@ func CopyPages(p *Plan, ids []any) (O, error) {
 			}
 		})
 		if kind == "scenes" {
+			// Embedded faces are dependencies of the resolved styles and rich text,
+			// even if there is no literal assetId in the scene's source.
+			for asset := range Obj(Obj(b.Scenes[id].Doc["meta"])["x-assets"]) {
+				copyRecord("assets", asset)
+			}
 			for _, v := range List(record["views"]) {
 				copyRecord("scenes", Str(Obj(v)["sceneId"]))
 			}
@@ -75,18 +80,84 @@ func CopyPages(p *Plan, ids []any) (O, error) {
 		copyRecord("slides", page.ID())
 		copyRecord("scenes", page.SceneID())
 	}
+	// Semantic groups may span a much larger document. Keep only links with
+	// at least two copied endpoints. Never pull an unrelated page into a copy.
+	included := func(x any) bool { return Find(clip, "scenes", Str(Obj(x)["sceneId"])) != nil }
+	for _, raw := range List(p.Doc["links"]) {
+		link := Copy(Obj(raw))
+		if members := List(link["members"]); members != nil {
+			link["members"] = slices.DeleteFunc(members, func(v any) bool { return !included(v) })
+			if len(List(link["members"])) < 2 {
+				continue
+			}
+		} else if !included(link["from"]) || !included(link["to"]) {
+			continue
+		}
+		clip["links"] = append(List(clip["links"]), link)
+	}
+	for _, item := range List(clip["scenes"]) {
+		scene := Obj(item)
+		sid := Str(scene["id"])
+		for _, object := range allObjects(scene) {
+			target := Str(Obj(object["referenceKey"])["sceneId"])
+			if object["type"] != "reference" || target == "" || Find(clip, "scenes", target) != nil {
+				continue
+			}
+			id := Str(object["id"])
+			text := Str(Definition(b.Scenes[sid].Doc, id)["content"])
+			clip["externalLabels"] = append(List(clip["externalLabels"]), O{"scene": sid, "object": id, "text": text})
+		}
+	}
+	return clip, nil
+}
+
+// CopySections carries section boundaries, including empty chapters. The
+// whole selection shares one ID map for forward and backward references.
+func CopySections(p *Plan, ids []any) (O, error) {
+	var pages, sections []any
+	for _, item := range List(p.Doc["sections"]) {
+		row := Obj(item)
+		if slices.Contains(ids, row["id"]) {
+			sections = append(sections, Copy(row))
+			pages = append(pages, List(row["slideIds"])...)
+		}
+	}
+	if len(ids) == 0 || len(sections) != len(ids) {
+		return nil, issue("NOT_FOUND", "/section_id")
+	}
+	clip, err := CopyPages(p, pages)
+	if err != nil {
+		return nil, err
+	}
+	clip["sections"] = sections
 	return clip, nil
 }
 
 // PastePages allocates all new IDs before rewriting references, so links in
 // either direction across an imported batch resolve to the imported objects.
 func PastePages(d, clip O, after string) (string, error) {
-	if len(List(clip["slides"])) == 0 || len(List(clip["scenes"])) == 0 {
+	return pasteBatch(d, clip, after, "", false)
+}
+
+func PasteSections(d, clip O, after string) (string, error) {
+	return pasteBatch(d, clip, after, "", true)
+}
+
+func AppendToSection(d, clip O, section string) (string, error) {
+	if Find(d, "sections", section) == nil {
+		return "", issue("NOT_FOUND", "/section_id", section)
+	}
+	return pasteBatch(d, clip, "", section, false)
+}
+
+func pasteBatch(d, clip O, after, section string, sections bool) (string, error) {
+	empty := len(List(clip["slides"])) == 0
+	if sections && len(List(clip["sections"])) == 0 || !sections && empty || empty != (len(List(clip["scenes"])) == 0) {
 		return "", issue("INVALID_COMMAND", "/clipboard")
 	}
 	clip = Copy(clip)
 	rename := map[string]map[string]string{}
-	for _, kind := range []string{"slides", "scenes", "assets", "datasets", "themes", "masters", "layouts", "references", "variables"} {
+	for _, kind := range []string{"slides", "scenes", "assets", "datasets", "themes", "masters", "layouts", "references", "variables", "links"} {
 		rename[kind] = map[string]string{}
 		for _, x := range List(clip[kind]) {
 			o := Obj(x)
@@ -95,12 +166,12 @@ func PastePages(d, clip O, after string) (string, error) {
 				return "", issue("INVALID_ID", "/clipboard/"+kind, id)
 			}
 			name := id
-			if prev := Find(d, kind, id); kind == "slides" || kind == "scenes" || prev != nil && !reflect.DeepEqual(prev, o) {
+			if prev := Find(d, kind, id); kind == "slides" || kind == "scenes" || kind == "links" || prev != nil && !reflect.DeepEqual(prev, o) {
 				name = Unique(kind)
 			}
 			if kind == "assets" {
 				for _, v := range List(d[kind]) {
-					if Obj(v)["digest"] == o["digest"] {
+					if Str(o["digest"]) != "" && Obj(v)["digest"] == o["digest"] {
 						name = Str(Obj(v)["id"])
 						break
 					}
@@ -111,6 +182,21 @@ func PastePages(d, clip O, after string) (string, error) {
 		}
 	}
 	rewriteRefs(clip, rename["slides"], rename["scenes"])
+	// Preserve continuity inside a copied group without accidentally matching
+	// the source or an unrelated neighbour in the destination.
+	continuities := map[string]string{}
+	for _, raw := range List(clip["scenes"]) {
+		for _, el := range allObjects(Obj(raw)) {
+			for _, prop := range []string{"continuityId", "x-continuityId"} {
+				if cid := Str(el[prop]); cid != "" {
+					if continuities[cid] == "" {
+						continuities[cid] = Unique("link")
+					}
+					el[prop] = continuities[cid]
+				}
+			}
+		}
+	}
 	walkFields(clip, func(o O, k, kind string) {
 		if v := rename[kind][Str(o[k])]; v != "" {
 			o[k] = v
@@ -132,6 +218,32 @@ func PastePages(d, clip O, after string) (string, error) {
 		}
 	}
 	first := ""
+	if sections {
+		at := indexOf(List(d["sections"]), "id", after)
+		if after != "" && at < 0 {
+			return "", issue("NOT_FOUND", "/after_section_id", after)
+		}
+		seen := map[string]bool{}
+		for _, v := range List(clip["sections"]) {
+			s := Obj(v)
+			if s == nil || Str(s["id"]) == "" {
+				return "", issue("INVALID_ID", "/clipboard/sections")
+			}
+			s["id"] = Unique("sec")
+			for i, old := range List(s["slideIds"]) {
+				id := rename["slides"][Str(old)]
+				if id == "" || seen[id] {
+					return "", issue("INVALID_ID", "/clipboard/sections/slideIds", Str(old))
+				}
+				seen[id] = true
+				List(s["slideIds"])[i] = id
+			}
+		}
+		if len(seen) != len(rename["slides"]) {
+			return "", issue("UNASSIGNED_SLIDE", "/clipboard")
+		}
+		d["sections"] = slices.Insert(List(d["sections"]), at+1, List(clip["sections"])...)
+	}
 	for _, x := range List(clip["slides"]) {
 		o := Obj(x)
 		id := Str(o["id"])
@@ -142,7 +254,14 @@ func PastePages(d, clip O, after string) (string, error) {
 			return "", issue("DANGLING_SCENE", "/clipboard", id)
 		}
 		d["slides"] = append(List(d["slides"]), x)
-		if err := PlacePage(d, id, "", O{"after_slide_id": after}); err != nil {
+		if sections {
+			continue
+		}
+		target := O{}
+		if after != "" || section == "" {
+			target["after_slide_id"] = after
+		}
+		if err := PlacePage(d, id, section, target); err != nil {
 			return "", err
 		}
 		after = id

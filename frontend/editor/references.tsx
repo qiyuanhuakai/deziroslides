@@ -16,6 +16,30 @@ type SelectionProps = ToolProps & { original?: Obj };
 export function References(props: ToolProps) {
   const { request, doc, t } = props;
   const original = definitions(doc.scene).find((o) => o.id === request.target);
+  if (request.kind === "pasteLinks") {
+    const { problems, receipt, id, section } = request.extra!;
+    return (
+      <ToolDialog
+        tool={props}
+        action="pasteAsStaticLinks"
+        apply={() =>
+          send("page.paste", {
+            id,
+            section,
+            receipt,
+            revision: request.revision,
+          }).then(props.close)
+        }
+      >
+        <p>{t("pasteLinksHint")}</p>
+        <ul>
+          {(problems as string[]).map((text, i) => (
+            <li key={i}>{text}</li>
+          ))}
+        </ul>
+      </ToolDialog>
+    );
+  }
   if (request.kind === "unlink") {
     const run = () =>
       request.extra?.commands

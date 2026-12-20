@@ -5,6 +5,7 @@ export function IconButton({
   label,
   shortcut,
   active,
+  expanded,
   disabled,
   onClick,
   children,
@@ -12,6 +13,7 @@ export function IconButton({
   label: string;
   shortcut?: string;
   active?: boolean;
+  expanded?: boolean;
   disabled?: boolean;
   onClick: (event: React.MouseEvent<HTMLButtonElement>) => void;
   children: ReactNode;
@@ -23,6 +25,7 @@ export function IconButton({
       aria-label={label}
       title={shortcut ? label + "  " + shortcut : label}
       aria-pressed={active}
+      aria-expanded={expanded}
       disabled={disabled}
       onClick={onClick}
     >

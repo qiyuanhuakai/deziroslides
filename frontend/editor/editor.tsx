@@ -89,7 +89,9 @@ export function Editor() {
       style={theme(view.theme) as React.CSSProperties}
     >
       <Workspace view={view} />
-      {!!view.navigator?.sections?.length && <SlideList view={view} />}
+      {!!view.navigator?.sections?.length && (
+        <SlideList key={view.navigator.workspace} view={view} />
+      )}
       {!!view.navigator?.sections?.length && <Recovery view={view} />}
       {!!view.navigator?.sections?.length && <Author view={view} />}
     </div>

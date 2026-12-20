@@ -144,9 +144,14 @@ export function Author({ view }: { view: View }) {
   if (open.request.kind === "layoutProblems")
     return <Inspection key={count.current} {...props} />;
   if (
-    ["reference", "citation", "autoAgenda", "bibliography", "unlink"].includes(
-      open.request.kind,
-    )
+    [
+      "reference",
+      "citation",
+      "autoAgenda",
+      "bibliography",
+      "unlink",
+      "pasteLinks",
+    ].includes(open.request.kind)
   )
     return <References key={count.current} {...props} />;
   return <Insert key={count.current} {...props} />;

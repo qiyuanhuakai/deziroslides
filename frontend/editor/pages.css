@@ -58,20 +58,35 @@
   min-width: 0;
   gap: 5px;
 }
-.section-name button {
-  border: none;
-  background: none;
+.section-heading {
   cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 28px;
-  padding: 0 3px;
-  color: inherit;
   border-radius: var(--tool-radius);
+  padding: 2px 4px;
 }
-.section-name button:hover {
+.section-heading:hover {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.section-heading.picked,
+.picked-count {
   background: var(--selected);
+  color: var(--accent);
+}
+.section-heading.drag-over {
+  box-shadow: inset 0 -3px var(--accent);
+}
+.picked-count {
+  text-align: center;
+  padding: 5px;
+  font-weight: 600;
+}
+.section-name .disclosure .tool {
+  width: 26px;
+  height: 26px;
+}
+.section-name .disclosure .tool svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.1s;
 }
 .section-name button[aria-expanded="true"] svg {
   transform: rotate(90deg);
@@ -186,6 +201,7 @@
   max-height: calc(100vh - 20px);
 }
 .page-menu button {
+  min-height: 30px;
   display: block;
   text-align: left;
   width: 100%;

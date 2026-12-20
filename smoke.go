@@ -475,6 +475,7 @@ func init() {
 			}
 			log.Print("Native multi-page, layout, rich media and single-step undo passed")
 			testBook(h, until)
+			testChapters(h, until, snapshot)
 			testWindows(h, until)
 			testExploration(h, until)
 			rehearsal, _ := smokeScreen(h, h.doc.Read(), true)

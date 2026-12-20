@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/egoist/mygo"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 	desktop "github.com/qiyuanhuakai/deziroslides/internal/ui"
 )
@@ -258,8 +257,6 @@ func (b *Bridge) Thumbnail(slide string, revision uint64) (*store.Plan, error) {
 	return &store.Plan{Base: p.Base, Steps: []store.Step{}, Doc: O{"meta": p.Doc["meta"], "steps": []any{}}}, nil
 }
 
-const pageClip = "DeziroSlides/pages.v2:"
-
 func (h *host) pageAction(k, v string) error {
 	r := h.doc.Read()
 	b := r.Book
@@ -345,7 +342,7 @@ func (h *host) pageAction(k, v string) error {
 		add(cmd)
 	case "page.section":
 		key := store.Unique("sec")
-		add(O{"type": "insert_section", "section": O{"id": key, "title": h.prefs.T("sectionName") + " " + fmt.Sprint(len(store.List(r.Doc["sections"]))+1)}, "after_section_id": page.Section["id"]})
+		add(O{"type": "insert_section", "section": O{"id": key, "title": h.prefs.T("sectionName") + " " + fmt.Sprint(len(store.List(r.Doc["sections"]))+1)}, "after_section_id": cmp.Or(store.Str(req["section"]), store.Str(page.Section["id"]))})
 		next = store.Unique("page")
 		add(O{"type": "insert_slide", "slide": O{"id": next}, "section_id": key})
 	case "page.duplicate", "page.continue":
@@ -358,49 +355,47 @@ func (h *host) pageAction(k, v string) error {
 			}
 			prev = fresh
 		}
-	case "page.copy", "page.cut", "page.delete":
-		if k != "page.delete" {
-			clip, err := store.CopyPages(r.Plan, ids)
-			if err != nil {
+	case "page.sectionCopy", "page.sectionCut", "page.sectionDelete", "page.copy", "page.cut", "page.delete":
+		chapters := strings.HasPrefix(k, "page.section")
+		keep := k == "page.copy" || k == "page.sectionCopy"
+		deleting := ids
+		if chapters {
+			deleting = batchPages(b, ids)
+		}
+		if !keep && (len(deleting) >= len(b.Pages) || chapters && len(ids) >= len(store.List(r.Doc["sections"]))) {
+			return errors.New(h.prefs.T("keepPage"))
+		}
+		if k != "page.delete" && k != "page.sectionDelete" {
+			if err := h.copySlides(r.Plan, ids, chapters); err != nil {
 				return err
 			}
-			data, err := json.Marshal(clip)
-			if err != nil {
-				return err
-			}
-			mygo.Clipboard.WriteText(pageClip + string(data))
-			if k == "page.copy" {
+			if keep {
 				return nil
 			}
 		}
-		if len(ids) >= len(b.Pages) {
-			return errors.New(h.prefs.T("keepPage"))
-		}
 		for _, x := range ids {
-			add(O{"type": "delete_slide", "slide_id": x})
-		}
-		if slices.Contains(ids, any(h.slideID)) {
-			for i := 0; i < len(b.Pages); i++ {
-				p := b.Pages[(page.Number+i)%len(b.Pages)]
-				if !slices.Contains(ids, any(p.ID())) {
-					next = p.ID()
-					break
-				}
+			if chapters {
+				add(O{"type": "delete_section", "section_id": x, "delete_slides": true})
+			} else {
+				add(O{"type": "delete_slide", "slide_id": x})
 			}
 		}
+		next = followingPage(b, page, deleting)
+		ids = deleting
 	case "page.paste":
-		text, ok := strings.CutPrefix(mygo.Clipboard.ReadText(), pageClip)
-		if !ok {
-			return nil
+		var err error
+		next, err = h.pasteSlides(r, id, req)
+		if err != nil || next == "" && h.doc.Read().Revision == r.Revision {
+			return err
 		}
-		clip, err := store.Parse([]byte(text))
+	case "page.sectionDuplicate":
+		clip, err := store.CopySections(r.Plan, ids)
 		if err != nil {
 			return err
 		}
 		_, err = h.doc.Change(r.Revision, false, func(d O, _ *store.Plan) error {
-			var e error
-			next, e = store.PastePages(d, clip, id)
-			return e
+			next, err = store.PasteSections(d, clip, store.Str(ids[len(ids)-1]))
+			return err
 		})
 		if err != nil {
 			return err
@@ -415,11 +410,18 @@ func (h *host) pageAction(k, v string) error {
 			after = x
 		}
 	case "page.sectionMove":
-		add(O{"type": "move_section", "section_id": id, "after_section_id": req["after"]})
-	case "page.sectionDelete":
-		add(O{"type": "delete_section", "section_id": id, "delete_slides": true})
+		after := req["after"]
+		if slices.Contains(ids, after) {
+			return nil
+		}
+		for _, x := range ids {
+			add(O{"type": "move_section", "section_id": x, "after_section_id": after})
+			after = x
+		}
 	case "page.sectionEdit":
-		add(O{"type": "update_section", "section_id": id, "patch": req["patch"]})
+		for _, x := range ids {
+			add(O{"type": "update_section", "section_id": x, "patch": req["patch"]})
+		}
 	case "page.edit":
 		for _, x := range ids {
 			add(O{"type": "update_slide", "slide_id": x, "patch": req["patch"]})
@@ -458,10 +460,7 @@ func (h *host) pageAction(k, v string) error {
 	}
 	if len(commands) > 0 {
 		if _, err := h.doc.Commands(r.Revision, commands, false, false); err != nil {
-			if (k == "page.delete" || k == "page.cut" || k == "page.sectionDelete") && strings.HasPrefix(err.Error(), "DANGLING_REFERENCE /scenes/referenceKey") {
-				if k == "page.sectionDelete" {
-					ids = store.List(b.Get("sections", id)["slideIds"])
-				}
+			if (k == "page.delete" || k == "page.cut" || k == "page.sectionDelete" || k == "page.sectionCut") && strings.HasPrefix(err.Error(), "DANGLING_REFERENCE /scenes/referenceKey") {
 				return h.author("unlink", O{"commands": append(b.UnlinkPages(ids), commands...), "focus": next})
 			}
 			return err

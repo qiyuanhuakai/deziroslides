@@ -4258,5 +4258,49 @@
   "compareAccent": [
     "列强调色",
     "Column accent"
+  ],
+  "sectionCopy": [
+    "复制章节",
+    "Copy sections"
+  ],
+  "sectionCut": [
+    "剪切章节",
+    "Cut sections"
+  ],
+  "sectionDuplicate": [
+    "创建章节副本",
+    "Duplicate sections"
+  ],
+  "pasteHere": [
+    "粘贴到此处",
+    "Paste here"
+  ],
+  "noPageClip": [
+    "请先复制页面或章节",
+    "Copy a slide or section first"
+  ],
+  "pasteLinks": [
+    "粘贴内容引用了其他页面",
+    "References outside the selection"
+  ],
+  "pasteLinksHint": [
+    "下列目标不在复制范围内。继续粘贴会把对应编号转成可编辑文字，并移除指向这些目标的跳转。要保留联动，请取消并一起复制目标页。",
+    "The targets below are outside this selection. Continuing turns affected labels into editable text and removes jumps to missing slides. To keep these links, cancel and copy the target slides too."
+  ],
+  "pasteAsStaticLinks": [
+    "解除关联并粘贴",
+    "Unlink and paste"
+  ],
+  "sectionPickHint": [
+    "单击选中章节，Ctrl 加选，Shift 范围选择，拖动排序",
+    "Click to select a section, Ctrl to add, Shift for a range. Drag to reorder."
+  ],
+  "selectedSections": [
+    "已选章节",
+    "Selected sections"
+  ],
+  "selectedPages": [
+    "已选页面",
+    "Selected slides"
   ]
 }
