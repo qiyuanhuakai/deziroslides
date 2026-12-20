@@ -34,7 +34,8 @@ func Theme(id string) O {
 		"spacing": 24, "radius": 12, "chartColors": []any{accent, "#1c9980", "#d88642", "#9474b8", "#629fc7"}}
 }
 
-func builtinSlots(name, lang string) []any {
+// BuiltinSlots returns new editable layout definitions in reference coordinates.
+func BuiltinSlots(name, lang string) []any {
 	tr := func(zh, en string) string {
 		if lang == "en" {
 			return en
@@ -49,7 +50,13 @@ func builtinSlots(name, lang string) []any {
 	body := tr("双击输入正文", "Double-click to add text")
 	heading := tr("小标题", "Heading")
 	figure := tr("插入图片", "Insert image")
-	if name != "blank" && name != "cover" && name != "section" && name != "thanks" && name != "fullImage" {
+	if name == "references" {
+		title = tr("参考文献", "References")
+	}
+	if name == "summary" {
+		title = tr("总结与展望", "Summary and outlook")
+	}
+	if name != "blank" && name != "cover" && name != "section" && name != "thanks" && name != "fullImage" && name != "agenda" {
 		slot("title", "Title", title, 72, 42, 1136, 88)
 	}
 	switch name {
@@ -57,23 +64,41 @@ func builtinSlots(name, lang string) []any {
 		slot("title", "Title", tr("汇报标题", "Presentation title"), 84, 195, 1112, 160)
 		slot("subtitle", "Heading", tr("研究主题与副标题", "Research topic and subtitle"), 88, 366, 1104, 88)
 		slot("author", "Caption", tr("汇报人 · 单位 · 日期", "Author · Affiliation · Date"), 88, 584, 1104, 48)
-	case "section", "thanks":
-		label := tr("章节标题", "Section title")
-		if name == "thanks" {
-			label = tr("谢谢", "Thank you")
-		}
-		slot("title", "Title", label, 94, 230, 1092, 118)
+	case "section":
+		slot("title", "Title", tr("章节标题", "Section title"), 94, 230, 1092, 118)
 		slot("subtitle", "Body", tr("双击输入说明", "Double-click to add a subtitle"), 98, 368, 1084, 110)
-	case "agenda", "references", "content":
-		text, role := body, "Body"
-		if name == "agenda" {
-			text = tr("目录", "Contents")
+	case "thanks":
+		slot("title", "Title", tr("谢谢", "Thank you"), 84, 162, 1112, 115)
+		slot("subtitle", "Body", tr("欢迎提问", "Questions and discussion"), 88, 284, 1104, 88)
+		slot("contact", "Caption", tr("联系方式", "Contact details"), 88, 558, 1104, 56)
+	case "content":
+		slot("body1", "Body", body, 76, 164, 1128, 470)
+	case "agenda":
+		slot("title", "Title", tr("目录", "Contents"), 76, 111, 345, 118)
+		for i := 0; i < 4; i++ {
+			n := i + 1
+			y := 90 + float64(i)*137
+			slot(fmt.Sprintf("heading%d", n), "Heading", fmt.Sprintf("%02d", n), 458, y, 85, 72)
+			slot(fmt.Sprintf("body%d", n), "Body", tr("章节标题", "Section title"), 568, y+18, 630, 96)
 		}
-		if name == "references" {
-			text = tr("参考文献", "References")
-			role = "Citation"
+	case "references":
+		for i := 0; i < 3; i++ {
+			slot(fmt.Sprintf("body%d", i+1), "Citation", tr("作者，标题，出版物，年份。", "Author, title, publication, year."), 76, 170+float64(i)*154, 1128, 138)
 		}
-		slot("body1", role, text, 76, 164, 1128, 470)
+	case "timeline":
+		for i := 0; i < 4; i++ {
+			n := i + 1
+			y := 146 + float64(i)*128
+			slot(fmt.Sprintf("heading%d", n), "Heading", fmt.Sprintf("%s %d", tr("时间点", "Date"), n), 78, y, 277, 78)
+			slot(fmt.Sprintf("body%d", n), "Body", tr("关键进展", "Milestone"), 390, y+18, 810, 96)
+		}
+	case "summary":
+		for i, label := range []string{tr("主要发现", "Key findings"), tr("下一步", "Next steps")} {
+			x := 72 + float64(i)*586
+			slot(fmt.Sprintf("heading%d", i+1), "Heading", label, x, 173, 550, 82)
+			slot(fmt.Sprintf("body%d", i+1), "Body", body, x, 265, 550, 220)
+		}
+		slot("takeaway", "Emphasis", tr("一句话总结", "Key takeaway"), 72, 523, 1136, 98)
 	case "fullImage":
 		slot("figure1", "Body", figure, 0, 0, 1280, 720)
 	case "split", "chartConclusion":
@@ -85,29 +110,51 @@ func builtinSlots(name, lang string) []any {
 		slot("caption1", "Caption", tr("图注", "Figure caption"), 72, 596, 650, 62)
 		slot("heading1", "Heading", heading, 775, 170, 430, 86)
 		slot("body1", "Body", body, 775, 270, 430, 346)
-	case "compare", "cards", "method", "timeline", "summary":
+	case "compare", "cards", "method":
 		count := 3
 		if name == "compare" {
 			count = 2
 		}
-		if name == "method" || name == "timeline" {
+		if name == "method" {
 			count = 4
 		}
 		width := (1136 - 40*float64(count-1)) / float64(count)
 		for i := 0; i < count; i++ {
 			x := 72 + (width+40)*float64(i)
 			h := heading
+			y, height := 180., 325.
 			if name == "method" {
 				h = tr("步骤", "Step")
+				y, height = 144+float64(i)*68, 208
 			}
-			if name == "timeline" {
-				h = tr("时间点", "Milestone")
-			}
-			slot(fmt.Sprintf("heading%d", i+1), "Heading", fmt.Sprintf("%s %d", h, i+1), x, 180, width, 90)
-			slot(fmt.Sprintf("body%d", i+1), "Body", body, x, 275, width, 325)
+			slot(fmt.Sprintf("heading%d", i+1), "Heading", fmt.Sprintf("%s %d", h, i+1), x, y, width, 90)
+			slot(fmt.Sprintf("body%d", i+1), "Body", body, x, y+95, width, height)
 		}
 	}
 	return out
+}
+
+// SlotKind keeps media placeholders distinct from prose even when both
+// inherit the same typography role.
+func SlotKind(id string) string {
+	switch {
+	case strings.HasPrefix(id, "figure"):
+		return "image"
+	case strings.HasPrefix(id, "chart"):
+		return "chart"
+	}
+	return ""
+}
+
+func compatibleSlot(o, slot O) bool {
+	current := SlotKind(Str(o["slotId"]))
+	switch o["type"] {
+	case "image", "figure", "svg":
+		current = "image"
+	case "chart":
+		current = "chart"
+	}
+	return current == SlotKind(Str(slot["id"]))
 }
 
 func ApplyLayout(d O, pageID, name, language string) error {
@@ -125,12 +172,18 @@ func ApplyLayout(d O, pageID, name, language string) error {
 		if !slices.Contains(Layouts, name) {
 			return issue("NOT_FOUND", "/layout_id", name)
 		}
-		slots = builtinSlots(name, language)
+		slots = BuiltinSlots(name, language)
 	}
 	page["layoutId"] = name
 	base := Ensure(scene, "base")
 	list := List(base["elements"])
 	used := map[string]bool{}
+	// Reserve all exact matches before a fallback can consume one. For
+	// example, a picture slot often precedes the existing body paragraph.
+	reserved := map[string]bool{}
+	for _, raw := range slots {
+		reserved[Str(Obj(raw)["id"])] = true
+	}
 	width, height := Viewport(d)
 	for _, v := range slots {
 		slot := Obj(v)
@@ -142,6 +195,9 @@ func ApplyLayout(d O, pageID, name, language string) error {
 			}
 			for _, v := range list {
 				o := Obj(v)
+				if by == "role" && (reserved[Str(o["slotId"])] || !compatibleSlot(o, slot)) {
+					continue
+				}
 				if !used[Str(o["id"])] && o[by] == key && key != nil {
 					match = o
 					break

@@ -1,0 +1,117 @@
+.starter {
+  pointer-events: none;
+  position: absolute;
+  inset: 24px 12px 48px 26px;
+  display: grid;
+  place-items: center;
+  z-index: 40;
+  container: starter / size;
+}
+.starter .editor-dialog,
+.starter .start-panel {
+  pointer-events: auto;
+}
+.starter .start-panel {
+  width: min(480px, calc(100% - 24px));
+  max-height: 100%;
+  overflow: auto;
+  position: static;
+  align-items: stretch;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px 20px;
+  border-radius: max(14px, var(--radius));
+  box-sizing: border-box;
+  background: linear-gradient(var(--panel), var(--panel)), var(--bg);
+  box-shadow:
+    0 5px 24px #1d33560d,
+    0 0 0 1px var(--border);
+}
+.start-head,
+.start-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.start-head strong {
+  font-size: 16px;
+}
+.start-head button,
+.start-links button {
+  gap: 6px;
+  padding-inline: 10px;
+}
+.starter-list,
+.layout-gallery {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.starter .starter-list .start-option,
+.editor-dialog .dialog-body .layout-gallery .start-option {
+  display: flex;
+  height: auto;
+  min-width: 0;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 7px;
+  padding: 7px;
+}
+.starter .start-option span {
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.starter .slot-preview {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16/9;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent);
+  color: var(--accent);
+}
+.start-links {
+  justify-content: center;
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+.layout-gallery {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+  padding: 3px;
+}
+.layout-gallery .start-option span {
+  white-space: normal;
+}
+@container starter (width < 470px) {
+  .starter .start-panel {
+    padding: 12px;
+    gap: 10px;
+  }
+  .starter-list {
+    gap: 5px;
+  }
+  .starter .starter-list .start-option {
+    padding: 5px;
+  }
+  .start-links {
+    flex-wrap: wrap;
+  }
+}
+@container starter (height < 275px) {
+  .starter .start-panel {
+    gap: 8px;
+    padding-block: 9px;
+  }
+  .start-links {
+    padding-top: 7px;
+  }
+}
+@container starter (height < 200px) {
+  .starter .start-option .slot-preview {
+    display: none;
+  }
+}

@@ -4362,5 +4362,21 @@
   "detachAllLinks": [
     "全部解除",
     "Unlink all"
+  ],
+  "starterLayout": [
+    "选择版式",
+    "Choose a layout"
+  ],
+  "allLayouts": [
+    "全部版式",
+    "All layouts"
+  ],
+  "openProject": [
+    "打开已有文稿",
+    "Open a project"
+  ],
+  "tryExample": [
+    "打开分步示例",
+    "Explore a step-by-step demo"
   ]
 }

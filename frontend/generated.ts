@@ -66,6 +66,12 @@ export interface Laser {
   active: boolean;
 }
 
+export interface LayoutHint {
+  id: string;
+  title: string;
+  slots: SlotHint[];
+}
+
 export interface Navigator {
   workspace: string;
   current: string;
@@ -74,6 +80,8 @@ export interface Navigator {
   scenes: string[];
   trail?: SceneCrumb[];
   warnings?: Problem[];
+  layouts?: LayoutHint[];
+  welcome?: boolean;
 }
 
 export interface PageInfo {
@@ -149,6 +157,14 @@ export interface Section {
   pages: PageInfo[];
   collapsed: boolean;
   hidden: boolean;
+}
+
+export interface SlotHint {
+  role: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 export interface State {

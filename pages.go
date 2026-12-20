@@ -21,6 +21,8 @@ type pagePosition struct {
 }
 type workspace struct {
 	token                              string
+	starterRevision                    uint64
+	starterSlide                       string
 	slideID, sceneID, routeID, suggest string
 	positions                          map[string]pagePosition
 	visited                            []string
@@ -34,7 +36,51 @@ type Navigator struct {
 	Scenes    []string        `json:"scenes"`
 	Trail     []SceneCrumb    `json:"trail,omitempty"`
 	Warnings  []store.Problem `json:"warnings,omitempty"`
+	Layouts   []LayoutHint    `json:"layouts,omitempty"`
+	Welcome   bool            `json:"welcome,omitempty"`
 }
+type LayoutHint struct {
+	ID    string     `json:"id"`
+	Title string     `json:"title"`
+	Slots []SlotHint `json:"slots"`
+}
+type SlotHint struct {
+	Role string  `json:"role"`
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	W    float64 `json:"w"`
+	H    float64 `json:"h"`
+}
+
+// Only send layout hints for a newly created blank page. The chooser is
+// transient editor UI and never becomes a placeholder in the document.
+func starterLayouts(d O, lang string) []LayoutHint {
+	var out []LayoutHint
+	add := func(id, title string, slots []any) {
+		hint := LayoutHint{ID: id, Title: title, Slots: []SlotHint{}}
+		for _, v := range slots {
+			s := store.Obj(v)
+			role := store.Str(s["role"])
+			key := store.Str(s["id"])
+			if kind := store.SlotKind(key); kind != "" {
+				role = kind
+			}
+			hint.Slots = append(hint.Slots, SlotHint{role, store.Num(s["x"], 0), store.Num(s["y"], 0), store.Num(s["w"], 0), store.Num(s["h"], 0)})
+		}
+		out = append(out, hint)
+	}
+	for _, id := range store.Layouts {
+		if store.Find(d, "layouts", id) == nil {
+			add(id, "", store.BuiltinSlots(id, lang))
+		}
+	}
+	for _, v := range store.List(d["layouts"]) {
+		o := store.Obj(v)
+		add(store.Str(o["id"]), store.Str(o["title"]), store.List(o["slots"]))
+	}
+	return out
+}
+
 type SceneCrumb struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
@@ -111,6 +157,10 @@ func (h *host) navigator(r store.Snapshot) Navigator {
 	}
 	nav := Navigator{Workspace: h.token, Current: h.slideID, Scene: h.sceneID, Warnings: b.Warnings}
 	nav.Trail = sceneTrail(b, h.slideID, h.sceneID)
+	if h.starterRevision == r.Revision && (h.starterSlide == "" || h.starterSlide == h.slideID) && len(nav.Trail) == 0 && !h.readonly {
+		nav.Welcome = h.starterSlide == ""
+		nav.Layouts = starterLayouts(r.Doc, h.prefs.Language)
+	}
 	for _, item := range store.List(r.Doc["scenes"]) {
 		nav.Scenes = append(nav.Scenes, store.Str(store.Obj(item)["id"]))
 	}
@@ -416,6 +466,9 @@ func (h *host) pageAction(k, v string) error {
 			add(O{"type": "update_slide", "slide_id": id, "patch": O{key: val}})
 		}
 	case "page.layout":
+		if store.Has(req, "revision") && store.Num(req["revision"], -1) != float64(r.Revision) {
+			return errors.New("CONFLICT")
+		}
 		for _, x := range ids {
 			add(O{"type": "apply_layout", "slide_id": x, "layout_id": cmp.Or(store.Str(req["layout"]), v), "language": h.prefs.Language})
 		}
@@ -443,6 +496,9 @@ func (h *host) pageAction(k, v string) error {
 			}
 			return err
 		}
+	}
+	if next != "" && (k == "page.section" || k == "page.add" && store.Str(req["layout"]) == "") {
+		h.starterRevision, h.starterSlide = h.doc.Read().Revision, next
 	}
 	if next != "" {
 		if err := h.switchPage(next, ""); err != nil {

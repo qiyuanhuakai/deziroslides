@@ -30,6 +30,7 @@ import { View, send, on, call } from "../bridge";
 import { theme, translate } from "../i18n";
 import { Inline } from "./rich";
 import { SlideList } from "./pages";
+import { Starter } from "./starter";
 import { Author } from "./author";
 import { tool } from "./authoring";
 import { containerCommand } from "./arrange";
@@ -130,6 +131,7 @@ function Workspace({ view: v }: { view: View }) {
     [band, marquee] = useState<Box>();
   const [epoch, changed] = useState(0),
     [playing, play] = useState(false);
+  const [startHidden, dismiss] = useState(-1);
   const space = useRef(false);
   const workspace = useRef<HTMLElement>(null);
   const positions = useRef(new Map<string, number[]>());
@@ -687,6 +689,14 @@ function Workspace({ view: v }: { view: View }) {
           transform: "translate(" + X + "px," + Y + "px) scale(" + scale + ")",
         }}
       />
+      {!!v.navigator?.layouts?.length &&
+        startHidden !== revision &&
+        !readOnly &&
+        !playing &&
+        !editing &&
+        !s.order.some((id) => !s.elements[id]["x-master"]) && (
+          <Starter view={v} key={revision} hide={() => dismiss(revision)} />
+        )}
       <div ref={handles}>
         {!playing &&
           !readOnly &&

@@ -61,11 +61,6 @@ func init() {
 					}
 				})
 			}
-			wait("!!document.querySelector('.atom')")
-			run("seek", "1")
-			run("select", "B")
-			wait(`document.querySelector('[data-id="slot0"]')?.textContent==="B" && !!document.querySelector('.moveable-control')`)
-			time.Sleep(450 * time.Millisecond)
 			// Capture both native composition surfaces. MyGo's native content readback
 			// has a hole where WebView2 supplies the child surface.
 			capture := func(f func() ([]byte, error)) image.Image {
@@ -107,12 +102,70 @@ func init() {
 				}
 				file.Close()
 			}
-			snapshot("editor.png")
 			eval := func(js string) {
 				if _, err := v.Page().Eval(js); err != nil {
 					log.Fatal(err)
 				}
 			}
+			wait(`document.querySelectorAll(".start-panel .slot-preview").length===4 && !document.querySelector(".paper .atom")`)
+			if snap := h.doc.Read(); snap.Dirty || len(snap.Book.Pages) != 1 || len(snap.Book.Scenes["s1"].Steps) != 0 {
+				log.Fatal("startup slide is not a clean static page")
+			}
+			readableOptions := `[...document.querySelectorAll(".start-panel .start-option")].length===4 && [...document.querySelectorAll(".start-panel .start-option")].every(el=>{
+				const box=el.getBoundingClientRect(),text=el.querySelector("span").getBoundingClientRect(),diagram=el.querySelector("svg").getBoundingClientRect()
+				return diagram.width>40&&diagram.height>22&&diagram.top>=box.top&&diagram.bottom<=text.top&&text.height>9&&text.bottom<=box.bottom&&text.width>30&&box.left>0&&box.right<innerWidth&&box.bottom<innerHeight
+			})`
+			wait(readableOptions)
+			snapshot("welcome.png")
+			var original desktop.Prefs
+			mygo.RunOnMain(func() { original = h.prefs })
+			setAppearance := func(next desktop.Prefs) {
+				mygo.RunOnMain(func() {
+					h.prefs = next
+					h.win.SetVibrancy(next.Vibrancy())
+					h.refresh()
+				})
+			}
+			originalPlan := h.doc.Read().Plan
+			for _, material := range []string{"flat", "glass", "mica", "acrylic"} {
+				for _, dark := range []bool{false, true} {
+					for _, language := range []string{"zh", "en"} {
+						next := original
+						next.Material, next.Dark, next.Language = material, dark, language
+						setAppearance(next)
+						wait(fmt.Sprintf(`document.querySelector(".starter .more-layouts")?.textContent===%q && document.querySelector(".workspace")?.style.getPropertyValue("--bg")===%q`, next.T("allLayouts"), next.CanvasTheme().Background))
+						wait(readableOptions)
+						if material == "glass" && dark && language == "en" {
+							snapshot("welcome-glass.png")
+						}
+					}
+				}
+			}
+			setAppearance(original)
+			wait(fmt.Sprintf(`document.querySelector(".starter .more-layouts")?.textContent===%q`, original.T("allLayouts")))
+			if h.doc.Read().Plan != originalPlan {
+				log.Fatal("appearance changed the new slide")
+			}
+			eval(`document.querySelector(".more-layouts").click()`)
+			wait(`document.querySelectorAll(".layout-gallery .slot-preview").length===15`)
+			snapshot("layouts.png")
+			eval(`document.querySelector(".layout-gallery [data-layout=cover]").click()`)
+			wait(`document.querySelectorAll(".paper .atom").length===3 && !document.querySelector(".starter")`)
+			run("undo", "")
+			wait(`!document.querySelector(".paper .atom")`)
+			if h.doc.Read().Dirty {
+				log.Fatal("choosing a layout should have one undo record")
+			}
+			run("new", "")
+			wait(`!!document.querySelector(".start-example")`)
+			eval(`document.querySelector(".start-example").click()`)
+			wait("!!document.querySelector('.atom')")
+			log.Print("Native blank project, layout picker, undo and sample shortcut passed")
+			run("seek", "1")
+			run("select", "B")
+			wait(`document.querySelector('[data-id="slot0"]')?.textContent==="B" && !!document.querySelector('.moveable-control')`)
+			time.Sleep(450 * time.Millisecond)
+			snapshot("editor.png")
 			accept := func() {
 				wait(`!!document.querySelector(".editor-dialog[open] footer .primary:enabled")`)
 				eval(`document.querySelector(".editor-dialog footer .primary").click()`)
@@ -300,14 +353,9 @@ func init() {
 			log.Print("Native binding, variable, click actions, simulation and reset passed")
 
 			// Exercise live native surface changes without writing real preferences.
-			var original desktop.Prefs
 			mygo.RunOnMain(func() { original = h.prefs })
 			applyAppearance := func(next desktop.Prefs) {
-				mygo.RunOnMain(func() {
-					h.prefs = next
-					h.win.SetVibrancy(next.Vibrancy())
-					h.refresh()
-				})
+				setAppearance(next)
 				canvas := next.CanvasTheme()
 				wait(fmt.Sprintf(`(() => {
 					const style = document.querySelector('.workspace')?.style;

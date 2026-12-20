@@ -89,6 +89,9 @@ jobs:
           name: editor-${{ runner.os }}
           path: |
             .tmp/editor.png
+            .tmp/welcome.png
+            .tmp/welcome-glass.png
+            .tmp/layouts.png
             .tmp/liquid-glass.png
             .tmp/preview.png
             .tmp/pages.png

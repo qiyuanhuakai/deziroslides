@@ -229,6 +229,9 @@ func (h *host) load(kind, path string) error {
 	h.index = 0
 	h.scope = "global"
 	h.workspace = workspace{token: store.Unique("work"), suggest: suggest}
+	if kind == "new" {
+		h.starterRevision = h.doc.Read().Revision
+	}
 	h.readonly = false
 	h.refresh()
 	return nil
@@ -282,19 +285,11 @@ func main() {
 			return
 		}
 	}
-	d, err := store.Parse(example)
+	doc, err := store.New(store.NewPresentation(), "")
 	if err != nil {
 		log.Fatal(err)
 	}
-	d, err = store.Migrate(d)
-	if err != nil {
-		log.Fatal(err)
-	}
-	doc, err := store.New(d, "")
-	if err != nil {
-		log.Fatal(err)
-	}
-	h := &host{doc: doc, workspace: workspace{token: store.Unique("work")}, scope: "global", prefs: desktop.Prefs{Language: "zh", Material: "flat", Strip: true, Auto: true}, actions: map[string]func() error{}}
+	h := &host{doc: doc, workspace: workspace{token: store.Unique("work"), starterRevision: doc.Read().Revision}, scope: "global", prefs: desktop.Prefs{Language: "zh", Material: "flat", Strip: true, Auto: true}, actions: map[string]func() error{}}
 	if data, e := os.ReadFile(prefsPath()); e == nil {
 		json.Unmarshal(data, &h.prefs)
 	}
