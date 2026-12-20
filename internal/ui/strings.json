@@ -2226,5 +2226,309 @@
   "layoutEmpty": [
     "请至少保留一个占位符。",
     "Keep at least one placeholder."
+  ],
+  "alignObjects": [
+    "对齐与分布",
+    "Align and distribute"
+  ],
+  "frameOrder": [
+    "图层顺序",
+    "Stacking order"
+  ],
+  "lockObject": [
+    "锁定或解锁对象",
+    "Lock or unlock"
+  ],
+  "copyStyle": [
+    "复制格式",
+    "Copy formatting"
+  ],
+  "pasteStyle": [
+    "粘贴格式",
+    "Paste formatting"
+  ],
+  "layoutBox": [
+    "自动布局",
+    "Auto layout"
+  ],
+  "editGuide": [
+    "标尺与参考线",
+    "Rulers and guides"
+  ],
+  "centerX": [
+    "水平居中",
+    "Center horizontally"
+  ],
+  "centerY": [
+    "垂直居中",
+    "Center vertically"
+  ],
+  "snapLeft": [
+    "左对齐",
+    "Align left"
+  ],
+  "snapRight": [
+    "右对齐",
+    "Align right"
+  ],
+  "snapTop": [
+    "顶端对齐",
+    "Align top"
+  ],
+  "snapBottom": [
+    "底端对齐",
+    "Align bottom"
+  ],
+  "spreadX": [
+    "横向等间距",
+    "Distribute horizontally"
+  ],
+  "spreadY": [
+    "纵向等间距",
+    "Distribute vertically"
+  ],
+  "alignToPage": [
+    "对齐到页面",
+    "Align to slide"
+  ],
+  "moveFront": [
+    "置于顶层",
+    "Bring to front"
+  ],
+  "moveBack": [
+    "置于底层",
+    "Send to back"
+  ],
+  "moveUpOne": [
+    "上移一层",
+    "Bring forward"
+  ],
+  "moveDownOne": [
+    "下移一层",
+    "Send backward"
+  ],
+  "needSelection": [
+    "请先选择至少一个可编辑对象。",
+    "Select at least one editable object."
+  ],
+  "copyOne": [
+    "请先选择一个格式来源。",
+    "Choose a single source object."
+  ],
+  "usePainter": [
+    "请先复制一个对象的格式。",
+    "Copy formatting from an object first."
+  ],
+  "paintReady": [
+    "已复制格式。选中目标后按 Ctrl+Shift+V。",
+    "Formatting copied. Select targets and press Ctrl+Shift+V."
+  ],
+  "reorderHint": [
+    "拖动画布内的对象即可换位。脱离布局后可自由移动。",
+    "Drag items on the slide to reorder them. Detach to position items freely."
+  ],
+  "chooseLayoutMode": [
+    "布局方式",
+    "Layout"
+  ],
+  "boxRow": [
+    "横向排列",
+    "Horizontal flow"
+  ],
+  "boxColumn": [
+    "纵向排列",
+    "Vertical flow"
+  ],
+  "boxGrid": [
+    "网格",
+    "Grid"
+  ],
+  "boxRows": [
+    "行数，0 为自动",
+    "Rows (0 for auto)"
+  ],
+  "boxCols": [
+    "列数",
+    "Columns"
+  ],
+  "boxWrap": [
+    "自动换行",
+    "Wrap"
+  ],
+  "boxGap": [
+    "间距",
+    "Gap"
+  ],
+  "boxPadding": [
+    "内边距",
+    "Padding"
+  ],
+  "boxAlign": [
+    "交叉轴对齐",
+    "Cross-axis alignment"
+  ],
+  "boxJustify": [
+    "主轴对齐",
+    "Distribution"
+  ],
+  "boxStart": [
+    "起点",
+    "Start"
+  ],
+  "boxCenter": [
+    "居中",
+    "Center"
+  ],
+  "boxEnd": [
+    "终点",
+    "End"
+  ],
+  "boxBetween": [
+    "两端对齐",
+    "Space between"
+  ],
+  "boxMinW": [
+    "最小宽度",
+    "Minimum width"
+  ],
+  "boxMinH": [
+    "最小高度",
+    "Minimum height"
+  ],
+  "boxSizing": [
+    "子项尺寸",
+    "Item sizing"
+  ],
+  "boxFixed": [
+    "固定",
+    "Fixed"
+  ],
+  "boxFit": [
+    "适应内容",
+    "Fit content"
+  ],
+  "boxFill": [
+    "填满",
+    "Fill"
+  ],
+  "spanColumns": [
+    "跨列",
+    "Column span"
+  ],
+  "spanRows": [
+    "跨行",
+    "Row span"
+  ],
+  "boxAttach": [
+    "纳入排版并解除位置锁定",
+    "Include in layout and release position locks"
+  ],
+  "boxRelease": [
+    "脱离布局",
+    "Detach from layout"
+  ],
+  "boxDissolve": [
+    "解散布局",
+    "Dissolve layout"
+  ],
+  "boxChoose": [
+    "要编辑的子项",
+    "Item"
+  ],
+  "boxWillDetach": [
+    "脱离布局后将保留当前尺寸和位置。",
+    "The current position and size will be preserved."
+  ],
+  "selectBase": [
+    "请先回到初始画面进行布局。",
+    "Return to Base to edit the layout."
+  ],
+  "enterGroup": [
+    "进入组",
+    "Enter group"
+  ],
+  "leaveGroup": [
+    "返回上一级",
+    "Up one level"
+  ],
+  "wholePage": [
+    "整页",
+    "Slide"
+  ],
+  "rulerHint": [
+    "从标尺拖出参考线，双击移除。按住 Alt 暂停吸附。",
+    "Drag from a ruler to add a guide. Double-click to remove it. Hold Alt to disable snapping."
+  ],
+  "alignHint": [
+    "按选区外框对齐。等距分布至少需要三个对象。",
+    "Align to the selection bounds. Distribution needs at least three objects."
+  ],
+  "baseOrder": [
+    "图层顺序针对初始画面的对象。",
+    "Stacking order applies to objects on Base."
+  ],
+  "UNSATISFIABLE_LAYOUT": [
+    "空间不足，请调整容器大小、间距或跨格数。",
+    "Not enough room. Check size, spacing or spans."
+  ],
+  "LAYOUT_CYCLE": [
+    "布局出现循环嵌套",
+    "A layout contains itself"
+  ],
+  "LAYOUT_CONFLICT": [
+    "同一对象只能放进一个容器。",
+    "An object may only belong to one container."
+  ],
+  "INVALID_LAYOUT_TARGET": [
+    "请选择独立的文本、图片、图形或图表。",
+    "Choose individual text, picture, shape or chart objects."
+  ],
+  "LAYOUT_SPACE_MISMATCH": [
+    "请在同一组或平面中选择对象。",
+    "Choose objects in one group or plane."
+  ],
+  "inContainer": [
+    "请在自动布局中调整顺序，或先脱离布局。",
+    "Reorder items in Auto layout or detach them first."
+  ],
+  "lockedObjects": [
+    "锁定的对象已跳过",
+    "Locked items skipped"
+  ],
+  "useGuides": [
+    "显示标尺与参考线",
+    "Show rulers and guides"
+  ],
+  "showSnap": [
+    "吸附到对象和参考线",
+    "Snap to objects and guides"
+  ],
+  "removeGuides": [
+    "清除本页参考线",
+    "Clear guides on this slide"
+  ],
+  "noSelection": [
+    "未选中对象",
+    "Nothing selected"
+  ],
+  "fitBox": [
+    "适配整页",
+    "Fit slide area"
+  ],
+  "styleCopied": [
+    "已复制格式",
+    "Formatting copied"
+  ],
+  "formatTarget": [
+    "格式刷",
+    "Format painter"
+  ],
+  "scopeLayout": [
+    "容器位置在初始画面定义。请使用步骤调整动画偏移。",
+    "Containers are placed on Base. Use steps to animate offsets."
+  ],
+  "unlockFirst": [
+    "请先解锁对象。",
+    "Unlock the object first."
   ]
 }

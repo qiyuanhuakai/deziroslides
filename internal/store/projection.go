@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strconv"
 	"strings"
 )
 
@@ -235,6 +234,9 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 	if err := applyContainers(flat, scene, path); err != nil {
 		return nil, err
 	}
+	if len(List(scene["containers"])) > 0 {
+		meta["x-containers"] = scene["containers"]
+	}
 	return flat, nil
 }
 
@@ -257,121 +259,4 @@ func ResolvedStyle(role string, o, theme, master, layout, slide O) (O, O) {
 	}
 	set("object", Obj(o["style"]))
 	return style, sources
-}
-
-// Flow/grid containers resolve once in authoring coordinates. Animation then
-// changes the solved rectangles without triggering layout on every frame.
-func applyContainers(d, scene O, path string) error {
-	containers := List(scene["containers"])
-	index, err := indexCollection(containers, path+"/containers")
-	if err != nil {
-		return err
-	}
-	placed := map[string]bool{}
-	active := map[string]bool{}
-	var layout func(O, string) error
-	layout = func(c O, where string) error {
-		cid := Str(c["id"])
-		if active[cid] {
-			return issue("LAYOUT_CYCLE", where, cid)
-		}
-		active[cid] = true
-		defer delete(active, cid)
-		ids := List(c["children"])
-		pad, gap := Num(c["padding"], 0), Num(c["gap"], 0)
-		mode := Str(c["mode"])
-		cols := max(1, int(Num(c["columns"], 1)))
-		if mode == "row" {
-			cols = max(1, len(ids))
-		}
-		if mode == "column" {
-			cols = 1
-		}
-		w, h := Num(c["w"], 0)-pad*2, Num(c["h"], 0)-pad*2
-		if mode == "row" && c["wrap"] == true {
-			cols = min(cols, max(1, int((w+gap)/max(1, Num(c["minWidth"], 100)+gap))))
-		}
-		rows := max(1, (len(ids)+cols-1)/cols)
-		cw, ch := (w-gap*float64(cols-1))/float64(cols), (h-gap*float64(rows-1))/float64(rows)
-		if cw <= 0 || ch <= 0 || cw < Num(c["minWidth"], 0) || ch < Num(c["minHeight"], 0) {
-			return issue("UNSATISFIABLE_LAYOUT", where, cid)
-		}
-		for i, key := range ids {
-			id := Str(key)
-			nested := index[id]
-			if active[id] {
-				return issue("LAYOUT_CYCLE", where, cid, id)
-			}
-			if placed[id] {
-				return issue("LAYOUT_CONFLICT", where, id)
-			}
-			placed[id] = true
-			o := Definition(d, id)
-			if nested != nil {
-				o = Copy(nested)
-			}
-			if o == nil {
-				return issue("DANGLING_REFERENCE", where, id)
-			}
-			if Obj(o["meta"])["lockedLayout"] == true || o["x-locked"] == true {
-				continue
-			}
-			if o["type"] == "edge" || o["type"] == "group" {
-				return issue("INVALID_LAYOUT_TARGET", where, id)
-			}
-			row, col := i/cols, i%cols
-			opts := Obj(o["x-layout"])
-			col = int(Num(opts["column"], float64(col)))
-			row = int(Num(opts["row"], float64(row)))
-			sx, sy := int(Num(opts["colSpan"], 1)), int(Num(opts["rowSpan"], 1))
-			if col < 0 || row < 0 || sx < 1 || sy < 1 || col+sx > cols || row+sy > rows {
-				return issue("UNSATISFIABLE_LAYOUT", where, cid, id)
-			}
-			x, y := Num(c["x"], 0)+pad+float64(col)*(cw+gap), Num(c["y"], 0)+pad+float64(row)*(ch+gap)
-			width, height := float64(sx)*(cw+gap)-gap, float64(sy)*(ch+gap)-gap
-			fit := func(pos, size float64, k string) (float64, float64) {
-				if opts[k] != "fixed" && opts[k] != "fit" {
-					return pos, size
-				}
-				item := Num(o[k], size)
-				if opts[k] == "fit" {
-					item = min(item, size)
-				}
-				switch c["align"] {
-				case "center":
-					pos += (size - item) / 2
-				case "end":
-					pos += size - item
-				}
-				return pos, item
-			}
-			o["x"], o["w"] = fit(x, width, "w")
-			o["y"], o["h"] = fit(y, height, "h")
-			if nested != nil {
-				if err := layout(o, where+"/"+id); err != nil {
-					return err
-				}
-			}
-		}
-		return nil
-	}
-	child := map[string]bool{}
-	for _, v := range containers {
-		for _, id := range List(Obj(v)["children"]) {
-			child[Str(id)] = true
-		}
-	}
-	for i, v := range containers {
-		if !child[Str(Obj(v)["id"])] {
-			if err := layout(Obj(v), path+"/containers/"+strconv.Itoa(i)); err != nil {
-				return err
-			}
-		}
-	}
-	for id := range index {
-		if child[id] && !placed[id] {
-			return issue("LAYOUT_CYCLE", path+"/containers", id)
-		}
-	}
-	return nil
 }

@@ -47,7 +47,7 @@ func (b *Bridge) RecoverDraft(id string, discard bool) (bool, error) {
 		h.selection = nil
 		h.index = 0
 		h.scope = "global"
-		h.workspace = workspace{suggest: "Recovered.deziro.json"}
+		h.workspace = workspace{token: store.Unique("work"), suggest: "Recovered.deziro.json"}
 		h.readonly = false
 		h.refresh()
 		ok = true

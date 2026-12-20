@@ -167,6 +167,11 @@ func (p panel) layers() {
 
 func (p panel) object(o Object) {
 	typ := str(o["type"])
+	if o["x-locked"] == true {
+		p.caption("unlockFirst")
+		p.button("lockObject", false, p.run("lockObject")).Disabled(p.ReadOnly)
+		return
+	}
 	multi := len(p.Selected) > 1
 	blocked := p.ReadOnly || p.Model.Scope == "step-only"
 	ui.Row().Style(row, s.Gap(6)).Children(func() {

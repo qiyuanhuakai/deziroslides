@@ -8,12 +8,21 @@ import { Insert } from "./insert";
 import { Deliver } from "./deliver";
 import { References } from "./references";
 import { Design, designTools } from "./design";
+import { Arrange, arrangeTools } from "./arrange";
 import "./author.css";
 
 export function Author({ view }: { view: View }) {
   const [open, show] = useState<{ request: Request; doc: Obj }>();
   const count = useRef(0);
   const openTool = useEffectEvent(async (payload: Partial<Request>) => {
+    if (payload.kind === "editGuide") {
+      window.dispatchEvent(new Event("edit-guide"));
+      return;
+    }
+    if (payload.kind === "paintReady") {
+      error(translate(view.prefs.language)("paintReady"));
+      return;
+    }
     if (
       view.readOnly &&
       payload.kind !== "inspect" &&
@@ -99,6 +108,8 @@ export function Author({ view }: { view: View }) {
     return <Deliver key={count.current} {...props} />;
   if (designTools.includes(open.request.kind))
     return <Design key={count.current} {...props} />;
+  if (arrangeTools.includes(open.request.kind))
+    return <Arrange key={count.current} {...props} />;
   if (
     ["reference", "citation", "autoAgenda", "bibliography", "unlink"].includes(
       open.request.kind,

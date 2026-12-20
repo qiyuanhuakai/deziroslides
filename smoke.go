@@ -188,6 +188,15 @@ func init() {
 			wait(`document.querySelectorAll(".paper .atom").length>=3`)
 			time.Sleep(240 * time.Millisecond)
 			snapshot("pages.png")
+			eval(`(() => {
+				const ids=[...document.querySelectorAll(".paper .atom")].map(e=>e.dataset.id);
+				window.mygo.call("Bridge.Action","selection",JSON.stringify(ids.slice(1,3))).then(()=>window.mygo.call("Bridge.Action","author","layoutBox"));
+			})()`)
+			wait(`!!document.querySelector(".editor-dialog[open] footer .primary:enabled")`)
+			snapshot("container.png")
+			accept()
+			run("undo", "")
+			run("selection", "[]")
 			run("author", "masters")
 			wait(`!!document.querySelector(".editor-dialog .preview-card .atom")`)
 			accept()

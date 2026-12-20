@@ -241,3 +241,48 @@ test("actual size and fit work independently and read-only mode keeps navigation
   ).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test("rulers place and remove guides without a document change", async ({
+  page,
+}) => {
+  const { errors } = await openEditor(page);
+  const across = page.locator(".ruler.across"),
+    b = (await across.boundingBox())!;
+  await page.mouse.move(b.x + 165, b.y + 4);
+  await page.mouse.down();
+  await page.mouse.move(b.x + 165, b.y + 105, { steps: 6 });
+  await page.mouse.up();
+  const line = page.locator(".guide.y");
+  await expect(line).toHaveCount(1);
+  await line.dblclick({ position: { x: 40, y: 3 } });
+  await expect(line).toHaveCount(0);
+  expect(await page.evaluate(() => (window as any).inputs.length)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test("group selection, breadcrumbs and keyboard editing respect the current parent", async ({
+  page,
+}) => {
+  const { a, errors } = await openEditor(page);
+  await page.evaluate(() => {
+    const w = window as any;
+    return w.mygo.call().then((view: any) => {
+      const base = view.plan.base;
+      base.order.unshift("group");
+      base.elements.group = { id: "group", type: "group", x: 0, y: 0 };
+      base.elements.A.parentId = "group";
+      base.elements.B.parentId = "group";
+      w.setView({ plan: view.plan, revision: view.revision + 1 });
+    });
+  });
+  await a.click();
+  await expect(page.locator("[data-target=group]")).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".crumbs")).toBeVisible();
+  await a.click();
+  await expect(page.locator("[data-target=A]")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".crumbs")).toHaveCount(0);
+  await expect(page.locator("[data-target=group]")).toHaveCount(1);
+  expect(errors).toEqual([]);
+});

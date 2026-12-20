@@ -133,6 +133,31 @@ func (h *host) act(k, v string) error {
 		return nil
 	}
 	i, ids := h.index, h.selection
+	if k == "copyStyle" {
+		if len(ids) != 1 {
+			return errors.New(t("copyOne"))
+		}
+		o := r.At(i).S.Elements[ids[0]]
+		if o["type"] == "group" {
+			return errors.New(t("copyOne"))
+		}
+		h.format = store.Copy(store.Obj(o["style"]))
+		if h.win != nil {
+			authorEvent.Emit(h.win, O{"kind": "paintReady"})
+		}
+		return nil
+	}
+	if (k == "pasteStyle" || k == "lockObject") && len(ids) == 0 {
+		return errors.New(t("needSelection"))
+	}
+	if k == "pasteStyle" && len(h.format) == 0 {
+		return errors.New(t("usePainter"))
+	}
+	if k == "delete" || k == "group" || k == "ungroup" || k == "effect" || strings.HasPrefix(k, "prop.") || strings.HasPrefix(k, "style.") {
+		if slices.ContainsFunc(ids, func(key string) bool { return r.At(i).S.Elements[key]["x-locked"] == true }) {
+			return errors.New(t("unlockFirst"))
+		}
+	}
 	if k == "unlinkDelete" {
 		var req struct {
 			Revision uint64
@@ -170,6 +195,30 @@ func (h *host) act(k, v string) error {
 			return errors.New(t("tempCreate"))
 		}
 		switch k {
+		case "lockObject":
+			lock := slices.ContainsFunc(ids, func(key string) bool { return scene.Elements[key]["x-locked"] != true })
+			for _, id := range ids {
+				o := store.Definition(d, id)
+				if o == nil {
+					return errors.New(t("needSelection"))
+				}
+				if lock {
+					o["locked"] = true
+				} else {
+					delete(o, "locked")
+					delete(o, "x-locked")
+				}
+			}
+		case "pasteStyle":
+			for _, id := range ids {
+				o := scene.Elements[id]
+				if o["type"] == "group" || o["x-locked"] == true {
+					continue
+				}
+				if e := ed.Patch(id, O{"style": store.Copy(h.format)}, false); e != nil {
+					return e
+				}
+			}
 		case "title":
 			meta["title"] = v
 		case "stepTitle":
@@ -278,6 +327,9 @@ func (h *host) act(k, v string) error {
 				return errors.New("CONFLICT")
 			}
 			for id, patch := range data.Patches {
+				if scene.Elements[id]["x-locked"] == true {
+					return errors.New(t("unlockFirst"))
+				}
 				for key := range patch {
 					if !store.Editable(store.Str(scene.Elements[id]["type"]), key) {
 						return errors.New(t("invalid"))

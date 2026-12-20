@@ -213,7 +213,7 @@ func (h *host) load(kind, path string) error {
 	h.selection = nil
 	h.index = 0
 	h.scope = "global"
-	h.workspace = workspace{suggest: suggest}
+	h.workspace = workspace{token: store.Unique("work"), suggest: suggest}
 	h.readonly = false
 	h.refresh()
 	return nil

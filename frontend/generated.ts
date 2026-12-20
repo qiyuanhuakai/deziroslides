@@ -55,6 +55,7 @@ export interface Laser {
 }
 
 export interface Navigator {
+  workspace: string;
   current: string;
   scene: string;
   sections: Section[];

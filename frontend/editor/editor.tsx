@@ -29,6 +29,8 @@ import { Inline } from "./rich";
 import { SlideList } from "./pages";
 import { Author } from "./author";
 import { tool } from "./authoring";
+import { containerCommand } from "./arrange";
+import { Guides, useGuides } from "./guides";
 import { IconButton, colorHex } from "./toolbar";
 import { suggest } from "./layout";
 import "./editor.css";
@@ -51,8 +53,8 @@ function command(e: KeyboardEvent) {
               z: e.shiftKey ? "redo" : "undo",
               y: "redo",
               d: "duplicate",
-              c: "copy",
-              v: "paste",
+              c: e.shiftKey ? "copyStyle" : "copy",
+              v: e.shiftKey ? "pasteStyle" : "paste",
               g: "group",
               n: "new",
             } as Obj
@@ -78,7 +80,11 @@ export function Editor() {
   }, []);
   if (!view) return null;
   return (
-    <div className="editor" style={theme(view.theme) as React.CSSProperties}>
+    <div
+      className="editor"
+      key={view.navigator?.workspace}
+      style={theme(view.theme) as React.CSSProperties}
+    >
       <Workspace view={view} />
       {!!view.navigator?.sections?.length && <SlideList view={view} />}
       {!!view.navigator?.sections?.length && <Recovery view={view} />}
@@ -90,6 +96,8 @@ function Workspace({ view: v }: { view: View }) {
   const { index, prefs, revision, ortho, readOnly } = v,
     t = translate(prefs.language);
   const sceneId = v.navigator?.scene ?? "";
+  const guides = useGuides(v);
+  const [stack, enter] = useState<string[]>([]);
   function editObject(id: string) {
     const o = s.elements[id];
     if (v.navigator && o["x-kind"]) return tool(o["x-kind"], id);
@@ -117,6 +125,7 @@ function Workspace({ view: v }: { view: View }) {
   const positions = useRef(new Map<string, number[]>());
   useLayoutEffect(() => {
     setPan(positions.current.get(sceneId) ?? [0, 0, 1]);
+    enter([]);
     play(false);
   }, [sceneId]);
   useLayoutEffect(() => {
@@ -130,7 +139,25 @@ function Workspace({ view: v }: { view: View }) {
     measure();
     return () => ro.disconnect();
   }, []);
-  const ids = selection.filter((id) => Object.hasOwn(s.elements, id));
+  const ancestors = stack.filter((id) => s.elements[id]?.type === "group");
+  const parent = ancestors.at(-1);
+  function containing(id?: string) {
+    if (!id || !s.elements[id] || s.elements[id]["x-master"]) return;
+    let group = s.elements[id].parentId;
+    while (group && group !== parent) {
+      id = group;
+      group = s.elements[group].parentId;
+    }
+    if ((group ?? undefined) !== parent) return;
+    return id;
+  }
+  function enterGroup(id: string) {
+    enter([...ancestors, id]);
+    choose([]);
+  }
+  const ids = selection.filter(
+    (id) => Object.hasOwn(s.elements, id) && !s.elements[id]["x-master"],
+  );
   const fit = Math.max(
       0.01,
       Math.min((bounds[0] - 86) / deck.width, (bounds[1] - 112) / deck.height),
@@ -162,10 +189,19 @@ function Workspace({ view: v }: { view: View }) {
   const selected = ids.map((id) => s.elements[id]);
   const first = selected[0];
   const canEdit =
-    ids.length === 1 && (first.type === "text" || first.type === "shape");
+    ids.length === 1 &&
+    !first["x-locked"] &&
+    (first.type === "text" || first.type === "shape");
   const canCreate = !readOnly && v.scope !== "step-only";
   const canGroup =
-    selected.length > 0 && selected.every((o) => o.type !== "edge");
+    selected.length > 0 &&
+    selected.every(
+      (o) =>
+        o.type !== "edge" &&
+        !o["x-plane"] &&
+        !o["x-locked"] &&
+        !o["x-containerId"],
+    );
   // When both a group and its child are selected the group already moves the child.
   function movable(id: string) {
     const o = s.elements[id];
@@ -217,7 +253,10 @@ function Workspace({ view: v }: { view: View }) {
         surface.current?.show(index);
         changed((n) => n + 1);
       } else if (playing) play(false);
-      else choose([]);
+      else if (parent) {
+        enter(ancestors.slice(0, -1));
+        choose([parent]);
+      } else choose([]);
       return;
     }
     if (playing || e.altKey) return;
@@ -231,7 +270,7 @@ function Workspace({ view: v }: { view: View }) {
       choose(
         s.order.filter(
           (id) =>
-            !s.elements[id].parentId &&
+            (s.elements[id].parentId ?? undefined) === parent &&
             !s.elements[id]["x-master"] &&
             !s.elements[id]["x-locked"] &&
             s.elements[id].type !== "edge" &&
@@ -241,6 +280,11 @@ function Workspace({ view: v }: { view: View }) {
       return;
     }
     if (!ctrl && !(e.target instanceof Element && e.target.closest("button"))) {
+      if (e.key === "Enter" && ids.length === 1 && first.type === "group") {
+        e.preventDefault();
+        enterGroup(first.id);
+        return;
+      }
       if (e.code === "Space") {
         space.current = true;
         e.preventDefault();
@@ -402,9 +446,55 @@ function Workspace({ view: v }: { view: View }) {
   const commit = (patches: Record<string, Obj>, lock = false) =>
     send("patch", { revision, patches, lock });
   function finish() {
-    if (!readOnly && Object.keys(draft.current).length)
-      commit(draft.current, true);
+    const patches = draft.current;
     draft.current = {};
+    if (readOnly || !Object.keys(patches).length) return;
+    const moves = Object.keys(patches);
+    if (!index || v.scope === "global") {
+      const managed = moves.find((k) => s.elements[k]["x-containerId"]);
+      if (managed) {
+        const id = s.elements[managed]["x-containerId"];
+        const container: Obj = v.plan.document.meta["x-containers"]?.find(
+          (o: Obj) => o.id === id,
+        );
+        const other = container?.children?.filter(
+          (k: string) => !moves.includes(k) && surface.current?.geo.has(k),
+        );
+        const center = (key: string) => {
+          const [x, y, w, h] = surface.current!.geo.get(key)!.box;
+          return [x + w / 2, y + h / 2];
+        };
+        if (other?.length) {
+          const [x, y] = center(managed);
+          const hit = other.find((key: string) => {
+            const [cx, cy] = center(key),
+              [, , w, h] = surface.current!.geo.get(key)!.box;
+            return Math.abs(cx - x) <= w / 2 && Math.abs(cy - y) <= h / 2;
+          });
+          if (hit) {
+            const children: string[] = [...container.children];
+            const a = children.indexOf(managed),
+              b = children.indexOf(hit);
+            if (container.mode === "grid")
+              [children[a], children[b]] = [children[b], children[a]];
+            else {
+              children.splice(a, 1);
+              children.splice(b, 0, managed);
+            }
+            send("page.commands", {
+              scene: sceneId,
+              revision,
+              commands: [containerCommand(sceneId, { ...container, children })],
+              select: [managed],
+            });
+          }
+        }
+        surface.current?.show(index);
+        changed((n) => n + 1);
+        return;
+      }
+    }
+    commit(patches, !moves.some((k) => s.elements[k]["x-containerId"]));
   }
   function pointer(e: React.MouseEvent) {
     if (
@@ -415,7 +505,9 @@ function Workspace({ view: v }: { view: View }) {
     )
       return;
     const isPan = e.button === 1 || space.current,
-      id = (e.target as Element).closest<HTMLElement>("[data-id]")?.dataset.id;
+      id = containing(
+        (e.target as Element).closest<HTMLElement>("[data-id]")?.dataset.id,
+      );
     if (id && !isPan) {
       if (e.shiftKey || e.ctrlKey || e.metaKey) {
         choose(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
@@ -424,11 +516,11 @@ function Workspace({ view: v }: { view: View }) {
       if (!ids.includes(id)) {
         const m = mov.current;
         choose([id]);
-        if (!readOnly && s.elements[id].type !== "edge")
+        if (!readOnly && movable(id))
           m?.waitToChangeTarget().then(() =>
             mov.current?.dragStart(e.nativeEvent),
           );
-      } else if (!readOnly && s.elements[id].type !== "edge")
+      } else if (!readOnly && movable(id))
         mov.current?.dragStart(e.nativeEvent);
       return;
     }
@@ -466,8 +558,10 @@ function Workspace({ view: v }: { view: View }) {
               l <= r[0] + r[2] &&
               t + h >= r[1] &&
               t <= r[1] + r[3]
-            )
-              a.push(id);
+            ) {
+              const child = containing(id);
+              if (child) a.push(child);
+            }
           }
         choose([...new Set(a)]);
         marquee(undefined);
@@ -490,13 +584,23 @@ function Workspace({ view: v }: { view: View }) {
   return (
     <main
       ref={workspace}
-      className={readOnly ? "workspace readonly" : "workspace"}
+      className={
+        "workspace" +
+        (readOnly ? " readonly" : "") +
+        (guides.show ? " ruling" : "")
+      }
       style={theme(v.theme) as React.CSSProperties}
       onMouseDown={pointer}
       onDoubleClick={(e) => {
         if (readOnly || playing || editing) return;
-        const id = (e.target as Element).closest<HTMLElement>("[data-id]")
-          ?.dataset.id;
+        const id = containing(
+          (e.target as Element).closest<HTMLElement>("[data-id]")?.dataset.id,
+        );
+        if (id && s.elements[id].type === "group") {
+          enterGroup(id);
+          return;
+        }
+        if (id && s.elements[id]["x-locked"]) return;
         if (id && ["text", "shape"].includes(s.elements[id].type)) {
           choose([id]);
           editObject(id);
@@ -543,19 +647,29 @@ function Workspace({ view: v }: { view: View }) {
           ref={mov}
           target={targets}
           draggable
-          resizable={selected.every((o) => o.w)}
+          resizable={selected.every(
+            (o) =>
+              o.w && (!o["x-containerId"] || (index && v.scope !== "global")),
+          )}
+          keepRatio={guides.shift || selected.some((o) => o["x-ratio"])}
           rotatable={ids.length === 1}
           origin={false}
-          snappable
+          snappable={guides.snap}
           verticalGuidelines={[
             X,
             X + (scale * deck.width) / 2,
             X + scale * deck.width,
+            ...guides.lines
+              .filter((g) => g.axis === "x")
+              .map((g) => X + scale * g.value),
           ]}
           horizontalGuidelines={[
             Y,
             Y + (scale * deck.height) / 2,
             Y + scale * deck.height,
+            ...guides.lines
+              .filter((g) => g.axis === "y")
+              .map((g) => Y + scale * g.value),
           ]}
           elementGuidelines={[
             ...(surface.current?.nodes.values() ?? []),
@@ -582,6 +696,18 @@ function Workspace({ view: v }: { view: View }) {
         />
       )}
       {band && <div className="band" style={dim(band)} />}
+      {guides.show && !playing && (
+        <Guides
+          x={X}
+          y={Y}
+          width={deck.width}
+          height={deck.height}
+          scale={scale}
+          guides={guides}
+          hint={t("rulerHint")}
+        />
+      )}
+      {guides.dialog}
       {obj && b && (
         <Inline
           obj={obj}
@@ -596,81 +722,132 @@ function Workspace({ view: v }: { view: View }) {
           }}
         />
       )}
-      {first && b && !editing && !playing && !readOnly && (
-        <div
-          className="float selection-tools"
-          role="group"
-          aria-label={t("selection")}
-          style={{ "--center": b[0] + b[2] / 2 + "px" } as React.CSSProperties}
-        >
-          {canEdit && (
-            <IconButton
-              label={t("editInline")}
-              shortcut="F2"
-              onClick={() => editObject(first.id)}
-            >
-              <TextCursorInput />
-            </IconButton>
-          )}
-          {selected.every((o) => o.type !== "group") && (
-            <input
-              aria-label={t("color")}
-              title={t("color")}
-              type="color"
-              value={colorHex(first.style?.color)}
-              onChange={(e) => send("style.color", e.target.value)}
-            />
-          )}
-          {canGroup && (
-            <IconButton
-              label={t("lockedLayout")}
-              active={selected.every((o) => o.meta?.lockedLayout)}
-              onClick={act("lockedLayout")}
-            >
-              {selected.every((o) => o.meta?.lockedLayout) ? (
-                <Lock />
-              ) : (
-                <Unlock />
-              )}
-            </IconButton>
-          )}
-          <span className="divider" />
-          {ids.length > 1 && canGroup && (
-            <IconButton
-              label={t("group")}
-              shortcut="Ctrl+G"
-              disabled={!canCreate}
-              onClick={act("group")}
-            >
-              <Group />
-            </IconButton>
-          )}
-          {ids.length === 1 && first.type === "group" && (
-            <IconButton
-              label={t("ungroup")}
-              disabled={!canCreate}
-              onClick={act("ungroup")}
-            >
-              <Unlink />
-            </IconButton>
-          )}
-          <IconButton
-            label={t("duplicate")}
-            shortcut="Ctrl+D"
-            disabled={!canCreate}
-            onClick={act("duplicate")}
+      {parent && !playing && !editing && (
+        <div className="float crumbs">
+          <button
+            onClick={() => {
+              enter([]);
+              choose([]);
+            }}
           >
-            <Copy />
-          </IconButton>
+            {t("wholePage")}
+          </button>
+          {ancestors.map((id, i) => (
+            <button
+              key={id}
+              onClick={() => {
+                enter(ancestors.slice(0, i + 1));
+                choose([]);
+              }}
+              aria-pressed={parent === id}
+            >
+              {s.elements[id]?.["x-name"] || id}
+            </button>
+          ))}
           <IconButton
-            label={t(v.scope === "step-only" ? "hide" : "delete")}
-            shortcut="Del"
-            onClick={act("delete")}
+            label={t("leaveGroup")}
+            onClick={() => {
+              enter(ancestors.slice(0, -1));
+              choose([parent]);
+            }}
           >
-            {v.scope === "step-only" ? <EyeOff /> : <Trash2 />}
+            <Unlink />
           </IconButton>
         </div>
       )}
+      {first && first["x-locked"] && !readOnly && !playing && (
+        <div
+          className="float selection-tools"
+          style={{ "--center": "50%" } as React.CSSProperties}
+        >
+          <IconButton label={t("lockObject")} onClick={act("lockObject")}>
+            <Unlock />
+          </IconButton>
+        </div>
+      )}
+      {first &&
+        b &&
+        !editing &&
+        !playing &&
+        !readOnly &&
+        !first["x-plane"] &&
+        !first["x-locked"] && (
+          <div
+            className="float selection-tools"
+            role="group"
+            aria-label={t("selection")}
+            style={
+              { "--center": b[0] + b[2] / 2 + "px" } as React.CSSProperties
+            }
+          >
+            {canEdit && (
+              <IconButton
+                label={t("editInline")}
+                shortcut="F2"
+                onClick={() => editObject(first.id)}
+              >
+                <TextCursorInput />
+              </IconButton>
+            )}
+            {selected.every((o) => o.type !== "group") && (
+              <input
+                aria-label={t("color")}
+                title={t("color")}
+                type="color"
+                value={colorHex(first.style?.color)}
+                onChange={(e) => send("style.color", e.target.value)}
+              />
+            )}
+            {canGroup && (
+              <IconButton
+                label={t("lockedLayout")}
+                active={selected.every((o) => o.meta?.lockedLayout)}
+                onClick={act("lockedLayout")}
+              >
+                {selected.every((o) => o.meta?.lockedLayout) ? (
+                  <Lock />
+                ) : (
+                  <Unlock />
+                )}
+              </IconButton>
+            )}
+            <span className="divider" />
+            {ids.length > 1 && canGroup && (
+              <IconButton
+                label={t("group")}
+                shortcut="Ctrl+G"
+                disabled={!canCreate}
+                onClick={act("group")}
+              >
+                <Group />
+              </IconButton>
+            )}
+            {ids.length === 1 && first.type === "group" && (
+              <IconButton
+                label={t("ungroup")}
+                disabled={!canCreate}
+                onClick={act("ungroup")}
+              >
+                <Unlink />
+              </IconButton>
+            )}
+            <IconButton
+              label={t("duplicate")}
+              shortcut="Ctrl+D"
+              disabled={!canCreate}
+              onClick={act("duplicate")}
+            >
+              <Copy />
+            </IconButton>
+            <IconButton
+              label={t(v.scope === "step-only" ? "hide" : "delete")}
+              shortcut="Del"
+              onClick={act("delete")}
+            >
+              {v.scope === "step-only" ? <EyeOff /> : <Trash2 />}
+            </IconButton>
+          </div>
+        )}
       <div className="canvas-info">
         <span>
           {deck.width} × {deck.height}

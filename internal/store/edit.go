@@ -131,6 +131,10 @@ func (e Edit) Delete() {
 	if e.Global() {
 		base := Obj(e.Doc["base"])
 		base["elements"] = slices.DeleteFunc(List(base["elements"]), func(v any) bool { return slices.Contains(ids, Str(Obj(v)["id"])) })
+		for _, item := range List(e.Doc["containers"]) {
+			c := Obj(item)
+			c["children"] = slices.DeleteFunc(List(c["children"]), func(v any) bool { return slices.Contains(ids, Str(v)) })
+		}
 		for _, v := range List(e.Doc["steps"]) {
 			s := Obj(v)
 			s["ops"] = slices.DeleteFunc(List(s["ops"]), func(v any) bool {

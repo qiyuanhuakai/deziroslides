@@ -21,16 +21,19 @@ type pagePosition struct {
 	selection []string
 }
 type workspace struct {
+	token                              string
 	slideID, sceneID, routeID, suggest string
 	positions                          map[string]pagePosition
 	visited                            []string
+	format                             O
 }
 type Navigator struct {
-	Current  string          `json:"current"`
-	Scene    string          `json:"scene"`
-	Sections []Section       `json:"sections"`
-	Scenes   []string        `json:"scenes"`
-	Warnings []store.Problem `json:"warnings,omitempty"`
+	Workspace string          `json:"workspace"`
+	Current   string          `json:"current"`
+	Scene     string          `json:"scene"`
+	Sections  []Section       `json:"sections"`
+	Scenes    []string        `json:"scenes"`
+	Warnings  []store.Problem `json:"warnings,omitempty"`
 }
 type Section struct {
 	ID        string     `json:"id"`
@@ -54,7 +57,7 @@ func (h *host) navigator(r store.Snapshot) Navigator {
 	if b == nil {
 		return Navigator{}
 	}
-	nav := Navigator{Current: h.slideID, Scene: h.sceneID, Warnings: b.Warnings}
+	nav := Navigator{Workspace: h.token, Current: h.slideID, Scene: h.sceneID, Warnings: b.Warnings}
 	for _, item := range store.List(r.Doc["scenes"]) {
 		nav.Scenes = append(nav.Scenes, store.Str(store.Obj(item)["id"]))
 	}
