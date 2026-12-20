@@ -345,24 +345,11 @@ func (h *host) pageAction(k, v string) error {
 		add(O{"type": "insert_section", "section": O{"id": key, "title": h.prefs.T("sectionName") + " " + fmt.Sprint(len(store.List(r.Doc["sections"]))+1)}, "after_section_id": cmp.Or(store.Str(req["section"]), store.Str(page.Section["id"]))})
 		next = store.Unique("page")
 		add(O{"type": "insert_slide", "slide": O{"id": next}, "section_id": key})
-	case "page.duplicate":
+	case "page.paste", "page.duplicate", "page.continue", "page.sectionDuplicate":
 		var err error
-		_, err = h.doc.Change(r.Revision, false, func(d O, p *store.Plan) error {
-			next, err = store.TransferPages(d, p, ids, store.Str(ids[len(ids)-1]))
+		next, err = h.pasteSlides(r, k, id, ids, req)
+		if err != nil || next == "" && h.doc.Read().Revision == r.Revision {
 			return err
-		})
-		if err != nil {
-			return err
-		}
-	case "page.continue":
-		prev := store.Str(ids[len(ids)-1])
-		for _, x := range ids {
-			fresh := store.Unique("page")
-			add(O{"type": "duplicate_slide", "slide_id": x, "new_slide_id": fresh, "after_slide_id": prev, "continuity": true})
-			if next == "" {
-				next = fresh
-			}
-			prev = fresh
 		}
 	case "page.sectionCopy", "page.sectionCut", "page.sectionDelete", "page.copy", "page.cut", "page.delete":
 		chapters := strings.HasPrefix(k, "page.section")
@@ -391,24 +378,6 @@ func (h *host) pageAction(k, v string) error {
 		}
 		next = followingPage(b, page, deleting)
 		ids = deleting
-	case "page.paste":
-		var err error
-		next, err = h.pasteSlides(r, id, req)
-		if err != nil || next == "" && h.doc.Read().Revision == r.Revision {
-			return err
-		}
-	case "page.sectionDuplicate":
-		clip, err := store.CopySections(r.Plan, ids)
-		if err != nil {
-			return err
-		}
-		_, err = h.doc.Change(r.Revision, false, func(d O, _ *store.Plan) error {
-			next, err = store.PasteSections(d, clip, store.Str(ids[len(ids)-1]))
-			return err
-		})
-		if err != nil {
-			return err
-		}
 	case "page.move":
 		after := req["after"]
 		if slices.Contains(ids, after) {

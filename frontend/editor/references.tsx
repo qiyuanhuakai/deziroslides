@@ -16,32 +16,7 @@ type SelectionProps = ToolProps & { original?: Obj };
 export function References(props: ToolProps) {
   const { request, doc, t } = props;
   const original = definitions(doc.scene).find((o) => o.id === request.target);
-  if (request.kind === "pasteLinks") {
-    const { problems, receipt, id, section, objects, index } = request.extra!;
-    return (
-      <ToolDialog
-        tool={props}
-        action="pasteAsStaticLinks"
-        apply={() =>
-          send(objects ? "paste" : "page.paste", {
-            scene: request.scene,
-            index,
-            id,
-            section,
-            receipt,
-            revision: request.revision,
-          }).then(props.close)
-        }
-      >
-        <p>{t(objects ? "pasteObjectsHint" : "pasteLinksHint")}</p>
-        <ul>
-          {(problems as string[]).map((text, i) => (
-            <li key={i}>{text}</li>
-          ))}
-        </ul>
-      </ToolDialog>
-    );
-  }
+  if (request.kind === "pasteLinks") return <PasteLinks {...props} />;
   if (request.kind === "unlink") {
     const run = () =>
       request.extra?.commands
@@ -63,6 +38,94 @@ export function References(props: ToolProps) {
   if (request.kind === "reference" && !original?.data?.variant)
     return <CrossReference {...props} original={original} />;
   return <ListBuilder {...props} original={original} />;
+}
+function PasteLinks(props: ToolProps) {
+  const { request, t } = props;
+  const {
+    problems,
+    available,
+    operation,
+    receipt,
+    id,
+    ids,
+    section,
+    objects,
+    index,
+    workspace,
+  } = request.extra!;
+  const choices: string[] = available ?? [];
+  const [detach, setDetach] = useState<Record<number, boolean>>({});
+  const count = choices.filter((_, i) => !detach[i]).length;
+  const duplicate = operation && operation !== "page.paste";
+  return (
+    <ToolDialog
+      tool={props}
+      title="outsideLinks"
+      action={
+        duplicate
+          ? "copyWithChoices"
+          : count
+            ? "pasteWithChoices"
+            : "pasteAsStaticLinks"
+      }
+      apply={() =>
+        send(objects ? "paste" : (operation ?? "page.paste"), {
+          scene: request.scene,
+          index,
+          id,
+          ids,
+          section,
+          receipt,
+          workspace,
+          detach,
+          revision: request.revision,
+        }).then(props.close)
+      }
+    >
+      {choices.length > 0 && (
+        <div className="copy-associations">
+          <p>{t("chooseAssociations")}</p>
+          {choices.length > 1 && (
+            <button
+              type="button"
+              className="check-all"
+              onClick={() =>
+                setDetach(
+                  count === choices.length
+                    ? Object.fromEntries(choices.map((_, i) => [i, true]))
+                    : {},
+                )
+              }
+            >
+              {t(count === choices.length ? "detachAllLinks" : "keepAllLinks")}
+            </button>
+          )}
+          {choices.map((text, i) => (
+            <label key={i} className="check">
+              <input
+                type="checkbox"
+                checked={!detach[i]}
+                onChange={(event) =>
+                  setDetach({ ...detach, [i]: !event.target.checked })
+                }
+              />
+              <span>{text}</span>
+            </label>
+          ))}
+        </div>
+      )}
+      {problems?.length > 0 && (
+        <>
+          <p>{t(objects ? "pasteObjectsHint" : "pasteLinksHint")}</p>
+          <ul>
+            {(problems as string[]).map((text, i) => (
+              <li key={i}>{text}</li>
+            ))}
+          </ul>
+        </>
+      )}
+    </ToolDialog>
+  );
 }
 function insertLabel(props: SelectionProps, data: Obj, library: Obj[] = []) {
   const { original, request, view } = props;

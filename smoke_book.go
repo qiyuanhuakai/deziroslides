@@ -64,6 +64,53 @@ func testBook(h *host, until func(*mygo.Page, string)) {
 	}
 	run("page.select", "qaSouth")
 	wait(`document.querySelector(".paper [data-id=sheet]")?.textContent.includes("8") && document.querySelector(".paper [data-id=ref]")?.textContent==="Plot 1"`)
+	func() {
+		defer isolatedClipboard()()
+		click := func(selector string) {
+			_, err := page.Eval(fmt.Sprintf("document.querySelector(%q).click()", selector))
+			check(err)
+		}
+		for _, op := range []string{"page.duplicate", "page.paste", "page.continue"} {
+			if op == "page.paste" {
+				run("page.copy", O{"ids": []any{"qaSouth"}})
+			}
+			run(op, O{"ids": []any{"qaSouth"}})
+			wait(`document.querySelector(".copy-associations input")?.checked && document.querySelector(".copy-associations")?.textContent.includes("QA North")`)
+			if h.doc.Read().Plan != triples.Plan {
+				log.Fatal("copied before reference review")
+			}
+			if op == "page.paste" {
+				click(".copy-associations input")
+				wait(`document.querySelector(".copy-associations input")?.checked===false`)
+			}
+			click(".editor-dialog[open] footer .primary")
+			wait(`!document.querySelector(".editor-dialog[open]")`)
+			copied := h.doc.Read()
+			south, _ := copied.Book.Page("qaSouth")
+			if len(copied.Book.Pages) != len(triples.Book.Pages)+1 {
+				log.Fatal("reference review did not insert one page")
+			}
+			after := copied.Book.Pages[south.Number]
+			newRef := store.Definition(copied.Book.Get("scenes", after.SceneID()), "ref")
+			if op == "page.paste" {
+				if newRef["type"] != "text" || newRef["content"] != "Plot 1" {
+					log.Fatal("detached number changed")
+				}
+			} else if newRef["type"] != "reference" || store.Obj(newRef["referenceKey"])["sceneId"] != "qaSceneNorth" {
+				log.Fatal("lost external reference")
+			}
+			source := store.Definition(copied.Book.Get("scenes", south.SceneID()), "ref")
+			if op == "page.continue" && (source["continuityId"] == nil || newRef["continuityId"] != source["continuityId"]) {
+				log.Fatal("missing continuity")
+			}
+			run("undo", "")
+			if h.doc.Read().Plan != triples.Plan {
+				log.Fatal("could not undo a confirmed copy")
+			}
+			run("page.select", "qaSouth")
+		}
+		log.Print("Native reference choices, duplicate, paste, continuation and undo passed")
+	}()
 	apply("qaSouth", f.Edits)
 	wait(`document.querySelector(".paper [data-id=sheet]")?.textContent.includes("23") && document.querySelector(".paper [data-id=label]")?.style.fontFamily.includes("monospace")`)
 	g := h.doc.Read().Book.Scenes["qaSceneSouth"].Base.Elements

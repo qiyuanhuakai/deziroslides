@@ -39,22 +39,59 @@ func (h *host) copySlides(p *store.Plan, ids []any, chapters bool) error {
 	return writeSlideClip(pageClip + string(data))
 }
 
-// Keep references internal to the copied set, as well as references to
-// surviving targets in the same workspace. A coincidental ID match in a
-// different project must not silently redirect a label or a jump.
-func prepareClipboard(clip O, b *store.Book, workspace string) ([]string, error) {
-	same := workspace != "" && workspace == store.Str(clip["workspace"])
-	problems := []string{}
+// The order of this list follows the selected pages, definitions and actions.
+// Confirmation checks the workspace, revision, destination and clipboard first.
+type clipboardReview struct {
+	available, missing []string
+	detach             O
+}
+
+func (r *clipboardReview) keep(text string, available bool) bool {
+	if !available {
+		r.missing = append(r.missing, text)
+		return false
+	}
+	key := fmt.Sprint(len(r.available))
+	r.available = append(r.available, text)
+	return r.detach[key] != true
+}
+
+func (r *clipboardReview) needed() bool { return len(r.available)+len(r.missing) > 0 }
+
+func (h *host) reviewLinks(r clipboardReview, extra O) error {
+	extra["available"] = r.available
+	extra["problems"] = r.missing
+	return h.author("pasteLinks", extra)
+}
+
+// Internal targets are rewritten by the importer. For external targets only
+// live records in the same workspace are eligible. An identical ID in a
+// different document never silently redirects a label, semantic link or jump.
+func prepareClipboard(clip O, b *store.Book, workspace string, detach O) (clipboardReview, error) {
+	review := clipboardReview{detach: detach}
+	same := b != nil && workspace != "" && workspace == store.Str(clip["workspace"])
+	name := func(id string) string {
+		if same {
+			title := store.Str(b.Roots[id]["title"])
+			if title == "" {
+				title = store.Str(b.Get("scenes", id)["title"])
+			}
+			if title != "" {
+				return title
+			}
+		}
+		return id
+	}
+	targetExists := func(scene, element string) bool {
+		return same && store.Definition(b.Get("scenes", scene), element) != nil
+	}
 	for _, item := range store.List(clip["scenes"]) {
 		scene := store.Obj(item)
 		sid := store.Str(scene["id"])
 		for _, o := range store.Definitions(scene) {
 			target := store.Obj(o["referenceKey"])
-			key := store.Str(target["sceneId"])
-			if o["type"] != "reference" || key == "" || store.Definition(store.Find(clip, "scenes", key), store.Str(target["elementId"])) != nil {
-				continue
-			}
-			if same && store.Definition(b.Get("scenes", key), store.Str(target["elementId"])) != nil {
+			key, to := store.Str(target["sceneId"]), store.Str(target["elementId"])
+			if o["type"] != "reference" || key == "" || store.Definition(store.Find(clip, "scenes", key), to) != nil {
 				continue
 			}
 			id := store.Str(o["id"])
@@ -63,13 +100,19 @@ func prepareClipboard(clip O, b *store.Book, workspace string) ([]string, error)
 				label := store.Obj(v)
 				return label["scene"] == sid && label["object"] == id
 			})
+			label := id
+			if idx >= 0 && store.Str(store.Obj(labels[idx])["text"]) != "" {
+				label = store.Str(store.Obj(labels[idx])["text"])
+			}
+			if review.keep(name(sid)+" · "+label+" → "+name(key)+" · "+to, targetExists(key, to)) {
+				continue
+			}
 			if idx < 0 {
-				return nil, errors.New("DANGLING_REFERENCE /clipboard/referenceKey " + sid + " " + id)
+				return review, errors.New("DANGLING_REFERENCE /clipboard/referenceKey " + sid + " " + id)
 			}
 			o["type"], o["content"] = "text", store.Str(store.Obj(labels[idx])["text"])
 			delete(o, "referenceKey")
 			delete(o, "data")
-			problems = append(problems, sid+" · "+id+" → "+key)
 		}
 		if events := store.List(scene["events"]); events != nil {
 			scene["events"] = slices.DeleteFunc(events, func(v any) bool {
@@ -81,56 +124,97 @@ func prepareClipboard(clip O, b *store.Book, workspace string) ([]string, error)
 				event["actions"] = slices.DeleteFunc(actions, func(v any) bool {
 					a := store.Obj(v)
 					id := store.Str(a["slideId"])
-					if a["type"] != "jump" || store.Find(clip, "slides", id) != nil || same && b.Get("slides", id) != nil {
+					if a["type"] != "jump" || store.Find(clip, "slides", id) != nil {
 						return false
 					}
-					problems = append(problems, sid+" · "+store.Str(event["id"])+" → "+id)
-					return true
+					title := id
+					available := false
+					if same {
+						if target, ok := b.Page(id); ok {
+							title = target.Title()
+							available = b.Scenes[target.SceneID()].Index(store.Str(a["stepId"])) >= 0
+						}
+					}
+					return !review.keep(name(sid)+" · "+store.Str(event["id"])+" → "+title, available)
 				})
 				return len(store.List(event["actions"])) == 0
 			})
 		}
 	}
-	return problems, nil
+	store.ResolveClipboardLinks(clip, func(link, scene, object string) bool {
+		return review.keep(link+" → "+name(scene)+" · "+object, targetExists(scene, object))
+	})
+	return review, nil
 }
 
-func (h *host) pasteSlides(r store.Snapshot, id string, req O) (string, error) {
-	raw, ok := strings.CutPrefix(readSlideClip(), pageClip)
-	if !ok {
-		return "", errors.New(h.prefs.T("noPageClip"))
+func (h *host) pasteSlides(r store.Snapshot, action, id string, ids []any, req O) (string, error) {
+	section := store.Str(req["section"])
+	var clip O
+	var err error
+	raw := ""
+	if action == "page.paste" {
+		var ok bool
+		raw, ok = strings.CutPrefix(readSlideClip(), pageClip)
+		if !ok {
+			return "", errors.New(h.prefs.T("noPageClip"))
+		}
+		clip, err = store.Parse([]byte(raw))
+	} else {
+		copyBatch := store.CopyPages
+		if action == "page.sectionDuplicate" {
+			copyBatch = store.CopySections
+		}
+		clip, err = copyBatch(r.Plan, ids)
+		if err == nil {
+			clip["workspace"] = h.token
+		}
 	}
-	clip, err := store.Parse([]byte(raw))
 	if err != nil {
 		return "", err
 	}
-	digest := fmt.Sprintf("%x", sha256.Sum256([]byte(raw)))
+	target, err := json.Marshal([]any{h.token, action, id, ids, section})
+	if err != nil {
+		return "", err
+	}
+	hash := sha256.New()
+	hash.Write(target)
+	hash.Write([]byte(raw))
+	digest := fmt.Sprintf("%x", hash.Sum(nil))
 	confirm := store.Str(req["receipt"])
 	if confirm != "" && (digest != confirm || store.Num(req["revision"], -1) != float64(r.Revision)) {
 		return "", errors.New("CONFLICT")
 	}
-	problems, err := prepareClipboard(clip, r.Book, h.token)
+	review, err := prepareClipboard(clip, r.Book, h.token, store.Obj(req["detach"]))
 	if err != nil {
 		return "", err
 	}
-	section := store.Str(req["section"])
-	if len(problems) > 0 && confirm == "" {
-		return "", h.author("pasteLinks", O{"receipt": digest, "problems": problems, "id": id, "section": section})
+	if review.needed() && confirm == "" {
+		return "", h.reviewLinks(review, O{"receipt": digest, "operation": action, "ids": ids, "id": id, "section": section})
 	}
 	var next string
 	_, err = h.doc.Change(r.Revision, false, func(d O, _ *store.Plan) error {
-		if len(store.List(clip["sections"])) > 0 {
-			if section == "" {
-				target, ok := r.Book.Page(id)
-				if !ok {
-					return errors.New("NOT_FOUND")
+		switch action {
+		case "page.continue":
+			next, err = store.ContinuePages(d, clip, store.Str(ids[len(ids)-1]))
+		case "page.duplicate":
+			next, err = store.PastePages(d, clip, store.Str(ids[len(ids)-1]))
+		case "page.sectionDuplicate":
+			next, err = store.PasteSections(d, clip, store.Str(ids[len(ids)-1]))
+		default:
+			if len(store.List(clip["sections"])) > 0 {
+				if section == "" {
+					target, ok := r.Book.Page(id)
+					if !ok {
+						return errors.New("NOT_FOUND")
+					}
+					section = store.Str(target.Section["id"])
 				}
-				section = store.Str(target.Section["id"])
+				next, err = store.PasteSections(d, clip, section)
+			} else if section != "" {
+				next, err = store.AppendToSection(d, clip, section)
+			} else {
+				next, err = store.PastePages(d, clip, id)
 			}
-			next, err = store.PasteSections(d, clip, section)
-		} else if section != "" {
-			next, err = store.AppendToSection(d, clip, section)
-		} else {
-			next, err = store.PastePages(d, clip, id)
 		}
 		return err
 	})

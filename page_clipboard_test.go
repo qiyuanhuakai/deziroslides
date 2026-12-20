@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"os"
+	"reflect"
 	"testing"
 
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
@@ -38,12 +39,12 @@ func TestClipboardDoesNotBindToCoincidentalTargets(t *testing.T) {
 	s := store.Find(clip, "scenes", "qaSceneSouth")
 	s["events"] = []any{O{"id": "go", "actions": []any{O{"type": "jump", "slideId": "qaNorth"}}}}
 	same := store.Copy(clip)
-	warnings, err := prepareClipboard(same, p.Book, "source")
-	if err != nil || len(warnings) > 0 {
+	warnings, err := prepareClipboard(same, p.Book, "source", nil)
+	if err != nil || len(warnings.missing) > 0 || len(warnings.available) != 2 {
 		t.Fatal("original link changed")
 	}
-	warnings, err = prepareClipboard(clip, p.Book, "different")
-	if err != nil || len(warnings) != 2 {
+	warnings, err = prepareClipboard(clip, p.Book, "different", nil)
+	if err != nil || len(warnings.missing) != 2 || len(warnings.available) != 0 {
 		t.Fatal("expected two warnings", warnings, err)
 	}
 	if len(store.List(s["events"])) != 0 || store.Definition(s, "ref")["type"] != "text" || store.Definition(s, "ref")["content"] != "Plot 1" {
@@ -64,8 +65,8 @@ func TestClipboardRemapsBothSidesInBatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	warnings, err := prepareClipboard(clip, p.Book, "other")
-	if err != nil || len(warnings) != 0 {
+	warnings, err := prepareClipboard(clip, p.Book, "other", nil)
+	if err != nil || warnings.needed() {
 		t.Fatal(warnings, err)
 	}
 	dst := store.Copy(p.Doc)
@@ -159,5 +160,112 @@ func TestDuplicateRetainsMasterInheritance(t *testing.T) {
 	els := plan.Book.Scenes["qaSceneNorth"].Base.Elements
 	if store.Obj(els[ids[0]]["style"])["color"] != "#123456" || store.Obj(els[ids[1]]["style"])["color"] != "#336699" {
 		t.Fatal("wrong inherited or local style")
+	}
+}
+
+func TestContinuedCopyPairsAllSourceObjectsAndRemapsTheBatch(t *testing.T) {
+	p := clipboardBook(t)
+	clip, err := store.CopyPages(p, []any{"qaNorth", "qaSouth"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	original := store.Copy(clip)
+	dst := store.Copy(p.Doc)
+	next, err := store.ContinuePages(dst, clip, "qaSouth")
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := store.Compile(dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, ok := plan.Book.Page(next)
+	if !ok {
+		t.Fatal("no copy")
+	}
+	second := plan.Book.Pages[first.Number]
+	for _, pair := range [][2]string{{"qaSceneNorth", first.SceneID()}, {"qaSceneSouth", second.SceneID()}} {
+		for _, o := range store.Definitions(plan.Book.Get("scenes", pair[0])) {
+			copied := store.Definition(plan.Book.Get("scenes", pair[1]), store.Str(o["id"]))
+			if o["continuityId"] == nil || o["continuityId"] != copied["continuityId"] {
+				t.Fatal("missing continuation", o["id"])
+			}
+		}
+	}
+	ref := store.Definition(plan.Book.Get("scenes", second.SceneID()), "ref")
+	if store.Obj(ref["referenceKey"])["sceneId"] != first.SceneID() {
+		t.Fatal("reference still points to the source")
+	}
+	if !reflect.DeepEqual(original, clip) || store.Definition(p.Book.Get("scenes", "qaSceneNorth"), "plot")["continuityId"] != nil {
+		t.Fatal("source snapshot or clipboard mutated")
+	}
+}
+
+func TestKeepAndRemoveExternalLinksIndividually(t *testing.T) {
+	p := clipboardBook(t)
+	d := store.Copy(p.Doc)
+	d["links"] = []any{O{"id": "group", "members": []any{
+		O{"sceneId": "qaSceneSouth", "elementId": "sheet"},
+		O{"sceneId": "qaSceneNorth", "elementId": "plot"},
+		O{"sceneId": "qaSceneNorth", "elementId": "label"},
+	}}}
+	p, err := store.Compile(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clip, err := store.CopyPages(p, []any{"qaSouth"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(store.List(clip["links"])) != 0 || len(store.List(clip["externalLinks"])) != 1 {
+		t.Fatal("link outside the selection was imported or lost")
+	}
+	clip["workspace"] = "one"
+	review, err := prepareClipboard(clip, p.Book, "one", O{"0": true, "2": true})
+	if err != nil || len(review.available) != 3 || len(review.missing) != 0 {
+		t.Fatal(review, err)
+	}
+	first, err := store.PastePages(d, clip, "qaSouth")
+	if err != nil {
+		t.Fatal(err)
+	}
+	q, err := store.Compile(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, _ := q.Book.Page(first)
+	sc := q.Book.Get("scenes", page.SceneID())
+	if store.Definition(sc, "ref")["type"] != "text" {
+		t.Fatal("label still linked")
+	}
+	links := store.List(d["links"])
+	if len(links) != 2 {
+		t.Fatal("missing linked copy")
+	}
+	members := store.List(store.Obj(links[1])["members"])
+	if len(members) != 2 || store.Obj(members[0])["sceneId"] != page.SceneID() || store.Obj(members[1])["elementId"] != "plot" || store.Obj(members[1])["sceneId"] != "qaSceneNorth" {
+		t.Fatal("wrong link endpoints")
+	}
+}
+
+func TestClipboardJumpToDeletedStepIsUnavailable(t *testing.T) {
+	p := clipboardBook(t)
+	clip, e := store.CopyPages(p, []any{"qaSouth"})
+	if e != nil {
+		t.Fatal(e)
+	}
+	clip["workspace"] = "one"
+	sc := store.Find(clip, "scenes", "qaSceneSouth")
+	sc["events"] = []any{O{"id": "go", "actions": []any{
+		O{"type": "jump", "slideId": "qaNorth", "stepId": "deleted"},
+		O{"type": "highlight", "elementId": "sheet"},
+	}}}
+	review, e := prepareClipboard(clip, p.Book, "one", nil)
+	if e != nil || len(review.available) != 1 || len(review.missing) != 1 {
+		t.Fatal(review, e)
+	}
+	actions := store.List(store.Obj(store.List(sc["events"])[0])["actions"])
+	if len(actions) != 1 || store.Obj(actions[0])["type"] != "highlight" {
+		t.Fatal("wrong remaining actions")
 	}
 }

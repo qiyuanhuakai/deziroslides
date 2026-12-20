@@ -409,3 +409,11 @@
 .library-list input[type="checkbox"] {
   flex: none;
 }
+
+.copy-associations .check {
+  padding-block: 5px;
+  overflow-wrap: anywhere;
+}
+.copy-associations .check-all {
+  margin-block: 2px 6px;
+}

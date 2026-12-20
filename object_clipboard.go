@@ -72,17 +72,20 @@ func (h *host) pasteObjects(r store.Snapshot, duplicate bool, confirm string) er
 			}
 		}
 		receipt := fmt.Sprintf("%x", sha256.Sum256([]byte(data)))
+		var detach O
 		if confirm != "" {
 			var req struct {
-				Receipt, Scene string
-				Revision       uint64
-				Index          int
+				Receipt, Scene, Workspace string
+				Detach                    O
+				Revision                  uint64
+				Index                     int
 			}
-			if json.Unmarshal([]byte(confirm), &req) != nil || req.Receipt != receipt || req.Revision != r.Revision || req.Scene != h.sceneID || req.Index != h.index {
+			if json.Unmarshal([]byte(confirm), &req) != nil || req.Workspace != h.token || req.Receipt != receipt || req.Revision != r.Revision || req.Scene != h.sceneID || req.Index != h.index {
 				return errors.New("CONFLICT")
 			}
+			detach = req.Detach
 		}
-		warnings, err := prepareClipboard(clip, r.Book, h.token)
+		review, err := prepareClipboard(clip, r.Book, h.token, detach)
 		if err != nil {
 			return err
 		}
@@ -94,12 +97,12 @@ func (h *host) pasteObjects(r store.Snapshot, duplicate bool, confirm string) er
 			for _, obj := range store.Definitions(source) {
 				if target := store.Str(store.Obj(obj["anchor"])["targetId"]); target != "" && store.Definition(source, target) == nil {
 					delete(obj, "anchor")
-					warnings = append(warnings, store.Str(obj["id"])+" → "+target)
+					review.missing = append(review.missing, store.Str(obj["id"])+" → "+target)
 				}
 			}
 		}
-		if len(warnings) > 0 && confirm == "" {
-			return h.author("pasteLinks", O{"receipt": receipt, "problems": warnings, "objects": true, "index": h.index})
+		if review.needed() && confirm == "" {
+			return h.reviewLinks(review, O{"receipt": receipt, "workspace": h.token, "objects": true, "index": h.index})
 		}
 	}
 	same := h.token != "" && clip["workspace"] == h.token

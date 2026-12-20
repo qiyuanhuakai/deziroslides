@@ -68,6 +68,7 @@ func (e Edit) paste(objects []O, source, destination string) ([]string, error) {
 		delete(o, "x-planeId")
 		delete(o, "x-styleSources")
 		delete(o, "x-continuityId")
+		delete(o, "continuityId")
 		id := names[Str(o["id"])]
 		o["id"] = id
 		if key := Obj(o["referenceKey"]); key != nil && Str(key["sceneId"]) == source {

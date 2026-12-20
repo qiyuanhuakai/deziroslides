@@ -161,6 +161,18 @@ func rewriteRefs(x any, slides, scenes map[string]string) {
 		}
 	}
 }
+func ensureContinuity(o O) string {
+	id := Str(o["continuityId"])
+	if id == "" {
+		id = Str(o["x-continuityId"])
+	}
+	if id == "" {
+		id = Unique("link")
+	}
+	o["continuityId"] = id
+	return id
+}
+
 func DuplicatePage(d O, id, next, sid string, continuity bool, c O) error {
 	src := Find(d, "slides", id)
 	if src == nil {
@@ -172,9 +184,7 @@ func DuplicatePage(d O, id, next, sid string, continuity bool, c O) error {
 	}
 	if continuity {
 		for _, o := range allObjects(source) {
-			if Str(o["continuityId"]) == "" {
-				o["continuityId"] = Unique("link")
-			}
+			ensureContinuity(o)
 		}
 	}
 	page, scene := Copy(src), Copy(source)

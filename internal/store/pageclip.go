@@ -80,20 +80,29 @@ func CopyPages(p *Plan, ids []any) (O, error) {
 		copyRecord("slides", page.ID())
 		copyRecord("scenes", page.SceneID())
 	}
-	// Semantic groups may span a much larger document. Keep only links with
-	// at least two copied endpoints. Never pull an unrelated page into a copy.
+	// Keep only the linked endpoints in the batch. Store external endpoint
+	// IDs separately so the caller can offer to reconnect them without
+	// pulling any additional pages into the clipboard.
 	included := func(x any) bool { return Find(clip, "scenes", Str(Obj(x)["sceneId"])) != nil }
 	for _, raw := range List(p.Doc["links"]) {
 		link := Copy(Obj(raw))
-		if members := List(link["members"]); members != nil {
-			link["members"] = slices.DeleteFunc(members, func(v any) bool { return !included(v) })
-			if len(List(link["members"])) < 2 {
-				continue
+		points := linkPoints(link)
+		n := 0
+		for _, point := range points {
+			if included(point) {
+				n++
 			}
-		} else if !included(link["from"]) || !included(link["to"]) {
+		}
+		if n == 0 {
 			continue
 		}
-		clip["links"] = append(List(clip["links"]), link)
+		if n < len(points) {
+			clip["externalLinks"] = append(List(clip["externalLinks"]), Copy(link))
+			trimLink(link, included)
+		}
+		if len(linkPoints(link)) >= 2 {
+			clip["links"] = append(List(clip["links"]), link)
+		}
 	}
 	for _, item := range List(clip["scenes"]) {
 		scene := Obj(item)
@@ -109,6 +118,59 @@ func CopyPages(p *Plan, ids []any) (O, error) {
 		}
 	}
 	return clip, nil
+}
+
+func linkPoints(link O) []any {
+	var points []any
+	for _, key := range []string{"from", "to", "members"} {
+		if point := Obj(link[key]); point != nil {
+			points = append(points, point)
+		}
+		points = append(points, List(link[key])...)
+	}
+	return points
+}
+
+func trimLink(link O, keep func(any) bool) {
+	for _, key := range []string{"from", "to", "members"} {
+		if points := List(link[key]); points != nil {
+			link[key] = slices.DeleteFunc(points, func(x any) bool { return !keep(x) })
+		} else if point := Obj(link[key]); point != nil && !keep(point) {
+			delete(link, key)
+		}
+	}
+}
+
+// ResolveClipboardLinks offers each external endpoint for review. Links that
+// become singletons are omitted. Ordinary PastePages never imports an
+// external endpoint unless the host has explicitly selected it here.
+func ResolveClipboardLinks(clip O, keep func(link, scene, object string) bool) {
+	for _, raw := range List(clip["externalLinks"]) {
+		link := Obj(raw)
+		id := Str(link["id"])
+		if id == "" {
+			continue
+		}
+		hasInternal := false
+		trimLink(link, func(x any) bool {
+			point := Obj(x)
+			sid := Str(point["sceneId"])
+			if Find(clip, "scenes", sid) != nil {
+				hasInternal = true
+				return true
+			}
+			return keep(id, sid, Str(point["elementId"]))
+		})
+		if !hasInternal || len(linkPoints(link)) < 2 {
+			continue
+		}
+		if i := indexOf(List(clip["links"]), "id", id); i >= 0 {
+			List(clip["links"])[i] = link
+		} else {
+			clip["links"] = append(List(clip["links"]), link)
+		}
+	}
+	delete(clip, "externalLinks")
 }
 
 // CopySections carries section boundaries, including empty chapters. The
@@ -136,18 +198,24 @@ func CopySections(p *Plan, ids []any) (O, error) {
 // PastePages allocates all new IDs before rewriting references, so links in
 // either direction across an imported batch resolve to the imported objects.
 func PastePages(d, clip O, after string) (string, error) {
-	return pasteBatch(d, clip, after, "", false)
+	return pasteBatch(d, clip, placement{after: after})
+}
+
+// ContinuePages pairs corresponding definitions with their originals in the
+// same document. One import map handles forward and backward page references.
+func ContinuePages(d, clip O, after string) (string, error) {
+	return pasteBatch(d, clip, placement{after: after, continuation: true})
 }
 
 func PasteSections(d, clip O, after string) (string, error) {
-	return pasteBatch(d, clip, after, "", true)
+	return pasteBatch(d, clip, placement{after: after, sections: true})
 }
 
 func AppendToSection(d, clip O, section string) (string, error) {
 	if Find(d, "sections", section) == nil {
 		return "", issue("NOT_FOUND", "/section_id", section)
 	}
-	return pasteBatch(d, clip, "", section, false)
+	return pasteBatch(d, clip, placement{section: section})
 }
 
 // If a dependency gets a fresh ID, a byte-identical master/layout may still
@@ -202,21 +270,6 @@ func importRecords(d, clip O, pages bool) (map[string]map[string]string, error) 
 		}
 	}
 	rewriteRefs(clip, rename["slides"], rename["scenes"])
-	// Preserve continuity inside a copied group without accidentally matching
-	// the source or an unrelated neighbour in the destination.
-	continuities := map[string]string{}
-	for _, raw := range List(clip["scenes"]) {
-		for _, el := range allObjects(Obj(raw)) {
-			for _, prop := range []string{"continuityId", "x-continuityId"} {
-				if cid := Str(el[prop]); cid != "" {
-					if continuities[cid] == "" {
-						continuities[cid] = Unique("link")
-					}
-					el[prop] = continuities[cid]
-				}
-			}
-		}
-	}
 	walkFields(clip, func(o O, k, kind string) {
 		if v := rename[kind][Str(o[k])]; v != "" {
 			o[k] = v
@@ -241,12 +294,67 @@ func importRecords(d, clip O, pages bool) (map[string]map[string]string, error) 
 	return rename, nil
 }
 
-func pasteBatch(d, clip O, after, section string, sections bool) (string, error) {
+func isolateContinuity(clip O) {
+	// Preserve continuity inside a copied group without accidentally matching
+	// the source or an unrelated neighbour in the destination.
+	continuities := map[string]string{}
+	for _, raw := range List(clip["scenes"]) {
+		for _, el := range allObjects(Obj(raw)) {
+			for _, prop := range []string{"continuityId", "x-continuityId"} {
+				if cid := Str(el[prop]); cid != "" {
+					if continuities[cid] == "" {
+						continuities[cid] = Unique("link")
+					}
+					el[prop] = continuities[cid]
+				}
+			}
+		}
+	}
+}
+
+func continueObjects(d, clip O) error {
+	for _, raw := range List(clip["scenes"]) {
+		scene := Obj(raw)
+		sid := Str(scene["id"])
+		source := Find(d, "scenes", sid)
+		if source == nil {
+			return issue("NOT_FOUND", "/scene_id", sid)
+		}
+		originals := map[string]O{}
+		for _, o := range allObjects(source) {
+			originals[Str(o["id"])] = o
+		}
+		for _, copied := range allObjects(scene) {
+			id := Str(copied["id"])
+			o := originals[id]
+			if o == nil {
+				return issue("NOT_FOUND", "/element_id", sid, id)
+			}
+			copied["continuityId"] = ensureContinuity(o)
+		}
+	}
+	return nil
+}
+
+type placement struct {
+	after, section         string
+	sections, continuation bool
+}
+
+func pasteBatch(d, clip O, place placement) (string, error) {
+	after, section, sections := place.after, place.section, place.sections
 	empty := len(List(clip["slides"])) == 0
 	if sections && len(List(clip["sections"])) == 0 || !sections && empty || empty != (len(List(clip["scenes"])) == 0) {
 		return "", issue("INVALID_COMMAND", "/clipboard")
 	}
 	clip = Copy(clip)
+	if place.continuation {
+		if err := continueObjects(d, clip); err != nil {
+			return "", err
+		}
+	} else {
+		isolateContinuity(clip)
+	}
 	rename, err := importRecords(d, clip, true)
 	if err != nil {
 		return "", err
@@ -301,15 +409,4 @@ func pasteBatch(d, clip O, after, section string, sections bool) (string, error)
 		after = id
 	}
 	return first, nil
-}
-
-func TransferPages(d O, plan *Plan, ids []any, after string) (string, error) {
-	if len(ids) == 0 || slices.Contains(ids, any("")) {
-		return "", issue("INVALID_ID", "/slide_ids")
-	}
-	clip, err := CopyPages(plan, ids)
-	if err != nil {
-		return "", err
-	}
-	return PastePages(d, clip, after)
 }

@@ -4284,8 +4284,8 @@
     "References outside the selection"
   ],
   "pasteLinksHint": [
-    "下列目标不在复制范围内。继续粘贴会把对应编号转成可编辑文字，并移除指向这些目标的跳转。要保留联动，请取消并一起复制目标页。",
-    "The targets below are outside this selection. Continuing turns affected labels into editable text and removes jumps to missing slides. To keep these links, cancel and copy the target slides too."
+    "以下目标在当前文稿中不可用。继续后，相应编号将变为可编辑文字，相关跳转和联动将解除。要保留关联，请取消并一起复制目标页。",
+    "The following targets are unavailable. Continuing keeps their numbers as editable text and drops related jumps and links. To keep those associations, cancel and copy the target pages too."
   ],
   "pasteAsStaticLinks": [
     "解除关联并粘贴",
@@ -4338,5 +4338,29 @@
   "pasteObjectsHint": [
     "部分对象的引用目标或标注锚点没有一起复制。继续会将这些编号保留为文字，并解除缺少目标的锚点。要保留关联，请一起复制目标对象。",
     "Some labels or anchors point outside the selection. Continuing keeps their numbers as text and detaches anchors with missing targets. Copy the target objects too to preserve those links."
+  ],
+  "outsideLinks": [
+    "选区外的关联",
+    "Links outside the selection"
+  ],
+  "chooseAssociations": [
+    "勾选副本要保留的关联。取消勾选后，编号将转为文字，跳转或联动将解除。原稿不受影响。",
+    "Select the links to keep in the copy. Unchecked numbers become text, and unchecked jumps or links are removed. The original stays intact."
+  ],
+  "copyWithChoices": [
+    "确认复制",
+    "Duplicate"
+  ],
+  "pasteWithChoices": [
+    "确认粘贴",
+    "Paste"
+  ],
+  "keepAllLinks": [
+    "全部保留",
+    "Keep all"
+  ],
+  "detachAllLinks": [
+    "全部解除",
+    "Unlink all"
   ]
 }
