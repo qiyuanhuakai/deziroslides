@@ -47,7 +47,7 @@ execFileSync(
     "build",
     "-trimpath",
     "-tags",
-    "mygo_noinspector",
+    "mygo_noinspector,mygo_updates",
     "-ldflags",
     flags.join(" "),
     "-o",

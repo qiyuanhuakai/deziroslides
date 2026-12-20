@@ -47,6 +47,8 @@ if ((& $app --version | Out-String).Trim() -ne 'DeziroSlides v0.0.2') { throw 'W
 Copy-Item examples/traversal.deziro.json $project
 & $app validate $project | Out-Host
 if ($LASTEXITCODE -ne 0) { throw 'v0.0.2 could not open its example' }
+node packaging/test-update-start.mjs "build/windows-$Arch/DeziroSlides.exe" $app
+if ($LASTEXITCODE -ne 0) { throw 'First-launch or rollback check failed' }
 Invoke-Installer $setup '/S'
 Assert-Installed
 if ((Get-FileHash "$dir/DeziroSlides-NOTICES.txt").Hash -ne (Get-FileHash THIRD_PARTY_NOTICES.txt).Hash) {

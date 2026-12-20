@@ -60,11 +60,13 @@ jobs:
             timeout 180s xvfb-run -a dbus-run-session -- env SLIDES_SMOKE=.tmp GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 .tmp/dev
             timeout 60s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node scripts/mcp-smoke.mjs .tmp/dev
             timeout 120s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node scripts/mcp-book.mjs .tmp/dev
+            timeout 120s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node scripts/mcp-guide.mjs .tmp/dev
             timeout 120s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node scripts/mcp-explore.mjs .tmp/dev
           else
             SLIDES_SMOKE=.tmp .tmp/dev.exe
             node scripts/mcp-smoke.mjs .tmp/dev.exe
             node scripts/mcp-book.mjs .tmp/dev.exe
+            node scripts/mcp-guide.mjs .tmp/dev.exe
             node scripts/mcp-explore.mjs .tmp/dev.exe
           fi
       - name: Verify static delivery, vector text and uncropped PNG edges

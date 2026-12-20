@@ -9,12 +9,15 @@ deb="./dist/DeziroSlides-$version-linux-$arch.deb"
 [[ "$(dpkg-deb -f "$deb" Version)" == "$version" ]]
 node packaging/baseline.mjs "linux-$arch.deb"
 sudo apt-get update -qq
-sudo apt-get install -y --no-install-recommends "./.tmp/upgrade/DeziroSlides-0.0.2-linux-$arch.deb" desktop-file-utils
+sudo apt-get install -y --no-install-recommends "./.tmp/upgrade/DeziroSlides-0.0.2-linux-$arch.deb" desktop-file-utils xvfb xauth dbus-x11 libvulkan1 mesa-vulkan-drivers fonts-noto-cjk
 export XDG_DATA_HOME="$RUNNER_TEMP/用户 数据"
 runtime="$XDG_DATA_HOME/deziroslides/runtime"
 test "$(deziroslides --version)" = "DeziroSlides v0.0.2"
 cp examples/traversal.deziro.json "$runtime/user.deziro.json"
 deziroslides validate "$runtime/user.deziro.json"
+# Same embedded test document as the desktop smoke test, in an isolated
+# profile on each hosted runner. Never enable this for an external file.
+timeout 150s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node packaging/test-update-start.mjs "build/linux-$arch/DeziroSlides" "$runtime/DeziroSlides"
 sudo dpkg -i "$deb"
 desktop-file-validate /usr/share/applications/deziroslides.desktop
 test -f /usr/share/icons/hicolor/256x256/apps/deziroslides.png

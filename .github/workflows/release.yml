@@ -24,6 +24,9 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
       - uses: actions/download-artifact@v7
         with:
           name: installer-candidates
@@ -45,23 +48,45 @@ jobs:
         env:
           SLIDES_UPDATE_KEY: ${{ secrets.SLIDES_UPDATE_KEY }}
         run: build/package "$VERSION" windows-amd64 windows-arm64 linux-amd64 linux-arm64
-      - name: Verify and publish
+      - name: Build public samples and verify the exact asset list
+        run: |
+          for sample in traversal route geometry explore; do
+            cp "examples/$sample.deziro.json" dist/
+            build/linux-amd64/DeziroSlides validate "dist/$sample.deziro.json"
+          done
+          build/linux-amd64/DeziroSlides export dist/explore.deziro.json dist/DeziroSlides-demo.html
+          build/linux-amd64/DeziroSlides export dist/geometry.deziro.json dist/DeziroSlides-report.html
+          node packaging/release.mjs seal "$VERSION" dist
+      - name: Publish from a draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for target in windows-amd64 windows-arm64 linux-amd64 linux-arm64; do
-            build/package verify "dist/update-$target.json" "dist/DeziroSlides-$VERSION-$target.update"
-          done
-          cp examples/traversal.deziro.json dist/
-          build/linux-amd64/DeziroSlides export dist/traversal.deziro.json dist/DeziroSlides-demo.html --notes
-          (cd dist && sha256sum * > SHA256SUMS && sha256sum -c SHA256SUMS)
           if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "DeziroSlides $GITHUB_REF_NAME" --notes-file "docs/releases/$GITHUB_REF_NAME.md"
           fi
           if [[ "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" == true ]]; then
-            gh release upload "$GITHUB_REF_NAME" --clobber dist/*-setup.exe dist/*.deb dist/*.update dist/update-*.json dist/traversal.deziro.json dist/DeziroSlides-demo.html dist/SHA256SUMS
+            gh release upload "$GITHUB_REF_NAME" --clobber dist/*
+            # Only publish the files just signed, including on a draft retry.
+            gh release download "$GITHUB_REF_NAME" --dir "$RUNNER_TEMP/draft"
+            node packaging/release.mjs verify "$VERSION" "$RUNNER_TEMP/draft"
+            cmp dist/SHA256SUMS "$RUNNER_TEMP/draft/SHA256SUMS"
             gh release edit "$GITHUB_REF_NAME" --notes-file "docs/releases/$GITHUB_REF_NAME.md"
             gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+          fi
+      - name: Download the public release and verify hashes and all four signatures
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in 1 2 3; do
+            if gh release download "$GITHUB_REF_NAME" --dir "$RUNNER_TEMP/published" --clobber; then
+              break
+            fi
+            test "$attempt" -lt 3 || exit 1
+            sleep "$((attempt * 5))"
+          done
+          node packaging/release.mjs verify "$VERSION" "$RUNNER_TEMP/published"
+          if test -f "$RUNNER_TEMP/draft/SHA256SUMS"; then
+            cmp "$RUNNER_TEMP/draft/SHA256SUMS" "$RUNNER_TEMP/published/SHA256SUMS"
           fi
       - name: Mirror the published manifests on the updates branch
         env:
@@ -77,7 +102,7 @@ jobs:
           else
             git worktree add --orphan -b updates ../feed
           fi
-          gh release download "$GITHUB_REF_NAME" --pattern 'update-*.json' --dir ../feed --clobber
+          cp "$RUNNER_TEMP/published"/update-*.json ../feed/
           cd ../feed
           git add update-*.json
           if ! git diff --cached --quiet; then

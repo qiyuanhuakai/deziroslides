@@ -1,0 +1,81 @@
+// Seal exactly the public release assets and verify the downloaded copies.
+// Never follow filenames from a downloaded checksum list.
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { lstatSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+const [mode, version, directory, verifier = "build/package"] =
+  process.argv.slice(2);
+if (
+  !["seal", "verify"].includes(mode) ||
+  !/^\d+\.\d+\.\d+$/.test(version) ||
+  !directory
+)
+  throw Error(
+    "usage: node packaging/release.mjs seal|verify VERSION DIRECTORY [PATH_TO_VERIFIER]",
+  );
+
+const targets = [
+  "linux-amd64",
+  "linux-arm64",
+  "windows-amd64",
+  "windows-arm64",
+];
+const names = [
+  "traversal.deziro.json",
+  "route.deziro.json",
+  "explore.deziro.json",
+  "geometry.deziro.json",
+  "DeziroSlides-demo.html",
+  "DeziroSlides-report.html",
+];
+const payload = (target) => `DeziroSlides-${version}-${target}`;
+for (const target of targets) {
+  names.push(
+    payload(target) + (target.startsWith("windows-") ? "-setup.exe" : ".deb"),
+    payload(target) + ".update",
+    `update-${target}.json`,
+  );
+}
+const expected = mode === "verify" ? names.concat("SHA256SUMS") : names.slice();
+const actual = readdirSync(directory);
+if (
+  expected.length !== actual.length ||
+  expected.some((name) => !actual.includes(name))
+)
+  throw Error("release directory has missing or unexpected files");
+const path = (name) => join(directory, name);
+for (const name of expected) {
+  const entry = lstatSync(path(name));
+  if (!entry.isFile() || !entry.size)
+    throw Error("expected a regular, nonempty file: " + name);
+}
+for (const target of targets)
+  execFileSync(
+    resolve(verifier),
+    [
+      "verify",
+      path(`update-${target}.json`),
+      path(payload(target) + ".update"),
+    ],
+    { stdio: "inherit", windowsHide: true },
+  );
+const sums = names
+  .sort()
+  .map(
+    (name) =>
+      createHash("sha256")
+        .update(readFileSync(path(name)))
+        .digest("hex") +
+      "  " +
+      name +
+      "\n",
+  )
+  .join("");
+if (mode === "seal") {
+  writeFileSync(path("SHA256SUMS"), sums, { flag: "wx" });
+} else if (readFileSync(path("SHA256SUMS"), "utf8") !== sums) {
+  throw Error("downloaded content does not match SHA256SUMS");
+}
+console.log(`${names.length} release assets checked for v${version}`);
