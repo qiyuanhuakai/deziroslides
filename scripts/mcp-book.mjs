@@ -4,97 +4,10 @@ import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { createHash } from "node:crypto";
 
-const record = (collection, record) => ({
-  type: "upsert_record",
-  collection,
-  record,
-});
-const scene = (suffix, elements, slide = {}) => ({
-  type: "insert_slide",
-  section_id: "qaSection",
-  slide: {
-    id: "qa" + suffix,
-    title: "QA " + suffix,
-    note: "PRIVATE_NOTES_SENTINEL",
-    masterId: "qaMaster",
-    ...slide,
-  },
-  scene: { id: "qaScene" + suffix, base: { elements }, steps: [] },
-});
-const master = (fontFamily, color) =>
-  record("masters", {
-    id: "qaMaster",
-    pageNumbers: true,
-    accent: color,
-    sectionProgress: true,
-    styles: { "*": { fontFamily }, Heading: { color } },
-  });
-const data = (val) =>
-  record("datasets", {
-    id: "qaData",
-    columns: [
-      { id: "x", title: "Sample" },
-      { id: "y", title: "Count" },
-    ],
-    rows: [
-      { id: "a", values: { x: "East", y: val } },
-      { id: "b", values: { x: "West", y: 12 } },
-    ],
-  });
-const graphics = (suffix) =>
-  scene(suffix, [
-    {
-      id: "plot",
-      type: "chart",
-      x: 36,
-      y: 120,
-      w: 640,
-      h: 410,
-      datasetId: "qaData",
-      data: { x: "x", series: ["y"], chartType: "bar" },
-    },
-    {
-      id: "sheet",
-      type: "table",
-      x: 710,
-      y: 120,
-      w: 520,
-      h: 370,
-      datasetId: "qaData",
-      data: { threeLine: true },
-    },
-    {
-      id: "label",
-      type: "text",
-      content: "Sample " + suffix,
-      x: 40,
-      y: 20,
-      w: 600,
-      h: 72,
-      role: "Heading",
-    },
-    {
-      id: "local",
-      type: "text",
-      role: "Heading",
-      content: "Override",
-      x: 710,
-      y: 20,
-      w: 430,
-      h: 72,
-      style: { color: "#336699", fontFamily: "serif" },
-    },
-    {
-      id: "ref",
-      type: "reference",
-      referenceKey: { sceneId: "qaSceneNorth", elementId: "plot" },
-      data: { prefix: "Plot " },
-      x: 80,
-      y: 568,
-      w: 230,
-      h: 76,
-    },
-  ]);
+// Reuse the desktop scenario to keep command and UI assertions in sync.
+const fixture = JSON.parse(
+  readFileSync(new URL("./testdata/book.json", import.meta.url), "utf8"),
+);
 await session(process.argv[3], async ({ tool, output }) => {
   const rev = async () => (await tool("get_capabilities")).revision;
   const start = await rev();
@@ -137,29 +50,7 @@ await session(process.argv[3], async ({ tool, output }) => {
       assert(!existsSync(p.capture_target));
     }
   };
-  await commit(
-    {
-      type: "insert_section",
-      section: { id: "qaSection", title: "Checks" },
-      after_section_id: null,
-    },
-    master("sans-serif", "#7847ae"),
-    data(8),
-    scene("Layout", [], { layoutId: "cards" }),
-    graphics("North"),
-    graphics("South"),
-    scene("Agenda", [
-      {
-        id: "contents",
-        type: "reference",
-        data: { variant: "agenda", limit: 3 },
-        x: 50,
-        y: 90,
-        w: 1070,
-        h: 470,
-      },
-    ]),
-  );
+  await commit(...fixture.initial);
   const triples = await read("Layout");
   const changed = await commit({
     type: "apply_layout",
@@ -181,7 +72,7 @@ await session(process.argv[3], async ({ tool, output }) => {
   assert.equal(old.ref.content, "Plot 1");
   assert.equal(old.label.style.fontFamily, "sans-serif");
   assert.equal(old.label.style.color, "#7847ae");
-  await commit(master("monospace", "#146850"), data(23));
+  await commit(...fixture.edits);
   const edited = await read("South");
   assert.equal(edited.label.style.fontFamily, "monospace");
   assert.equal(edited.label.style.color, "#146850");
@@ -192,14 +83,7 @@ await session(process.argv[3], async ({ tool, output }) => {
   assert.notEqual(image, await preview("South"));
   assert.equal(edited.ref.content, "Plot 1");
   const route = "qaShort";
-  await commit(
-    { type: "move_slide", slide_id: "qaSouth", after_slide_id: "qaLayout" },
-    { type: "update_slide", slide_id: "qaLayout", patch: { hidden: true } },
-    record("routes", {
-      id: route,
-      slideIds: ["qaNorth", "qaSouth", "qaAgenda"],
-    }),
-  );
+  await commit(...fixture.order);
   const toc = (await read("Agenda")).contents.content;
   assert(!toc.includes("QA Layout"));
   assert(

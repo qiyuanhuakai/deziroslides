@@ -474,6 +474,7 @@ func init() {
 				log.Fatal("undo page edit did not restore")
 			}
 			log.Print("Native multi-page, layout, rich media and single-step undo passed")
+			testBook(h, until)
 			testWindows(h, until)
 			testExploration(h, until)
 			rehearsal, _ := smokeScreen(h, h.doc.Read(), true)

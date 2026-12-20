@@ -1,0 +1,352 @@
+{
+  "initial": [
+    {
+      "type": "insert_section",
+      "section": {
+        "id": "qaSection",
+        "title": "Checks"
+      },
+      "after_section_id": null
+    },
+    {
+      "type": "upsert_record",
+      "collection": "masters",
+      "record": {
+        "id": "qaMaster",
+        "pageNumbers": true,
+        "accent": "#7847ae",
+        "sectionProgress": true,
+        "styles": {
+          "*": {
+            "fontFamily": "sans-serif"
+          },
+          "Heading": {
+            "color": "#7847ae"
+          }
+        }
+      }
+    },
+    {
+      "type": "upsert_record",
+      "collection": "datasets",
+      "record": {
+        "id": "qaData",
+        "columns": [
+          {
+            "id": "x",
+            "title": "Sample"
+          },
+          {
+            "id": "y",
+            "title": "Count"
+          }
+        ],
+        "rows": [
+          {
+            "id": "a",
+            "values": {
+              "x": "East",
+              "y": 8
+            }
+          },
+          {
+            "id": "b",
+            "values": {
+              "x": "West",
+              "y": 12
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "insert_slide",
+      "section_id": "qaSection",
+      "slide": {
+        "id": "qaLayout",
+        "title": "QA Layout",
+        "note": "PRIVATE_NOTES_SENTINEL",
+        "masterId": "qaMaster",
+        "layoutId": "cards"
+      },
+      "scene": {
+        "id": "qaSceneLayout",
+        "base": {
+          "elements": []
+        },
+        "steps": []
+      }
+    },
+    {
+      "type": "insert_slide",
+      "section_id": "qaSection",
+      "slide": {
+        "id": "qaNorth",
+        "title": "QA North",
+        "note": "PRIVATE_NOTES_SENTINEL",
+        "masterId": "qaMaster"
+      },
+      "scene": {
+        "id": "qaSceneNorth",
+        "base": {
+          "elements": [
+            {
+              "id": "plot",
+              "type": "chart",
+              "x": 36,
+              "y": 120,
+              "w": 640,
+              "h": 410,
+              "datasetId": "qaData",
+              "data": {
+                "x": "x",
+                "series": ["y"],
+                "chartType": "bar"
+              }
+            },
+            {
+              "id": "sheet",
+              "type": "table",
+              "x": 710,
+              "y": 120,
+              "w": 520,
+              "h": 370,
+              "datasetId": "qaData",
+              "data": {
+                "threeLine": true
+              }
+            },
+            {
+              "id": "label",
+              "type": "text",
+              "content": "Sample North",
+              "x": 40,
+              "y": 20,
+              "w": 600,
+              "h": 72,
+              "role": "Heading"
+            },
+            {
+              "id": "local",
+              "type": "text",
+              "role": "Heading",
+              "content": "Override",
+              "x": 710,
+              "y": 20,
+              "w": 430,
+              "h": 72,
+              "style": {
+                "color": "#336699",
+                "fontFamily": "serif"
+              }
+            },
+            {
+              "id": "ref",
+              "type": "reference",
+              "referenceKey": {
+                "sceneId": "qaSceneNorth",
+                "elementId": "plot"
+              },
+              "data": {
+                "prefix": "Plot "
+              },
+              "x": 80,
+              "y": 568,
+              "w": 230,
+              "h": 76
+            }
+          ]
+        },
+        "steps": []
+      }
+    },
+    {
+      "type": "insert_slide",
+      "section_id": "qaSection",
+      "slide": {
+        "id": "qaSouth",
+        "title": "QA South",
+        "note": "PRIVATE_NOTES_SENTINEL",
+        "masterId": "qaMaster"
+      },
+      "scene": {
+        "id": "qaSceneSouth",
+        "base": {
+          "elements": [
+            {
+              "id": "plot",
+              "type": "chart",
+              "x": 36,
+              "y": 120,
+              "w": 640,
+              "h": 410,
+              "datasetId": "qaData",
+              "data": {
+                "x": "x",
+                "series": ["y"],
+                "chartType": "bar"
+              }
+            },
+            {
+              "id": "sheet",
+              "type": "table",
+              "x": 710,
+              "y": 120,
+              "w": 520,
+              "h": 370,
+              "datasetId": "qaData",
+              "data": {
+                "threeLine": true
+              }
+            },
+            {
+              "id": "label",
+              "type": "text",
+              "content": "Sample South",
+              "x": 40,
+              "y": 20,
+              "w": 600,
+              "h": 72,
+              "role": "Heading"
+            },
+            {
+              "id": "local",
+              "type": "text",
+              "role": "Heading",
+              "content": "Override",
+              "x": 710,
+              "y": 20,
+              "w": 430,
+              "h": 72,
+              "style": {
+                "color": "#336699",
+                "fontFamily": "serif"
+              }
+            },
+            {
+              "id": "ref",
+              "type": "reference",
+              "referenceKey": {
+                "sceneId": "qaSceneNorth",
+                "elementId": "plot"
+              },
+              "data": {
+                "prefix": "Plot "
+              },
+              "x": 80,
+              "y": 568,
+              "w": 230,
+              "h": 76
+            }
+          ]
+        },
+        "steps": []
+      }
+    },
+    {
+      "type": "insert_slide",
+      "section_id": "qaSection",
+      "slide": {
+        "id": "qaAgenda",
+        "title": "QA Agenda",
+        "note": "PRIVATE_NOTES_SENTINEL",
+        "masterId": "qaMaster"
+      },
+      "scene": {
+        "id": "qaSceneAgenda",
+        "base": {
+          "elements": [
+            {
+              "id": "contents",
+              "type": "reference",
+              "data": {
+                "variant": "agenda",
+                "limit": 3
+              },
+              "x": 50,
+              "y": 90,
+              "w": 1070,
+              "h": 470
+            }
+          ]
+        },
+        "steps": []
+      }
+    }
+  ],
+  "edits": [
+    {
+      "type": "upsert_record",
+      "collection": "masters",
+      "record": {
+        "id": "qaMaster",
+        "pageNumbers": true,
+        "accent": "#146850",
+        "sectionProgress": true,
+        "styles": {
+          "*": {
+            "fontFamily": "monospace"
+          },
+          "Heading": {
+            "color": "#146850"
+          }
+        }
+      }
+    },
+    {
+      "type": "upsert_record",
+      "collection": "datasets",
+      "record": {
+        "id": "qaData",
+        "columns": [
+          {
+            "id": "x",
+            "title": "Sample"
+          },
+          {
+            "id": "y",
+            "title": "Count"
+          }
+        ],
+        "rows": [
+          {
+            "id": "a",
+            "values": {
+              "x": "East",
+              "y": 23
+            }
+          },
+          {
+            "id": "b",
+            "values": {
+              "x": "West",
+              "y": 12
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "order": [
+    {
+      "type": "move_slide",
+      "slide_id": "qaSouth",
+      "after_slide_id": "qaLayout"
+    },
+    {
+      "type": "update_slide",
+      "slide_id": "qaLayout",
+      "patch": {
+        "hidden": true
+      }
+    },
+    {
+      "type": "upsert_record",
+      "collection": "routes",
+      "record": {
+        "id": "qaShort",
+        "slideIds": ["qaNorth", "qaSouth", "qaAgenda"]
+      }
+    }
+  ]
+}
