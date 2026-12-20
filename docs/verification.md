@@ -2,7 +2,8 @@
 
 ## 检查范围
 
-- [Go 编译器](../internal/store/compiler_test.go) 和[前端时间轴](../frontend/tests/plan.test.ts)读取相同的 [18 个契约用例](../schema/conformance-tests/steps.json)。Go 负责校验和编译绝对时间轨道，两个播放器共用 TypeScript 求值器。成功用例比较完整持久态、显示态、时长和给定中间值，错误用例检查拒绝原因。浏览器集成测试另测实际 DOM。
+- [外观测试](../internal/ui/appearance_test.go)逐项比较 deziro-ui v0.8.0 两套 MIT 主题的明暗配色、圆角和窗口模糊参数。保持设置窗口打开并切换外观，检查未提交的演讲备注。Windows 和 Linux 原生测试在选中图元时切换四套外观及深浅模式，核对画布、当前步和选区。
+- [Go 编译器](../internal/store/compiler_test.go)和[前端时间轴](../frontend/tests/plan.test.ts)读取相同的 [18 个契约用例](../schema/conformance-tests/steps.json)。Go 负责校验和编译绝对时间轨道，两个播放器共用 TypeScript 求值器。成功用例比较完整持久态、显示态、时长和给定中间值，错误用例检查拒绝原因。[导出一致性测试](../frontend/tests/conformance.spec.ts)对全部用例调用应用程序，核对导出的时间轴、顺播、跳转和倒放后的画面元素以及错误用例的退出状态。
 - [文件和编辑](../internal/store/edit_test.go)覆盖保存、重载、扩展字段、引用错误回滚、延迟入场和更换翻面轴。[第 50 步测试](../internal/presenter/replay_test.go)在同一步删除图元、更换父组并运镜，反复换向和还原 100 次。
 - [原生控件](../internal/ui/chrome_test.go)测试四套外观与两种语言。[主窗口测试](../main_test.go)验证焦点仍在备注内时保存、20 步 MCP 操作一次 Ctrl+Z 撤销。[MCP 测试](../internal/mcp/server_test.go)验证批量失败零写入、版本冲突和布局锁。
 - [真实窗口](../smoke.go)测试在 Windows WebView2 和 Ubuntu 24.04 WebKitGTK 6.0 运行。双窗口在后台启动，验证两个方向的控制、黑屏和演讲者重连。[独立预览测试](../scripts/mcp-smoke.mjs)检查截图、临时文件回收、主编辑器停驻位置和布局算法。
@@ -28,11 +29,11 @@
 
 | 环境 | 运动中采样数 | 本次最大差值 |
 | --- | ---: | ---: |
-| Windows 原生窗口 | 10 | 0.25 ms |
-| Ubuntu / Xvfb 原生窗口 | 10 | 2.48 ms |
-| 离线 Chromium | 12 | 31.30 ms |
-| 离线 Firefox | 9 | 9.50 ms |
-| 离线 Edge | 12 | 26.70 ms |
+| Windows 原生窗口（平白） | 10 | 0.15 ms |
+| Ubuntu / Xvfb 原生窗口 | 10 | 0.25 ms |
+| 离线 Chromium | 12 | 22.05 ms |
+| 离线 Firefox | 7 | 18.50 ms |
+| 离线 Edge | 11 | 21.30 ms |
 
 这些是软件时间轴采样。尚未在两台物理显示设备上测量面板或投影仪的端到端延迟。Linux 使用虚拟显示器，硬件 Vulkan 路径和 ARM64 实机均有待验证。
 

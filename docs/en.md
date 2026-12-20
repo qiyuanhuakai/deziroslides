@@ -6,7 +6,7 @@ Build a presentation as a sequence of changes on one canvas. Windows and Linux e
 
 ## First presentation
 
-Use the settings icon at the top right, then choose **English** under **语言**. You can also choose Mica, Acrylic, Liquid Glass or Flat White and enable dark mode. Appearance depends on the operating system's support for native window effects. Existing slide content keeps its original language.
+Use the settings icon at the top right, then choose **English** under **语言**. The default [FlatWhite](editor.png) and optional [Liquid Glass](liquid-glass.png) appearances use the MIT themes bundled with [deziro-ui v0.8.0](https://github.com/qiyuanhuakai/deziro-ui/tree/v0.8.0/packages/ui-native). Mica and Acrylic use application colors with system backdrops. All four support dark mode. Window effects depend on the operating system. Changing language or appearance leaves existing slides intact.
 
 - Open the example and select a step on the bottom strip. The right panel shows properties, effects and layers.
 - Add a shape or double-click a label to edit it. Shift-click a second shape and use the edge tool to connect them. Pan by holding Space while dragging. Use the wheel to zoom.
@@ -24,3 +24,7 @@ L activates the laser pointer, P the pen and H the highlighter. Press E to erase
 Release builds check for signed updates at launch. Background installation is opt-in and takes effect at the next start. Manifests can be served by GitHub Releases, the updates branch, jsDelivr or a custom HTTPS mirror set via `DEZIROSLIDES_UPDATE_BASE`. The client uses the embedded public key and requires no GitHub API credentials. Windows executables do not have an Authenticode signature.
 
 Use `DeziroSlides --mcp project.deziro.json` to start the editor with a local stdio MCP server. Agent edits share the document, layout locks and undo history. The [agent guide](../skills/deziro-assembly-animator/SKILL.md) covers controlled edits and isolated captures.
+
+## License
+
+The application and offline player use [MITNC-1.0](../LICENSE) (MIT + NO CLAUDE). Section 2 excludes Anthropic and related parties. The deziro-ui native controls and the FlatWhite and Liquid Glass themes retain their MIT license. See [third-party notices](../THIRD_PARTY_NOTICES.txt) for dependency terms. Exported HTML contains the player license and notices in the `deziroslides-player-licenses` template, separate from the presentation content you create.

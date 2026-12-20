@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml/badge.svg)](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml) · [下载 v0.0.1](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.0.1) · [演示项目](examples/traversal.deziro.json) · [English](docs/en.md)
 
-在同一张画布上分步讲解算法。拖动节点、连线、设置当前步骤的变化，放映时可随时倒退和跳转。编辑器使用 MyGo 原生窗口和 deziro-ui 基础控件，画布、独立预览和单文件 HTML 复用同一个渲染器。
+在同一张画布上分步讲解算法。拖动节点、连线、设置当前步骤的变化，放映时可随时倒退和跳转。编辑器使用 MyGo 原生窗口和 [deziro-ui v0.8.0](https://github.com/qiyuanhuakai/deziro-ui/tree/v0.8.0/packages/ui-native) 基础控件，画布、独立预览和单文件 HTML 复用同一个渲染器。
 
 ![编辑器显示广度优先遍历的第 1 步，选中节点 B，右侧可修改位置和样式](docs/editor.png)
 
@@ -22,7 +22,7 @@ Ubuntu 24.04 可使用 `sudo apt install libgtk-4-1 libwebkitgtk-6.0-4 libvulkan
 4. 在「动画」中调整动效、持续时间和缓动。起点留空表示接在当前时间轴末尾，填 `0` 从本步开头并行播放，`<<` 跟随上个操作的起点，`<` 跟随上个操作的终点。试播后可以随时撤销。
 5. 在下方输入 Markdown 演讲备注，用 Ctrl+S 保存为 `.deziro.json`。选择「导出离线网页」得到可断网放映的单文件。默认剥离备注，需携带时可在设置中关闭「剥离演讲备注」。含备注的文件会把备注交给所有收件人。
 
-右上角的设置可切换简体中文、English、深色模式和云母、亚克力、液态玻璃、平白四种外观。使用 MIT 许可的 deziro-ui 原生基础控件和项目自定义的配色、圆角与材质，画布工具条共享这套配色。系统不支持原生背景效果时保留主题色。
+右上角的设置可切换简体中文、English 和深色模式。初次启动使用[平白](docs/editor.png)，也可换成[液态玻璃](docs/liquid-glass.png)、云母或亚克力。平白和液态玻璃直接使用 deziro-ui 的 MIT 主题，云母和亚克力使用应用配色与 MyGo 系统材质。画布工具条与原生控件同步切换，幻灯片内容不受影响。系统不支持原生背景效果时保留主题色。
 
 ## 放映操作
 
@@ -67,4 +67,8 @@ go run .
 ```
 
 - [技术规格](spec.md) · [项目 Schema](schema/deziro.schema.json) · [测试与测量记录](docs/verification.md)
-- [构建、CI 和版本发布](docs/releasing.md) · [MIT 许可](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.txt)
+- [构建、CI 和版本发布](docs/releasing.md) · [第三方声明](THIRD_PARTY_NOTICES.txt)
+
+## 许可
+
+DeziroSlides 应用及随附的离线播放器采用 [MITNC-1.0](LICENSE)（MIT + NO CLAUDE）。第 2 条列出了对 Anthropic 及相关方的限制。deziro-ui 原生控件、平白和液态玻璃保留 MIT 许可，其他依赖保留各自许可。发布包附有许可文件，导出的 HTML 也在 `deziroslides-player-licenses` 模板中保留播放器和第三方声明。演示文稿中由你创作的内容归你管理。

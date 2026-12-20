@@ -13,7 +13,9 @@ go build -trimpath -o build/dev .
 go run .
 ```
 
-前端构建生成 `frontend/dist/` 和 `internal/exporter/player.html`，Go 编译时嵌入。修改 Go 绑定后执行 `go run -trimpath . --bindings`，提交生成的 `frontend/generated.ts`，并再次构建前端。调整第三方依赖后更新锁文件并执行 `node scripts/notices.mjs`，复核许可证声明。
+前端构建生成 `frontend/dist/` 和 `internal/exporter/player.html`，Go 编译时嵌入。修改 Go 绑定后执行 `go run -trimpath . --bindings`，提交生成的 `frontend/generated.ts`，并再次构建前端。调整第三方依赖后更新锁文件，执行 `go mod download` 和 `node scripts/notices.mjs`，复核许可证声明后重建前端。打包程序和单文件播放器均使用仓库中的 `LICENSE` 与 `THIRD_PARTY_NOTICES.txt`。
+
+外观由 `ui-native` v0.8.0 的 `themes` 包直接提供。设置中的 `flat` 对应 `macos`（FlatWhite），`glass` 对应 `liquid-glass`。两个配置均采用 MIT 许可。升级时运行 `go test ./internal/ui` 检查浅色和深色主题、窗口模糊参数、弹窗状态与未提交备注。
 
 运行 `node scripts/build.mjs windows amd64` 或 `node scripts/build.mjs linux arm64` 构建嵌入版本和更新公钥的便携程序。普通 `go run .` 开发实例关闭应用内安装，以保护工作区。只有带 `e2e` 构建标签的调试版可启用 MyGo 自动化接口。
 

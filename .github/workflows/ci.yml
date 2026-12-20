@@ -38,6 +38,11 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends libgtk-4-1 libwebkitgtk-6.0-4 xvfb xauth dbus-x11 libvulkan1 mesa-vulkan-drivers fonts-noto-cjk
       - run: npm ci --prefix frontend --no-fund --no-audit
+      - name: Check bundled dependency licenses
+        run: |
+          go mod download
+          node scripts/notices.mjs
+          git diff --exit-code -- THIRD_PARTY_NOTICES.txt
       - run: npm run build --prefix frontend
       - run: go mod verify && go vet ./...
       - run: go test -count=1 ./...
