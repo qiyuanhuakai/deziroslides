@@ -32,9 +32,17 @@ func main() {
 		log.Fatal("package <version> <target> ... | package verify <manifest> <archive>")
 	}
 	if os.Args[1] == "verify" {
+		if len(os.Args) != 4 {
+			log.Fatal("package verify <manifest> <archive>")
+		}
 		var m updates.Manifest
 		must(json.Unmarshal(read(os.Args[2]), &m))
-		must(m.Verify(m.Target, updates.PublicKey()))
+		target := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(os.Args[2]), "update-"), ".json")
+		must(m.Verify(target, updates.PublicKey()))
+		name := filepath.Base(os.Args[3])
+		if name != "DeziroSlides-"+m.Version+"-"+target+".tar.gz" || m.URL != updates.Releases+"/download/v"+m.Version+"/"+name {
+			log.Fatal("archive name or URL mismatch")
+		}
 		raw := read(os.Args[3])
 		digest := sha256.Sum256(raw)
 		sig, err := base64.StdEncoding.DecodeString(m.Signature)

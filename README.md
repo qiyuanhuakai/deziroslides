@@ -1,0 +1,70 @@
+# DeziroSlides
+
+[![CI](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml/badge.svg)](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml) · [下载 v0.0.1](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.0.1) · [演示项目](examples/traversal.deziro.json) · [English](docs/en.md)
+
+在同一张画布上分步讲解算法。拖动节点、连线、设置当前步骤的变化，放映时可随时倒退和跳转。编辑器使用 MyGo 原生窗口和 deziro-ui 基础控件，画布、独立预览和单文件 HTML 复用同一个渲染器。
+
+![编辑器显示广度优先遍历的第 1 步，选中节点 B，右侧可修改位置和样式](docs/editor.png)
+
+## 开始使用
+
+| 平台 | 下载 | 运行 |
+| --- | --- | --- |
+| Windows | [x64](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.0.1/DeziroSlides-0.0.1-windows-amd64.zip) · [ARM64](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.0.1/DeziroSlides-0.0.1-windows-arm64.zip) | 解压后打开 `DeziroSlides.exe`。需要 WebView2 Runtime。 |
+| Linux | [x64](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.0.1/DeziroSlides-0.0.1-linux-amd64.tar.gz) · [ARM64](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.0.1/DeziroSlides-0.0.1-linux-arm64.tar.gz) | 解压到独立目录，运行 `./DeziroSlides`。需要 GTK 4、WebKitGTK 6.0 和可用的图形驱动。 |
+| 仅放映 | [离线 HTML 示例](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.0.1/DeziroSlides-demo.html) | 下载后在 Edge、Chrome 或 Firefox 打开。无需安装编辑器。 |
+
+Ubuntu 24.04 可使用 `sudo apt install libgtk-4-1 libwebkitgtk-6.0-4 libvulkan1 mesa-vulkan-drivers fonts-noto-cjk`。ARM64 版本经过交叉编译，尚未在 ARM 设备上实测。Windows 便携程序没有 Authenticode 证书。可使用发布页的 `SHA256SUMS` 核对文件。
+
+1. 启动后打开内置的广度优先遍历示例。点时间轴卡片查看各步，或从「文件」新建空白演示。
+2. 用「文本」「形状」插入图元。按住 Shift 多选两个图元，再点「连线」。空格拖动画布，滚轮缩放，双击图元编辑文字。富文本用 Ctrl+Enter 提交，Esc 取消。支持 `$...$` 和 `$$...$$` 公式。
+3. 点「添加步骤」，选择「从本步」让修改延续到后续步骤，或选「仅本步」让修改在下一步恢复。「全局」修改图元首次出现时的定义。拖动、缩放会锁定自动布局，可在「属性」中解锁。
+4. 在「动画」中调整动效、持续时间和缓动。起点留空表示接在当前时间轴末尾，填 `0` 从本步开头并行播放，`<<` 跟随上个操作的起点，`<` 跟随上个操作的终点。试播后可以随时撤销。
+5. 在下方输入 Markdown 演讲备注，用 Ctrl+S 保存为 `.deziro.json`。选择「导出离线网页」得到可断网放映的单文件。默认剥离备注，需携带时可在设置中关闭「剥离演讲备注」。含备注的文件会把备注交给所有收件人。
+
+右上角的设置可切换简体中文、English、深色模式和云母、亚克力、液态玻璃、平白四种外观。使用 MIT 许可的 deziro-ui 原生基础控件和项目自定义的配色、圆角与材质，画布工具条共享这套配色。系统不支持原生背景效果时保留主题色。
+
+## 放映操作
+
+| 操作 | 快捷键 |
+| --- | --- |
+| 从头放映 / 从当前步放映 | F5 / Shift+F5 |
+| 前进 / 倒放 | →、Space、PageDown / ←、PageUp |
+| 指定步骤 / 缩略图总览 | 数字 + Enter，0 为初始画面 / G |
+| 演讲者窗口 / 浮动备注 | S / N |
+| 激光笔、画笔、荧光笔、清除 | L 或 Ctrl+左键、P、H、E |
+| 黑屏、白屏、复位视角、退出 | B、W、R、Esc |
+
+有两块屏幕时，原生版会将观众窗口放在第二块屏幕。演讲者窗口显示当前画面、下一步、备注和计时器。放映期间修改项目不会改变已经启动的放映。离线文件请允许弹窗以启用演讲者视图，弹窗被拦截时可用 N 查看备注。本地 HTML 的防休眠能力受浏览器限制。
+
+## 应用更新
+
+正式版启动时自动检查，工具栏出现版本按钮后可在设置里安装并重启。也可启用「后台安装，下次启动生效」。编辑期间后台安装不强制重启。请保留程序原名，使用自己可写的独立目录。
+
+更新清单来自 GitHub Release 的固定下载地址，失败后尝试 `updates` 分支和 jsDelivr。还可将 `DEZIROSLIDES_UPDATE_BASE` 设为自有 HTTPS 镜像根目录，放置原版 `update-<系统>-<架构>.json` 和对应的 `.tar.gz`。客户端依次核验平台、版本、元数据签名与下载包签名，整个过程无需 GitHub API 令牌。镜像不能自行改写清单。详见[构建与发布](docs/releasing.md)。
+
+## 命令行与 MCP
+
+```sh
+DeziroSlides --version
+DeziroSlides validate diagram.deziro.json
+DeziroSlides export diagram.deziro.json show.html
+DeziroSlides export diagram.deziro.json with-notes.html --notes
+DeziroSlides --check-feed
+DeziroSlides --mcp diagram.deziro.json
+```
+
+在 MCP 客户端中指定可执行文件的绝对路径，将 `--mcp` 和可选的项目路径作为参数。stdio 会话打开可见的编辑器，所有修改与用户共享同一份文档。使用 `get_document` 获取版本，`validate_commands` 预检，`mutate_scene` 批量提交。发生冲突时重新读取版本。一次提交可用一次 Ctrl+Z 撤销。仅让可信的本地客户端访问项目。独立预览和调试截图见[配套 Skill](skills/deziro-assembly-animator/SKILL.md)。
+
+## 开发
+
+需要 Go 1.27.5 和 Node.js 22。在仓库根目录执行以下命令，先生成嵌入资源，再运行 Go 程序。
+
+```sh
+npm ci --prefix frontend
+npm run build --prefix frontend
+go run .
+```
+
+- [技术规格](spec.md) · [项目 Schema](schema/deziro.schema.json) · [测试与测量记录](docs/verification.md)
+- [构建、CI 和版本发布](docs/releasing.md) · [MIT 许可](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.txt)

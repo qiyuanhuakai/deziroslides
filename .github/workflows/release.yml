@@ -55,18 +55,23 @@ jobs:
           for target in windows-amd64 windows-arm64 linux-amd64 linux-arm64; do
             build/package verify "dist/update-$target.json" "dist/DeziroSlides-$VERSION-$target.tar.gz"
           done
+          cp examples/traversal.deziro.json dist/
+          build/linux-amd64/DeziroSlides export dist/traversal.deziro.json dist/DeziroSlides-demo.html --notes
           (cd dist && sha256sum * > SHA256SUMS)
           if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "DeziroSlides $GITHUB_REF_NAME" --notes-file "docs/releases/$GITHUB_REF_NAME.md"
           fi
           if [[ "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" == true ]]; then
             gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+            gh release edit "$GITHUB_REF_NAME" --notes-file "docs/releases/$GITHUB_REF_NAME.md"
             gh release edit "$GITHUB_REF_NAME" --draft=false --latest
           fi
       - name: Mirror the published manifests on the updates branch
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # A rerun of a historic release must not roll back the fallback feed.
+          test "$(gh release view --json tagName --jq .tagName)" = "$GITHUB_REF_NAME" || exit 0
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           if git ls-remote --exit-code --heads origin updates; then
