@@ -4302,5 +4302,33 @@
   "selectedPages": [
     "已选页面",
     "Selected slides"
+  ],
+  "staticImage": [
+    "图片",
+    "Image"
+  ],
+  "staticChart": [
+    "图表",
+    "Chart"
+  ],
+  "addPageNote": [
+    "单击添加本页演讲备注…",
+    "Click to add speaker notes for this slide…"
+  ],
+  "writePageNote": [
+    "输入本页演讲备注…",
+    "Write speaker notes for this slide…"
+  ],
+  "fromPage": [
+    "从本页放映",
+    "Present from here"
+  ],
+  "expandNotes": [
+    "展开演讲备注",
+    "Expand speaker notes"
+  ],
+  "collapseNotes": [
+    "收起演讲备注",
+    "Collapse speaker notes"
   ]
 }

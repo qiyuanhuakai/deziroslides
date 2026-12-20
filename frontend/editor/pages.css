@@ -190,7 +190,8 @@
 .page-menu {
   position: fixed;
   z-index: 10000000;
-  width: 200px;
+  width: min(244px, calc(100vw - 10px));
+  box-sizing: border-box;
   padding: 5px;
   background: linear-gradient(var(--panel), var(--panel)), var(--bg);
   backdrop-filter: blur(var(--blur));
@@ -202,16 +203,42 @@
 }
 .page-menu button {
   min-height: 30px;
-  display: block;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  gap: 9px;
   text-align: left;
   width: 100%;
   padding: 0 10px;
-  line-height: 30px;
+  line-height: 1.2;
   cursor: pointer;
   border: 0;
   border-radius: var(--tool-radius, var(--radius));
   background: none;
   color: inherit;
+}
+.page-menu button.menu-start {
+  margin-top: 5px;
+  position: relative;
+}
+.page-menu button.menu-start::before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: 7px;
+  right: 7px;
+  height: 1px;
+  background: var(--border);
+}
+.page-menu button svg {
+  flex: none;
+}
+.page-menu kbd {
+  font: inherit;
+  font-size: 11px;
+  opacity: 0.72;
+  white-space: nowrap;
+  margin-left: auto;
 }
 .page-menu button:enabled:is(:hover, :focus-visible) {
   background: var(--selected);

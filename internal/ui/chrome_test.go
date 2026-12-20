@@ -58,3 +58,54 @@ func TestEditor(t *testing.T) {
 		}
 	}
 }
+
+func TestStaticSlideUsesAuthoringTools(t *testing.T) {
+	for _, material := range []string{"flat", "glass", "mica", "acrylic"} {
+		for _, lang := range []string{"zh", "en"} {
+			for _, dark := range []bool{false, true} {
+				m := &Model{Prefs: Prefs{Material: material, Language: lang, Dark: dark}, PageID: "first", PageNumber: 1, PageCount: 1, Cards: []Card{{ID: "first"}}, Scope: "global", Title: "A static page"}
+				t.Run(material+"-"+lang+"-"+m.T("notes"), func(t *testing.T) {
+					var action, value string
+					shell := New(m, func(k, v string) { action, value = k, v })
+					tester := ui.NewTester(shell.View, 1090, 670)
+					defer tester.Close()
+					tester.Frame()
+					if _, ok := tester.Find(m.T("scope")); ok || tester.HasText(m.T("timeline")) {
+						t.Fatal("static page exposed animation scope")
+					}
+					for _, pair := range [][2]string{{"staticImage", "image"}, {"table", "table"}, {"staticChart", "chart"}, {"equation", "equation"}, {"preview", "pagePreview"}, {"fromPage", "current"}} {
+						r, ok := tester.Find(m.T(pair[0]))
+						if !ok || r.W <= 0 || r.H <= 0 || r.X < 0 || r.X+r.W > 1090 || r.Y < 0 || r.Y+r.H > 670 {
+							t.Fatal(pair[0], r)
+						}
+						if err := tester.Click(m.T(pair[0])); err != nil {
+							t.Fatal(err)
+						}
+						if pair[1] == "current" && action != "current" || pair[1] != "current" && (action != "author" || value != pair[1]) {
+							t.Fatal(pair[1], action, value)
+						}
+					}
+					if err := tester.Click(m.T("addPageNote")); err != nil {
+						t.Fatal(err)
+					}
+					tester.Frame()
+					if shell.compactTimeline.Peek() || tester.HasText(m.T("base")) {
+						t.Fatal("empty timeline in notes view")
+					}
+					if err := tester.Click(m.T("add")); err != nil || action != "add" {
+						t.Fatal(err, action)
+					}
+					next := *m
+					next.Cards = []Card{m.Cards[0], {ID: "after", Title: "Step 1"}}
+					next.Index = 1
+					next.Scope = "from-step"
+					shell.Model.Set(&next)
+					tester.Frame()
+					if _, ok := tester.Find(m.T("scope")); !ok || !tester.HasText(m.T("timeline")) {
+						t.Fatal("missing animation controls")
+					}
+				})
+			}
+		}
+	}
+}

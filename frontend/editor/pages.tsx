@@ -1,6 +1,21 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
+  ArrowUp,
+  ArrowDown,
+  CheckSquare,
+  Copy,
+  CopyPlus,
+  ClipboardPaste,
+  FilePlus2,
+  FolderOpen,
+  FolderClosed,
+  Link2,
+  Eye,
+  Pencil,
+  Scissors,
+  Trash2,
+  type LucideIcon,
   ChevronRight,
   Ellipsis,
   EyeOff,
@@ -19,7 +34,83 @@ import { translate } from "../i18n";
 import { IconButton } from "./toolbar";
 import "./pages.css";
 
-function Thumbnail({ page, view }: { page: PageInfo; view: View }) {
+const actions: Record<string, [LucideIcon, string?]> = {
+  newSlide: [FilePlus2, "Ctrl+M"],
+  newSectionPage: [FilePlus2, "Ctrl+M"],
+  newSection: [FolderPlus],
+  rename: [Pencil, "F2"],
+  sectionRename: [Pencil, "F2"],
+  duplicate: [CopyPlus, "Ctrl+D"],
+  sectionDuplicate: [CopyPlus, "Ctrl+D"],
+  continueCopy: [Link2],
+  cutPage: [Scissors, "Ctrl+X"],
+  sectionCut: [Scissors, "Ctrl+X"],
+  copy: [Copy, "Ctrl+C"],
+  sectionCopy: [Copy, "Ctrl+C"],
+  paste: [ClipboardPaste, "Ctrl+V"],
+  pasteHere: [ClipboardPaste, "Ctrl+V"],
+  sectionMoveUp: [ArrowUp],
+  sectionMoveDown: [ArrowDown],
+  collapseSection: [FolderClosed],
+  expandSection: [FolderOpen],
+  showPage: [Eye],
+  hiddenPage: [EyeOff],
+  showSection: [Eye],
+  hideSection: [EyeOff],
+  delete: [Trash2, "Del"],
+  sectionDelete: [Trash2, "Del"],
+};
+function MenuItem({ id, label }: { id: string; label: string }) {
+  const [Glyph, keys] = actions[id] ?? [CheckSquare];
+  return (
+    <>
+      <Glyph size={15} aria-hidden />
+      <span>{label}</span>
+      {keys && <kbd aria-hidden>{keys}</kbd>}
+    </>
+  );
+}
+
+// Cache lightweight base plans only within the active revision. Off-screen
+// media and entire subdecks are released with their rendering context.
+class ThumbnailCache {
+  private items = new Map<string, Promise<Plan>>();
+  constructor(private revision: number) {}
+  async fetch(id: string) {
+    const prev = this.items.get(id);
+    if (prev) {
+      this.items.delete(id);
+      this.items.set(id, prev);
+      return prev;
+    }
+    const request = call<Plan>("Thumbnail", id, this.revision);
+    this.items.set(id, request);
+    if (this.items.size > 16)
+      this.items.delete(this.items.keys().next().value!);
+    try {
+      const plan = await request;
+      const meta = plan?.document.meta;
+      if (
+        (!meta || meta["x-assets"] || meta["x-subplans"]) &&
+        this.items.get(id) === request
+      )
+        this.items.delete(id);
+      return plan;
+    } catch (e) {
+      if (this.items.get(id) === request) this.items.delete(id);
+      throw e;
+    }
+  }
+}
+function Thumbnail({
+  page,
+  view,
+  cache,
+}: {
+  page: PageInfo;
+  view: View;
+  cache: ThumbnailCache;
+}) {
   const host = useRef<HTMLDivElement>(null);
   const [near, show] = useState(false);
   const { width, height } = view.plan.document.meta.viewport ?? {
@@ -30,7 +121,7 @@ function Thumbnail({ page, view }: { page: PageInfo; view: View }) {
     const el = host.current!;
     const observer = new IntersectionObserver(
       ([entry]) => show(entry.isIntersecting),
-      { rootMargin: "220px 0px" },
+      { root: el.closest(".page-scroll"), rootMargin: "30px 0px" },
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -48,8 +139,9 @@ function Thumbnail({ page, view }: { page: PageInfo; view: View }) {
       const plan =
         page.id === view.navigator?.current && !view.navigator.trail?.length
           ? view.plan
-          : await call<Plan>("Thumbnail", page.id, view.revision);
+          : await cache.fetch(page.id);
       if (cancelled || !plan) return;
+      delete el.dataset.error;
       const deck = new Deck({ ...plan, steps: [] });
       scene = new Display(new Scene(deck, el), view.prefs.language);
       scene.still(0);
@@ -65,7 +157,7 @@ function Thumbnail({ page, view }: { page: PageInfo; view: View }) {
       ro.disconnect();
       scene?.destroy();
     };
-  }, [near, page.id, view.revision, width, height, view.prefs.language]);
+  }, [near, page.id, cache, width, height, view.prefs.language]);
   return (
     <div
       className="thumbnail"
@@ -82,6 +174,10 @@ type Rename = { id: string; section: boolean; title: string };
 export function SlideList({ view }: { view: View }) {
   const nav = view.navigator!,
     t = translate(view.prefs.language);
+  const cache = useMemo(
+    () => new ThumbnailCache(view.revision),
+    [view.revision],
+  );
   const [collapsed, collapse] = useState(false);
   const [menu, open] = useState<Context>();
   const [rename, edit] = useState<Rename>();
@@ -109,6 +205,43 @@ export function SlideList({ view }: { view: View }) {
     anchor = useRef(nav.current);
   const pages = nav.sections.flatMap((s) => s.pages ?? []);
 
+  // Resolve adjacent plans on idle without keeping their off-screen DOM alive.
+  useEffect(() => {
+    if (collapsed) return;
+    const i = pages.findIndex((p) => p.id === nav.current);
+    const timer = setTimeout(() => {
+      for (const next of [pages[i - 1], pages[i + 1]]) {
+        if (next && !rail.current?.querySelectorAll(".page.active").length)
+          continue;
+        if (
+          next &&
+          !rail.current?.querySelector(
+            `.page[aria-label^="${next.number} "] .thumbnail .stage`,
+          )
+        )
+          void cache.fetch(next.id).catch(() => {});
+      }
+    }, 140);
+    return () => clearTimeout(timer);
+  }, [cache, nav.current, collapsed]);
+  const popup = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = popup.current;
+    if (!menu || !el) return;
+    const position = () => {
+      const { offsetWidth: w, offsetHeight: h } = el;
+      el.style.left = Math.max(4, Math.min(menu.x, innerWidth - w - 6)) + "px";
+      el.style.top = Math.max(4, Math.min(menu.y, innerHeight - h - 6)) + "px";
+    };
+    position();
+    const resize = new ResizeObserver(position);
+    resize.observe(el);
+    window.addEventListener("resize", position);
+    return () => {
+      resize.disconnect();
+      window.removeEventListener("resize", position);
+    };
+  }, [menu]);
   const locked = view.readOnly;
   useLayoutEffect(() => {
     pick((old) =>
@@ -122,6 +255,9 @@ export function SlideList({ view }: { view: View }) {
   }, [nav.current, collapsed, view.revision]);
   useEffect(() => {
     if (!menu) return;
+    rail.current
+      ?.querySelector<HTMLButtonElement>(".page-menu button:enabled")
+      ?.focus({ preventScroll: true });
     const close = (e: PointerEvent) => {
       if (!(e.target as Element).closest(".page-menu")) open(undefined);
     };
@@ -142,7 +278,8 @@ export function SlideList({ view }: { view: View }) {
       anchor.current = id;
     }
     rail.current?.focus({ preventScroll: true });
-    open({ id, section, x: e.clientX, y: e.clientY });
+    const r = e.currentTarget.getBoundingClientRect();
+    open({ id, section, x: e.clientX || r.right, y: e.clientY || r.top });
   }
   function selectSection(
     e: React.MouseEvent | React.KeyboardEvent,
@@ -194,6 +331,7 @@ export function SlideList({ view }: { view: View }) {
   }
   function run(action: string, id = nav.current, section = false) {
     open(undefined);
+    rail.current?.focus({ preventScroll: true });
     const entry = section
       ? nav.sections.find((s) => s.id === id)
       : pages.find((p) => p.id === id);
@@ -323,7 +461,7 @@ export function SlideList({ view }: { view: View }) {
           rename: "sectionRename",
         };
         if (commands[op]) run(commands[op], activeSection, true);
-      } else run(op);
+      } else run(op, menu && !menu.section ? menu.id : nav.current);
     }
   }
   function title(item: PageInfo | Section, section = false) {
@@ -503,7 +641,12 @@ export function SlideList({ view }: { view: View }) {
           </div>
         )}
       {!collapsed && (
-        <div className="page-scroll">
+        <div
+          className="page-scroll"
+          role="listbox"
+          aria-label={t("pages")}
+          aria-multiselectable="true"
+        >
           {nav.sections.map((sec) => (
             <div key={sec.id}>
               <div
@@ -643,7 +786,7 @@ export function SlideList({ view }: { view: View }) {
                       )}
                       {p.steps > 0 && <small>{p.steps}</small>}
                     </div>
-                    <Thumbnail page={p} view={view} />
+                    <Thumbnail page={p} view={view} cache={cache} />
                     <span className="float nav-more">
                       <IconButton
                         label={t("more")}
@@ -661,14 +804,37 @@ export function SlideList({ view }: { view: View }) {
       )}
       {menu && !locked && (
         <div
+          ref={popup}
           className="page-menu"
           role="menu"
-          style={{
-            left: Math.min(menu.x, innerWidth - 215),
-            top: Math.max(
-              4,
-              Math.min(menu.y, innerHeight - 32 * options.length - 14),
-            ),
+          onKeyDown={(e) => {
+            const buttons = Array.from(
+              e.currentTarget.querySelectorAll<HTMLButtonElement>(
+                "button:enabled",
+              ),
+            );
+            const i = buttons.indexOf(
+              document.activeElement as HTMLButtonElement,
+            );
+            if (["Escape", "Tab"].includes(e.key)) {
+              open(undefined);
+              rail.current?.focus({ preventScroll: true });
+            } else if (
+              ["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)
+            ) {
+              const n =
+                e.key === "Home"
+                  ? 0
+                  : e.key === "End"
+                    ? buttons.length - 1
+                    : (i + (e.key === "ArrowUp" ? -1 : 1) + buttons.length) %
+                      buttons.length;
+              buttons[n]?.focus();
+            } else {
+              return;
+            }
+            e.preventDefault();
+            e.stopPropagation();
           }}
         >
           {options.map((op) => (
@@ -676,6 +842,20 @@ export function SlideList({ view }: { view: View }) {
               type="button"
               key={op}
               role="menuitem"
+              data-op={op}
+              className={
+                [
+                  "duplicate",
+                  "sectionDuplicate",
+                  "sectionMoveUp",
+                  "hiddenPage",
+                  "showPage",
+                  "sectionDelete",
+                  "delete",
+                ].includes(op)
+                  ? "menu-start"
+                  : undefined
+              }
               disabled={
                 (["delete", "cutPage"].includes(op) &&
                   picked.length >= pages.length) ||
@@ -689,7 +869,7 @@ export function SlideList({ view }: { view: View }) {
               }
               onClick={() => run(op, menu.id, menu.section)}
             >
-              {t(op)}
+              <MenuItem id={op} label={t(op)} />
             </button>
           ))}
         </div>

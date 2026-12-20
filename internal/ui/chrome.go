@@ -10,6 +10,10 @@ import (
 )
 
 var symbols = map[string]string{
+	"image":            "M3 4H21V20H3Z M3 15L9 9L17 20 M14 16L17 12L21 17 M15 8H17",
+	"chart":            "M3 3V21H21 M8 16V11 M13 16V4 M18 16V8",
+	"table":            "M2 4H22V20H2Z M2 10H22 M2 15H22 M9 10V20 M15 10V20",
+	"equation":         "M19 8V4H5L13 12L5 20H19V16",
 	"brand":            "M3 5L12 1L21 5L12 9Z M3 11L12 15L21 11 M3 17L12 21L21 17",
 	"undo":             "M9 5L3 11L9 17 M3 11H14C18 11 21 13 21 19",
 	"redo":             "M15 5L21 11L15 17 M21 11H10C6 11 3 13 3 19",
@@ -51,6 +55,7 @@ func init() {
 		}
 		icons[k] = v
 	}
+	icons["expandNotes"], icons["collapseNotes"] = icons["expandTimeline"], icons["collapseTimeline"]
 	icons["removeOp"], icons["delete"] = icons["delStep"], icons["delStep"]
 }
 func icon(id string) { ui.Icon(icons[id]).Style(s.Width(17), s.Height(17), s.NoShrink(true)) }
@@ -189,16 +194,29 @@ func (p panel) header() {
 		blocked := p.ReadOnly || p.Model.Scope == "step-only"
 		p.action("text", blocked)
 		p.action("shape", blocked)
+		static := p.PageID != "" && len(p.Cards) == 1
+		if static {
+			for _, item := range []struct{ kind, label string }{{"image", "staticImage"}, {"table", "table"}, {"chart", "staticChart"}, {"equation", "equation"}} {
+				p.appearance().form.Action(ui.Current(), p.T(item.label), icons[item.kind], blocked).Style(s.Height(32), s.Disabled(s.Opacity(.42))).Tooltip(p.T(item.kind)).OnClick(func() { p.Do("author", item.kind) })
+			}
+		}
 		p.action("edge", blocked || len(p.Selected) != 2 || !p.selectedKinds("shape", "text")).Tooltip(p.T("pair"))
 		p.action("group", blocked || !p.selectedKinds("shape", "text", "group")).Tooltip(p.T("group") + "  Ctrl+G")
 		ui.Spacer()
-		ui.Column().Style(s.Width(296), s.Align(s.Stretch)).Children(func() {
-			p.segments("scope", p.Model.Scope, []string{"global", "from-step", "step-only"}, func(key string) { p.Do("scope", key) })
-		})
-		ui.Spacer()
+		if !static {
+			ui.Column().Style(s.Width(296), s.Align(s.Stretch)).Children(func() {
+				p.segments("scope", p.Model.Scope, []string{"global", "from-step", "step-only"}, func(key string) { p.Do("scope", key) })
+			})
+			ui.Spacer()
+		}
 		p.iconButton("ortho", p.Ortho, false, p.run("ortho"))
-		p.action("preview", p.Index == 0)
-		p.button("current", false, p.run("current")).Tooltip("Shift + F5")
+		if static {
+			p.appearance().form.Action(ui.Current(), p.T("preview"), icons["preview"], false).Style(s.Height(32)).Tooltip(p.T("pagePreview")).OnClick(func() { p.Do("author", "pagePreview") })
+			p.button("fromPage", false, p.run("current")).Tooltip("Shift + F5")
+		} else {
+			p.action("preview", p.Index == 0)
+			p.button("current", false, p.run("current")).Tooltip("Shift + F5")
+		}
 	})
 	ui.Divider()
 }
@@ -214,6 +232,7 @@ func (p panel) bottom() {
 		p.compactTimeline = ui.NewSignal(!p.hadSteps)
 		p.lastIndex = -1
 	}
+	static := p.PageID != "" && len(p.Cards) == 1
 	compact := p.compactTimeline.Get()
 	height := float32(151)
 	if compact {
@@ -230,6 +249,12 @@ func (p panel) bottom() {
 				if compact {
 					toggle = "expandTimeline"
 				}
+				if static {
+					toggle = "collapseNotes"
+					if compact {
+						toggle = "expandNotes"
+					}
+				}
 				p.iconButton(toggle, false, false, func() { p.lastIndex = -1; p.compactTimeline.Set(!compact) })
 				if p.PageID != "" && len(p.Cards) == 1 {
 					p.heading("notes")
@@ -242,13 +267,17 @@ func (p panel) bottom() {
 				}
 				if compact {
 					title := p.stepName(p.Index)
-					if p.PageID != "" && len(p.Cards) == 1 {
+					if static {
 						title = card.Note
 						if title == "" {
-							title = p.T("addNote")
+							title = p.T("addPageNote")
 						}
+						ui.ButtonBase().Style(flex, s.Align(s.Center), s.Padding(3, 8), s.Height(32), s.Radius(6), s.Hover(s.Background(s.Hex(p.palette.Selected)))).Label(title).Tooltip(p.T("expandNotes")).FocusRing(true).OnClick(func() { p.compactTimeline.Set(false) }).Children(func() {
+							ui.Text(title).Style(flex, s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.FontSize(13))
+						})
+					} else {
+						ui.Text(title).Style(flex, s.SingleLine(true), s.FontWeight(s.Bold)).Tooltip(title)
 					}
-					ui.Text(title).Style(flex, s.SingleLine(true), s.FontWeight(s.Bold)).Tooltip(title)
 				}
 				ui.Spacer()
 				if len(p.Cards) > 1 {
@@ -260,6 +289,10 @@ func (p panel) bottom() {
 				p.action("add", p.ReadOnly)
 			})
 			if compact {
+				return
+			}
+			if static {
+				p.notesField(card)
 				return
 			}
 			ui.Row().TrackScroll(p.timeline).Style(flex, s.Overflow(s.ScrollX), s.Gap(9), s.Align(s.Start)).Children(func() {
@@ -296,29 +329,36 @@ func (p panel) bottom() {
 				}
 			})
 		})
-		if compact {
+		if compact || static {
 			return
 		}
 		ui.Divider()
 		ui.Column().Style(s.Width(296), s.NoShrink(true), s.Gap(8), s.Padding(12, 14)).Children(func() {
 			ui.Row().Style(row, s.Height(24)).Children(func() { icon("notes"); p.heading("notes"); ui.Spacer(); p.caption("Markdown") })
-			note := p.note
-			hint := p.T("addNote")
-			if p.Index == 0 && p.PageID == "" {
-				hint = p.T("base") + " · " + p.T("needStep")
-			}
-			p.appearance().inputs.TextArea(ui.Current(), note, p.T("notes")).Placeholder(hint).ReadOnly((p.Index == 0 && p.PageID == "") || p.ReadOnly).Style(flex, s.Padding(9), s.FontSize(13)).OnFocus(func(on bool) {
-				if !on && p.note == note && note.Peek() != card.Note {
-					if p.Index == 0 {
-						p.Do("pageNote", note.Peek())
-					} else {
-						p.Do("note."+card.ID, note.Peek())
-					}
-				}
-			})
+			p.notesField(card)
 		})
 	})
 }
+func (p panel) notesField(card Card) {
+	note := p.note
+	hint := p.T("addNote")
+	if p.Index == 0 && p.PageID != "" {
+		hint = p.T("writePageNote")
+	}
+	if p.Index == 0 && p.PageID == "" {
+		hint = p.T("base") + " · " + p.T("needStep")
+	}
+	p.appearance().inputs.TextArea(ui.Current(), note, p.T("notes")).Placeholder(hint).ReadOnly((p.Index == 0 && p.PageID == "") || p.ReadOnly).Style(flex, s.Padding(9), s.FontSize(13)).OnFocus(func(on bool) {
+		if !on && p.note == note && note.Peek() != card.Note {
+			if p.Index == 0 {
+				p.Do("pageNote", note.Peek())
+			} else {
+				p.Do("note."+card.ID, note.Peek())
+			}
+		}
+	})
+}
+
 func (p panel) stepName(i int) string {
 	if i == 0 {
 		return p.T("base")
