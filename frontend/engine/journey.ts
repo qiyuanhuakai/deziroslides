@@ -12,6 +12,7 @@ import {
 } from "./expressions";
 import {
   clamp,
+  atStageTime,
   comparison,
   duration,
   localPlan,
@@ -221,8 +222,75 @@ export class Journey {
       const named = list.find(
         (stage) => stage.stepId !== undefined && stage.stepId === key,
       );
-      const stage = named ?? list[x.local.step];
-      if (stage) setStage(p, def, x.local, stage.id, 1);
+      const fallback = list[x.local.step];
+      const stage =
+        named ?? (fallback?.stepId === undefined ? fallback : undefined);
+      if (stage) {
+        const timed =
+          stage.durationMs > 0 && data.durationMs > 0 && x.local.step > 0;
+        setStage(
+          p,
+          def,
+          x.local,
+          stage.id,
+          timed ? data.positionMs / data.durationMs : 1,
+        );
+        if (timed) x.local.followMs = data.durationMs;
+      } else {
+        delete x.local.followMs;
+        delete x.local.beforeSolo;
+      }
+    }
+    function scrubStage(stageId: string, progress: number) {
+      const l = x.local,
+        def = scene();
+      const list = stages(def),
+        stage = list.find((item) => item.id === stageId);
+      setStage(p, def, l, stageId, progress);
+      pause();
+      // Direct scrubbing also moves the host cursor when the stage has a
+      // corresponding stop. Its next/previous actions now start here.
+      const line = timeline(),
+        sub = nested(),
+        rootStop = !sub && p.stops?.[x.index];
+      const order = list.indexOf(stage!);
+      const localIndex =
+        stage?.stepId === undefined
+          ? order
+          : stage.stepId === ""
+            ? 0
+            : rootStop
+              ? p.stops!.find(
+                  (q) =>
+                    q.routeIndex === rootStop.routeIndex &&
+                    q.stepId === stage.stepId,
+                )?.stepIndex
+              : line.document.steps.findIndex((q) => q.id === stage.stepId) + 1;
+      if (localIndex === undefined || localIndex < 0) return;
+      const n = rootStop
+        ? p.stops!.findIndex(
+            (q) =>
+              q.routeIndex === rootStop.routeIndex &&
+              q.stepIndex === localIndex,
+          )
+        : localIndex;
+      if (n < 0 || n > line.steps.length) return;
+      // An explicitly assigned stage wins over an implicit index.
+      const key = rootStop
+        ? p.stops![n].stepId
+        : (line.document.steps[n - 1]?.id ?? "");
+      if (list.some((s) => s !== stage && s.stepId === key)) return;
+      l.step = localIndex;
+      if (!sub) {
+        x.index = n;
+        data.stepId = line.document.steps[n - 1]?.id ?? null;
+      }
+      data.durationMs = duration(line, n);
+      if (stage?.durationMs > 0 && localIndex > 0 && data.durationMs > 0)
+        l.followMs = data.durationMs;
+      data.positionMs = l.followMs ? l.followMs * l.progress : data.durationMs;
+      data.status = data.positionMs < data.durationMs ? "paused" : "idle";
+      data.direction = "forward";
     }
     function position(
       n: number,
@@ -532,11 +600,40 @@ export class Journey {
           break;
         }
         case "compare": {
-          const mode = a.mode ?? l.mode;
+          // Changing the layout keeps an independently advanced column.
+          // The explicit Back command restores the pre-focus composition.
+          const back = a.returnToGroup && l.beforeSolo;
+          const mode = back?.mode ?? a.mode ?? l.mode;
+          if (mode === "single" && l.mode !== "single") {
+            pause();
+            l.beforeSolo = copy({
+              mode: l.mode,
+              active: l.active,
+              linked: l.linked,
+              columns: l.columns,
+              followMs: l.followMs,
+            });
+            delete l.followMs;
+          } else if (mode !== "single" && back && l.beforeSolo) {
+            const saved = l.beforeSolo;
+            for (const [id, column] of Object.entries(saved.columns)) {
+              const { vars, layers } = l.columns[id];
+              l.columns[id] = { ...column, vars, layers };
+            }
+            l.linked = saved.linked;
+            l.followMs = saved.followMs;
+          }
+          if (mode !== "single") {
+            if (l.beforeSolo && !back && data.status === "paused") {
+              data.positionMs = data.durationMs;
+              data.status = "idle";
+            }
+            delete l.beforeSolo;
+          }
           l.active = modes(
             scene(),
             mode,
-            a.ids ?? (a.viewId ? [a.viewId] : l.active),
+            back?.active ?? a.ids ?? (a.viewId ? [a.viewId] : l.active),
           );
           l.mode = mode;
           if (a.linked !== undefined) l.linked = !!a.linked;
@@ -544,6 +641,8 @@ export class Journey {
         }
         case "columnStep": {
           if (!v) fail("DANGLING_VIEW");
+          pause();
+          delete l.followMs;
           const line = localPlan(p, v.sceneId);
           v.step = checkedIndex(a.step, line.steps.length);
           v.ms = duration(line, v.step);
@@ -551,7 +650,9 @@ export class Journey {
           break;
         }
         case "setStage":
-          setStage(p, scene(), l, a.stageId, a.progress ?? 1);
+          if (input.type === "event" && input.event === a)
+            scrubStage(a.stageId, a.progress ?? 1);
+          else setStage(p, scene(), l, a.stageId, a.progress ?? 1);
           break;
         case "camera": {
           pause();
@@ -630,6 +731,8 @@ export class Journey {
     }
     try {
       const event = input.event ?? {};
+      if (x.local.followMs)
+        x.local = atStageTime(p, scene(), x.local, data.positionMs);
       switch (input.type) {
         case "start":
         case "jump":

@@ -83,7 +83,10 @@
         "region":{"type":"object","required":["x","y","w","h"],"properties":{
           "x":{"type":"number"},"y":{"type":"number"},"w":{"type":"number","exclusiveMinimum":0},"h":{"type":"number","exclusiveMinimum":0}
         }}
-      }}]}},"stages":{"$ref":"#/$defs/collection"},
+      }}]}},"stages":{"type":"array","items":{"allOf":[{"$ref":"#/$defs/named"},{"properties":{
+        "stepId":{"oneOf":[{"const":""},{"$ref":"#/$defs/id"}]},
+        "durationMs":{"type":"integer","minimum":0,"maximum":600000}
+      }}]}},
       "mode":{"enum":["single","pair","four","overview"]},"linked":{"type":"boolean"},"arrangement":{"enum":["row","grid"]},
       "events":{"type":"array","items":{"$ref":"#/$defs/event"}},
       "bindings":{"type":"array","items":{"type":"object","required":["targetId","property","expr"]}},

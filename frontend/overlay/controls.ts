@@ -167,6 +167,13 @@ export class Controls {
     }
     if (l.mode === "single") {
       const col = l.columns[l.active[0]];
+      if (l.beforeSolo)
+        this.button(
+          "backToCompare",
+          () => this.send({ type: "compare", returnToGroup: true }),
+          false,
+          "↶  " + this.t("backToCompare"),
+        );
       const n = localPlan(this.plan, col.sceneId).steps.length;
       this.button("previous", () => this.columnStep(-1), false, "‹").disabled =
         !col.step;
@@ -261,6 +268,7 @@ export class Controls {
       l.sceneId,
       l.active,
       l.mode,
+      !!l.beforeSolo,
       l.linked,
       l.mode === "single" && l.columns[l.active[0]]?.step,
       l.layers,
@@ -317,10 +325,15 @@ export class Controls {
       ).disabled = !x.undoDepth;
     }
     if (this.phase) this.phase.value = l.stageId;
-    if (this.slider && !this.progressKey) {
-      const index = stages(spec).findIndex((i) => i.id === l.stageId);
+    this.timeline(s.positionMs);
+  }
+  timeline(ms: number) {
+    const l = this.current?.local;
+    if (l && this.slider && !this.progressKey) {
+      const index = stages(this.scene).findIndex((i) => i.id === l.stageId);
+      const progress = l.followMs ? clamp(ms / l.followMs, 0, 1) : l.progress;
       this.slider.value = String(
-        Math.round(Math.max(0, index - 1 + l.progress) * 1000),
+        Math.round(Math.max(0, index - 1 + progress) * 1000),
       );
     }
   }
@@ -498,6 +511,10 @@ export class Controls {
       if (this.gesture || this.spread) {
         this.gesture = undefined;
         if (this.spread) this.toggleFan();
+        return true;
+      }
+      if (l.mode === "single" && l.beforeSolo) {
+        this.send({ type: "compare", returnToGroup: true });
         return true;
       }
       if (x.stack.length) {

@@ -128,3 +128,49 @@ func TestComparisonSession(t *testing.T) {
 		t.Fatal("gesture undo should be atomic")
 	}
 }
+
+func TestPlaybackOfStageIntervalAndSoloReturn(t *testing.T) {
+	l := explorationLeader(t)
+	l.Dispatch(Input{ID: "matrix", Type: "jump", Value: 3}, 0)
+	l.Dispatch(Input{ID: "go", Type: "next"}, 10)
+	if l.index != 4 || l.Duration != 1300 || l.Status != "playing" {
+		t.Fatal(l.index, l.Duration, l.Status)
+	}
+	event := func(id string, at float64, args store.O) store.O {
+		l.Dispatch(Input{ID: id, Type: "event", Event: args}, at)
+		if l.Explore["problem"] != nil {
+			t.Fatal(id, l.Explore["problem"])
+		}
+		return store.Obj(l.Explore["local"])
+	}
+	group := event("freeze", 335, store.O{"type": "hold"})
+	before := store.Obj(group["columns"])
+	if l.Status != "paused" || l.Position != 325 || store.Obj(before["view0"])["ms"] != 162.5 || store.Obj(before["view2"])["missing"] != true {
+		t.Fatal(l.State)
+	}
+	event("solo", 350, store.O{"type": "compare", "mode": "single", "ids": []any{"view1"}})
+	event("dig", 380, store.O{"type": "columnStep", "viewId": "view1", "step": 3})
+	event("turn", 410, store.O{"type": "camera", "viewId": "view1", "camera": store.O{"tiltY": 15.}})
+	after := event("back", 440, store.O{"type": "compare", "returnToGroup": true})
+	if after["mode"] != "four" || !reflect.DeepEqual(before, after["columns"]) || l.Position != 325 {
+		t.Fatal(before, after, l.Position)
+	}
+	l.Dispatch(Input{ID: "reverse", Type: "prev"}, 445)
+	event("hold", 570, store.O{"type": "hold"})
+	if l.Position != 200 || l.Direction != "reverse" {
+		t.Fatal(l.State)
+	}
+	event("arrive", 620, store.O{"type": "setStage", "stageId": "arrive", "progress": 1})
+	if l.index != 5 || l.Status != "idle" {
+		t.Fatal(l.State)
+	}
+	event("rewind", 650, store.O{"type": "setStage", "stageId": "motion", "progress": 0.5})
+	if l.index != 4 || l.Position != 650 || l.Status != "paused" {
+		t.Fatal(l.State)
+	}
+	l.Dispatch(Input{ID: "resume", Type: "next"}, 700)
+	l.Snapshot(1500)
+	if l.Status != "idle" || l.Position != 1300 || l.index != 4 {
+		t.Fatal(l.State)
+	}
+}

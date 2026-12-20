@@ -4238,5 +4238,13 @@
   "edgeBehind": [
     "连线置于图元下方",
     "Draw behind objects"
+  ],
+  "stageTravelMs": [
+    "阶段播放时长（毫秒，0 表示直接到终点）",
+    "Stage duration in ms (0 goes straight to the end)"
+  ],
+  "backToCompare": [
+    "返回对比",
+    "Back to comparison"
   ]
 }

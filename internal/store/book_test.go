@@ -21,6 +21,35 @@ func sampleBook() O {
 	return d
 }
 
+func TestStageDurationIsLocalAndReversible(t *testing.T) {
+	d := sampleBook()
+	host := Find(d, "scenes", "s2")
+	host["views"] = []any{O{"id": "lane", "sceneId": "s3", "stages": O{"a": 0, "b": 0}}}
+	host["stages"] = []any{O{"id": "a", "stepId": ""}, O{"id": "b", "stepId": "two", "durationMs": 1600.}}
+	orig := Copy(d)
+	p, err := Compile(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := p.Book.Scenes["s2"]
+	if !reflect.DeepEqual(d, orig) || a.At(1).Duration != 0 || a.At(2).Duration != 1600 {
+		t.Fatal("source or mapping changed")
+	}
+	edit := Copy(d)
+	Find(Find(edit, "scenes", "s2"), "stages", "b")["durationMs"] = 200.
+	updated, err := recompile(edit, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.At(2).Duration != 1600 || updated.Book.Scenes["s2"].At(2).Duration != 200 {
+		t.Fatal("stage edits must invalidate only the new timeline")
+	}
+	Find(Find(edit, "scenes", "s2"), "stages", "b")["durationMs"] = -1.
+	if _, err := Compile(edit); err == nil {
+		t.Fatal("negative duration")
+	}
+}
+
 func TestInMemoryMigration(t *testing.T) {
 	file := "../../examples/traversal.deziro.json"
 	raw, err := os.ReadFile(file)

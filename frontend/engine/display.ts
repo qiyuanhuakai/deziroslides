@@ -9,7 +9,14 @@ import {
   eventsAt,
   type Exploration,
 } from "./journey";
-import { rows, stages, localPlan, duration, type Column } from "./stages";
+import {
+  rows,
+  stages,
+  localPlan,
+  duration,
+  atStageTime,
+  type Column,
+} from "./stages";
 import { translate } from "../i18n";
 import "./display.css";
 
@@ -250,7 +257,7 @@ export class Display {
   }
   draw(index: number, ms: number, x?: Exploration, options: DrawOptions = {}) {
     const plan = this.deck.plan;
-    const local = x?.local;
+    let local = x?.local;
     const sid =
       local?.sceneId ??
       plan.stops?.[index]?.sceneId ??
@@ -258,6 +265,7 @@ export class Display {
       "";
     const info = sceneDef(plan, sid),
       views = local ? rows(info) : [];
+    if (local?.followMs) local = atStageTime(plan, info, local, ms);
     this.split(x, views, sid);
     this.painted = [];
     this.issues = [];

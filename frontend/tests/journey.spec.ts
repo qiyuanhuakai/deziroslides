@@ -173,6 +173,59 @@ test("stage interpolation, independent columns, one-to-many tracking and speaker
   await again.screenshot({ path: info.outputPath("reconnected.png") });
   expect(warnings).toEqual([]);
 });
+test("a timed comparison uses one clock for the clicker, scrubber and focused view", async ({
+  page,
+}, info) => {
+  const warnings = record(page);
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
+  await page.goto(exportHTML(info));
+  const frame = page.locator("#screen .frame");
+  const sample = () =>
+    frame
+      .locator('[data-id="dot"]:visible')
+      .evaluateAll((ns) => ns.map((n) => (n as HTMLElement).style.transform));
+  const key = (k: string) => page.keyboard.press(k);
+  const control = (q: string) =>
+    page.locator(q).evaluate((n: HTMLElement) => n.click());
+  await key("2");
+  await key("Enter");
+  const base = await sample();
+  expect(base.length).toBe(4);
+  await key("ArrowRight");
+  await page.clock.runFor(520);
+  await key("k");
+  const before = await sample();
+  expect(before.length).toBe(3);
+  const track = page.locator("[data-live=phaseTrack]");
+  await expect(track).toHaveValue("400");
+  await expect(frame).toHaveAttribute("data-position-ms", "520");
+  await control("[data-focus-view=view1]");
+  await key("ArrowRight");
+  await key("Alt+ArrowRight");
+  expect((await sample())[0]).not.toEqual(before[1]);
+  await key("Escape");
+  expect(await sample()).toEqual(before);
+  await key("ArrowLeft");
+  await page.clock.runFor(260);
+  await key("k");
+  await expect(track).toHaveValue("200");
+  expect(await sample()).not.toEqual(before);
+  await track.evaluate((n: HTMLInputElement) => {
+    n.value = "400";
+    n.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(await sample()).toEqual(before);
+  await key("ArrowRight");
+  await page.clock.runFor(860);
+  await expect(frame).toHaveAttribute("data-playback", "idle");
+  await expect(track).toHaveValue("1000");
+  await key("ArrowRight");
+  await page.clock.runFor(80);
+  await expect(track).toHaveValue("2000");
+  expect((await sample()).length).toBe(4);
+  expect(warnings).toEqual([]);
+});
 test("reduced-motion viewers can reach and exit a child by keyboard", async ({
   page,
 }, info) => {

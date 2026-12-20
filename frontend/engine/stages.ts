@@ -12,6 +12,14 @@ export type Comparison = {
   linked: boolean;
   active: string[];
   columns: Record<string, Column>;
+  followMs?: number;
+  beforeSolo?: {
+    mode: Mode;
+    active: string[];
+    linked: boolean;
+    followMs?: number;
+    columns: Record<string, Column>;
+  };
 };
 export const clamp = (v: number, min: number, max: number) =>
   Math.max(min, Math.min(max, v));
@@ -97,6 +105,8 @@ export function setStage(
   if (!stages(scene).some((s) => s.id === key) || !finite(progress))
     fail("STAGE_CONFLICT");
   target.stageId = key;
+  delete target.followMs;
+  delete target.beforeSolo;
   target.progress = clamp(progress, 0, 1);
   for (const v of rows(scene)) {
     const pos = stagePosition(
@@ -110,6 +120,28 @@ export function setStage(
     column.ms = pos.ms;
     column.missing = !!pos.missing;
   }
+}
+// A timestamp is shared across the two windows. Derive column frames
+// without advancing any document state or accumulating rounding error.
+export function atStageTime<T extends Comparison>(
+  plan: Plan,
+  scene: Obj,
+  where: T,
+  ms: number,
+): T {
+  if (!where.followMs) return where;
+  const progress = clamp(ms / where.followMs, 0, 1);
+  if (progress === where.progress) return where;
+  const columns = dict<Column>();
+  for (const v of rows(scene)) {
+    const pos = stagePosition(
+      localPlan(plan, v.sceneId),
+      get(v.stages, where.stageId),
+      progress,
+    );
+    columns[v.id] = { ...where.columns[v.id], ...pos, missing: !!pos.missing };
+  }
+  return { ...where, progress, columns };
 }
 export function endpoints(link: Obj): Obj[] {
   const out: Obj[] = [];

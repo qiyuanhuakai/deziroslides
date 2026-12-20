@@ -703,7 +703,8 @@
         },
         {
           "id": "motion",
-          "title": "移动"
+          "title": "移动",
+          "durationMs": 1300
         },
         {
           "id": "arrive",

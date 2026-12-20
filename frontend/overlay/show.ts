@@ -527,6 +527,7 @@ export class Show {
         quality: moving ? this.budget.sample(now) : this.budget.quality,
       });
       this.controls.issues();
+      if (x?.local.followMs) this.controls.timeline(sample);
       if (this.presenter) this.branches(s);
       // Expose the last frame actually drawn to desktop and browser UI tests.
       this.current.frame.dataset.stepIndex = String(this.index);

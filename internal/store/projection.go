@@ -212,8 +212,24 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 			return nil, err
 		}
 	}
+	// Include the duration in the lowered step so that changing just a
+	// stage invalidates the cached step, without touching earlier plans.
+	stages := List(scene["stages"])
+	namedStages := map[string]O{}
+	for _, raw := range stages {
+		if stage := Obj(raw); Has(stage, "stepId") {
+			namedStages[Str(stage["stepId"])] = stage
+		}
+	}
 	for i, v := range steps {
 		step := Obj(v)
+		stage := namedStages[Str(step["id"])]
+		if stage == nil && i+1 < len(stages) && !Has(Obj(stages[i+1]), "stepId") {
+			stage = Obj(stages[i+1])
+		}
+		if ms := Num(stage["durationMs"], 0); ms > 0 {
+			step["x-stageDurationMs"] = ms
+		}
 		for _, key := range []string{"advanceMs", "stageId"} {
 			if Has(step, key) {
 				step["x-"+key] = step[key]

@@ -59,7 +59,15 @@ func compileProjection(d O, old *Plan) (*Plan, error) {
 	if err := validateAgainst(d, projectedContract()); err != nil {
 		return nil, err
 	}
-	return compileScene(d, old)
+	plan, err := compileScene(d, old)
+	if err != nil {
+		return nil, err
+	}
+	for i, item := range List(d["steps"]) {
+		duration := int(Num(Obj(item)["x-stageDurationMs"], 0))
+		plan.Steps[i].Duration = max(plan.Steps[i].Duration, duration)
+	}
+	return plan, nil
 }
 func compileScene(d O, old *Plan) (*Plan, error) {
 	w, h := Viewport(d)

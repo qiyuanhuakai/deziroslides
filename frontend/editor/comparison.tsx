@@ -78,6 +78,7 @@ function starter(t: Translate, size: Obj) {
   const stages = ["compareStart", "compareMove", "compareEnd"].map((k) => ({
     id: uid("stage"),
     title: t(k),
+    durationMs: k === "compareMove" ? 1400 : 0,
   }));
   const { width: w, height: h } = size,
     u = Math.min(w / 1280, h / 720);
@@ -457,6 +458,20 @@ export function Comparison(tool: ToolProps) {
                       }
                     />
                   </div>
+                  {(stage.stepId === undefined ? j > 0 : !!stage.stepId) && (
+                    <Numeric
+                      label={t("stageTravelMs")}
+                      value={stage.durationMs ?? 0}
+                      min={0}
+                      max={600000}
+                      step={100}
+                      change={(v) =>
+                        change(
+                          replaceRow(stages, j, { durationMs: Math.round(v) }),
+                        )
+                      }
+                    />
+                  )}
                   {stages.length > current.steps.length + 1 && (
                     <Check
                       label={t("compareCue")}
