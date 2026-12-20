@@ -1,0 +1,4 @@
+interface:
+  display_name: "DeziroSlides 图演示编排"
+  short_description: "用图元和可逆动画编排字符串、分层卡片及图遍历教学演示"
+  default_prompt: "请用 $deziro-assembly-animator 将给定示意图编排为分步演示，并核对各关键帧。"

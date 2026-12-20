@@ -27,6 +27,7 @@ var version = "0.0.1"
 
 type O = store.O
 type host struct {
+	connections
 	show             *show
 	doc              *store.Store
 	win              *mygo.Window
@@ -79,7 +80,7 @@ func (h *host) model() *desktop.Model {
 }
 func (h *host) refresh() {
 	h.shell.Model.Set(h.model())
-	viewEvent.Broadcast((&Bridge{h}).View())
+	viewEvent.Emit(h.win, (&Bridge{h}).View())
 }
 func (h *host) do(k, v string) {
 	if err := h.act(k, v); err != nil {

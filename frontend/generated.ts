@@ -108,6 +108,9 @@ export const Bridge = {
   action: bind<[string, string], void>("Bridge.Action", (arg0: string, arg1: string) => [arg0, arg1]),
   clock: bind<[], number>("Bridge.Clock", () => []),
   input: bind<[string, Input], void>("Bridge.Input", (arg0: string, arg1: Input) => [arg0, arg1]),
+  layoutDone: bind<[string, string], void>("Bridge.LayoutDone", (arg0: string, arg1: string) => [arg0, arg1]),
+  preview: bind<[string], Record<string, unknown>>("Bridge.Preview", (arg0: string) => [arg0]),
+  settled: bind<[string], void>("Bridge.Settled", (arg0: string) => [arg0]),
   sync: bind<[], Record<string, unknown>>("Bridge.Sync", () => []),
   view: bind<[], CanvasView>("Bridge.View", () => []),
 } as const;
@@ -116,6 +119,7 @@ export const Bridge = {
 
 /** Events sent by the Go side. Subscribe with `events.name.on(listener)`. */
 export const events = {
+  layout: event<Record<string, unknown>>("layout"),
   view: event<CanvasView>("view"),
   preview: event<boolean>("preview"),
   playback: event<PresenterState>("playback"),

@@ -1,0 +1,225 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"github.com/egoist/mygo"
+	"github.com/mark3labs/mcp-go/server"
+	agent "github.com/qiyuanhuakai/deziroslides/internal/mcp"
+	"github.com/qiyuanhuakai/deziroslides/internal/store"
+	"log"
+	"os"
+	"path/filepath"
+	"time"
+)
+
+type preview struct {
+	window *mygo.Window
+	data   O
+	ready  chan bool
+	file   string
+}
+type connections struct {
+	previews map[string]*preview
+	layouts  map[string]chan string
+}
+
+var layoutRequest = mygo.NewEvent[O]("layout")
+
+func init() {
+	ready = append(ready, func(h *host) {
+		h.connections = connections{map[string]*preview{}, map[string]chan string{}}
+		h.actions["layout"] = func() error {
+			r := h.doc.Read()
+			i, scope := h.index, h.scope
+			if h.readonly {
+				return fmt.Errorf("%s", h.prefs.T("readonly"))
+			}
+			s := r.At(i).S
+			edges, nodes := []any{}, []any{}
+			ids := map[string]bool{}
+			for _, id := range s.Order {
+				if o := s.Elements[id]; o["type"] == "edge" {
+					edges = append(edges, id)
+					ids[store.Str(o["from"])] = true
+					ids[store.Str(o["to"])] = true
+				}
+			}
+			for _, id := range s.Order {
+				if ids[id] || len(edges) == 0 && s.Elements[id]["type"] == "shape" {
+					nodes = append(nodes, id)
+				}
+			}
+			req, e := agent.LayoutRequest(r, i, O{"algo": "dagre", "node_ids": nodes, "edge_ids": edges})
+			if e != nil {
+				return e
+			}
+			go func() {
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				coords, err := h.layout(ctx, req)
+				mygo.RunOnMain(func() {
+					if err != nil {
+						h.report(err)
+						return
+					}
+					_, e := h.doc.Change(r.Revision, false, func(d O, p *store.Plan) error {
+						ed := store.Edit{Doc: d, Plan: p, I: i, Scope: scope}
+						for _, pos := range coords {
+							id := store.Str(pos["id"])
+							if store.Obj(s.Elements[id]["meta"])["lockedLayout"] == true {
+								continue
+							}
+							if e := ed.Patch(id, O{"x": pos["x"], "y": pos["y"]}, false); e != nil {
+								return e
+							}
+						}
+						return nil
+					})
+					if e != nil {
+						h.report(e)
+					}
+					h.refresh()
+				})
+			}()
+			return nil
+		}
+		h.win.OnClosed(func() {
+			for id := range h.previews {
+				h.release(id)
+			}
+		})
+		if len(os.Args) < 2 || os.Args[1] != "--mcp" {
+			return
+		}
+		if len(os.Args) > 2 {
+			if e := h.load("open", os.Args[2]); e != nil {
+				log.Fatal(e)
+			}
+		}
+		svc := agent.Service{Store: h.doc, Current: func() (i int) { mygo.RunOnMain(func() { i = h.index }); return }, ReadOnly: func() (v bool) { mygo.RunOnMain(func() { v = h.readonly }); return }, Edited: func() { mygo.RunOnMain(h.refresh) }, Layout: h.layout, Preview: h.preview, Release: h.release}
+		go func() {
+			err := server.NewStdioServer(svc.Server(version)).Listen(context.Background(), os.Stdin, os.Stdout)
+			if err != nil {
+				log.Print(err)
+			}
+			mygo.RunOnMain(func() {
+				if !h.doc.Read().Dirty {
+					mygo.App.Quit()
+				}
+			})
+		}()
+	})
+}
+func (h *host) layout(ctx context.Context, req O) ([]O, error) {
+	token := store.Unique("layout")
+	req["token"] = token
+	c := make(chan string, 1)
+	mygo.RunOnMain(func() { h.layouts[token] = c; layoutRequest.Emit(h.win, req) })
+	defer mygo.RunOnMain(func() { delete(h.layouts, token) })
+	select {
+	case raw := <-c:
+		var v []O
+		e := json.Unmarshal([]byte(raw), &v)
+		return v, e
+	case <-ctx.Done():
+		return nil, fmt.Errorf("TIMEOUT")
+	}
+}
+func (b *Bridge) LayoutDone(id, raw string) {
+	if c, ok := b.h.layouts[id]; ok {
+		select {
+		case c <- raw:
+		default:
+		}
+	}
+}
+func (b *Bridge) Preview(id string) O {
+	if p := b.h.previews[id]; p != nil {
+		return p.data
+	}
+	return nil
+}
+func (b *Bridge) Settled(id string) {
+	if p := b.h.previews[id]; p != nil {
+		select {
+		case p.ready <- true:
+		default:
+		}
+	}
+}
+func (h *host) release(id string) {
+	mygo.RunOnMain(func() {
+		p := h.previews[id]
+		if p == nil {
+			return
+		}
+		delete(h.previews, id)
+		if p.window != nil && !p.window.IsDestroyed() {
+			p.window.Destroy()
+		}
+		if p.file != "" {
+			os.Remove(p.file)
+		}
+	})
+}
+func (h *host) preview(ctx context.Context, r store.Snapshot, i int) (out O, err error) {
+	id := store.Unique("preview")
+	p := &preview{data: O{"plan": r.Plan, "index": i}, ready: make(chan bool, 1)}
+	mygo.RunOnMain(func() {
+		h.previews[id] = p
+		w, ht := store.Viewport(r.Doc)
+		scale := min(1., 1280/w, 900/ht)
+		p.window = mygo.NewWindow(mygo.WindowOptions{Title: id, URL: "/index.html?mode=preview&id=" + id, Width: max(100, int(w*scale)), Height: max(100, int(ht*scale)), Frameless: true, DisableFocus: true, SkipTaskbar: true, Hidden: true, BackgroundColor: "#000000"})
+	})
+	defer func() {
+		if err != nil {
+			h.release(id)
+		}
+	}()
+	select {
+	case <-ctx.Done():
+		return nil, fmt.Errorf("TIMEOUT")
+	case <-p.ready:
+	}
+	if p.window == nil {
+		return nil, fmt.Errorf("CAPTURE_UNAVAILABLE")
+	}
+	png := make(chan []byte, 1)
+	go func() { raw, _ := p.window.CapturePage(); png <- raw }()
+	select {
+	case <-ctx.Done():
+		return nil, fmt.Errorf("TIMEOUT")
+	case raw := <-png:
+		if len(raw) < 100 {
+			return nil, fmt.Errorf("CAPTURE_UNAVAILABLE")
+		}
+		f, e := os.CreateTemp("", "deziroslides-preview-*.png")
+		if e != nil {
+			return nil, fmt.Errorf("CAPTURE_UNAVAILABLE")
+		}
+		path := f.Name()
+		_, e = f.Write(raw)
+		if e2 := f.Close(); e == nil {
+			e = e2
+		}
+		if e != nil {
+			os.Remove(path)
+			return nil, fmt.Errorf("CAPTURE_UNAVAILABLE")
+		}
+		valid := false
+		mygo.RunOnMain(func() {
+			if h.previews[id] == p {
+				p.file = path
+				valid = true
+			}
+		})
+		if !valid {
+			os.Remove(path)
+			return nil, fmt.Errorf("CAPTURE_UNAVAILABLE")
+		}
+		time.AfterFunc(time.Minute, func() { h.release(id) })
+		return O{"ready": true, "preview_id": id, "capture_target": filepath.Clean(path), "capture_source": "mygo.CapturePage", "automation_window": fmt.Sprintf("w%d", p.window.ID())}, nil
+	}
+}
