@@ -345,11 +345,20 @@ func (h *host) pageAction(k, v string) error {
 		add(O{"type": "insert_section", "section": O{"id": key, "title": h.prefs.T("sectionName") + " " + fmt.Sprint(len(store.List(r.Doc["sections"]))+1)}, "after_section_id": cmp.Or(store.Str(req["section"]), store.Str(page.Section["id"]))})
 		next = store.Unique("page")
 		add(O{"type": "insert_slide", "slide": O{"id": next}, "section_id": key})
-	case "page.duplicate", "page.continue":
+	case "page.duplicate":
+		var err error
+		_, err = h.doc.Change(r.Revision, false, func(d O, p *store.Plan) error {
+			next, err = store.TransferPages(d, p, ids, store.Str(ids[len(ids)-1]))
+			return err
+		})
+		if err != nil {
+			return err
+		}
+	case "page.continue":
 		prev := store.Str(ids[len(ids)-1])
 		for _, x := range ids {
 			fresh := store.Unique("page")
-			add(O{"type": "duplicate_slide", "slide_id": x, "new_slide_id": fresh, "after_slide_id": prev, "continuity": k == "page.continue"})
+			add(O{"type": "duplicate_slide", "slide_id": x, "new_slide_id": fresh, "after_slide_id": prev, "continuity": true})
 			if next == "" {
 				next = fresh
 			}

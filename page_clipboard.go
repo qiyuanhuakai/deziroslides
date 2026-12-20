@@ -15,8 +15,8 @@ import (
 
 const pageClip = "DeziroSlides/pages.v2:"
 
-var writePageClip = func(text string) error { return mygo.Clipboard.Write(transfer.TextData(text)) }
-var readPageClip = func() string { return mygo.Clipboard.ReadText() }
+var writeSlideClip = func(text string) error { return mygo.Clipboard.Write(transfer.TextData(text)) }
+var readSlideClip = func() string { return mygo.Clipboard.ReadText() }
 
 func (h *host) copySlides(p *store.Plan, ids []any, chapters bool) error {
 	copyBatch := store.CopyPages
@@ -36,7 +36,7 @@ func (h *host) copySlides(p *store.Plan, ids []any, chapters bool) error {
 		return err
 	}
 	// A failed clipboard handoff must never be followed by a cut.
-	return writePageClip(pageClip + string(data))
+	return writeSlideClip(pageClip + string(data))
 }
 
 // Keep references internal to the copied set, as well as references to
@@ -51,7 +51,7 @@ func prepareClipboard(clip O, b *store.Book, workspace string) ([]string, error)
 		for _, o := range store.Definitions(scene) {
 			target := store.Obj(o["referenceKey"])
 			key := store.Str(target["sceneId"])
-			if o["type"] != "reference" || key == "" || store.Find(clip, "scenes", key) != nil {
+			if o["type"] != "reference" || key == "" || store.Definition(store.Find(clip, "scenes", key), store.Str(target["elementId"])) != nil {
 				continue
 			}
 			if same && store.Definition(b.Get("scenes", key), store.Str(target["elementId"])) != nil {
@@ -95,7 +95,7 @@ func prepareClipboard(clip O, b *store.Book, workspace string) ([]string, error)
 }
 
 func (h *host) pasteSlides(r store.Snapshot, id string, req O) (string, error) {
-	raw, ok := strings.CutPrefix(readPageClip(), pageClip)
+	raw, ok := strings.CutPrefix(readSlideClip(), pageClip)
 	if !ok {
 		return "", errors.New(h.prefs.T("noPageClip"))
 	}

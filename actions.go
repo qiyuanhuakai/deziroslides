@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/egoist/mygo"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 	"math"
 	"slices"
@@ -131,13 +130,9 @@ func (h *host) act(k, v string) error {
 	case "save", "saveAs":
 		return h.save(k == "saveAs")
 	case "copy":
-		data := r.At(h.index).S.SelectionObjects(h.selection)
-		if len(data) == 0 {
-			return nil
-		}
-		b, _ := json.Marshal(data)
-		mygo.Clipboard.WriteText("DeziroSlides:" + string(b))
-		return nil
+		return h.copyObjects(root)
+	case "duplicate", "paste":
+		return h.pasteObjects(root, k == "duplicate", v)
 	}
 	i, ids := h.index, h.selection
 	if k == "copyStyle" {
@@ -160,12 +155,24 @@ func (h *host) act(k, v string) error {
 	if k == "pasteStyle" && len(h.format) == 0 {
 		return errors.New(t("usePainter"))
 	}
+	cut := k == "cut"
+	if cut {
+		k = "delete"
+	}
+	if k == "delete" && h.scope != "step-only" {
+		ids = removalIDs(r.At(i).S, ids)
+	}
 	if k == "delete" || k == "group" || k == "ungroup" || k == "effect" || strings.HasPrefix(k, "prop.") || strings.HasPrefix(k, "style.") {
 		if k == "delete" && (h.scope == "global" || i == 0) && slices.ContainsFunc(ids, func(key string) bool { return r.At(i).S.Elements[key]["x-plane"] == true }) {
 			return h.author("spacePlanes", nil)
 		}
 		if slices.ContainsFunc(ids, func(key string) bool { return r.At(i).S.Elements[key]["x-locked"] == true }) {
 			return errors.New(t("unlockFirst"))
+		}
+	}
+	if cut {
+		if err := h.copyObjects(root); err != nil {
+			return err
 		}
 	}
 	if k == "unlinkDelete" {
@@ -177,6 +184,7 @@ func (h *host) act(k, v string) error {
 		if json.Unmarshal([]byte(v), &req) != nil || req.Revision != r.Revision || req.Scene != h.sceneID || !slices.Equal(req.IDs, ids) {
 			return errors.New("CONFLICT")
 		}
+		ids = removalIDs(r.At(i).S, ids)
 		_, err := h.doc.Change(req.Revision, false, func(d O, _ *store.Plan) error {
 			for _, id := range ids {
 				if err := store.DetachReferences(d, h.sceneID, id); err != nil {
@@ -201,7 +209,7 @@ func (h *host) act(k, v string) error {
 		steps := store.List(d["steps"])
 		meta := store.Obj(d["meta"])
 		w, height := store.Viewport(d)
-		if scope == "step-only" && slices.Contains([]string{"group", "ungroup", "shape", "text", "edge", "duplicate", "paste"}, k) {
+		if scope == "step-only" && slices.Contains([]string{"group", "ungroup", "shape", "text", "edge"}, k) {
 			return errors.New(t("tempCreate"))
 		}
 		switch k {
@@ -289,25 +297,6 @@ func (h *host) act(k, v string) error {
 			}
 			ed.Add(o)
 			sel = []string{id}
-		case "duplicate", "paste":
-			var list []O
-			if k == "paste" {
-				data, ok := strings.CutPrefix(mygo.Clipboard.ReadText(), "DeziroSlides:")
-				if !ok {
-					return nil
-				}
-				if e := json.Unmarshal([]byte(data), &list); e != nil {
-					return e
-				}
-			} else {
-				list = scene.SelectionObjects(ids)
-			}
-			if len(list) == 0 {
-				return nil
-			}
-			var err error
-			sel, err = ed.Paste(list)
-			return err
 		case "group", "ungroup":
 			var e error
 			sel, e = ed.Group(k == "ungroup")

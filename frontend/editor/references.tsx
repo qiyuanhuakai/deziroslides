@@ -17,13 +17,15 @@ export function References(props: ToolProps) {
   const { request, doc, t } = props;
   const original = definitions(doc.scene).find((o) => o.id === request.target);
   if (request.kind === "pasteLinks") {
-    const { problems, receipt, id, section } = request.extra!;
+    const { problems, receipt, id, section, objects, index } = request.extra!;
     return (
       <ToolDialog
         tool={props}
         action="pasteAsStaticLinks"
         apply={() =>
-          send("page.paste", {
+          send(objects ? "paste" : "page.paste", {
+            scene: request.scene,
+            index,
             id,
             section,
             receipt,
@@ -31,7 +33,7 @@ export function References(props: ToolProps) {
           }).then(props.close)
         }
       >
-        <p>{t("pasteLinksHint")}</p>
+        <p>{t(objects ? "pasteObjectsHint" : "pasteLinksHint")}</p>
         <ul>
           {(problems as string[]).map((text, i) => (
             <li key={i}>{text}</li>

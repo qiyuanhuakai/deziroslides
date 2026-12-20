@@ -77,6 +77,44 @@ func testBook(h *host, until func(*mygo.Page, string)) {
 			log.Fatal("stale dataset on ", id)
 		}
 	}
+	func() {
+		defer isolatedClipboard()()
+		before := h.doc.Read()
+		run("selection", `["plot","sheet"]`)
+		run("copy", "")
+		run("page.select", "qaLayout")
+		run("paste", "")
+		wait(`document.querySelector(".paper")?.textContent.includes("23")&&!!document.querySelector(".moveable-control")`)
+		pasted := h.doc.Read()
+		if len(store.List(pasted.Doc["datasets"])) != len(store.List(before.Doc["datasets"])) {
+			log.Fatal("same-document paste duplicated data")
+		}
+		var copied []string
+		mygo.RunOnMain(func() { copied = h.selection })
+		if len(copied) != 2 {
+			log.Fatal("pasted selection")
+		}
+		for i, kind := range []string{"chart", "table"} {
+			o := store.Definition(pasted.Book.Get("scenes", "qaSceneLayout"), copied[i])
+			if o["type"] != kind || o["datasetId"] != "qaData" {
+				log.Fatal("pasted object is not editable")
+			}
+		}
+		_, e := page.Eval(`window.dispatchEvent(new KeyboardEvent("keydown",{key:"x",ctrlKey:true,bubbles:true,cancelable:true}))`)
+		check(e)
+		wait(`!document.querySelector(".paper")?.textContent.includes("23")`)
+		run("undo", "")
+		if h.doc.Read().Plan != pasted.Plan {
+			log.Fatal("cut undo")
+		}
+		run("undo", "")
+		if h.doc.Read().Plan != before.Plan {
+			log.Fatal("paste undo")
+		}
+		run("page.select", "qaSouth")
+		wait(`document.querySelector(".paper [data-id=sheet]")?.textContent.includes("23")`)
+		log.Print("Native structured object copy, selection, cut and single undo passed")
+	}()
 	run("page.move", O{"ids": []any{"qaSouth"}, "section": "qaSection", "after": "qaLayout"})
 	run("page.edit", O{"id": "qaLayout", "patch": O{"hidden": true}})
 	apply("qaSouth", f.Order[2:])
@@ -139,13 +177,7 @@ func testChapters(h *host, until func(*mygo.Page, string), snapshot func(string)
 			}
 		})
 	}
-	savedWrite, savedRead := writePageClip, readPageClip
-	var clip string
-	mygo.RunOnMain(func() {
-		readPageClip = func() string { return clip }
-		writePageClip = func(s string) error { clip = s; return nil }
-	})
-	defer mygo.RunOnMain(func() { writePageClip, readPageClip = savedWrite, savedRead })
+	defer isolatedClipboard()()
 	key := func(k string) {
 		exec(fmt.Sprintf(`document.querySelector(".slide-list").dispatchEvent(new KeyboardEvent("keydown",{key:%q,ctrlKey:true,bubbles:true,cancelable:true}))`, k))
 	}
@@ -204,7 +236,7 @@ func testChapters(h *host, until func(*mygo.Page, string), snapshot func(string)
 		log.Fatal("clipboard undo")
 	}
 	mygo.RunOnMain(func() {
-		writePageClip = func(string) error { return fmt.Errorf("test write failed") }
+		writeSlideClip = func(string) error { return fmt.Errorf("test write failed") }
 		if h.act("page.cut", "") == nil || h.doc.Read().Plan != original.Plan {
 			log.Fatal("cut after failed clipboard write")
 		}
@@ -217,4 +249,15 @@ func testChapters(h *host, until func(*mygo.Page, string), snapshot func(string)
 		log.Fatal("chapter undo")
 	}
 	log.Print("Native multi-section selection, menu bounds, drag, clipboard, duplicate and undo passed")
+}
+
+func isolatedClipboard() func() {
+	savedWrite, savedRead := writeSlideClip, readSlideClip
+	var clip string
+	mygo.RunOnMain(func() {
+		readSlideClip = func() string { return clip }
+		writeSlideClip = func(s string) error { clip = s; return nil }
+	})
+	return func() { mygo.RunOnMain(func() { writeSlideClip, readSlideClip = savedWrite, savedRead }) }
+
 }

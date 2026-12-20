@@ -57,6 +57,7 @@ function command(e: KeyboardEvent) {
               y: "redo",
               d: "duplicate",
               c: e.shiftKey ? "copyStyle" : "copy",
+              x: "cut",
               v: e.shiftKey ? "pasteStyle" : "paste",
               g: "group",
               n: "new",
@@ -366,7 +367,7 @@ function Workspace({ view: v }: { view: View }) {
       return;
     if (["group", "duplicate", "paste"].includes(id) && !canCreate) return;
     if (
-      (["copy", "duplicate", "delete"].includes(id) && !ids.length) ||
+      (["copy", "cut", "duplicate", "delete"].includes(id) && !ids.length) ||
       (id === "group" && !canGroup)
     )
       return;

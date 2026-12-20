@@ -150,23 +150,43 @@ func AppendToSection(d, clip O, section string) (string, error) {
 	return pasteBatch(d, clip, "", section, false)
 }
 
-func pasteBatch(d, clip O, after, section string, sections bool) (string, error) {
-	empty := len(List(clip["slides"])) == 0
-	if sections && len(List(clip["sections"])) == 0 || !sections && empty || empty != (len(List(clip["scenes"])) == 0) {
-		return "", issue("INVALID_COMMAND", "/clipboard")
+// If a dependency gets a fresh ID, a byte-identical master/layout may still
+// refer to a different destination object.
+func sameRecord(prev, source O, rename map[string]map[string]string) bool {
+	if !reflect.DeepEqual(prev, source) {
+		return false
 	}
-	clip = Copy(clip)
+	same := true
+	walkFields(source, func(o O, k, kind string) {
+		ids := List(o[k])
+		if ids == nil {
+			ids = []any{o[k]}
+		}
+		for _, id := range ids {
+			if newID := rename[kind][Str(id)]; newID != "" && newID != id {
+				same = false
+			}
+		}
+	})
+	return same
+}
+
+func importRecords(d, clip O, pages bool) (map[string]map[string]string, error) {
 	rename := map[string]map[string]string{}
-	for _, kind := range []string{"slides", "scenes", "assets", "datasets", "themes", "masters", "layouts", "references", "variables", "links"} {
+	kinds := []string{"assets", "references", "datasets"}
+	if pages {
+		kinds = append(kinds, "variables", "themes", "masters", "layouts", "slides", "scenes", "links")
+	}
+	for _, kind := range kinds {
 		rename[kind] = map[string]string{}
 		for _, x := range List(clip[kind]) {
 			o := Obj(x)
 			id := Str(o["id"])
 			if id == "" || rename[kind][id] != "" {
-				return "", issue("INVALID_ID", "/clipboard/"+kind, id)
+				return nil, issue("INVALID_ID", "/clipboard/"+kind, id)
 			}
 			name := id
-			if prev := Find(d, kind, id); kind == "slides" || kind == "scenes" || kind == "links" || prev != nil && !reflect.DeepEqual(prev, o) {
+			if prev := Find(d, kind, id); kind == "slides" || kind == "scenes" || kind == "links" || prev != nil && !sameRecord(prev, o, rename) {
 				name = Unique(kind)
 			}
 			if kind == "assets" {
@@ -216,6 +236,20 @@ func pasteBatch(d, clip O, after, section string, sections bool) (string, error)
 				d[kind] = append(List(d[kind]), v)
 			}
 		}
+	}
+
+	return rename, nil
+}
+
+func pasteBatch(d, clip O, after, section string, sections bool) (string, error) {
+	empty := len(List(clip["slides"])) == 0
+	if sections && len(List(clip["sections"])) == 0 || !sections && empty || empty != (len(List(clip["scenes"])) == 0) {
+		return "", issue("INVALID_COMMAND", "/clipboard")
+	}
+	clip = Copy(clip)
+	rename, err := importRecords(d, clip, true)
+	if err != nil {
+		return "", err
 	}
 	first := ""
 	if sections {

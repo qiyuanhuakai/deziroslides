@@ -4330,5 +4330,13 @@
   "collapseNotes": [
     "收起演讲备注",
     "Collapse speaker notes"
+  ],
+  "copyEndpoints": [
+    "请将连线和两端的对象一起复制",
+    "Copy the connector with both of its endpoints"
+  ],
+  "pasteObjectsHint": [
+    "部分对象的引用目标或标注锚点没有一起复制。继续会将这些编号保留为文字，并解除缺少目标的锚点。要保留关联，请一起复制目标对象。",
+    "Some labels or anchors point outside the selection. Continuing keeps their numbers as text and detaches anchors with missing targets. Copy the target objects too to preserve those links."
   ]
 }

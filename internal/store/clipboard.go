@@ -47,6 +47,10 @@ func (s State) SelectionObjects(ids []string) []O {
 // Paste remaps references within the copied subgraph. Offset only its roots,
 // keeping the local coordinates of grouped objects and their connectors.
 func (e Edit) Paste(objects []O) ([]string, error) {
+	return e.paste(objects, "", "")
+}
+
+func (e Edit) paste(objects []O, source, destination string) ([]string, error) {
 	names := make(map[string]string, len(objects))
 	for _, o := range objects {
 		id := Str(o["id"])
@@ -66,6 +70,16 @@ func (e Edit) Paste(objects []O) ([]string, error) {
 		delete(o, "x-continuityId")
 		id := names[Str(o["id"])]
 		o["id"] = id
+		if key := Obj(o["referenceKey"]); key != nil && Str(key["sceneId"]) == source {
+			if target := names[Str(key["elementId"])]; target != "" {
+				key["sceneId"], key["elementId"] = destination, target
+			}
+		}
+		if anchor := Obj(o["anchor"]); anchor != nil {
+			if target := names[Str(anchor["targetId"])]; target != "" {
+				anchor["targetId"] = target
+			}
+		}
 		if o["type"] == "edge" {
 			edges = append(edges, id)
 			for _, k := range []string{"from", "to"} {
