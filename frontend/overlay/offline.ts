@@ -144,8 +144,7 @@ function start(full: boolean) {
   leader!.state.timer.running = true;
   leader!.state.sentAt = performance.now();
   if (full) document.documentElement.requestFullscreen?.().catch(() => {});
-  if (location.protocol === "file:") show.tip(t("wake"));
-  else if (navigator.wakeLock)
+  if (location.protocol !== "file:" && navigator.wakeLock)
     navigator.wakeLock
       .request("screen")
       .then((w) => (wake = w))
@@ -181,6 +180,11 @@ if (child) {
     if (k === "start") button.className = "primary";
     button.onclick = fn;
     bar.append(button);
+  }
+  if (location.protocol === "file:") {
+    const notice = document.createElement("small");
+    notice.textContent = t("wake");
+    bar.append(notice);
   }
   sync();
   let last = 0;

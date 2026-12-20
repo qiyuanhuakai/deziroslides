@@ -195,12 +195,13 @@
             "style": {
               "fontSize": 24,
               "color": "#08766c",
-              "fontWeight": 700
+              "fontWeight": 700,
+              "textAlign": "center"
             },
             "anchor": {
               "targetId": "tick1",
-              "dx": -32,
-              "dy": -93
+              "dx": 0,
+              "dy": -72
             },
             "billboard": true,
             "layerId": "detail"
@@ -724,6 +725,12 @@
               2,
               2
             ]
+          },
+          "region": {
+            "x": 474,
+            "y": 0,
+            "w": 332,
+            "h": 720
           }
         },
         {
@@ -740,6 +747,12 @@
               3,
               3
             ]
+          },
+          "region": {
+            "x": 474,
+            "y": 0,
+            "w": 332,
+            "h": 720
           }
         },
         {
@@ -753,6 +766,12 @@
               1,
               1
             ]
+          },
+          "region": {
+            "x": 474,
+            "y": 0,
+            "w": 332,
+            "h": 720
           }
         },
         {
@@ -769,6 +788,12 @@
               4,
               4
             ]
+          },
+          "region": {
+            "x": 474,
+            "y": 0,
+            "w": 332,
+            "h": 720
           }
         }
       ],
@@ -793,13 +818,13 @@
           {
             "id": "name",
             "type": "text",
-            "x": 78,
-            "y": 90,
-            "w": 1090,
-            "h": 116,
-            "content": "轨道 01",
+            "x": 506,
+            "y": 32,
+            "w": 278,
+            "h": 58,
+            "content": "匀速滑动",
             "style": {
-              "fontSize": 70,
+              "fontSize": 36,
               "color": "#2457bb",
               "fontWeight": 700
             }
@@ -808,10 +833,10 @@
             "id": "line",
             "type": "shape",
             "shape": "rect",
-            "x": 160,
-            "y": 350,
-            "w": 967,
-            "h": 28,
+            "x": 634,
+            "y": 195,
+            "w": 12,
+            "h": 320,
             "text": "",
             "style": {
               "bg": "#f2f6fb",
@@ -819,16 +844,17 @@
               "fontSize": 33,
               "fontWeight": 600,
               "radius": 18
-            }
+            },
+            "z": -40
           },
           {
             "id": "target",
             "type": "shape",
             "shape": "ellipse",
-            "x": 980,
-            "y": 287,
-            "w": 154,
-            "h": 154,
+            "x": 594,
+            "y": 475,
+            "w": 92,
+            "h": 92,
             "text": "",
             "style": {
               "bg": "#f2f6fb",
@@ -838,31 +864,46 @@
             }
           },
           {
+            "id": "stop0",
+            "type": "shape",
+            "shape": "ellipse",
+            "x": 629,
+            "y": 347,
+            "w": 22,
+            "h": 22,
+            "z": -8,
+            "text": "",
+            "style": {
+              "bg": "#2457bb"
+            }
+          },
+          {
             "id": "dot",
             "type": "shape",
             "shape": "ellipse",
-            "x": 137,
-            "y": 287,
-            "w": 154,
-            "h": 154,
+            "x": 594,
+            "y": 145,
+            "w": 92,
+            "h": 92,
             "text": "A",
             "style": {
               "bg": "#2457bb",
               "color": "#ffffff",
-              "fontSize": 61,
+              "fontSize": 37,
               "fontWeight": 600
-            }
+            },
+            "z": 8
           },
           {
             "id": "hint",
             "type": "text",
-            "x": 80,
-            "y": 524,
-            "w": 1100,
-            "h": 100,
-            "content": "沿刻度移动",
+            "x": 506,
+            "y": 598,
+            "w": 286,
+            "h": 72,
+            "content": "中点停一次",
             "style": {
-              "fontSize": 45,
+              "fontSize": 23,
               "color": "#526981",
               "fontWeight": 500
             }
@@ -879,7 +920,7 @@
               "action": "update",
               "targetId": "dot",
               "set": {
-                "x": 563
+                "y": 312
               },
               "anim": {
                 "type": "morph",
@@ -899,7 +940,7 @@
               "action": "update",
               "targetId": "dot",
               "set": {
-                "x": 980
+                "y": 475
               },
               "anim": {
                 "type": "morph",
@@ -920,13 +961,13 @@
           {
             "id": "name",
             "type": "text",
-            "x": 78,
-            "y": 90,
-            "w": 1090,
-            "h": 116,
-            "content": "轨道 02",
+            "x": 506,
+            "y": 32,
+            "w": 278,
+            "h": 58,
+            "content": "分段滑动",
             "style": {
-              "fontSize": 70,
+              "fontSize": 36,
               "color": "#08766c",
               "fontWeight": 700
             }
@@ -935,10 +976,10 @@
             "id": "line",
             "type": "shape",
             "shape": "rect",
-            "x": 160,
-            "y": 350,
-            "w": 967,
-            "h": 28,
+            "x": 634,
+            "y": 195,
+            "w": 12,
+            "h": 320,
             "text": "",
             "style": {
               "bg": "#f2f6fb",
@@ -946,16 +987,17 @@
               "fontSize": 33,
               "fontWeight": 600,
               "radius": 18
-            }
+            },
+            "z": -40
           },
           {
             "id": "target",
             "type": "shape",
             "shape": "ellipse",
-            "x": 980,
-            "y": 287,
-            "w": 154,
-            "h": 154,
+            "x": 594,
+            "y": 475,
+            "w": 92,
+            "h": 92,
             "text": "",
             "style": {
               "bg": "#f2f6fb",
@@ -965,31 +1007,60 @@
             }
           },
           {
+            "id": "stop0",
+            "type": "shape",
+            "shape": "ellipse",
+            "x": 629,
+            "y": 264,
+            "w": 22,
+            "h": 22,
+            "z": -8,
+            "text": "",
+            "style": {
+              "bg": "#08766c"
+            }
+          },
+          {
+            "id": "stop1",
+            "type": "shape",
+            "shape": "ellipse",
+            "x": 629,
+            "y": 357,
+            "w": 22,
+            "h": 22,
+            "z": -8,
+            "text": "",
+            "style": {
+              "bg": "#08766c"
+            }
+          },
+          {
             "id": "dot",
             "type": "shape",
             "shape": "ellipse",
-            "x": 137,
-            "y": 287,
-            "w": 154,
-            "h": 154,
+            "x": 594,
+            "y": 145,
+            "w": 92,
+            "h": 92,
             "text": "B",
             "style": {
               "bg": "#08766c",
               "color": "#ffffff",
-              "fontSize": 61,
+              "fontSize": 37,
               "fontWeight": 600
-            }
+            },
+            "z": 8
           },
           {
             "id": "hint",
             "type": "text",
-            "x": 80,
-            "y": 524,
-            "w": 1100,
-            "h": 100,
-            "content": "分两次移动",
+            "x": 506,
+            "y": 598,
+            "w": 286,
+            "h": 72,
+            "content": "途中停两次",
             "style": {
-              "fontSize": 45,
+              "fontSize": 23,
               "color": "#526981",
               "fontWeight": 500
             }
@@ -1006,7 +1077,7 @@
               "action": "update",
               "targetId": "dot",
               "set": {
-                "x": 351
+                "y": 229
               },
               "anim": {
                 "type": "morph",
@@ -1026,7 +1097,7 @@
               "action": "update",
               "targetId": "dot",
               "set": {
-                "x": 590
+                "y": 322
               },
               "anim": {
                 "type": "morph",
@@ -1046,7 +1117,7 @@
               "action": "update",
               "targetId": "dot",
               "set": {
-                "x": 980
+                "y": 475
               },
               "anim": {
                 "type": "morph",
@@ -1067,13 +1138,13 @@
           {
             "id": "name",
             "type": "text",
-            "x": 78,
-            "y": 90,
-            "w": 1090,
-            "h": 116,
-            "content": "轨道 03",
+            "x": 506,
+            "y": 32,
+            "w": 278,
+            "h": 58,
+            "content": "直接到达",
             "style": {
-              "fontSize": 70,
+              "fontSize": 36,
               "color": "#a85e13",
               "fontWeight": 700
             }
@@ -1082,10 +1153,10 @@
             "id": "line",
             "type": "shape",
             "shape": "rect",
-            "x": 160,
-            "y": 350,
-            "w": 967,
-            "h": 28,
+            "x": 634,
+            "y": 195,
+            "w": 12,
+            "h": 320,
             "text": "",
             "style": {
               "bg": "#f2f6fb",
@@ -1093,16 +1164,17 @@
               "fontSize": 33,
               "fontWeight": 600,
               "radius": 18
-            }
+            },
+            "z": -40
           },
           {
             "id": "target",
             "type": "shape",
             "shape": "ellipse",
-            "x": 980,
-            "y": 287,
-            "w": 154,
-            "h": 154,
+            "x": 594,
+            "y": 475,
+            "w": 92,
+            "h": 92,
             "text": "",
             "style": {
               "bg": "#f2f6fb",
@@ -1115,28 +1187,29 @@
             "id": "dot",
             "type": "shape",
             "shape": "ellipse",
-            "x": 137,
-            "y": 287,
-            "w": 154,
-            "h": 154,
+            "x": 594,
+            "y": 145,
+            "w": 92,
+            "h": 92,
             "text": "C",
             "style": {
               "bg": "#a85e13",
               "color": "#ffffff",
-              "fontSize": 61,
+              "fontSize": 37,
               "fontWeight": 600
-            }
+            },
+            "z": 8
           },
           {
             "id": "hint",
             "type": "text",
-            "x": 80,
-            "y": 524,
-            "w": 1100,
-            "h": 100,
-            "content": "直接跳到终点",
+            "x": 506,
+            "y": 598,
+            "w": 286,
+            "h": 72,
+            "content": "没有移动阶段",
             "style": {
-              "fontSize": 45,
+              "fontSize": 23,
               "color": "#526981",
               "fontWeight": 500
             }
@@ -1153,7 +1226,7 @@
               "action": "update",
               "targetId": "dot",
               "set": {
-                "x": 980
+                "y": 475
               },
               "anim": {
                 "type": "morph",
@@ -1174,13 +1247,13 @@
           {
             "id": "name",
             "type": "text",
-            "x": 78,
-            "y": 90,
-            "w": 1090,
-            "h": 116,
-            "content": "轨道 04",
+            "x": 506,
+            "y": 32,
+            "w": 278,
+            "h": 58,
+            "content": "多次停驻",
             "style": {
-              "fontSize": 70,
+              "fontSize": 36,
               "color": "#744ca6",
               "fontWeight": 700
             }
@@ -1189,10 +1262,10 @@
             "id": "line",
             "type": "shape",
             "shape": "rect",
-            "x": 160,
-            "y": 350,
-            "w": 967,
-            "h": 28,
+            "x": 634,
+            "y": 195,
+            "w": 12,
+            "h": 320,
             "text": "",
             "style": {
               "bg": "#f2f6fb",
@@ -1200,16 +1273,17 @@
               "fontSize": 33,
               "fontWeight": 600,
               "radius": 18
-            }
+            },
+            "z": -40
           },
           {
             "id": "target",
             "type": "shape",
             "shape": "ellipse",
-            "x": 980,
-            "y": 287,
-            "w": 154,
-            "h": 154,
+            "x": 594,
+            "y": 475,
+            "w": 92,
+            "h": 92,
             "text": "",
             "style": {
               "bg": "#f2f6fb",
@@ -1219,31 +1293,74 @@
             }
           },
           {
+            "id": "stop0",
+            "type": "shape",
+            "shape": "ellipse",
+            "x": 629,
+            "y": 246,
+            "w": 22,
+            "h": 22,
+            "z": -8,
+            "text": "",
+            "style": {
+              "bg": "#744ca6"
+            }
+          },
+          {
+            "id": "stop1",
+            "type": "shape",
+            "shape": "ellipse",
+            "x": 629,
+            "y": 327,
+            "w": 22,
+            "h": 22,
+            "z": -8,
+            "text": "",
+            "style": {
+              "bg": "#744ca6"
+            }
+          },
+          {
+            "id": "stop2",
+            "type": "shape",
+            "shape": "ellipse",
+            "x": 629,
+            "y": 414,
+            "w": 22,
+            "h": 22,
+            "z": -8,
+            "text": "",
+            "style": {
+              "bg": "#744ca6"
+            }
+          },
+          {
             "id": "dot",
             "type": "shape",
             "shape": "ellipse",
-            "x": 137,
-            "y": 287,
-            "w": 154,
-            "h": 154,
+            "x": 594,
+            "y": 145,
+            "w": 92,
+            "h": 92,
             "text": "D",
             "style": {
               "bg": "#744ca6",
               "color": "#ffffff",
-              "fontSize": 61,
+              "fontSize": 37,
               "fontWeight": 600
-            }
+            },
+            "z": 8
           },
           {
             "id": "hint",
             "type": "text",
-            "x": 80,
-            "y": 524,
-            "w": 1100,
-            "h": 100,
-            "content": "分三次移动",
+            "x": 506,
+            "y": 598,
+            "w": 286,
+            "h": 72,
+            "content": "途中停三次",
             "style": {
-              "fontSize": 45,
+              "fontSize": 23,
               "color": "#526981",
               "fontWeight": 500
             }
@@ -1260,7 +1377,7 @@
               "action": "update",
               "targetId": "dot",
               "set": {
-                "x": 306
+                "y": 211
               },
               "anim": {
                 "type": "morph",
@@ -1280,7 +1397,7 @@
               "action": "update",
               "targetId": "dot",
               "set": {
-                "x": 512
+                "y": 292
               },
               "anim": {
                 "type": "morph",
@@ -1300,7 +1417,7 @@
               "action": "update",
               "targetId": "dot",
               "set": {
-                "x": 734
+                "y": 379
               },
               "anim": {
                 "type": "morph",
@@ -1320,7 +1437,7 @@
               "action": "update",
               "targetId": "dot",
               "set": {
-                "x": 980
+                "y": 475
               },
               "anim": {
                 "type": "morph",

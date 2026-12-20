@@ -13,20 +13,24 @@ import (
 )
 
 type Options struct {
-	Pages         string   `json:"pages,omitempty"`
-	States        string   `json:"states,omitempty"`
-	Route         string   `json:"route,omitempty"`
-	IncludeHidden bool     `json:"include_hidden,omitempty"`
-	Notes         bool     `json:"notes,omitempty"`
-	Supplements   bool     `json:"supplements,omitempty"`
-	Scale         float64  `json:"scale,omitempty"`
-	Width         int      `json:"width,omitempty"`
-	Height        int      `json:"height,omitempty"`
-	Camera        store.O  `json:"camera,omitempty"`
-	Position      *float64 `json:"position_ms,omitempty"`
-	Stage         string   `json:"stage,omitempty"`
-	Progress      *float64 `json:"progress,omitempty"`
-	SceneID       string   `json:"scene_id,omitempty"`
+	Pages         string    `json:"pages,omitempty"`
+	States        string    `json:"states,omitempty"`
+	Route         string    `json:"route,omitempty"`
+	IncludeHidden bool      `json:"include_hidden,omitempty"`
+	Notes         bool      `json:"notes,omitempty"`
+	Supplements   bool      `json:"supplements,omitempty"`
+	Scale         float64   `json:"scale,omitempty"`
+	Width         int       `json:"width,omitempty"`
+	Height        int       `json:"height,omitempty"`
+	Camera        store.O   `json:"camera,omitempty"`
+	Position      *float64  `json:"position_ms,omitempty"`
+	Stage         string    `json:"stage,omitempty"`
+	Progress      *float64  `json:"progress,omitempty"`
+	SceneID       string    `json:"scene_id,omitempty"`
+	Mode          string    `json:"mode,omitempty"`
+	ViewIDs       []string  `json:"view_ids,omitempty"`
+	Interactions  []store.O `json:"interactions,omitempty"`
+	Language      string    `json:"language,omitempty"`
 }
 type Still struct {
 	Index   int    `json:"index"`
@@ -135,6 +139,27 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 	default:
 		return nil, fail("UNSUPPORTED_FORMAT", "filename")
 	}
+	if o.Language == "" {
+		o.Language = "zh"
+	}
+	if !slices.Contains([]string{"zh", "en"}, o.Language) {
+		return nil, fail("INVALID_LANGUAGE", "language")
+	}
+	if len(o.Interactions) > 512 {
+		return nil, fail("EXPRESSION_LIMIT", "interactions")
+	}
+	if o.Mode != "" && !slices.Contains([]string{"single", "pair", "four", "overview"}, o.Mode) {
+		return nil, fail("INVALID_COMPARISON", "mode")
+	}
+	if o.Stage == "" && o.Progress != nil {
+		return nil, fail("INVALID_PROGRESS", "progress")
+	}
+	if len(o.ViewIDs) > 0 && o.Mode == "" {
+		return nil, fail("INVALID_COMPARISON", "view_ids")
+	}
+	if format == "html" && (o.Stage != "" || o.Mode != "" || len(o.Interactions) > 0) {
+		return nil, fail("STATIC_ONLY", "stage")
+	}
 	route, err := selectRoute(p, o)
 	if err != nil {
 		return nil, err
@@ -144,10 +169,10 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 	if err != nil {
 		return nil, err
 	}
-	if o.Progress != nil && (*o.Progress < 0 || *o.Progress > 1) {
+	if o.Progress != nil && (math.IsNaN(*o.Progress) || *o.Progress < 0 || *o.Progress > 1) {
 		return nil, fail("INVALID_PROGRESS", "progress")
 	}
-	if o.Position != nil && *o.Position < 0 {
+	if o.Position != nil && (math.IsNaN(*o.Position) || *o.Position < 0) {
 		return nil, fail("INVALID_POSITION", "position_ms")
 	}
 	for k, v := range o.Camera {
@@ -195,6 +220,20 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 	for i, stop := range stops {
 		if o.SceneID != "" && stop.SceneID != o.SceneID {
 			continue
+		}
+		if o.Stage != "" || o.Mode != "" {
+			if route.Book == nil {
+				return nil, fail("STAGE_CONFLICT", "stage", o.Stage)
+			}
+			def := route.Book.Get("scenes", stop.SceneID)
+			if len(store.List(def["views"])) == 0 || o.Stage != "" && store.Find(def, "stages", o.Stage) == nil {
+				continue
+			}
+			for _, view := range o.ViewIDs {
+				if store.Find(def, "views", view) == nil {
+					return nil, fail("DANGLING_VIEW", "view_ids", view)
+				}
+			}
 		}
 		include := false
 		for _, choice := range requested {
@@ -249,6 +288,12 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 		}
 	}
 	if len(d.States) == 0 {
+		if o.Stage != "" {
+			return nil, fail("STAGE_CONFLICT", "stage", o.Stage)
+		}
+		if o.Mode != "" {
+			return nil, fail("INVALID_COMPARISON", "mode")
+		}
 		return nil, fail("INVALID_STATES", "states", states)
 	}
 	for _, name := range requested {

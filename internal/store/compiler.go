@@ -279,7 +279,9 @@ func compileStep(prev Step, ops []any, path string, seen map[string]bool) (Step,
 			st.Duration = max(st.Duration, 200)
 		}
 	}
-	st.Tracks = append(restores, st.Tracks...)
+	if len(restores) > 0 {
+		st.Tracks = append(restores, st.Tracks...)
+	}
 	type event struct {
 		ms     int
 		finish bool

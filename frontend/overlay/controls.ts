@@ -1,0 +1,570 @@
+import { sceneDef, type Exploration } from "../engine/journey";
+import { type Obj, type Plan } from "../engine/plan";
+import { type Display, type Painted } from "../engine/display";
+import { clamp, localPlan, rows, stages, type Mode } from "../engine/stages";
+import { type State, uid } from "./protocol";
+type Hit = { viewId?: string; elementId?: string };
+type Drag = Hit & {
+  x: number;
+  y: number;
+  pose: Obj;
+  fan: number;
+  moved: boolean;
+  gesture: string;
+  shift: boolean;
+};
+export const exploration = (s?: State) => s?.explore as Exploration | undefined;
+
+export class Controls {
+  readonly bar = document.createElement("nav");
+  private current?: Exploration;
+  private controlsKey = "";
+  private gesture?: Drag;
+  private hover = "";
+  private spread = false;
+  private selectedView = "";
+  private slider?: HTMLInputElement;
+  private phase?: HTMLSelectElement;
+  private progressKey = "";
+  private wheelTime = 0;
+  private wheelKey = "";
+  private wheelValue = 0;
+  private oldIssues = "";
+  private viewMode?: Mode;
+  constructor(
+    readonly plan: Plan,
+    private display: Display,
+    readonly presenter: boolean,
+    readonly t: (key: string) => string,
+    readonly send: (event: Obj) => void,
+    readonly tip: (message: string) => void,
+  ) {
+    this.bar.className = "live-controls";
+    this.bar.hidden = true;
+    this.bar.setAttribute("aria-label", t("slideExplore"));
+    const parent = document.querySelector(presenter ? ".left" : "#app")!;
+    if (presenter)
+      parent.insertBefore(this.bar, document.getElementById("tools"));
+    else parent.append(this.bar);
+  }
+  private get scene() {
+    return sceneDef(this.plan, this.current?.local.sceneId ?? "");
+  }
+  private get spatial() {
+    return !!(
+      this.scene.planes?.length ||
+      this.scene.spatial ||
+      rows(this.scene).length
+    );
+  }
+  private button(
+    label: string,
+    fn: () => void,
+    hot = false,
+    text = this.t(label),
+  ) {
+    const el = document.createElement("button");
+    el.type = "button";
+    el.textContent = text;
+    el.title = this.t(label);
+    el.dataset.live = label;
+    el.classList.toggle("on", hot);
+    el.onclick = () => {
+      fn();
+      el.blur();
+    };
+    this.bar.append(el);
+    return el;
+  }
+  private field(
+    label: string,
+    choices: Obj[],
+    value: string,
+    change: (id: string) => void,
+  ) {
+    const el = document.createElement("select");
+    el.dataset.live = label;
+    el.setAttribute("aria-label", this.t(label));
+    for (const item of choices)
+      el.add(new Option(item.title || item.id, item.id));
+    el.value = value;
+    el.onchange = () => {
+      change(el.value);
+      el.blur();
+    };
+    this.bar.append(el);
+    return el;
+  }
+  private text(value: string) {
+    const el = document.createElement("span");
+    el.textContent = value;
+    this.bar.append(el);
+  }
+  private toggleFan() {
+    this.spread = !this.spread;
+    this.bar
+      .querySelector('[data-live="fanTool"]')
+      ?.classList.toggle("on", this.spread);
+    this.tip(this.t(this.spread ? "expandHint" : "orbitHint"));
+  }
+  private arrange(mode: Mode, ids?: string[], linked?: boolean) {
+    this.send({ type: "compare", mode, ids, linked });
+  }
+  private columnStep(delta: number) {
+    const l = this.current?.local;
+    if (l?.mode !== "single" || !l.active.length) return false;
+    const viewId = l.active[0],
+      column = l.columns[viewId];
+    const step = column.step + delta;
+    if (step < 0 || step > localPlan(this.plan, column.sceneId).steps.length)
+      return false;
+    this.send({ type: "columnStep", viewId, step });
+    return true;
+  }
+  private comparison(x: Exploration) {
+    const l = x.local,
+      views = rows(this.scene);
+    const name = (v: Obj) =>
+      v.title || sceneDef(this.plan, v.sceneId).title || v.id;
+    const options = views.map((v) => ({ id: v.id, title: name(v) }));
+    this.field(
+      "compareViews",
+      (["single", "pair", "four", "overview"] as Mode[])
+        .filter((k) => k !== "four" || views.length > 2)
+        .map((id) => ({ id, title: this.t("compare_" + id) })),
+      l.mode,
+      (mode) =>
+        this.arrange(mode as Mode, [
+          this.selectedView || l.active[0],
+          ...l.active,
+        ]),
+    );
+    if (["single", "pair"].includes(l.mode)) {
+      for (const [i, id] of l.active.entries()) {
+        this.field("viewLabel" + (i + 1), options, id, (a) => {
+          const next = l.active.slice(),
+            index = next.indexOf(a);
+          if (index !== -1) next[index] = id;
+          next[i] = a;
+          this.selectedView = a;
+          this.arrange(l.mode, next);
+        });
+      }
+    } else {
+      for (const [i, v] of views.entries()) {
+        const btn = this.button(
+          "compare_single",
+          () => {
+            this.selectedView = v.id;
+            this.arrange("single", [v.id]);
+          },
+          false,
+          String(i + 1),
+        );
+        btn.dataset.focusView = v.id;
+        btn.title = this.t("compare_single") + " · " + name(v);
+      }
+    }
+    if (l.mode === "single") {
+      const col = l.columns[l.active[0]];
+      const n = localPlan(this.plan, col.sceneId).steps.length;
+      this.button("previous", () => this.columnStep(-1), false, "‹").disabled =
+        !col.step;
+      this.text(this.t("stepView") + " " + col.step + " / " + n);
+      this.button("next", () => this.columnStep(1), false, "›").disabled =
+        col.step >= n;
+    } else
+      this.button(
+        "cameraLink",
+        () => this.arrange(l.mode, l.active, !l.linked),
+        l.linked,
+      );
+    const list = stages(this.scene);
+    if (list.length) {
+      this.phase = this.field("phaseLabel", list, l.stageId, (stageId) =>
+        this.send({ type: "setStage", stageId, progress: 1 }),
+      );
+      if (list.length > 1) {
+        const range = (this.slider = document.createElement("input"));
+        range.type = "range";
+        range.dataset.live = "phaseTrack";
+        range.min = "0";
+        range.max = String(1000 * (list.length - 1));
+        range.step = "1";
+        range.setAttribute("aria-label", this.t("phaseLabel"));
+        range.onpointerdown = () => {
+          this.progressKey = uid();
+        };
+        range.oninput = () => {
+          const q = Number(range.value) / 1000,
+            i = Math.ceil(q);
+          this.send({
+            type: "setStage",
+            stageId: list[i].id,
+            progress: i ? q - i + 1 : 1,
+            gesture: this.progressKey,
+          });
+        };
+        range.onchange = () => {
+          this.progressKey = "";
+        };
+        this.bar.append(range);
+      }
+    }
+    this.button(
+      l.tracking ? "unlockTrack" : "lockTrack",
+      () => this.send({ type: "track", locked: !l.tracking }),
+      l.tracking,
+    ).disabled = !l.highlights.length && !l.tracking;
+    if (l.highlights.length > 1)
+      this.text(l.highlights.length + " " + this.t("linkCount"));
+  }
+  update(s: State) {
+    const x = exploration(s);
+    if (!x) return;
+    const l = x.local,
+      prior = this.current;
+    const moved = l.sceneId !== prior?.local.sceneId;
+    if (moved) {
+      this.selectedView = "";
+      this.spread = false;
+      this.viewMode = undefined;
+      this.hover = "";
+      this.gesture = undefined;
+    }
+    this.current = x;
+    const spec = this.scene;
+    const views = rows(spec);
+    const custom = !!(
+      x.stack.length ||
+      views.length ||
+      this.spatial ||
+      spec.events?.length ||
+      spec.layers?.length ||
+      l.camera ||
+      s.status === "paused"
+    );
+    this.bar.hidden = !custom;
+    if (!this.presenter)
+      document.getElementById("app")!.classList.toggle("has-controls", custom);
+    if (x.problem && x.problem !== prior?.problem) this.tip(this.t(x.problem));
+    if (
+      l.unmatched &&
+      (!prior?.local.unmatched || l.selected[0] !== prior.local.selected[0])
+    )
+      this.tip(this.t("noLink"));
+    if (!custom) {
+      this.controlsKey = "";
+      return;
+    }
+    const key = JSON.stringify([
+      l.sceneId,
+      l.active,
+      l.mode,
+      l.linked,
+      l.mode === "single" && l.columns[l.active[0]]?.step,
+      l.layers,
+      l.tracking,
+      l.highlights.length,
+      x.stack.length,
+      !!x.undoDepth,
+      s.status,
+      s.direction,
+    ]);
+    if (key !== this.controlsKey) {
+      this.controlsKey = key;
+      this.slider = undefined;
+      this.phase = undefined;
+      this.bar.replaceChildren();
+      if (x.stack.length) {
+        this.button(
+          "returnScene",
+          () => this.send({ type: "return" }),
+          false,
+          "↶  " + this.t("returnScene"),
+        );
+        this.button("returnHome", () => this.send({ type: "home" }));
+        if (spec.title) this.text(spec.title);
+      }
+      if (["playing", "paused"].includes(s.status))
+        this.button(
+          s.status === "paused" ? "resumeFrame" : "holdFrame",
+          () => this.send({ type: "hold" }),
+          s.status === "paused",
+        );
+      if (views.length) this.comparison(x);
+      if (spec.planes?.length > 1)
+        this.button("fanTool", () => this.toggleFan(), this.spread);
+      for (const layer of spec.layers ?? [])
+        this.button(
+          "layers",
+          () => this.send({ type: "toggleLayer", layerId: layer.id }),
+          l.layers[layer.id] !== false,
+          layer.title || layer.id,
+        ).dataset.layer = layer.id;
+      if (this.spatial)
+        this.button(
+          "liveReset",
+          () => this.send({ type: "restore" }),
+          false,
+          this.t("reset") + "  R",
+        );
+      this.button(
+        "liveUndo",
+        () => this.send({ type: "undo" }),
+        false,
+        this.t("undo"),
+      ).disabled = !x.undoDepth;
+    }
+    if (this.phase) this.phase.value = l.stageId;
+    if (this.slider && !this.progressKey) {
+      const index = stages(spec).findIndex((i) => i.id === l.stageId);
+      this.slider.value = String(
+        Math.round(Math.max(0, index - 1 + l.progress) * 1000),
+      );
+    }
+  }
+  issues() {
+    const message = this.display.issues[0] ?? "";
+    if (message && message !== this.oldIssues) {
+      const [code, ...ids] = message.split(" ");
+      this.tip(this.t(code) + " " + ids.join(" "));
+    }
+    this.oldIssues = message;
+  }
+  private hit(target: EventTarget | null): Hit {
+    if (!(target instanceof Element)) return {};
+    const node = target.closest<HTMLElement>(".atom");
+    return {
+      viewId: target.closest<HTMLElement>("[data-view]")?.dataset.view,
+      elementId:
+        node?.getAttribute("role") === "button" ? node.dataset.id : undefined,
+    };
+  }
+  private pane(id?: string): Painted | undefined {
+    return (
+      this.display.painted.find((item) => item.id === (id || "")) ??
+      this.display.painted[0]
+    );
+  }
+  private canDrag(a: Hit) {
+    const pane = this.pane(a.viewId);
+    if (!pane) return false;
+    return !!sceneDef(this.plan, pane.sid).events?.some(
+      (e: Obj) =>
+        e.on.type === "drag" &&
+        (!e.on.elementId || e.on.elementId === a.elementId),
+    );
+  }
+  start(e: PointerEvent) {
+    if (!this.current) return false;
+    const hit = this.hit(e.target);
+    if (!hit.elementId && !this.spatial && !this.canDrag(hit)) return false;
+    const l = this.current.local,
+      scope = hit.viewId ? l.columns[hit.viewId] : l;
+    this.gesture = {
+      ...hit,
+      x: e.clientX,
+      y: e.clientY,
+      moved: false,
+      gesture: uid(),
+      pose: this.pane(hit.viewId)?.state.camera ?? {},
+      fan: scope.fan ?? 0,
+      shift: e.shiftKey,
+    };
+    if (hit.viewId) this.selectedView = hit.viewId;
+    return true;
+  }
+  move(e: PointerEvent, xy: number[]) {
+    const g = this.gesture;
+    if (!g) {
+      if (e.buttons || !this.current) return;
+      const hit = this.hit(e.target);
+      const token = hit.viewId + "#" + hit.elementId;
+      if (this.hover === token) return;
+      this.hover = token;
+      const pane = this.pane(hit.viewId);
+      if (
+        hit.elementId &&
+        pane &&
+        sceneDef(this.plan, pane.sid).events?.some(
+          (a: Obj) => a.on.type === "hover" && a.on.elementId === hit.elementId,
+        )
+      ) {
+        this.send({ type: "hover", ...hit, x: xy[0], y: xy[1] });
+      }
+      return;
+    }
+    const dx = e.clientX - g.x,
+      dy = e.clientY - g.y;
+    if (!g.moved && Math.hypot(dx, dy) < 4) return;
+    g.moved = true;
+    const meta = { viewId: g.viewId, gesture: g.gesture };
+    if (this.canDrag(g))
+      this.send({
+        type: "drag",
+        ...meta,
+        elementId: g.elementId,
+        dx,
+        dy,
+        x: xy[0],
+        y: xy[1],
+      });
+    else if (this.spread)
+      this.send({ type: "fan", ...meta, spacing: g.fan + dx - dy });
+    else if (this.spatial) {
+      const c = g.pose;
+      const camera = g.shift
+        ? { x: c.x - dx / c.zoom, y: c.y - dy / c.zoom }
+        : { tiltX: c.tiltX - dy * 0.3, tiltY: c.tiltY + dx * 0.3 };
+      this.send({ type: "camera", ...meta, camera });
+    }
+  }
+  end(e: PointerEvent) {
+    const g = this.gesture;
+    this.gesture = undefined;
+    if (!g || e.type === "pointercancel" || g.moved) return;
+    if (g.elementId)
+      this.send({ type: "activate", elementId: g.elementId, viewId: g.viewId });
+    else if (g.viewId && this.current?.local.mode !== "single")
+      this.arrange("single", [g.viewId]);
+    else return "next";
+  }
+  wheel(e: WheelEvent) {
+    if (!this.current || !this.spatial || e.ctrlKey) return false;
+    const hit = this.hit(e.target),
+      pane = this.pane(hit.viewId);
+    if (!pane) return false;
+    if (hit.viewId) this.selectedView = hit.viewId;
+    const now = performance.now(),
+      delta = e.deltaY * (e.deltaMode === 1 ? 20 : 1);
+    const local = hit.viewId
+      ? this.current.local.columns[hit.viewId]
+      : this.current.local;
+    const start = this.spread ? (local.fan ?? 0) : pane.state.camera.zoom;
+    if (!this.wheelKey || now - this.wheelTime > 200) {
+      this.wheelKey = uid();
+      this.wheelValue = start;
+    }
+    this.wheelTime = now;
+    const meta = { viewId: hit.viewId, gesture: this.wheelKey };
+    if (this.spread) {
+      this.wheelValue = clamp(this.wheelValue - delta * 0.35, -2048, 2048);
+      this.send({ type: "fan", ...meta, spacing: this.wheelValue });
+    } else {
+      this.wheelValue = clamp(
+        this.wheelValue * Math.exp(-delta * 0.002),
+        0.05,
+        24,
+      );
+      this.send({ type: "camera", ...meta, camera: { zoom: this.wheelValue } });
+    }
+    return true;
+  }
+  key(e: KeyboardEvent) {
+    const k = e.key.toLowerCase(),
+      x = this.current;
+    if (
+      !x ||
+      e.isComposing ||
+      e.repeat ||
+      e.metaKey ||
+      e.target instanceof HTMLSelectElement ||
+      e.target instanceof HTMLInputElement
+    )
+      return false;
+    if (e.ctrlKey) {
+      if (k === "z" && x.undoDepth) {
+        this.send({ type: "undo" });
+        return true;
+      }
+      return false;
+    }
+    const l = x.local,
+      hit = this.hit(e.target);
+    if (k === "escape") {
+      if (this.gesture || this.spread) {
+        this.gesture = undefined;
+        if (this.spread) this.toggleFan();
+        return true;
+      }
+      if (x.stack.length) {
+        this.send({ type: "return" });
+        return true;
+      }
+      if (l.mode === "single" && rows(this.scene).length > 1) {
+        this.arrange(rows(this.scene).length > 2 ? "four" : "pair");
+        return true;
+      }
+      return false;
+    }
+    if (hit.elementId && ["enter", " "].includes(k)) {
+      this.send({ type: "activate", ...hit, key: e.key });
+      return true;
+    }
+    const viewId =
+      hit.viewId ||
+      l.active.find((id) => id === this.selectedView) ||
+      l.active[0];
+    const pane = this.pane(viewId);
+    const def = pane ? sceneDef(this.plan, pane.sid) : this.scene;
+    if (
+      def.events?.some(
+        (rule: Obj) =>
+          rule.on.type === "key" &&
+          (!rule.on.elementId || rule.on.elementId === hit.elementId) &&
+          rule.on.key === e.key,
+      )
+    ) {
+      this.send({ type: "key", key: e.key, viewId, elementId: hit.elementId });
+      return true;
+    }
+    if (k === "x" && this.scene.planes?.length > 1) {
+      this.toggleFan();
+      return true;
+    }
+    if (k === "backspace" && x.stack.length) {
+      this.send({ type: "home" });
+      return true;
+    }
+    if (k === "k") {
+      this.send({ type: "hold" });
+      return true;
+    }
+    if (k === "t" && l.highlights.length) {
+      this.send({ type: "track", locked: !l.tracking });
+      return true;
+    }
+    if (k === "arrowleft" || k === "arrowright") {
+      if (!e.altKey && this.columnStep(k === "arrowleft" ? -1 : 1)) return true;
+    }
+    if (!pane || !this.spatial) return false;
+    const c = pane.state.camera;
+    if (["-", "+", "="].includes(k)) {
+      const d = k === "-" ? -1 : 1;
+      if (this.spread)
+        this.send({ type: "fan", spacing: (l.fan ?? 0) + 24 * d });
+      else
+        this.send({
+          type: "camera",
+          viewId,
+          camera: { zoom: c.zoom * Math.pow(1.15, d) },
+        });
+      return true;
+    }
+    if (
+      e.altKey &&
+      ["arrowup", "arrowleft", "arrowdown", "arrowright"].includes(k)
+    ) {
+      const dx = k === "arrowleft" ? -8 : k === "arrowright" ? 8 : 0;
+      const dy = k === "arrowup" ? 8 : k === "arrowdown" ? -8 : 0;
+      this.send({
+        type: "camera",
+        viewId,
+        camera: { tiltX: c.tiltX + dy, tiltY: c.tiltY + dx },
+      });
+      return true;
+    }
+    return false;
+  }
+}

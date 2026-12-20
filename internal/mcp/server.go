@@ -59,6 +59,7 @@ func (s *Service) Server(version string) *server.MCPServer {
 		case "export_document":
 			props["expected_revision"] = O{"type": "integer", "minimum": 0}
 			props["filename"] = str
+			props["language"] = O{"enum": []string{"en", "zh"}}
 			required = []string{"expected_revision", "filename"}
 			for _, k := range []string{"pages", "states", "route", "stage", "scene_id"} {
 				props[k] = str
@@ -70,6 +71,9 @@ func (s *Service) Server(version string) *server.MCPServer {
 				props[k] = O{"type": "number", "minimum": 0}
 			}
 			props["camera"] = O{"type": "object"}
+			props["interactions"] = O{"type": "array", "items": O{"type": "object"}, "maxItems": 512}
+			props["mode"] = O{"enum": []string{"single", "pair", "four", "overview"}}
+			props["view_ids"] = list
 		case "mutate_scene", "validate_commands":
 			props["expected_revision"] = O{"type": "integer", "minimum": 0}
 			props["respect_user_layout"] = O{"type": "boolean", "default": true}
@@ -95,6 +99,8 @@ func (s *Service) Server(version string) *server.MCPServer {
 				props["camera"] = O{"type": "object"}
 				props["interactions"] = O{"type": "array", "items": O{"type": "object"}}
 				props["stage"] = str
+				props["mode"] = O{"enum": []string{"single", "pair", "four", "overview"}}
+				props["view_ids"] = list
 				props["progress"] = O{"type": "number", "minimum": 0, "maximum": 1}
 				props["timeout_ms"] = O{"type": "integer", "minimum": 1, "maximum": 60000, "default": 5000}
 			}
@@ -291,6 +297,9 @@ func (s *Service) Call(ctx context.Context, name string, a O) (O, error) {
 		}
 		out["positions"] = result
 	case "wait_for_render_settle":
+		if len(store.List(a["interactions"])) > 512 {
+			return nil, invalid("interactions")
+		}
 		if s.Preview == nil {
 			return nil, fmt.Errorf("CAPTURE_UNAVAILABLE")
 		}

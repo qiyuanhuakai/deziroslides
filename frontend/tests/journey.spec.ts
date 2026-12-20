@@ -1,0 +1,194 @@
+import { test, expect, type Page, type TestInfo } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { readFileSync } from "node:fs";
+
+const cli =
+  process.env.SLIDES_BIN ??
+  resolve("../.tmp", process.platform === "win32" ? "dev.exe" : "dev");
+function exportHTML(info: TestInfo) {
+  const p = info.outputPath("live.html");
+  execFileSync(cli, ["export", resolve("../examples/explore.deziro.json"), p], {
+    windowsHide: true,
+  });
+  expect(readFileSync(p, "utf8")).not.toContain("在移动时点击蓝色中点");
+  return pathToFileURL(p).href;
+}
+function record(page: Page) {
+  const warnings: string[] = [];
+  page
+    .context()
+    .on("weberror", (error) => warnings.push(error.error().message));
+  page.context().on("request", (req) => {
+    if (/^https?:/.test(req.url())) warnings.push(req.url());
+  });
+  return warnings;
+}
+test("interactive controls freeze two levels, reverse the restored animation, and undo live poses", async ({
+  page,
+}, info) => {
+  const warnings = record(page);
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
+  await page.goto(exportHTML(info));
+  const frame = page.locator("#screen .frame");
+  const at = (id: string) => frame.locator('[data-id="' + id + '"]:visible');
+  const click = async (id: string) => {
+    const box = await at(id).boundingBox();
+    if (!box) throw Error("hidden target " + id);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  };
+  await expect(at("number")).toHaveText("计数 0");
+  await click("count");
+  await expect(at("number")).toHaveText("计数 1");
+  await click("info");
+  await expect(at("label")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("rail.png") });
+  await page.keyboard.press("ArrowRight");
+  await page.clock.runFor(480);
+  const point = () => at("dot").evaluate((n: HTMLElement) => n.style.transform);
+  // Force a paint at the exact controller timestamp. An animation frame
+  // scheduled a few milliseconds earlier is not the point being saved.
+  await page.keyboard.press("k");
+  const before = await point();
+  await page.keyboard.press("k");
+  await expect(frame).toHaveAttribute("data-playback", "playing");
+  await click("tick1");
+  await expect(frame).toHaveAttribute("data-scene", "origin");
+  await click("middle");
+  await expect(frame).toHaveAttribute("data-depth", "2");
+  await page.clock.runFor(1800);
+  await page.keyboard.press("Escape");
+  await expect(frame).toHaveAttribute("data-scene", "origin");
+  await page.keyboard.press("Escape");
+  await expect(frame).toHaveAttribute("data-depth", "0");
+  await expect(frame).toHaveAttribute("data-playback", "paused");
+  await expect(frame).toHaveAttribute("data-position-ms", "480");
+  await expect(at("number")).toHaveText("计数 1");
+  await expect(at("label")).toBeVisible();
+  expect(await point()).toBe(before);
+  await page.keyboard.press("ArrowLeft");
+  await page.clock.runFor(160);
+  await page.keyboard.press("k");
+  await expect(frame).toHaveAttribute("data-position-ms", "320");
+  await page.keyboard.press("ArrowRight");
+  await page.clock.runFor(1600);
+  await expect(frame).toHaveAttribute("data-playback", "idle");
+  const end = await point();
+  await page.keyboard.press("x");
+  await page.mouse.move(74, 400);
+  await page.mouse.down();
+  await page.mouse.move(216, 360, { steps: 5 });
+  await page.mouse.up();
+  expect(await point()).not.toBe(end);
+  await page.keyboard.press("Control+z");
+  expect(await point()).toBe(end);
+  await page.keyboard.press("Escape");
+  await page.mouse.move(78, 400);
+  await page.mouse.down();
+  await page.mouse.move(170, 410, { steps: 5 });
+  await page.mouse.up();
+  expect(await point()).not.toBe(end);
+  await page.keyboard.press("r");
+  expect(await point()).toBe(end);
+  await at("go").focus();
+  await page.keyboard.press("Enter");
+  await expect(frame).toHaveAttribute("data-scene", "origin");
+  await page.keyboard.press("Backspace");
+  await expect(frame).toHaveAttribute("data-scene", "root");
+  expect(warnings).toEqual([]);
+});
+test("stage interpolation, independent columns, one-to-many tracking and speaker reconnect", async ({
+  page,
+  context,
+}, info) => {
+  const warnings = record(page);
+  await page.goto(exportHTML(info));
+  const companion = context.waitForEvent("page");
+  await page.locator("[data-cmd=presenter]").click();
+  const speaker = await companion;
+  await expect(speaker.locator("#counter")).not.toBeEmpty();
+  await speaker.keyboard.press("2");
+  await speaker.keyboard.press("Enter");
+  const screen = page.locator("#screen"),
+    cols = screen.locator(".compare-cell");
+  const dot = (i: number) =>
+    screen.locator('[data-view="view' + i + '"] [data-id="dot"]');
+  const geom = (i: number) =>
+    dot(i).evaluate((n: HTMLElement) => n.style.transform);
+  await expect(cols).toHaveCount(4);
+  await expect(speaker.locator("#main .compare-cell")).toHaveCount(4);
+  await page.screenshot({ path: info.outputPath("columns.png") });
+  const slider = page.locator("[data-live=phaseTrack]");
+  const set = async (v: number) =>
+    slider.evaluate((n: HTMLInputElement, t) => {
+      n.value = String(t);
+      n.dispatchEvent(new Event("input", { bubbles: true }));
+    }, v);
+  const start = await geom(1);
+  await set(580);
+  await expect(screen.locator(".compare-gap:visible")).toHaveCount(1);
+  const motion = await geom(1);
+  expect(motion).not.toBe(start);
+  await set(0);
+  expect(await geom(1)).toBe(start);
+  await set(580);
+  expect(await geom(1)).toBe(motion);
+  await dot(1).click();
+  await expect(screen.locator(".linked-mark:visible")).toHaveCount(3);
+  await page.locator("[data-live=lockTrack]").click();
+  await set(2000);
+  await expect(screen.locator(".linked-mark:visible")).toHaveCount(4);
+  await expect(screen.locator(".compare-gap:visible")).toHaveCount(0);
+  const last = await geom(3);
+  await page.locator("[data-focus-view=view0]").click();
+  await expect(cols).toHaveCount(1);
+  const focus = await geom(0);
+  await page.keyboard.press("ArrowLeft");
+  expect(await geom(0)).not.toBe(focus);
+  await page.locator("[data-live=compareViews]").selectOption("pair");
+  await page.locator("[data-live=viewLabel2]").selectOption("view2");
+  await expect(cols).toHaveCount(2);
+  await expect(speaker.locator("#main [data-view=view2]")).toBeVisible();
+  await speaker.locator("[data-live=compareViews]").selectOption("four");
+  await expect(cols).toHaveCount(4);
+  expect(await geom(3)).toBe(last);
+  await page.locator("[data-live=cameraLink]").click();
+  await page.keyboard.press("Alt+ArrowRight");
+  expect(await geom(3)).not.toBe(last);
+  const rotated = await geom(3);
+  await speaker.close();
+  const reopened = context.waitForEvent("page");
+  await page.keyboard.press("s");
+  const again = await reopened;
+  await expect(again.locator("#main .linked-mark:visible")).toHaveCount(4);
+  await expect
+    .poll(() =>
+      again
+        .locator("#main [data-view=view3] [data-id=dot]")
+        .evaluate((n: HTMLElement) => n.style.transform),
+    )
+    .toBe(rotated);
+  await again.screenshot({ path: info.outputPath("reconnected.png") });
+  expect(warnings).toEqual([]);
+});
+test("reduced-motion viewers can reach and exit a child by keyboard", async ({
+  page,
+}, info) => {
+  const warnings = record(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(exportHTML(info));
+  await page.locator("#screen [data-id=go]").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#screen .frame")).toHaveAttribute(
+    "data-depth",
+    "1",
+  );
+  await page.locator("[data-live=returnHome]").click();
+  await expect(page.locator("#screen .frame")).toHaveAttribute(
+    "data-depth",
+    "0",
+  );
+  expect(warnings).toEqual([]);
+});

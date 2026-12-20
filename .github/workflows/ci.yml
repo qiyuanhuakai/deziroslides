@@ -59,9 +59,13 @@ jobs:
             # GitHub Ubuntu runners restrict unprivileged user namespaces. Limit this to the local, embedded smoke fixture.
             timeout 60s xvfb-run -a dbus-run-session -- env SLIDES_SMOKE=.tmp GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 .tmp/dev
             timeout 60s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node scripts/mcp-smoke.mjs .tmp/dev
+            timeout 120s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node scripts/mcp-book.mjs .tmp/dev
+            timeout 120s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node scripts/mcp-explore.mjs .tmp/dev
           else
             SLIDES_SMOKE=.tmp .tmp/dev.exe
             node scripts/mcp-smoke.mjs .tmp/dev.exe
+            node scripts/mcp-book.mjs .tmp/dev.exe
+            node scripts/mcp-explore.mjs .tmp/dev.exe
           fi
       - name: Test offline HTML and two-window playback
         working-directory: frontend

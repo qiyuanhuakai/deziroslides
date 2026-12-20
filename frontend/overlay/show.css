@@ -325,3 +325,86 @@ button.primary {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.live-controls:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  overflow: auto;
+  padding: 6px;
+  font-size: 14px;
+  scrollbar-width: thin;
+  min-width: 0;
+}
+.live-controls select {
+  border: 1px solid #49536a;
+  font: inherit;
+  background: #252e41;
+  color: white;
+  max-width: 156px;
+  padding: 6px;
+  border-radius: 8px;
+}
+.live-controls input {
+  min-width: 110px;
+  flex: 1 1 176px;
+  max-width: 280px;
+  accent-color: #7f9df7;
+}
+.live-controls button {
+  padding: 6px 10px;
+}
+.live-controls button.on {
+  border-color: #98b1ff;
+  background: #304b93;
+}
+.live-controls button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.live-controls span {
+  color: #c8d4ed;
+}
+#app > .live-controls {
+  position: fixed;
+  bottom: 0;
+  inset-inline: 0;
+  background: #141b2a;
+  z-index: 8;
+  height: 54px;
+  justify-content: safe center;
+}
+#app.has-controls #screen {
+  height: calc(100% - 54px);
+}
+#app.has-controls ~ .bar {
+  bottom: 68px;
+}
+.left:has(.live-controls:not([hidden])) {
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  min-height: 0;
+}
+.left .live-controls {
+  flex-wrap: wrap;
+  max-height: 88px;
+  padding-inline: 0;
+  row-gap: 5px;
+}
+.speaker-path {
+  font-size: 14px;
+  color: #adc9ff;
+  line-height: 1.35;
+  max-height: 3.1em;
+  overflow: auto;
+}
+:is(#main, #screen) .compare-cell {
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .view,
+  .light,
+  .ink {
+    transition: none !important;
+    animation: none !important;
+  }
+}

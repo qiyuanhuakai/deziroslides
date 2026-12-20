@@ -2,7 +2,7 @@ package store
 
 // The standalone player only needs the interaction declarations. Do not
 // transport notes, editing extensions or unused table columns with them.
-var runtimeFields = []string{"events", "views", "bindings", "variables", "layers", "stages", "title", "planes", "spatial", "description", "mode", "linked"}
+var runtimeFields = []string{"events", "views", "bindings", "variables", "layers", "stages", "title", "planes", "spatial", "description", "mode", "linked", "arrangement"}
 
 func publicInfo(v any) any {
 	switch value := v.(type) {

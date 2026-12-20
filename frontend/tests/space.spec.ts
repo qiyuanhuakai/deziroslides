@@ -170,10 +170,17 @@ test("plane anchors follow the projected face, labels stay upright and only the 
       const err = (p: number[], pt: { x: number; y: number }) =>
         Math.hypot(p[0] - pt.x, p[1] - pt.y);
       const m = probe("one", 0.25, 0);
+      // Anchor offsets are in slide units. The control strip may reserve
+      // space below the slide, so convert them to CSS pixels independently.
+      const scale =
+        root.querySelector(".frame")!.getBoundingClientRect().width / 1280;
       const dist = [
         err(probe("one", 1, 0.2), pixel(0)),
         err(probe("two", 0, 0.78), pixel(path.getTotalLength())),
-        err(probe("title", 0.5, 0.5), { x: m[0] + 11, y: m[1] - 50 }),
+        err(probe("title", 0.5, 0.5), {
+          x: m[0] + 11 * scale,
+          y: m[1] - 50 * scale,
+        }),
         Math.abs(probe("title", 0, 0)[1] - probe("title", 1, 0)[1]),
       ];
       const [x, y] = probe("front", 0.45, 0.47);

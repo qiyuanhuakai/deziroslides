@@ -3222,5 +3222,253 @@
   "centerSpread": [
     "沿原平面两侧展开",
     "Spread to both sides of the original plane"
+  ],
+  "noStage": [
+    "无对应阶段",
+    "No matching stage"
+  ],
+  "viewLabel": [
+    "视图",
+    "View"
+  ],
+  "noLink": [
+    "其他视图中没有匹配对象",
+    "No match in the other views"
+  ],
+  "linkCount": [
+    "个关联对象",
+    "linked objects"
+  ],
+  "compareViews": [
+    "比较视图",
+    "Compare views"
+  ],
+  "compare_four": [
+    "四列同步",
+    "Four columns"
+  ],
+  "compare_pair": [
+    "双列比较",
+    "Compare two"
+  ],
+  "compare_single": [
+    "单列聚焦",
+    "Focus one"
+  ],
+  "compare_overview": [
+    "全局回顾",
+    "Overview"
+  ],
+  "inspectChoice": [
+    "查看说明",
+    "Open detail"
+  ],
+  "slideExplore": [
+    "现场探索",
+    "Explore"
+  ],
+  "returnScene": [
+    "返回上层",
+    "Go back"
+  ],
+  "returnHome": [
+    "返回主线",
+    "Back to main"
+  ],
+  "lockTrack": [
+    "锁定高亮",
+    "Lock highlights"
+  ],
+  "unlockTrack": [
+    "取消追踪",
+    "Clear tracking"
+  ],
+  "holdFrame": [
+    "暂停动画",
+    "Pause animation"
+  ],
+  "resumeFrame": [
+    "继续动画",
+    "Resume animation"
+  ],
+  "stepView": [
+    "本列步骤",
+    "Local step"
+  ],
+  "cameraLink": [
+    "联动镜头",
+    "Link cameras"
+  ],
+  "phaseLabel": [
+    "阶段",
+    "Stage"
+  ],
+  "fanTool": [
+    "展开工具",
+    "Spread planes"
+  ],
+  "cameraTool": [
+    "环绕工具",
+    "Orbit camera"
+  ],
+  "liveUndo": [
+    "撤回现场操作",
+    "Undo interaction"
+  ],
+  "liveReset": [
+    "还原临时视角",
+    "Reset live view"
+  ],
+  "switchScene": [
+    "切换视图",
+    "Switch view"
+  ],
+  "expandHint": [
+    "拖动或滚轮调整层间距",
+    "Drag or scroll to change layer spacing"
+  ],
+  "orbitHint": [
+    "拖动背景环绕，滚轮缩放",
+    "Drag the background to orbit and scroll to zoom"
+  ],
+  "specificStage": [
+    "导出比较页的指定阶段",
+    "Export a comparison stage"
+  ],
+  "followRoute": [
+    "沿用所选页面和停驻点",
+    "Use selected pages and stops"
+  ],
+  "phaseProgress": [
+    "阶段进度",
+    "Stage progress"
+  ],
+  "viewLabel1": [
+    "第一列",
+    "First column"
+  ],
+  "viewLabel2": [
+    "第二列",
+    "Second column"
+  ],
+  "VARIABLE_TYPE": [
+    "变量类型不匹配",
+    "Variable type mismatch"
+  ],
+  "DANGLING_VARIABLE": [
+    "找不到引用的变量",
+    "Referenced variable is missing"
+  ],
+  "DANGLING_BINDING": [
+    "绑定目标不存在",
+    "Referenced binding target is missing"
+  ],
+  "INVALID_BINDING": [
+    "该属性无法绑定",
+    "This property cannot be bound"
+  ],
+  "INVALID_ENUM": [
+    "枚举选项无效或重复",
+    "Invalid or duplicate enum values"
+  ],
+  "DANGLING_FIELD": [
+    "引用的数据行或列不存在",
+    "Referenced data row or column is missing"
+  ],
+  "INVALID_ARITY": [
+    "表达式的参数数量不正确",
+    "Incorrect expression argument count"
+  ],
+  "INVALID_EXPRESSION": [
+    "无法识别此表达式",
+    "Unknown expression"
+  ],
+  "INVALID_OPERATOR": [
+    "不支持此运算符",
+    "Unsupported operator"
+  ],
+  "EXPRESSION_LIMIT": [
+    "表达式或交互序列过长",
+    "Expression or interaction sequence is too long"
+  ],
+  "DIVIDE_BY_ZERO": [
+    "除数为零，已使用缺省值",
+    "Division by zero. Used the fallback value."
+  ],
+  "MISSING_VALUE": [
+    "缺少数值，已使用缺省值",
+    "Missing value. Used the fallback value."
+  ],
+  "INVALID_NUMBER": [
+    "无法转换为有限数字",
+    "Expected a finite number"
+  ],
+  "INVALID_COMPARISON": [
+    "比较视图配置无效",
+    "Invalid comparison settings"
+  ],
+  "INVALID_PROGRESS": [
+    "请输入 0 到 1 之间的进度",
+    "Use progress between 0 and 1"
+  ],
+  "EVENT_LOOP": [
+    "事件循环，已撤回整组动作",
+    "Event loop. The action group was rolled back."
+  ],
+  "MULTIPLE_NAVIGATION": [
+    "一组动作只能导航一次",
+    "An action group can navigate only once"
+  ],
+  "SCENE_DEPTH": [
+    "已到达八层说明的上限",
+    "The limit of eight nested scenes has been reached"
+  ],
+  "NO_RETURN": [
+    "已经位于主线",
+    "Already on the main route"
+  ],
+  "NOTHING_TO_UNDO": [
+    "暂无可撤回的现场操作",
+    "No live interaction to undo"
+  ],
+  "PRIVATE_VARIABLE": [
+    "公开场景引用了私有变量",
+    "A public scene references a private variable"
+  ],
+  "STATIC_ONLY": [
+    "仅静态输出支持指定阶段或视图",
+    "Select a stage or view for static output only"
+  ],
+  "OFF_ROUTE": [
+    "目标不在当前路线中",
+    "Target is outside the current route"
+  ],
+  "SESSION_ERROR": [
+    "无法执行该操作，已暂停放映",
+    "Playback paused because the action failed"
+  ],
+  "STAGE_CONFLICT": [
+    "阶段或步骤映射无效",
+    "Invalid stage or step mapping"
+  ],
+  "DANGLING_VIEW": [
+    "找不到视图",
+    "View is missing"
+  ],
+  "DANGLING_EVENT": [
+    "事件目标不存在",
+    "Event target is missing"
+  ],
+  "BINDING_CYCLE": [
+    "绑定形成循环",
+    "Circular binding"
+  ],
+  "SCENE_CYCLE": [
+    "子场景形成循环",
+    "Circular scene reference"
+  ],
+  "DANGLING_LINK": [
+    "关联的对象不存在",
+    "Linked object is missing"
   ]
 }

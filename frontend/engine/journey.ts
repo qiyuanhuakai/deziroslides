@@ -380,13 +380,21 @@ export class Journey {
       };
       // All guards see one snapshot. Actions can then intentionally read an
       // earlier assignment in this same batch.
-      const matching = (source.events ?? []).filter((e: Obj) => {
+      const events: Obj[] = source.events ?? [];
+      const fallbackHover =
+        evt.type === "activate" &&
+        !events.some(
+          (e) =>
+            ["activate", "click", "key"].includes(e.on.type) &&
+            e.on.elementId === evt.elementId,
+        );
+      const matching = events.filter((e: Obj) => {
         const on = e.on;
         const type =
           on.type === evt.type ||
+          (fallbackHover && on.type === "hover") ||
           (evt.type === "activate" &&
-            ["click", "key"].includes(on.type) &&
-            (!on.key || !!evt.key));
+            (on.type === "click" || (on.type === "key" && !!evt.key)));
         if (
           !type ||
           (on.elementId && on.elementId !== evt.elementId) ||

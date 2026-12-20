@@ -33,6 +33,11 @@ func (h *host) exportGrant(dir string) func(context.Context, store.Snapshot, O) 
 	}
 }
 func deliver(ctx context.Context, dir, name string, plan *store.Plan, opt exporter.Options, lang string, keep, replace bool) (O, error) {
+	if opt.Language == "" {
+		opt.Language = lang
+	} else {
+		lang = opt.Language
+	}
 	if !outputName(name) {
 		return nil, outputProblem("INVALID_OUTPUT_NAME")
 	}

@@ -4,6 +4,10 @@ import { rich } from "../engine/content";
 import { translate } from "../i18n";
 import { Action, State, sampleTime, uid } from "./protocol";
 import { Movie } from "./movie";
+import { Display, subdeck } from "../engine/display";
+import { Journey, sceneDef, initExplore } from "../engine/journey";
+import { PaintBudget } from "../engine/semantics";
+import { Controls, exploration } from "./controls";
 import "./show.css";
 export const $ = (id: string) => document.getElementById(id)!;
 function make(tag: string, parent: HTMLElement, cls = "") {
@@ -20,15 +24,18 @@ export class Surface {
   frame: HTMLElement;
   canvas: HTMLElement;
   scene: Scene;
+  display: Display;
   svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   resize: ResizeObserver;
   constructor(
     readonly host: HTMLElement,
     readonly deck: Deck,
+    language = "en",
   ) {
     this.frame = make("div", host, "frame");
     this.canvas = make("div", this.frame, "view");
     this.scene = new Scene(deck, this.canvas);
+    this.display = new Display(this.scene, language);
     this.svg.setAttribute("viewBox", "0 0 " + deck.width + " " + deck.height);
     this.svg.classList.add("ink");
     this.frame.append(this.svg);
@@ -140,6 +147,18 @@ const toolbar = [
 ];
 export class Show {
   private movie: Movie;
+  private controls: Controls;
+  private predictor: Journey;
+  private budget = new PaintBudget();
+  private readonly flat = !CSS.supports(
+    "transform",
+    "matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)",
+  );
+  private readonly reduced = window.matchMedia(
+    "(prefers-reduced-motion: reduce)",
+  );
+  private previewKey = "";
+  private noteKey = "";
   current: Surface;
   next?: Surface;
   snapshot?: State;
@@ -179,7 +198,20 @@ export class Show {
       "beforeend",
       '<div id="overview" hidden></div><div id="tip" class="tip" hidden></div>',
     );
-    this.current = new Surface($(presenter ? "main" : "screen"), deck);
+    this.current = new Surface(
+      $(presenter ? "main" : "screen"),
+      deck,
+      prefs.language,
+    );
+    this.predictor = new Journey(deck.plan, prefs.keep);
+    this.controls = new Controls(
+      deck.plan,
+      this.current.display,
+      presenter,
+      t,
+      (event) => this.dispatch({ inputId: uid(), type: "event", event }),
+      (text) => this.tip(text),
+    );
     this.movie = new Movie(
       this.current.frame,
       deck.plan.document.meta["x-assets"] ?? {},
@@ -188,6 +220,14 @@ export class Show {
       t("movieHelp"),
     );
     if (presenter) {
+      const line = make(
+        "div",
+        document.querySelector<HTMLElement>(".right")!,
+        "speaker-path",
+      );
+      line.id = "path";
+      line.hidden = true;
+      $("notes").before(line);
       for (const k of toolbar.slice(2)) {
         const b = make("button", $("tools"));
         b.dataset.cmd = k;
@@ -250,11 +290,16 @@ export class Show {
     )
       return;
     this.snapshot = s;
+    this.controls.update(s);
+    const x = exploration(s),
+      nested = x?.stack.length;
+    const deck = nested ? subdeck(this.deck, x!.local.sceneId) : this.deck;
     this.index = s.stepId === null ? 0 : this.stepMap.get(s.stepId)!;
+    const i = nested ? x!.local.step : this.index;
     const dest =
       s.status === "playing" && s.direction === "reverse"
-        ? this.index - 1
-        : this.index;
+        ? Math.max(0, i - 1)
+        : i;
     if (!this.presenter) {
       $("mask").hidden = s.blackout === "none";
       $("mask").style.backgroundColor = s.blackout;
@@ -269,19 +314,21 @@ export class Show {
       );
     if (this.presenter)
       $("toggle").textContent = this.t(s.timer.running ? "pause" : "resume");
-    if (dest !== this.dest) {
+    const noteKey = [dest, x?.local.sceneId, nested ?? 0].join("/");
+    if (noteKey !== this.noteKey) {
+      this.noteKey = noteKey;
       this.dest = dest;
       const notes =
-        this.deck.plan.document.steps[dest - 1]?.note ??
+        deck.plan.document.steps[dest - 1]?.note ??
         (dest
           ? ""
-          : (this.deck.plan.document.meta["x-baseNote"] ??
-            (this.deck.plan.document.meta.title || this.title(1))));
+          : (deck.plan.document.meta["x-baseNote"] ??
+            (deck.plan.document.meta.title || (nested ? "" : this.title(1)))));
       const el = $(this.presenter ? "notes" : "floating");
       el.innerHTML = rich(notes, true);
       el.scrollTop = 0;
       if (this.presenter) {
-        const p = this.deck.plan.stops?.[dest];
+        const p = this.deck.plan.stops?.[nested ? this.index : dest];
         $("counter").textContent =
           p && this.multi
             ? p.routeIndex +
@@ -297,23 +344,77 @@ export class Show {
                   p.stepCount
                 : "")
             : dest + " / " + this.deck.plan.steps.length;
-        $("heading").textContent =
-          (p?.section ? p.section + "   /   " : "") + this.title(dest);
+        const path = x
+          ? [...x.stack.map((f) => f.local.sceneId), x.local.sceneId]
+              .map((id) => sceneDef(this.deck.plan, id).title || id)
+              .join("  ›  ")
+          : "";
+        if (nested)
+          $("counter").textContent =
+            this.t("step") + " " + dest + " / " + deck.plan.steps.length;
+        $("heading").textContent = nested
+          ? path
+          : (p?.section ? p.section + "   /   " : "") + this.title(dest);
+        const branches = x
+          ? (sceneDef(this.deck.plan, x.local.sceneId).events ?? []).flatMap(
+              (e: Obj) =>
+                e.actions
+                  .filter((a: Obj) => a.type === "openScene")
+                  .map(
+                    (a: Obj) =>
+                      sceneDef(this.deck.plan, a.sceneId).title || a.sceneId,
+                  ),
+            )
+          : [];
+        $("path").textContent = [
+          nested ? path : "",
+          ...[...new Set(branches)].map((title) => "↗ " + title),
+        ]
+          .filter(Boolean)
+          .join("    ");
+        $("path").hidden = !$("path").textContent;
         for (const b of document.querySelectorAll<HTMLElement>("[data-step]")) {
-          const cur = b.dataset.step === String(dest);
+          const cur = b.dataset.step === String(nested ? this.index : dest);
           b.classList.toggle("on", cur);
           if (cur) b.scrollIntoView({ block: "nearest", inline: "nearest" });
         }
-        this.next?.destroy();
-        $("next").replaceChildren();
-        if (dest < this.deck.plan.steps.length) {
-          this.next = new Surface($("next"), this.deck);
-          this.next.scene.show(dest + 1);
-        } else $("next").textContent = this.t("end");
       }
+      const description = x
+        ? sceneDef(this.deck.plan, x.local.sceneId).spatial?.description
+        : "";
+      if (description && (this.flat || this.reduced.matches))
+        this.tip(description, 4600);
+    }
+    const prediction = [noteKey, x?.serial, s.status, s.direction].join("/");
+    if (this.presenter && prediction !== this.previewKey) {
+      this.previewKey = prediction;
+      this.preview(s);
     }
     this.paint();
     this.movie.apply(s, this.offset);
+  }
+  private preview(s: State) {
+    let next = this.predictor.run(
+      s.explore
+        ? s
+        : { ...s, explore: initExplore(this.deck.plan, this.index) },
+      { type: "next" },
+    ).data;
+    if (next.status === "playing")
+      next = this.predictor.run(next, { type: "settle" }).data;
+    if (s.status === "ended" || next.status === "ended") {
+      this.next?.destroy();
+      this.next = undefined;
+      $("next").textContent = this.t("end");
+      return;
+    }
+    if (!this.next) {
+      $("next").replaceChildren();
+      this.next = new Surface($("next"), this.deck, this.prefs.language);
+    }
+    this.next.display.draw(next.explore.index, next.positionMs, next.explore, {
+      flat: this.flat,
+    });
   }
   private paint() {
     const s = this.snapshot;
@@ -322,16 +423,31 @@ export class Show {
       s,
       performance.now() + this.offset,
     );
-    const key = this.index + "/" + s.status + "/" + Math.floor(positionMs);
+    const x = exploration(s);
+    const moving = s.status === "playing";
+    const sample =
+      moving && this.reduced.matches
+        ? s.direction === "reverse"
+          ? 0
+          : s.durationMs
+        : positionMs;
+    const key = [this.index, s.status, Math.floor(sample), x?.serial].join("/");
     if (this.last !== key) {
-      this.current.scene.show(
-        this.index,
-        s.status === "playing" ? positionMs : undefined,
-      );
+      const now = performance.now();
+      this.current.display.draw(this.index, sample, x, {
+        interactive: true,
+        flat: this.flat,
+        continuous: moving || !!x?.local.camera,
+        quality: moving ? this.budget.sample(now) : this.budget.quality,
+      });
+      this.controls.issues();
       // Expose the last frame actually drawn to desktop and browser UI tests.
       this.current.frame.dataset.stepIndex = String(this.index);
       this.current.frame.dataset.positionMs = String(positionMs);
       this.current.frame.dataset.playback = s.status;
+      this.current.frame.dataset.scene = x?.local.sceneId ?? "";
+      this.current.frame.dataset.depth = String(x?.stack.length ?? 0);
+      this.current.frame.dataset.serial = String(x?.serial ?? 0);
       this.last = key;
     }
     if (this.presenter) {
@@ -367,8 +483,8 @@ export class Show {
       }
       const b = make("button", grid),
         thumb = make("div", b, "thumb");
-      const surface = new Surface(thumb, this.deck);
-      surface.scene.show(i);
+      const surface = new Surface(thumb, this.deck, this.prefs.language);
+      surface.display.still(i);
       this.views.push(surface);
       b.append(this.multi ? this.title(i) : i + "  " + this.title(i));
       b.onclick = () => {
@@ -419,10 +535,33 @@ export class Show {
     this.go(k);
   }
   private key(e: KeyboardEvent) {
+    if (e.isComposing || e.repeat) return;
+    if (e.key === "Escape" && !$("overview").hidden) {
+      this.grid();
+      e.preventDefault();
+      return;
+    }
+    if (e.target instanceof HTMLButtonElement && [" ", "Enter"].includes(e.key))
+      return;
+    if (
+      e.key === "Escape" &&
+      this.snapshot?.tool !== "pointer" &&
+      this.snapshot
+    ) {
+      this.stroke = false;
+      this.go("tool", undefined, undefined, "pointer");
+      e.preventDefault();
+      return;
+    }
+    if ($("overview").hidden && !this.jump && this.controls.key(e)) {
+      e.preventDefault();
+      return;
+    }
     if (
       e.repeat ||
       e.isComposing ||
       e.target instanceof HTMLInputElement ||
+      e.target instanceof HTMLSelectElement ||
       e.ctrlKey ||
       e.metaKey ||
       e.altKey
@@ -523,7 +662,7 @@ export class Show {
       } else {
         const a = this.movie.choose(e.target);
         if (a) this.dispatch({ ...a, inputId: uid() });
-        else this.go("next");
+        else if (!this.controls.start(e)) this.go("next");
       }
     };
     f.onpointermove = (e) => {
@@ -532,8 +671,10 @@ export class Show {
       if (this.ctrlLaser || this.snapshot?.tool === "laser")
         this.go("laser", undefined, xy);
       else if (this.stroke) this.go("point", undefined, xy);
+      else if (this.snapshot?.tool === "pointer") this.controls.move(e, xy);
     };
-    f.onpointerup = f.onpointercancel = () => {
+    f.onpointerup = f.onpointercancel = (e: PointerEvent) => {
+      if (this.controls.end(e) === "next") this.go("next");
       if (this.ctrlLaser) this.go("off");
       this.ctrlLaser = this.stroke = false;
     };
@@ -545,6 +686,7 @@ export class Show {
         v = this.snapshot?.view;
       if (!xy || !v) return;
       e.preventDefault();
+      if (this.controls.wheel(e)) return;
       const z = Math.min(8, Math.max(1, v.zoom * Math.exp(-e.deltaY * 0.002)));
       this.go(
         "zoom",

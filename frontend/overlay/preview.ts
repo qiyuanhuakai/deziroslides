@@ -2,6 +2,7 @@ import { Deck, Plan, Obj } from "../engine/plan";
 import { settle } from "../engine/content";
 import { diagnostics } from "../engine/diagnostics";
 import { Surface } from "./show";
+import { replay } from "../engine/display";
 import { call } from "../bridge";
 
 export async function preview(id: string) {
@@ -13,12 +14,12 @@ export async function preview(id: string) {
     } = await call<{ plan: Plan; index: number; options?: Obj }>("Preview", id);
     const app = document.getElementById("app")!;
     const deck = new Deck(plan);
-    const surface = new Surface(app, deck);
+    const surface = new Surface(app, deck, options.language);
     const ms = options.position_ms ?? plan.steps[index - 1]?.durationMs ?? 0;
+    const snapshot = replay(deck, index, ms, options);
     const draw = () => {
-      const frame = deck.sample(index, ms);
       if (options.camera) {
-        const camera = { ...frame.state.camera };
+        const camera = { ...deck.plan.base.camera };
         for (const [k, v] of Object.entries(options.camera)) {
           if (
             !Object.hasOwn(camera, k) ||
@@ -30,10 +31,13 @@ export async function preview(id: string) {
         }
         if (camera.zoom <= 0 || camera.perspective < 100)
           throw Error("INVALID_CAMERA");
-        frame.state = { ...frame.state, camera };
       }
-      surface.scene.draw(frame, index);
-      return frame.state;
+      return surface.display.draw(
+        snapshot?.explore.index ?? index,
+        snapshot?.positionMs ?? ms,
+        snapshot?.explore,
+        { camera: options.camera },
+      );
     };
     draw();
     // An unmapped WebView2 may throttle animation frames indefinitely.
@@ -44,19 +48,71 @@ export async function preview(id: string) {
       ),
     );
     surface.fit();
-    const state = draw();
+    const painted = draw();
     void app.offsetHeight;
     await Promise.race([
       settle(app),
       new Promise((done) => setTimeout(done, 180)),
     ]);
-    const report = diagnostics(surface.scene, state);
+    const report: { bounds: Obj; layout: Obj[]; fonts: Obj[]; views: Obj } = {
+      bounds: {},
+      layout: [],
+      fonts: [],
+      views: {},
+    };
+    for (const {
+      scene,
+      state,
+      sid,
+      id: viewId,
+      left,
+      top,
+      scale,
+      step,
+    } of painted) {
+      const g = diagnostics(scene, state);
+      for (const [k, v] of Object.entries(g.bounds)) {
+        const [x, y, w, h] = v as number[];
+        report.bounds[viewId ? viewId + "/" + k : k] = [
+          left + x * scale,
+          top + y * scale,
+          w * scale,
+          h * scale,
+        ];
+      }
+      const tag = (v: Obj) =>
+        viewId ? { ...v, view_id: viewId, scene_id: sid } : v;
+      report.layout.push(...g.layout.map(tag));
+      report.fonts.push(...g.fonts.map(tag));
+      if (viewId)
+        report.views[viewId] = {
+          camera: state.camera,
+          scene_id: sid,
+          step_index: step,
+        };
+    }
+    const local = snapshot?.explore.local;
     await call(
       "Settled",
       id,
       JSON.stringify({
         ...report,
-        state: { camera: state.camera, step_index: index, position_ms: ms },
+        issues: surface.display.issues,
+        state: {
+          camera: painted[0]?.state.camera ?? deck.states[index].S.camera,
+          step_index: local?.step ?? index,
+          position_ms: snapshot?.positionMs ?? ms,
+          scene_id: local?.sceneId,
+          stage: local?.stageId,
+          progress: local?.progress,
+          mode: local?.mode,
+          columns: local?.columns,
+          selected: local?.selected,
+          highlights: local?.highlights,
+          tracking: local?.tracking,
+          stack: snapshot?.explore.stack.map((f) => f.local.sceneId),
+          interaction_sequence: snapshot?.explore.serial,
+        },
       }),
     );
   } catch (e) {

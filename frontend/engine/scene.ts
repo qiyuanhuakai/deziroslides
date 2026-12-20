@@ -203,7 +203,7 @@ export class Scene {
       const z = elements[id]["x-semanticZoom"];
       if (!z || this.flat) continue;
       const level = detailLevel(
-        Math.max(p.box[2], p.box[3]),
+        Math.max(p.box[2], p.box[3]) * (frame.viewportScale ?? 1),
         z,
         this.detail.get(id),
       );

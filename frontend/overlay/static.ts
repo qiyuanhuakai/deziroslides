@@ -1,5 +1,6 @@
 import { Deck, type Plan, type Obj } from "../engine/plan";
 import { Scene } from "../engine/scene";
+import { Display, subdeck } from "../engine/display";
 import { diagnostics } from "../engine/diagnostics";
 import { ensureFonts } from "../engine/media";
 
@@ -94,15 +95,14 @@ export async function staticRender(id: string) {
       const scenes = job.states
         .slice(first, print ? undefined : first + 1)
         .map((still) => {
-          const local = still.subplan
-            ? new Deck(job.plan.document.meta["x-subplans"][still.scene!])
-            : deck;
+          const local = still.subplan ? subdeck(deck, still.scene!) : deck;
           const holder = document.createElement("div");
           holder.className = "sheet";
           app.append(holder);
           holder.style.width = local.width + "px";
           holder.style.height = local.height + "px";
           const scene = new Scene(local, holder);
+          const display = new Display(scene, options.language ?? "en");
           if (!print) {
             // Letterbox against the requested pixels, then compensate for
             // fractional DPI rounding of the hidden WebView. The native
@@ -120,33 +120,33 @@ export async function staticRender(id: string) {
           }
           function draw() {
             const j = still.index;
-            const f = local.sample(
-              j,
-              options.position_ms ?? local.plan.steps[j - 1]?.durationMs ?? 0,
-            );
-            if (options.camera)
-              f.state = {
-                ...f.state,
-                camera: { ...f.state.camera, ...options.camera },
-              };
-            scene.draw(f, j);
-            if (print) vectorTransform(scene);
+            const panes = display.still(j, options);
+            if (print) panes.forEach(({ scene }) => vectorTransform(scene));
             else {
               holder.style.backgroundColor = scene.stage.style.backgroundColor;
               app.style.backgroundColor = scene.stage.style.backgroundColor;
             }
-            return f.state;
+            return panes;
           }
           draw();
-          return { scene, still, draw };
+          return { display, still, draw };
         });
       await settle(app);
       const issues: Obj[] = [];
-      for (const { scene, draw, still } of scenes) {
-        const { fonts, layout } = diagnostics(scene, draw());
-        for (const problem of [...fonts, ...layout])
+      for (const { display, draw, still } of scenes) {
+        for (const { scene, state, sid } of draw()) {
+          const { fonts, layout } = diagnostics(scene, state);
+          for (const problem of [...fonts, ...layout])
+            issues.push({
+              ...problem,
+              page: still.page,
+              scene: sid || still.scene,
+              step: still.step,
+            });
+        }
+        for (const issue of display.issues)
           issues.push({
-            ...problem,
+            code: issue.split(" ")[0],
             page: still.page,
             scene: still.scene,
             step: still.step,

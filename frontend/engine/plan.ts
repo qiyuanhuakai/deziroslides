@@ -64,6 +64,7 @@ export type Frame = {
   continuous?: boolean;
   quality?: number;
   parallax?: [number, number];
+  viewportScale?: number;
 };
 export const emptyFrame = (state: State): Frame => ({ state, fx: new Map() });
 export const size = (p: Plan) =>
@@ -337,7 +338,9 @@ export class Deck {
       const prev = this.states.at(-1)!,
         P = fork(prev.P),
         S = fork(prev.S);
-      const sorted = step.tracks.slice().sort((a, b) => a.start - b.start);
+      const sorted = (step.tracks ?? [])
+        .slice()
+        .sort((a, b) => a.start - b.start);
       this.tracks.push(sorted);
       for (const t of sorted) {
         if (!t.temp && t.action !== "restore") commit(P, t, prev.P);

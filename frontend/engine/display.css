@@ -1,0 +1,69 @@
+.live-group {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.compare-board {
+  background: #e8edf4;
+  font-family: "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+  color: #142840;
+}
+.compare-cell {
+  position: absolute;
+  background: white;
+  overflow: hidden;
+  border-radius: 0.6em;
+  box-shadow: 0 1px 3px #2039611a;
+}
+.compare-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  justify-content: space-between;
+  padding: 0 0.78em;
+  background: #142840;
+  color: white;
+  white-space: nowrap;
+}
+.compare-head > div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.compare-name {
+  font-weight: 600;
+}
+.compare-state {
+  color: #bbd6ec;
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+}
+.compare-canvas {
+  position: absolute;
+  overflow: hidden;
+}
+.compare-gap:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #55687e;
+  background: repeating-linear-gradient(
+    135deg,
+    #f9fbfc,
+    #f9fbfc 15px,
+    #eef2f7 15px,
+    #eef2f7 16px
+  );
+}
+.stage .atom[role="button"] {
+  cursor: pointer;
+}
+.stage .atom[role="button"]:is(:hover, :focus-visible) {
+  outline: 3px solid #126bd1;
+  outline-offset: 4px;
+}
+.stage .atom.linked-mark {
+  outline: 6px solid #fa9d13;
+  outline-offset: 6px;
+  box-shadow: 0 0 0 8px #fff !important;
+}

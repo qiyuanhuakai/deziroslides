@@ -20,6 +20,13 @@ export function Deliver({ view, doc, t, request, close }: ToolProps) {
   });
   const [states, mode] = useState("final");
   const [custom, choose] = useState("");
+  const [compare, pickScene] = useState("");
+  const [stage, pickStage] = useState("");
+  const [fraction, progress] = useState(1);
+  const available: Obj[] = (doc.scenes ?? []).filter(
+    (s: Obj) => s.slideId && s.stages?.length && s.views?.length,
+  );
+  const chosen = available.find((s) => s.id === compare);
   const [head, preview] = useState<Obj>();
   const [done, result] = useState<Obj>();
   const [err, report] = useState("");
@@ -32,7 +39,14 @@ export function Deliver({ view, doc, t, request, close }: ToolProps) {
     notes: html && options.notes,
     scale: png ? options.scale : 1,
     states: html ? "final" : states === "custom" ? custom : states,
-    supplements: !html && options.supplements,
+    supplements: !html && !chosen && options.supplements,
+    ...(!html && chosen
+      ? {
+          scene_id: compare,
+          stage: stage || chosen.stages[0].id,
+          progress: fraction,
+        }
+      : {}),
   });
   const disabled = states === "custom" && !html && !custom;
   function message(err: unknown) {
@@ -240,6 +254,56 @@ export function Deliver({ view, doc, t, request, close }: ToolProps) {
               />
             )}
           </div>
+          {!html && available.length > 0 && (
+            <>
+              <label>
+                {t("specificStage")}
+                <select
+                  value={compare}
+                  onChange={(e) => {
+                    pickScene(e.target.value);
+                    pickStage("");
+                    progress(1);
+                  }}
+                >
+                  <option value="">{t("followRoute")}</option>
+                  {available.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.title || s.id}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {chosen && (
+                <div className="pair">
+                  <label>
+                    {t("phaseLabel")}
+                    <select
+                      value={stage || chosen.stages[0].id}
+                      onChange={(e) => pickStage(e.target.value)}
+                    >
+                      {chosen.stages.map((s: Obj) => (
+                        <option key={s.id} value={s.id}>
+                          {s.title || s.id}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    {t("phaseProgress")} · {Math.round(fraction * 100)}%
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.01}
+                      value={fraction}
+                      onChange={(e) => progress(Number(e.target.value))}
+                    />
+                  </label>
+                </div>
+              )}
+            </>
+          )}
           {html && options.notes && (
             <p className="hint">{t("exportPrivate")}</p>
           )}

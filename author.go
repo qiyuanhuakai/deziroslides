@@ -63,7 +63,7 @@ func (b *Bridge) Authoring(scene string, revision uint64) (O, error) {
 			}
 			ids = append(ids, O{"id": e["id"], "name": e["name"], "type": e["type"], "kind": e["type"], "caption": e["caption"], "items": panels, "layerId": e["layerId"]})
 		}
-		summaries = append(summaries, O{"id": sc["id"], "title": sc["title"], "steps": steps, "elements": ids, "slideId": r.Book.Roots[sid]["id"], "layers": sc["layers"], "stages": sc["stages"]})
+		summaries = append(summaries, O{"id": sc["id"], "title": sc["title"], "steps": steps, "elements": ids, "slideId": r.Book.Roots[sid]["id"], "layers": sc["layers"], "stages": sc["stages"], "views": sc["views"]})
 	}
 	data["scenes"] = summaries
 	data["cited"] = r.Book.Cited()
