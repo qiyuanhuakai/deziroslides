@@ -332,3 +332,89 @@ test("group selection, breadcrumbs and keyboard editing respect the current pare
   await expect(page.locator("[data-target=group]")).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+for (const image of [false, true]) {
+  test(
+    "resize " +
+      (image ? "image" : "text box") +
+      " from every grip, keep opposite edges and commit once",
+    async ({ page }) => {
+      const { errors } = await openEditor(page, (p) => {
+        const o = p.base.elements.title;
+        Object.assign(o, {
+          x: 388,
+          y: 116,
+          w: 304,
+          h: 170,
+          content: "Resize me",
+        });
+        if (image) {
+          Object.assign(o, {
+            "x-kind": "image",
+            "x-assetId": "sample",
+            "x-fit": "stretch",
+            content: "",
+          });
+          p.document.meta["x-assets"] = {
+            sample: {
+              id: "sample",
+              mediaType: "image/svg+xml",
+              data: Buffer.from(
+                '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="40"><rect width="60" height="40" fill="red"/></svg>',
+              ).toString("base64"),
+            },
+          };
+        }
+      });
+      const node = page.locator(".atom[data-id=title]");
+      if (image) await expect(node.locator("img")).toBeVisible();
+      if (image) await page.setViewportSize({ width: 1056, height: 680 });
+      await node.click({ position: { x: 26, y: 28 } });
+      let count = 0;
+      for (const dir of ["se", "nw", "e", "s", "w", "n", "ne", "sw"]) {
+        const knob = page
+          .locator(".moveable-control[data-direction=" + dir + "]")
+          .first();
+        await expect(knob).toBeVisible();
+        const a = (await knob.boundingBox())!,
+          before = (await node.boundingBox())!;
+        const x = a.x + a.width / 2,
+          y = a.y + a.height / 2;
+        const dx = dir.includes("e") ? 31 : dir.includes("w") ? -18 : 0;
+        const dy = dir.includes("s") ? 17 : dir.includes("n") ? -12 : 0;
+        await page.keyboard.down("Alt");
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x + dx, y + dy, { steps: 7 });
+        const mid = (await node.boundingBox())!;
+        await page.mouse.up();
+        await page.keyboard.up("Alt");
+        count++;
+        await expect
+          .poll(() => page.evaluate(() => (window as any).inputs.length))
+          .toBe(count);
+        const after = (await node.boundingBox())!;
+        for (const cur of [mid, after]) {
+          expect(
+            Math.abs(cur.width - before.width - Math.abs(dx)),
+            dir + " width",
+          ).toBeLessThan(2);
+          expect(
+            Math.abs(cur.height - before.height - Math.abs(dy)),
+            dir + " height",
+          ).toBeLessThan(2);
+          expect(
+            Math.abs(cur.x - before.x - Math.min(dx, 0)),
+            dir + " left",
+          ).toBeLessThan(2);
+          expect(
+            Math.abs(cur.y - before.y - Math.min(dy, 0)),
+            dir + " top",
+          ).toBeLessThan(2);
+        }
+        await expect(page.locator(".hit[data-target=title]")).toHaveCount(1);
+      }
+      expect(errors).toEqual([]);
+    },
+  );
+}

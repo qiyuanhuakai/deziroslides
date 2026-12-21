@@ -472,8 +472,13 @@ function Workspace({ view: v }: { view: View }) {
         move.beforeTranslate[1] / scale,
       );
       if (kind === "size") {
-        patch.w = Math.max(1, snap((o.w * e.width) / e.target.offsetWidth));
-        patch.h = Math.max(1, snap((o.h * e.height) / e.target.offsetHeight));
+        // Moveable measures a proxy, not the rendered atom. Its cumulative
+        // distance is relative to the start of the gesture, never to the
+        // previous frame's rounded offsetWidth / offsetHeight.
+        const width = Math.max(0.01, e.width - e.dist[0]);
+        const height = Math.max(0.01, e.height - e.dist[1]);
+        patch.w = Math.max(1, snap((o.w * e.width) / width));
+        patch.h = Math.max(1, snap((o.h * e.height) / height));
       }
       if (kind === "turn")
         patch.rotateZ = snap((o.rotateZ || 0) + e.beforeRotate);
@@ -482,6 +487,20 @@ function Workspace({ view: v }: { view: View }) {
     }
     draft.current = patches;
     scene.draw(emptyFrame(state), index);
+    if (kind === "size") {
+      for (const e of events) {
+        const geo = scene.geo.get(e.target.dataset.target);
+        if (geo) {
+          const [x, y, width, height] = box(geo.box);
+          Object.assign(e.target.style, {
+            left: x + "px",
+            top: y + "px",
+            width: width + "px",
+            height: height + "px",
+          });
+        }
+      }
+    }
   }
   const commit = (patches: Record<string, Obj>, lock = false) =>
     send("patch", { revision, patches, lock });
@@ -719,6 +738,7 @@ function Workspace({ view: v }: { view: View }) {
           ref={mov}
           target={targets}
           draggable
+          checkResizableError={false}
           resizable={selected.every(
             (o) =>
               o.w && (!o["x-containerId"] || (index && v.scope !== "global")),
