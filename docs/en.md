@@ -2,6 +2,23 @@
 
 [中文](../README.md) · [Download v0.2.2](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.2.2) · [MCP guide](mcp.md) · [Release notes](releases/v0.2.2.md) · [v0.2.0 test report](acceptance-v0.2.0.md) · [DZS 1.0](dzs.md)
 
+## Our vision
+
+**DeziroSlides is an AI-first platform for creating advanced interactive presentations. It uses web rendering technology and gives people full editorial control.**
+
+We want the native app to offer the best experience for creating and presenting. For sharing, a single, self-contained HTML file preserves the visuals, animations and interactions across platforms. Viewers can present and explore it offline in a browser without installing anything. We aim for best-effort compatibility with traditional document formats.
+
+Our goal is to bring four capabilities together in a single `.dzs` presentation.
+
+- **PowerPoint’s freedom to edit by hand.** Editing a `.dzs` file in DeziroSlides should feel as flexible as editing a `.pptx` file in PowerPoint. Even when AI creates an entire slide, you can edit each text box, graphic and animation individually.
+- **HTML’s visual and interactive freedom.** A diagram can unfold as you speak, then let viewers explore details, switch perspectives and compare states.
+- **Manim’s object relationships and programmatic animation.** Define M as the midpoint of segment AB. Move either endpoint and M stays halfway between them.
+- **Structured authoring and refactoring by AI agents.** An agent can read how objects relate to one another and turn a derivation into a three-step animation while preserving the figures and labels you adjusted by hand.
+
+Each of these capabilities already has mature implementations. **The value of DeziroSlides lies in unifying all four in a single document model that people can edit, AI can understand and browsers can play directly.**
+
+## Install or just watch
+
 Start with a blank slide. Add a chart, a figure and an equation. When you need to explain a change, add a step on that slide. During a talk you can open a detail, compare views and return to the frame you left. Your audience can open the exported HTML offline.
 
 ![The English editor with the first animation step selected. The sample content is in Chinese.](liquid-glass.png)
@@ -9,8 +26,6 @@ Start with a blank slide. Add a chart, a figure and an equation. When you need t
 **v0.2.2** fixes a startup crash when opening presentations, templates or scenes from folders containing spaces, non-ASCII characters, `#` or `%`. If an older version closes on double-click, launch it from the Start menu and check for updates or use an installer below.
 
 For [motion and spatial navigation](motion.md#english), use **Animation → Motion library** to try eight offline examples. Use a compatible editor for a project that requires new motion features. Share its offline HTML with viewers.
-
-## Install or just watch
 
 | Platform | Downloads | Getting started |
 | --- | --- | --- |
