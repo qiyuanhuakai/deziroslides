@@ -18,6 +18,8 @@ import { setTimeout as delay } from "node:timers/promises";
 const app = process.argv[2];
 assert(app, "usage: node packaging/test-open.mjs APP");
 const home = mkdtempSync(join(tmpdir(), "dzs-launch-"));
+const documents = join(home, "演示 #1 50%");
+mkdirSync(documents);
 const config = join(home, "config");
 const dir = join(config, "DeziroSlides");
 mkdirSync(dir, { recursive: true });
@@ -26,9 +28,11 @@ const recent = join(dir, "recent.json");
 
 for (const ext of ["dzs", "dzst", "dzss"]) {
   const sample = resolve("examples/dzs/minimal." + ext);
-  const file = join(home, "我的 演示." + ext);
+  const file = join(documents, "我的 演示." + ext);
   copyFileSync(sample, file);
-  const child = spawn(app, [file], {
+  // File managers can launch the editor in the document's own directory.
+  const child = spawn(resolve(app), [file], {
+    cwd: documents,
     windowsHide: true,
     stdio: ["ignore", "ignore", "inherit"],
     env: {

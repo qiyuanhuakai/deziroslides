@@ -1,6 +1,6 @@
 # 从普通页到分步演示
 
-[用户指南](../README.md) · [English](#english) · [Motion API](#motion-api) · [v0.2.1 说明](releases/v0.2.1.md)
+[用户指南](../README.md) · [English](#english) · [Motion API](#motion-api) · [v0.2.2 说明](releases/v0.2.2.md)
 
 ## 先做一页
 

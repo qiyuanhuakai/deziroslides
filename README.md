@@ -1,12 +1,12 @@
 # DeziroSlides
 
-[![CI](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml/badge.svg)](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml) · [下载 v0.2.1](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.2.1) · [发行说明](docs/releases/v0.2.1.md) · [旧稿迁移](docs/migration.md) · [English](docs/en.md)
+[![CI](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml/badge.svg)](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml) · [下载 v0.2.2](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.2.2) · [发行说明](docs/releases/v0.2.2.md) · [旧稿迁移](docs/migration.md) · [English](docs/en.md)
 
 用 DeziroSlides 制作一场汇报。普通页放标题、配图、表格和公式，讲到重点时在同一页逐步展开。听众提问时，打开细节或并排比较几种情况，返回后从刚才的画面继续。收件人用浏览器就能断网放映。
 
 ![普通汇报示例第 4 页。表格与柱状图读取同一份数据，显示从 15 段到 16 段时误差降到 1 像素以内。](docs/report.png)
 
-**v0.2.1** 支持离线 HTML 全屏放映、编辑时滚动翻页和 Windows 文件类型自动注册。旧版 HTML 需要重新导出才能使用全屏按钮。
+**v0.2.2** 修复了双击文稿时程序直接退出的问题。即使所在目录包含中文、空格、`#` 或 `%`，也能直接打开文稿、模板和场景。若旧版无法双击打开，请从开始菜单启动并检查更新，或下载下方安装包升级。
 
 制作动画可以先看[从普通页到分步演示](docs/motion.md)，再试「动画 → 动画场景库」。使用新动作的工作稿请留在支持对应能力的版本里编辑，给观众发送离线 HTML。
 
@@ -14,11 +14,11 @@
 
 | 平台 | 下载 | 打开方式 |
 | --- | --- | --- |
-| Windows | [x64 安装程序](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.1/DeziroSlides-0.2.1-windows-amd64-setup.exe) · [ARM64 安装程序](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.1/DeziroSlides-0.2.1-windows-arm64-setup.exe) | 运行向导，随后从开始菜单启动。需要 WebView2 Runtime。 |
-| Ubuntu 24.04 | [x64 Debian 包](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.1/DeziroSlides-0.2.1-linux-amd64.deb) · [ARM64 Debian 包](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.1/DeziroSlides-0.2.1-linux-arm64.deb) | 在下载目录执行 `sudo apt install ./DeziroSlides-0.2.1-linux-amd64.deb`。ARM64 设备把文件名中的 `amd64` 改成 `arm64`。 |
-| 只看演示 | [五页普通汇报](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.1/DeziroSlides-report.html) · [互动与四栏对比](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.1/DeziroSlides-demo.html) | 下载 HTML，用 Edge、Chromium 或 Firefox 打开。 |
+| Windows | [x64 安装程序](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.2/DeziroSlides-0.2.2-windows-amd64-setup.exe) · [ARM64 安装程序](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.2/DeziroSlides-0.2.2-windows-arm64-setup.exe) | 运行向导，随后从开始菜单启动。需要 WebView2 Runtime。 |
+| Ubuntu 24.04 | [x64 Debian 包](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.2/DeziroSlides-0.2.2-linux-amd64.deb) · [ARM64 Debian 包](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.2/DeziroSlides-0.2.2-linux-arm64.deb) | 在下载目录执行 `sudo apt install ./DeziroSlides-0.2.2-linux-amd64.deb`。ARM64 设备把文件名中的 `amd64` 改成 `arm64`。 |
+| 只看演示 | [五页普通汇报](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.2/DeziroSlides-report.html) · [互动与四栏对比](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.2/DeziroSlides-demo.html) | 下载 HTML，用 Edge、Chromium 或 Firefox 打开。 |
 
-Windows 安装到当前用户目录 `%LOCALAPPDATA%\Programs\DeziroSlides`，可在系统「设置 → 应用」卸载。Windows 安装程序没有 Authenticode 签名。发布页提供 [SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.1/SHA256SUMS)。Ubuntu 可在应用菜单启动，或运行 `deziroslides`，卸载用 `sudo apt remove deziroslides`。卸载保留用户文稿。
+Windows 安装到当前用户目录 `%LOCALAPPDATA%\Programs\DeziroSlides`，可在系统「设置 → 应用」卸载。Windows 安装程序没有 Authenticode 签名。发布页提供 [SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.2/SHA256SUMS)。Ubuntu 可在应用菜单启动，或运行 `deziroslides`，卸载用 `sudo apt remove deziroslides`。卸载保留用户文稿。
 
 四个安装包均可用 [GitHub 构建来源证明](docs/releasing.md#核对构建来源)核对源码提交和文件摘要。
 
@@ -38,7 +38,7 @@ Windows 安装到当前用户目录 `%LOCALAPPDATA%\Programs\DeziroSlides`，可
 
 想试一遍完整流程，可先打开模板，再选「插入 → 插入场景」，选上表里的场景并插为新页。按 F5 放映，翻到新页后再前进一步，红点会移到线段中点。返回编辑器后，拖动对象四角或边上的手柄改变大小。按住 Shift 等比缩放，用 Ctrl+Z 撤销整次拖动。
 
-Windows 安装程序会为当前用户登记三种文件类型。通过应用内更新升级到 v0.2.1 后，首次启动也会补齐登记。没有默认关联时，双击会交给 DeziroSlides。已有选择会保留，可在「设置 → 应用 → 默认应用」中搜索扩展名进行更改。旧版未安装缩略图组件时，需运行安装程序才能显示封面。「文件 → 最近文件与模板」可直接查看已打开的模板和场景。
+Windows 安装程序会为当前用户登记三种文件类型。旧版通过应用内更新升级后，首次启动也会补齐登记。没有默认关联时，双击会交给 DeziroSlides。已有选择会保留，可在「设置 → 应用 → 默认应用」中搜索扩展名进行更改。旧版未安装缩略图组件时，需运行安装程序才能显示封面。「文件 → 最近文件与模板」可直接查看已打开的模板和场景。
 
 **精确调整尺寸**时，在右侧「位置与大小」输入宽和高。文本框的宽高控制换行与可用空间，文字大小由「字号」控制。图片默认「完整显示」，只加宽外框时可能出现留白。选择「编辑图片 → 图片适配」，用「填充裁剪」铺满外框，或用「拉伸」让图片跟随宽高变化。
 

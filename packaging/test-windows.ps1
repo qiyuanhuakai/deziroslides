@@ -94,6 +94,48 @@ function Assert-Associations([bool]$Installed) {
     }
 }
 
+function Assert-ShellOpen([string]$Document) {
+    # Exercise the default Windows verb, including the document directory
+    # Explorer passes as the initial working directory. Check the editor's
+    # receipt, since a correct association can still launch a crashing app.
+    $profileDir = Join-Path $env:RUNNER_TEMP 'shell-open'
+    $config = Join-Path $profileDir 'DeziroSlides'
+    [void][IO.Directory]::CreateDirectory($config)
+    [IO.File]::WriteAllText("$config\settings.json", '{"auto":false}')
+    $recent = Join-Path $config 'recent.json'
+    $savedEnv = $env:APPDATA, $env:LOCALAPPDATA, $env:WEBVIEW2_USER_DATA_FOLDER
+    $child = $null
+    try {
+        $env:APPDATA = $profileDir
+        $env:LOCALAPPDATA = Join-Path $profileDir 'local'
+        $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $profileDir 'webview'
+        $start = [Diagnostics.ProcessStartInfo]::new()
+        $start.UseShellExecute = $true
+        $start.FileName = $Document
+        $start.WorkingDirectory = [IO.Path]::GetDirectoryName($Document)
+        $start.WindowStyle = [Diagnostics.ProcessWindowStyle]::Hidden
+        $child = [Diagnostics.Process]::Start($start)
+        if (!$child -or $child.Path -ne $app) { throw 'Default open did not launch the installed editor' }
+        $deadline = [DateTime]::UtcNow.AddSeconds(30)
+        while (!(Test-Path -LiteralPath $recent)) {
+            if ($child.WaitForExit(100)) { throw "Default open exited early with code $($child.ExitCode)" }
+            if ([DateTime]::UtcNow -gt $deadline) { throw 'Default open timed out' }
+        }
+        $files = @(Get-Content -LiteralPath $recent -Raw | ConvertFrom-Json)
+        if ($files[0] -ne $Document) { throw 'The editor opened a different file' }
+        Write-Output 'Windows shell opened the DZS from its Unicode directory'
+    } finally {
+        $env:APPDATA, $env:LOCALAPPDATA, $env:WEBVIEW2_USER_DATA_FOLDER = $savedEnv
+        if ($child) {
+            if (!$child.HasExited -and $child.Path -eq $app) {
+                $child.Kill()
+                $child.WaitForExit()
+            }
+            $child.Dispose()
+        }
+    }
+}
+
 function Invoke-Installer([string]$File, [string]$Options) {
     $process = Start-Process -FilePath $File -ArgumentList $Options -Wait -WindowStyle Hidden -PassThru
     if ($process.ExitCode -ne 0) { throw "$File failed with code $($process.ExitCode)" }
@@ -148,13 +190,15 @@ if ($LASTEXITCODE -ne 0) { throw 'Could not create a v0.1.1 document' }
 $originalHash = (Get-FileHash -LiteralPath $originalDeck).Hash
 node packaging/test-update-start.mjs "build/windows-$Arch/DeziroSlides.exe" $app 0.1.1
 if ($LASTEXITCODE -ne 0) { throw 'v0.1.1 update check failed' }
-node packaging/baseline.mjs "windows-$Arch-setup.exe" 0.2.0
-if ($LASTEXITCODE -ne 0) { throw 'v0.2.0 download failed' }
-$previous = (Resolve-Path ".tmp/upgrade/DeziroSlides-0.2.0-windows-$Arch-setup.exe").Path
-Invoke-Installer $previous '/S'
-if ((& $app --version | Out-String).Trim() -ne 'DeziroSlides v0.2.0') { throw 'v0.2.0 upgrade failed' }
-node packaging/test-update-start.mjs "build/windows-$Arch/DeziroSlides.exe" $app 0.2.0
-if ($LASTEXITCODE -ne 0) { throw 'v0.2.0 update check failed' }
+foreach ($prior in '0.2.0', '0.2.1') {
+    node packaging/baseline.mjs "windows-$Arch-setup.exe" $prior
+    if ($LASTEXITCODE -ne 0) { throw "v$prior download failed" }
+    $previous = (Resolve-Path ".tmp/upgrade/DeziroSlides-$prior-windows-$Arch-setup.exe").Path
+    Invoke-Installer $previous '/S'
+    if ((& $app --version | Out-String).Trim() -ne "DeziroSlides v$prior") { throw "v$prior upgrade failed" }
+    node packaging/test-update-start.mjs "build/windows-$Arch/DeziroSlides.exe" $app $prior
+    if ($LASTEXITCODE -ne 0) { throw "v$prior update check failed" }
+}
 Invoke-Installer $setup '/S'
 Assert-Installed
 & $app validate $originalDeck --full | Out-Host
@@ -169,6 +213,7 @@ try { $legacy.DeleteValue('') } finally { $legacy.Dispose() }
 node packaging/test-open.mjs $app
 if ($LASTEXITCODE -ne 0) { throw 'Installed shortcut file arguments failed' }
 Assert-Associations $true
+Assert-ShellOpen "$dir\我的 演示.dzs"
 if ((Get-FileHash "$dir/DeziroSlides-NOTICES.txt").Hash -ne (Get-FileHash THIRD_PARTY_NOTICES.txt).Hash) {
     throw 'The upgrade did not refresh app notices'
 }
@@ -225,4 +270,4 @@ foreach ($type in $types) {
     }
 }
 if ((Test-Path $key) -or (Test-Path $shortcut) -or (Test-Path $app)) { throw 'Fresh removal failed' }
-Write-Output "Windows $Arch setup, v0.0.2, v0.1.0, v0.1.1 and v0.2.0 upgrades, migration, export and removal passed"
+Write-Output "Windows $Arch setup, v0.0.2, v0.1.0, v0.1.1, v0.2.0 and v0.2.1 upgrades, migration, export and removal passed"

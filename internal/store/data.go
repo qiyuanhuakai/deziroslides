@@ -83,7 +83,12 @@ func Parse(b []byte) (O, error) {
 }
 
 func schemaFor(name string) *js.Schema {
+	// A relative resource name becomes a file URL rooted at the launch
+	// directory. Keep all $refs in the same embedded namespace, even when
+	// the shell starts us in a directory containing spaces, Unicode, # or %.
+	const base = "deziro://schema/"
 	c := js.NewCompiler()
+	c.UseLoader(js.SchemeURLLoader{}) // Never load schemas from disk or the network.
 	for file, src := range map[string][]byte{"deziro.schema.json": schema.Document, "deziro-v2.schema.json": schema.Presentation, "motion.schema.json": schema.Motion} {
 		doc, err := js.UnmarshalJSON(bytes.NewReader(src))
 		if err != nil {
@@ -97,14 +102,14 @@ func schemaFor(name string) *js.Schema {
 				patch["anyOf"] = append(List(patch["anyOf"]), O{"required": []any{"x-" + key}})
 			}
 		}
-		if err = c.AddResource(file, doc); err != nil {
+		if err = c.AddResource(base+file, doc); err != nil {
 			panic(err)
 		}
 	}
 	if name == "projected" {
 		name = "deziro.schema.json"
 	}
-	return c.MustCompile(name)
+	return c.MustCompile(base + name)
 }
 
 var contract = sync.OnceValue(func() *js.Schema { return schemaFor("deziro.schema.json") })
