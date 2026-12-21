@@ -1,11 +1,11 @@
 {
   "target": "windows-amd64",
-  "version": "0.2.0",
-  "date": "2026-12-21T11:58:52Z",
-  "notes": "DeziroSlides v0.2.0",
-  "url": "https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.0/DeziroSlides-0.2.0-windows-amd64.update",
-  "size": 18305801,
-  "sha256": "902ebc67026bfd88267dfea9ed849ad1041e72e4698bfa025656adce63346fa3",
-  "signature": "q9Y6NrBbbKC2g/kEwTiViONeIAeydM039rZ/yJ3gjsrhRT7AUK16Le27ABzLHVkb1ml3z+d8H2PJ5K8+mx0JDA==",
-  "proof": "7VS2xPsgpRJLX8YWg44bGTkx+4NhrT2eikk9ZnpIo8XcsFYS7yLv4tdZo/8/Nzn76aGYuV36D5t5p8aOBTwtCg=="
+  "version": "0.2.1",
+  "date": "2026-12-21T14:04:46Z",
+  "notes": "DeziroSlides v0.2.1",
+  "url": "https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.1/DeziroSlides-0.2.1-windows-amd64.update",
+  "size": 18307353,
+  "sha256": "d92c0b17ce020b2cc2c12ca4acc060ba60a9a71c9d989fc5771e05e964c1bbdd",
+  "signature": "/l+/UkcL5WBwvg0B/tUo6mB5AnzI0xm2qp6MKcgceClYpMCBUBkxR+vown4XyXY3h/Oz5bInSVLBVpx5MXIgAA==",
+  "proof": "McRcvUb/7cizLQaXWxTsHhHYprpaiotvWzbJoQqbdsbBvruXMYpag7Naz1bukKR6ky2LjunH7VocMj6bZtuHBA=="
 }
