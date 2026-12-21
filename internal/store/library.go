@@ -125,7 +125,16 @@ func stripShared(v any, template bool) any {
 			}
 			key := strings.ToLower(strings.TrimPrefix(k, "x-"))
 			switch key {
-			case "history", "absolutepath", "filepath", "localpath", "recent", "undo", "redo", "sourcepath", "cache", "authorpath", "username", "path", "comments", "comment", "revision":
+			case "path":
+				// Motion paths carry authored coordinates. Never copy local
+				// filenames or arbitrary path-like extension payloads.
+				if k != "path" || List(y) == nil || slices.ContainsFunc(List(y), func(v any) bool {
+					p := Obj(v)
+					return !Has(p, "x") || !Has(p, "y")
+				}) {
+					continue
+				}
+			case "history", "absolutepath", "filepath", "localpath", "recent", "undo", "redo", "sourcepath", "cache", "authorpath", "username", "comments", "comment", "revision":
 				continue
 			}
 			if template && (key == "note" || key == "notes" || key == "author") {
@@ -143,6 +152,9 @@ func stripShared(v any, template bool) any {
 	case []any:
 		out := []any{}
 		for _, y := range x {
+			if s, ok := y.(string); ok && dzs.LocalPath(s) {
+				continue
+			}
 			if template && IsPrivate(Obj(y)) {
 				continue
 			}
@@ -200,7 +212,7 @@ func MakeTemplate(p *Plan, examples bool, lang string) (*Bundle, error) {
 	start := Str(first["id"])
 	first["title"] = ""
 	meta := Obj(d["meta"])
-	for _, k := range []string{"viewport", "fps", "masterId", "themeId", "x-defaultFont"} {
+	for _, k := range []string{"viewport", "fps", "masterId", "themeId", "x-defaultFont", "motionStyle"} {
 		if v, ok := Obj(p.Doc["meta"])[k]; ok {
 			meta[k] = clone(v)
 		}
@@ -412,6 +424,9 @@ func Extract(p *Plan, opt Selection) (*Bundle, error) {
 	}
 	for _, v := range List(clip["scenes"]) {
 		scene := Obj(v)
+		if style := motionCascade(Obj(p.Doc["meta"]), scene); len(style) > 0 {
+			scene["motionStyle"] = Copy(style)
+		}
 		for _, ev := range List(scene["events"]) {
 			event := Obj(ev)
 			var actions []any

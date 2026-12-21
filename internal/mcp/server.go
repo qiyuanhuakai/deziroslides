@@ -18,6 +18,7 @@ import (
 
 type O = store.O
 type Service struct {
+	receipts receipts
 	Store    *store.Store
 	Files    *Files
 	Current  func() int
@@ -49,12 +50,15 @@ func (s *Service) Server(version string) *server.MCPServer {
 		"release_preview":        "Destroy an isolated preview and remove its temporary image. Idempotent.",
 	}
 	maps.Copy(descriptions, fileTools)
+	maps.Copy(descriptions, motionTools)
 	for name, desc := range descriptions {
 		props := O{}
 		required := []string{}
 		schema := O{"type": "object", "properties": props, "additionalProperties": false}
 		switch name {
 		case "get_document":
+		case "get_motion_catalog", "get_motion_targets", "preflight_motion", "apply_motion":
+			required = motionArgs(name, props)
 		case "get_capabilities":
 			props["file_protocol"] = str
 		case "history":
@@ -66,7 +70,7 @@ func (s *Service) Server(version string) *server.MCPServer {
 			props["filename"] = str
 			props["language"] = O{"enum": []string{"en", "zh"}}
 			required = []string{"expected_revision", "filename"}
-			for _, k := range []string{"pages", "states", "route", "stage", "scene_id"} {
+			for _, k := range []string{"pages", "states", "route", "stage", "scene_id", "named_view"} {
 				props[k] = str
 			}
 			for _, k := range []string{"notes", "include_hidden", "supplements"} {
@@ -77,7 +81,7 @@ func (s *Service) Server(version string) *server.MCPServer {
 			}
 			props["camera"] = O{"type": "object"}
 			props["interactions"] = O{"type": "array", "items": O{"type": "object"}, "maxItems": 512}
-			props["mode"] = O{"enum": []string{"single", "pair", "four", "overview"}}
+			props["mode"] = O{"enum": []string{"single", "pair", "four", "overview", "focus", "row", "summary"}}
 			props["view_ids"] = list
 		case "mutate_scene", "validate_commands":
 			props["expected_revision"] = O{"type": "integer", "minimum": 0}
@@ -108,7 +112,8 @@ func (s *Service) Server(version string) *server.MCPServer {
 				props["camera"] = O{"type": "object"}
 				props["interactions"] = O{"type": "array", "items": O{"type": "object"}}
 				props["stage"] = str
-				props["mode"] = O{"enum": []string{"single", "pair", "four", "overview"}}
+				props["named_view"] = str
+				props["mode"] = O{"enum": []string{"single", "pair", "four", "overview", "focus", "row", "summary"}}
 				props["view_ids"] = list
 				props["progress"] = O{"type": "number", "minimum": 0, "maximum": 1}
 				props["timeout_ms"] = O{"type": "integer", "minimum": 1, "maximum": 60000, "default": 5000}
@@ -159,6 +164,9 @@ func (s *Service) Server(version string) *server.MCPServer {
 }
 func invalid(field string) error { return &store.Problem{Code: "INVALID_ARGUMENT", Path: "/" + field} }
 func (s *Service) Call(ctx context.Context, name string, a O) (O, error) {
+	if motionTools[name] != "" {
+		return s.motionCall(name, a)
+	}
 	r := s.Store.Read()
 	out := O{"revision": r.Revision}
 	if store.Has(a, "expected_revision") || name == "history" || name == "export_document" {

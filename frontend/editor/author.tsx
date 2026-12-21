@@ -6,6 +6,11 @@ import { parseCells } from "../engine/data";
 import { importImage, type Request, type ToolProps } from "./authoring";
 import { Insert } from "./insert";
 import { Deliver } from "./deliver";
+import { TransitionPanel } from "./motion/transition";
+import { MotionLibrary } from "./motion/gallery";
+import { SpaceMap } from "./atlas";
+import { Studio } from "./motion/studio";
+import { StylePanel } from "./motion/looks";
 import { Timeline } from "./timeline";
 import { Timings } from "./timings";
 import { Space, spaceTools } from "./space";
@@ -115,6 +120,20 @@ export function Author({ view }: { view: View }) {
     t: translate(view.prefs.language),
     close: () => show(undefined),
   };
+  if (
+    ["motionEditor", "motionAdvanced", "motionArrange"].includes(
+      open.request.kind,
+    )
+  )
+    return <Studio key={count.current} {...props} />;
+  if (["motionTransition", "changeTransition"].includes(open.request.kind))
+    return <TransitionPanel key={count.current} {...props} />;
+  if (open.request.kind === "motionLibrary")
+    return <MotionLibrary key={count.current} {...props} />;
+  if (open.request.kind === "spaceMap")
+    return <SpaceMap key={count.current} {...props} />;
+  if (open.request.kind === "motionStyle")
+    return <StylePanel key={count.current} {...props} />;
   if (open.request.kind === "deliver")
     return <Deliver key={count.current} {...props} />;
   if (open.request.kind === "timings")

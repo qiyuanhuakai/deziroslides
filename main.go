@@ -147,8 +147,10 @@ func (h *host) model() *desktop.Model {
 	m.Objects = slices.DeleteFunc(slices.Clone(m.Objects), func(o O) bool { return store.Has(o, "x-master") })
 	m.Cards = []desktop.Card{{}}
 	h.pageModel(root, m)
+	m.Ordinary = true
 	for i, v := range store.List(r.Doc["steps"]) {
 		o := store.Obj(v)
+		m.Ordinary = m.Ordinary && o["x-autoMotion"] == true && len(store.List(o["ops"])) == 0
 		c := desktop.Card{ID: store.Str(o["id"]), Title: store.Str(o["title"]), Note: store.Str(o["note"]), Duration: r.Steps[i].Duration}
 		if i+1 == h.index {
 			c.Starts = make(map[string]int)

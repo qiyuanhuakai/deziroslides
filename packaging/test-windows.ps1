@@ -105,8 +105,23 @@ Invoke-Installer $previous '/S'
 if ((& $app --version | Out-String).Trim() -ne 'DeziroSlides v0.1.0') { throw 'v0.1.0 upgrade failed' }
 node packaging/test-update-start.mjs "build/windows-$Arch/DeziroSlides.exe" $app 0.1.0
 if ($LASTEXITCODE -ne 0) { throw 'v0.1.0 update check failed' }
+node packaging/baseline.mjs "windows-$Arch-setup.exe" 0.1.1
+if ($LASTEXITCODE -ne 0) { throw 'v0.1.1 download failed' }
+$previous = (Resolve-Path ".tmp/upgrade/DeziroSlides-0.1.1-windows-$Arch-setup.exe").Path
+Invoke-Installer $previous '/S'
+if ((& $app --version | Out-String).Trim() -ne 'DeziroSlides v0.1.1') { throw 'v0.1.1 upgrade failed' }
+$originalDeck = Join-Path $dir 'prior.dzs'
+& $app convert $project $originalDeck --no-previews | Out-Host
+if ($LASTEXITCODE -ne 0) { throw 'Could not create a v0.1.1 document' }
+$originalHash = (Get-FileHash -LiteralPath $originalDeck).Hash
+node packaging/test-update-start.mjs "build/windows-$Arch/DeziroSlides.exe" $app 0.1.1
+if ($LASTEXITCODE -ne 0) { throw 'v0.1.1 update check failed' }
 Invoke-Installer $setup '/S'
 Assert-Installed
+& $app validate $originalDeck --full | Out-Host
+if ($LASTEXITCODE -ne 0 -or $originalHash -ne (Get-FileHash -LiteralPath $originalDeck).Hash) {
+    throw 'The upgrade changed or failed to read the previous DZS'
+}
 node packaging/test-open.mjs $app
 if ($LASTEXITCODE -ne 0) { throw 'Installed shortcut file arguments failed' }
 if ((Get-FileHash "$dir/DeziroSlides-NOTICES.txt").Hash -ne (Get-FileHash THIRD_PARTY_NOTICES.txt).Hash) {
@@ -160,4 +175,4 @@ foreach ($type in $types) {
     }
 }
 if ((Test-Path $key) -or (Test-Path $shortcut) -or (Test-Path $app)) { throw 'Fresh removal failed' }
-Write-Output "Windows $Arch setup, v0.0.2 and v0.1.0 upgrades, migration, export and removal passed"
+Write-Output "Windows $Arch setup, v0.0.2, v0.1.0 and v0.1.1 upgrades, migration, export and removal passed"

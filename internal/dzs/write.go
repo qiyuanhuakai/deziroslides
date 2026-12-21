@@ -175,8 +175,8 @@ func (p Package) plan(ctx context.Context, d Object) ([]item, []byte, error) {
 			m[k] = []any{}
 		}
 	}
-	if len(array(m["requiredFeatures"])) != 0 {
-		return nil, nil, Fail("UNSUPPORTED_FEATURE", Manifest)
+	if err = updateFeatures(m, d); err != nil {
+		return nil, nil, err
 	}
 	if title := cleanTitle(str(obj(d["meta"])["title"])); title != "" {
 		m["title"] = title

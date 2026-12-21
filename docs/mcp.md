@@ -1,5 +1,7 @@
 # 用本地 MCP 编辑与预览 · MCP guide
 
+[运动编排与精确取帧 · Motion API](motion.md#motion-api) · [可执行示例](../scripts/mcp-motion.mjs)
+
 DeziroSlides 通过标准输入输出与本地客户端通信，打开一个与操作者共享的编辑器窗口。只连接可信客户端。让客户端启动安装目录中的程序，参数如下。Linux 使用 `deziroslides`。先创建空的输出目录，输入项目可省略。
 
 ```sh

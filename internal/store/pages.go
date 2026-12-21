@@ -9,8 +9,8 @@ import (
 
 const sceneOps = "create_base_element delete_base_element update_base_element insert_step delete_step reorder_steps update_step_meta insert_op update_op delete_op set_camera"
 
-var localCollections = strings.Fields("events views stages layers planes variables containers")
-var documentOps = strings.Fields("insert_slide update_slide delete_slide duplicate_slide move_slide insert_section update_section delete_section move_section set_meta resize apply_layout set_scene upsert_record delete_record upsert_scene_item delete_scene_item update_content reorder_elements reset_style detach_references replace_font replace_asset assign_plane")
+var localCollections = strings.Fields("events views stages layers planes variables containers namedViews")
+var documentOps = strings.Fields("insert_slide update_slide delete_slide duplicate_slide move_slide insert_section update_section delete_section move_section set_meta resize apply_layout set_scene set_motion upsert_record delete_record upsert_scene_item delete_scene_item update_content reorder_elements reset_style detach_references replace_font replace_asset assign_plane")
 
 func CommandNames() []string { return append(strings.Fields(sceneOps), documentOps...) }
 
@@ -94,6 +94,11 @@ func DropPage(d O, id string) error {
 	}
 	if err := removeRecord(d, "scenes", sid); err != nil {
 		return err
+	}
+	for _, v := range List(d["sections"]) {
+		if Obj(v)["spaceOverviewId"] == id {
+			delete(Obj(v), "spaceOverviewId")
+		}
 	}
 	for _, v := range List(d["routes"]) {
 		o := Obj(v)
@@ -224,7 +229,7 @@ func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result) (b
 	}
 	var err error
 	switch k {
-	case "set_scene", "upsert_scene_item", "delete_scene_item", "assign_plane":
+	case "set_motion", "set_scene", "upsert_scene_item", "delete_scene_item", "assign_plane":
 		if scene == "" && page != "" {
 			scene = SlideScene(d, page)
 		}
@@ -239,6 +244,9 @@ func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result) (b
 		}
 	}
 	switch k {
+	case "set_motion":
+		err = setMotion(d, Find(d, "scenes", scene), List(c["steps"]), c["replace"] == true)
+		affect(scene)
 	case "assign_plane":
 		plane := Str(c["plane_id"])
 		ids := List(c["element_ids"])
@@ -361,6 +369,11 @@ func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result) (b
 				if err := DropPage(d, Str(id)); err != nil {
 					return false, err
 				}
+			}
+		}
+		for _, v := range List(d["sections"]) {
+			if Obj(v)["spaceParentId"] == section {
+				delete(Obj(v), "spaceParentId")
 			}
 		}
 		err = removeRecord(d, "sections", section)

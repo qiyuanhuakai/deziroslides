@@ -22,6 +22,8 @@ import {
   Group,
   EyeOff,
 } from "lucide-react";
+import { preferBackend } from "../engine/motion/effects";
+import { WheelGate, ownsWheel } from "../engine/wheel";
 import { Deck, Obj, emptyFrame, fork } from "../engine/plan";
 import { localDelta, Box } from "../engine/project";
 import { Scene } from "../engine/scene";
@@ -38,6 +40,7 @@ import { Author } from "./author";
 import { tool } from "./authoring";
 import { containerCommand } from "./arrange";
 import { Guides, useGuides } from "./guides";
+import { label as effectLabel } from "./motion/model";
 import { IconButton, colorHex } from "./toolbar";
 import { suggest } from "./layout";
 import "./editor.css";
@@ -133,6 +136,34 @@ function Workspace({ view: v }: { view: View }) {
   }
   const deck = useMemo(() => new Deck(v.plan), [revision, sceneId]),
     s = deck.states[index].S;
+  const simpleMotion =
+    !!v.navigator &&
+    !comparison &&
+    deck.plan.document.steps.length > 0 &&
+    deck.plan.document.steps.every(
+      (step: Obj) => step["x-autoMotion"] === true && !step.ops.length,
+    );
+  const badges = useMemo(() => {
+    const anchors = new Map<
+      string,
+      { index: number; id: string; label: string }[]
+    >();
+    deck.plan.steps.forEach((s, i) =>
+      s.motion?.forEach((cue) => {
+        for (const id of cue.spec.targets) {
+          const list = anchors.get(id) ?? [];
+          if (!list.some((c) => c.index === i))
+            list.push({
+              index: i,
+              id: cue.spec.id,
+              label: effectLabel(cue.spec.kind, prefs.language),
+            });
+          anchors.set(id, list);
+        }
+      }),
+    );
+    return anchors;
+  }, [deck, prefs.language]);
   const host = useRef<HTMLDivElement>(null),
     surface = useRef<Scene>(null),
     renderStep = useRef<((ms?: number) => void) | null>(null),
@@ -207,9 +238,14 @@ function Workspace({ view: v }: { view: View }) {
     edit("");
   }, [JSON.stringify(v.selection), index, revision, sceneId]);
   useLayoutEffect(() => {
+    preferBackend(prefs.backend);
     const scene = (surface.current = new Scene(deck, host.current!, ortho));
     const display = new Display(scene, v.prefs.language);
     renderStep.current = (time?: number) => {
+      if (time == null && simpleMotion) {
+        scene.draw(emptyFrame(deck.states[index].S), index);
+        return;
+      }
       if (v.plan.document.meta["x-scenes"]) {
         const ms = time ?? deck.plan.steps[index - 1]?.durationMs ?? 0;
         // A user must still be able to repair a failing entry action.
@@ -237,7 +273,7 @@ function Workspace({ view: v }: { view: View }) {
     renderStep.current();
     changed((n) => n + 1);
     return () => display.destroy();
-  }, [deck, index, ortho, v.prefs.language]);
+  }, [deck, index, ortho, v.prefs.language, prefs.backend]);
   const selected = ids.map((id) => s.elements[id]);
   const first = selected[0];
   const picture = (o: Obj) => ["image", "svg", "figure"].includes(o["x-kind"]);
@@ -654,6 +690,50 @@ function Workspace({ view: v }: { view: View }) {
       z,
     ]);
   }
+  const wheelGate = useRef(new WheelGate());
+  const scrollWorkspace = useEffectEvent((e: WheelEvent) => {
+    const host = workspace.current;
+    if (!host || editing || !ownsWheel(e, host)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.buttons || document.querySelector("dialog[open]")) return;
+    const rect = host.getBoundingClientRect();
+    const a = wheelGate.current.read(e, {
+      editor: !playing,
+      wheelZoom: prefs.wheelZoom,
+      reverseWheel: prefs.reverseWheel,
+      pageHeight: rect.height,
+    });
+    if (!a) return;
+    if (a.type === "zoom")
+      zoom(
+        Math.exp(-a.delta * 0.0015),
+        e.clientX - rect.left,
+        e.clientY - rect.top,
+      );
+    else if (a.type === "pan") setPan(([x, y, z]) => [x - a.x, y - a.y, z]);
+    else if (a.type === "next" || a.type === "prev") {
+      play(false);
+      send(
+        "seek",
+        String(
+          Math.max(
+            0,
+            Math.min(
+              deck.plan.steps.length,
+              index + (a.type === "next" ? 1 : -1),
+            ),
+          ),
+        ),
+      );
+    }
+  });
+  useEffect(() => {
+    const el = workspace.current;
+    const fn = (e: WheelEvent) => scrollWorkspace(e);
+    el?.addEventListener("wheel", fn, { passive: false });
+    return () => el?.removeEventListener("wheel", fn);
+  }, []);
   const b = boxes[0],
     obj = s.elements[editing];
   useLayoutEffect(() => {
@@ -704,15 +784,6 @@ function Workspace({ view: v }: { view: View }) {
           editObject(id);
         }
       }}
-      onWheel={(e) => {
-        const rect = e.currentTarget.getBoundingClientRect();
-        if (!editing)
-          zoom(
-            Math.exp(-e.deltaY * 0.0015),
-            e.clientX - rect.left,
-            e.clientY - rect.top,
-          );
-      }}
     >
       <div
         className="paper"
@@ -731,6 +802,39 @@ function Workspace({ view: v }: { view: View }) {
         !s.order.some((id) => !s.elements[id]["x-master"]) && (
           <Starter view={v} key={revision} hide={() => dismiss(revision)} />
         )}
+      {simpleMotion &&
+        !playing &&
+        !editing &&
+        !readOnly &&
+        [...badges].map(([id, items]) => {
+          const bounds = surface.current?.geo.get(id)?.box;
+          if (!bounds || !bounds[2]) return null;
+          const [x, y] = box(bounds);
+          const order = items.map((v) => v.index + 1).join(" · ");
+          const title = items
+            .map((v) => v.index + 1 + "  " + v.label)
+            .join(" / ");
+          return (
+            <button
+              type="button"
+              className="motion-badge"
+              title={title}
+              aria-label={title}
+              key={id}
+              style={{ left: Math.max(3, x - 25), top: Math.max(3, y - 10) }}
+              onMouseDown={(e) => e.stopPropagation()}
+              onDoubleClick={(e) => e.stopPropagation()}
+              onClick={() => {
+                choose([id]);
+                tool("motionEditor", items[0].id);
+              }}
+            >
+              {order.length > 9
+                ? items[0].index + 1 + " +" + (items.length - 1)
+                : order}
+            </button>
+          );
+        })}
       <div ref={handles}>
         {!playing &&
           !readOnly &&

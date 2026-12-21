@@ -34,12 +34,26 @@ done
 
 ## 发布流程
 
-1. 进入 `frontend` 目录，用 `npm version 0.1.1 --no-git-tag-version` 更新包版本和锁文件，示例版本请替换成目标版本。在 `docs/releases/v0.1.1.md` 写发布说明，并同步 `internal/dzs/types.go` 中的 `Writer`。打包时构建脚本统一注入应用版本、MyGo 版本和 Windows 资源版本。
-2. 提交并推送到 `main`，检查 Windows 和 Ubuntu 的 [CI](../.github/workflows/ci.yml)。CI 包含 Go 静态检查、测试、Linux 竞争检测、生成绑定差异、原生编辑器、双窗口放映、MCP 和 Playwright 测试。四个安装包由对应架构的执行器测试安装、从真实 v0.0.2 和 v0.1.0 升级、文件关联、缩略图、迁移副本、导出、卸载和用户文件保留。[首次启动测试](../packaging/test-update-start.mjs)在临时副本中分别模拟刚完成更新和首次启动被中断，核对实际运行的程序版本、文件摘要和旧稿完整性。
-3. 在已验证的提交上执行 `git tag -a v0.1.1 -m "DeziroSlides v0.1.1"` 和 `git push origin v0.1.1`。[发布工作流](../.github/workflows/release.yml) 再次运行检查，校验标签和包版本，从同一工作流下载测试过的安装包及对应二进制文件。签名阶段不再重新编译应用。
+1. 进入 `frontend` 目录，用 `npm version 0.2.0 --no-git-tag-version` 更新包版本和锁文件，示例版本请替换成目标版本。在 `docs/releases/v0.2.0.md` 写发布说明，并同步 `internal/dzs/types.go` 中的 `Writer`。打包时构建脚本统一注入应用版本、MyGo 版本和 Windows 资源版本。
+2. 提交并推送到 `main`，检查 Windows 和 Ubuntu 的 [CI](../.github/workflows/ci.yml)。CI 包含 Go 静态检查、测试、Linux 竞争检测、生成绑定差异、原生编辑器、双窗口放映、MCP 和 Playwright 测试。四个安装包由对应架构的执行器测试安装、从真实 v0.0.2、v0.1.0 和 v0.1.1 升级、文件关联、缩略图、迁移副本、导出、卸载和用户文件保留。[首次启动测试](../packaging/test-update-start.mjs)在临时副本中分别模拟刚完成更新和首次启动被中断，核对实际运行的程序版本、文件摘要和旧稿完整性。
+3. 在已验证的提交上执行 `git tag -a v0.2.0 -m "DeziroSlides v0.2.0"` 和 `git push origin v0.2.0`。[发布工作流](../.github/workflows/release.yml) 再次运行检查，校验标签和包版本，从同一工作流下载测试过的安装包及对应二进制文件。签名阶段不再重新编译应用。
 4. 签名步骤读取仓库 Actions secret `SLIDES_UPDATE_KEY`。它是 Go Ed25519 私钥的 Base64 编码，须与 [内嵌公钥](../internal/updates/public.key.txt) 匹配。只在签名步骤提供私钥。不要将私钥、日志中的凭据或自定义镜像密钥提交到 Git。
 5. 打包步骤只加入四份公开 JSON、七份 DZS 系列样稿和两份默认移除备注的 HTML。校验脚本检查固定文件列表、四对清单和更新包，并生成 `SHA256SUMS`。额外文件、空文件、缺件和符号链接都会阻止上传。
 6. 将文件上传到草稿，下载后重新校验，并与本次构建的摘要清单逐字节比较。公开后再完整下载并复核。工作流只把通过校验的四份清单推送到独立的 `updates` 分支。重跑不会修改已公开的版本，历史版本也不会回退最新清单。
+
+## 核对构建来源
+
+从 v0.2 开发版起，CI 的独立签名任务在两套编辑器检查和四套安装测试全部通过后运行。任务只读取已通过安装测试的两个 `-setup.exe` 和两个 `.deb`，通过 GitHub Actions 签发[构建来源证明](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)。外部拉取请求不运行签名任务。核对时把文件名、完整提交 ID 和来源引用换成本次下载所属的值。
+
+```sh
+gh attestation verify DeziroSlides-0.2.0-windows-amd64-setup.exe \
+  --repo qiyuanhuakai/deziroslides \
+  --source-ref refs/heads/feature/motion-v0.2 \
+  --source-digest "$COMMIT_SHA"
+gh api "repos/qiyuanhuakai/deziroslides/commits/$COMMIT_SHA" --jq '.commit.verification | {verified,reason}'
+```
+
+提交页上的 Verified 标志对应提交签名。来源证明把安装包摘要与仓库和工作流关联。Windows 的 Authenticode 和应用内更新的 Ed25519 签名各有独立的验证流程。开发分支 CI 不触发稳定版更新清单，也不使用更新密钥。
 
 ## 核对下载
 

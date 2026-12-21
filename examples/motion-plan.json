@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "sceneId": "sceneA",
+  "style": "Technical",
+  "steps": [
+    {
+      "id": "inspect",
+      "actions": [
+        {
+          "kind": "path",
+          "targets": ["group"],
+          "path": [
+            {
+              "x": 88,
+              "y": 200
+            },
+            {
+              "x": 442,
+              "y": 302
+            },
+            {
+              "x": 760,
+              "y": 184
+            }
+          ],
+          "durationMs": 800
+        },
+        {
+          "kind": "indicate",
+          "targets": ["orb"],
+          "at": "<<",
+          "durationMs": 800
+        },
+        {
+          "kind": "float",
+          "targets": ["title"],
+          "at": 0,
+          "durationMs": 300
+        }
+      ]
+    },
+    {
+      "id": "land",
+      "actions": [
+        {
+          "kind": "surround",
+          "targets": ["orb"],
+          "durationMs": 280
+        }
+      ]
+    }
+  ]
+}

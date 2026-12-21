@@ -29,6 +29,7 @@ func (p *Plan) InspectScene(id string) (*Plan, error) {
 				info[k] = sc[k]
 			}
 		}
+		runtimeLayout(sc, info)
 		if root := b.Roots[sid]; root != nil && Str(info["title"]) == "" {
 			info["title"] = root["title"]
 		}

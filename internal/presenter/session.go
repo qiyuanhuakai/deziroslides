@@ -49,7 +49,7 @@ func schedule(p *store.Plan, main bool) store.O {
 	timeline := make([]store.O, len(p.Steps))
 	for i, s := range p.Steps {
 		definitions[i] = store.O{"id": p.ID(i + 1)}
-		timeline[i] = store.O{"durationMs": s.Duration}
+		timeline[i] = store.O{"durationMs": s.Duration, "enter": s.Enter}
 	}
 	return store.O{"steps": timeline, "document": store.O{"steps": definitions, "meta": runtime}, "stops": p.Stops}
 }

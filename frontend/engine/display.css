@@ -202,3 +202,62 @@
 .column-text :is(.column-caption, .column-topic, .column-body):empty {
   display: none;
 }
+.moving-board {
+  color: #162c42;
+  font-family: "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+  pointer-events: none;
+}
+.moving-board .compare-cell {
+  left: 0;
+  top: 0;
+  contain: layout paint;
+  transform-origin: 0 0;
+  box-sizing: border-box;
+}
+.moving-board .compare-head {
+  pointer-events: auto;
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+}
+.moving-board .compare-cell[hidden] {
+  display: none;
+}
+.moving-board .compare-state {
+  font-size: 0.91em;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.moving-board .compact-view .compare-name {
+  font-size: 1.1em;
+}
+.moving-board.flat-board .compare-cell {
+  box-shadow: none;
+  border-radius: 0;
+  background: transparent !important;
+}
+.moving-board.flat-board .compare-head {
+  border: none;
+  justify-content: center;
+}
+.moving-board .custom-head {
+  opacity: 0;
+}
+.moving-board .custom-head .compare-name {
+  flex: 1;
+  height: 100%;
+  text-align: center;
+}
+.moving-board .custom-head:focus-within {
+  opacity: 1;
+  background: #142840;
+  color: white;
+}
+.moving-board .summary-line:not([hidden]) {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 1.04em;
+  line-height: 1.32;
+  text-wrap: pretty;
+}

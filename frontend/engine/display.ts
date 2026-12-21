@@ -1,3 +1,5 @@
+import { clamp, ease5, mix } from "./motion/types";
+import { LayoutPlayer, resolveLayout, type Layout } from "./motion/layout";
 import { Deck, type Frame, type Obj, type State } from "./plan";
 import { Scene } from "./scene";
 import { liveFrame, bindState } from "./live";
@@ -33,6 +35,14 @@ type Pane = {
   name?: HTMLElement;
   summary?: ColumnText;
   clip?: Obj;
+  dynamic?: {
+    cell: HTMLElement;
+    holder: HTMLElement;
+    bar: HTMLElement;
+    line: HTMLElement;
+    def: Obj;
+    hide?: boolean;
+  };
 };
 export type Painted = Pane & { state: State; step: number; events: Obj[] };
 export type DrawOptions = {
@@ -83,6 +93,31 @@ export function subdeck(root: Deck, sid: string) {
   return local;
 }
 
+export function cameraOverride(
+  deck: Deck,
+  index: number,
+  options: Obj,
+  sid?: string,
+) {
+  if (!options.named_view) return options.camera;
+  const key =
+    sid ??
+    deck.plan.stops?.[index]?.sceneId ??
+    deck.plan.document.meta["x-sceneId"];
+  const views =
+    sceneDef(deck.plan, key).namedViews ??
+    deck.plan.document.meta["x-namedViews"] ??
+    [];
+  const view = views.find((v: Obj) => v.id === options.named_view);
+  if (!view || view.private || options.camera)
+    throw Error("UNKNOWN_CAMERA_VIEW");
+  const { x, y, zoom, tiltX, tiltY, roll, perspective } = view.camera;
+  return Object.fromEntries(
+    Object.entries({ x, y, zoom, tiltX, tiltY, roll, perspective }).filter(
+      ([, v]) => v != null,
+    ),
+  );
+}
 // Replay the same public controls for print, MCP screenshots and simulation.
 // No wall clock, browser focus or interactive editor is involved.
 export function replay(
@@ -94,7 +129,7 @@ export function replay(
   const p = deck.plan;
   if (!p.document.meta["x-scenes"]) return;
   const journey = new Journey(p);
-  let s = journey.run({}, { type: "start", value: index }).data;
+  let s = journey.run({}, { type: "start", value: index, static: true }).data;
   if (s.explore.problem) throw Error(s.explore.problem);
   if (ms < s.durationMs) {
     s.positionMs = ms;
@@ -131,6 +166,7 @@ export function replay(
   return s;
 }
 export class Display {
+  private director?: LayoutPlayer;
   private key?: string;
   private group?: HTMLElement;
   private panes: Pane[] = [];
@@ -146,14 +182,26 @@ export class Display {
   get deck() {
     return this.scene.deck;
   }
-  destroy() {
+  private release() {
+    this.director?.cancel();
+    this.director = undefined;
+    for (const p of this.panes) if (p.scene !== this.scene) p.scene.destroy();
     this.group?.remove();
+    this.group = undefined;
+    this.panes = [];
+  }
+  destroy() {
+    this.release();
     this.scene.destroy();
   }
   resize(scale: number) {
     const node = this.group ?? this.scene.stage;
     node.style.transformOrigin = "0 0";
     node.style.transform = "scale(" + scale + ")";
+    if (this.director) {
+      this.scene.stage.style.transformOrigin = "0 0";
+      this.scene.stage.style.transform = node.style.transform;
+    }
     if (this.group) {
       this.group.style.width = pixels(this.deck.width);
       this.group.style.height = pixels(this.deck.height);
@@ -169,17 +217,18 @@ export class Display {
       deck = this.deck;
     const def = sceneDef(deck.plan, sid);
     const nested = localTimeline(deck.plan, x);
-    const key = JSON.stringify([
-      nested ? sid : "",
-      views.length ? sid : "",
-      active,
-      loc?.mode,
-    ]);
+    const dynamic = views.length > 0 && (def.viewLayout || loc?.override);
+    const key = dynamic
+      ? "dynamic/" + sid
+      : JSON.stringify([
+          nested ? sid : "",
+          views.length ? sid : "",
+          active,
+          loc?.mode,
+        ]);
     if (this.key === key) return;
     this.key = key;
-    this.group?.remove();
-    this.group = undefined;
-    this.panes = [];
+    this.release();
     root.stage.style.display = nested || views.length ? "none" : "";
     if (!nested && !views.length) {
       this.panes.push({ scene: root, id: "", sid, scale: 1, left: 0, top: 0 });
@@ -192,6 +241,10 @@ export class Display {
     if (!views.length) {
       const scene = new Scene(subdeck(deck, sid), group);
       this.panes.push({ scene, id: "", sid, scale: 1, left: 0, top: 0 });
+      return;
+    }
+    if (dynamic) {
+      this.dynamic(group, views, def, sid, !!nested);
       return;
     }
     const w = deck.width,
@@ -283,6 +336,162 @@ export class Display {
       });
     }
   }
+  private dynamic(
+    group: HTMLElement,
+    views: Obj[],
+    def: Obj,
+    sid: string,
+    nested: boolean,
+  ) {
+    const cfg = def.viewLayout ?? {};
+    this.director = new LayoutPlayer();
+    group.classList.add("moving-board");
+    group.classList.toggle("flat-board", !!cfg.flat);
+    // The same root paints shared objects, headings and the stage footer.
+    const root = nested
+      ? new Scene(subdeck(this.deck, sid), group)
+      : this.scene;
+    root.stage.style.display = "";
+    this.panes.push({ scene: root, id: "", sid, scale: 1, left: 0, top: 0 });
+    for (const v of views) {
+      const sub = subdeck(this.deck, v.sceneId);
+      const cell = create(group, "compare-cell");
+      cell.dataset.view = v.id;
+      styleColumn(cell, sub.plan.document.meta["x-background"], v.accent);
+      const bar = create(cell, "compare-head"),
+        name = create(bar, "compare-name"),
+        caption = create(bar, "compare-state");
+      name.textContent =
+        v.title || sceneDef(this.deck.plan, v.sceneId).title || v.id;
+      caption.hidden = cfg.showStage === false;
+      const holder = create(cell, "compare-canvas");
+      const scene = new Scene(sub, holder);
+      const missing = create(cell, "compare-gap");
+      missing.hidden = true;
+      missing.textContent = this.t("noStage");
+      const line = create(cell, "summary-line");
+      line.textContent =
+        v.summary || sceneDef(this.deck.plan, v.sceneId).description || "";
+      this.panes.push({
+        scene,
+        id: v.id,
+        sid: v.sceneId,
+        scale: 1,
+        left: 0,
+        top: 0,
+        caption,
+        name,
+        missing,
+        dynamic: { cell, holder, bar, line, def: v },
+      });
+    }
+  }
+  private place(layout: Layout, def: Obj, loc: Exploration["local"]) {
+    const cfg = def.viewLayout ?? {};
+    const size = Math.min(this.deck.width / 1280, this.deck.height / 720);
+    for (const pane of this.panes) {
+      if (!pane.dynamic) continue;
+      const { cell, holder, bar, line, def: v } = pane.dynamic;
+      const cellBox = layout.get(pane.id);
+      const hide = !cellBox || cellBox.opacity <= 0.0001;
+      cell.hidden = hide;
+      pane.dynamic.hide = hide;
+      if (hide || !cellBox) continue;
+      const { x, y, w, h, opacity, priority, summary } = cellBox;
+      const head = Math.max(0, Math.min(h * 0.27, cfg.head ?? 42 * size));
+      const side = w * 0.24 * summary;
+      const f = Math.max(11 * size, Math.min(20 * size, head * 0.48, w / 14));
+      Object.assign(cell.style, {
+        width: pixels(w),
+        height: pixels(h),
+        transform: "translate(" + pixels(x) + "," + pixels(y) + ")",
+        fontSize: pixels(f),
+        opacity: String(opacity),
+        zIndex: String(priority),
+        pointerEvents: opacity < 0.3 ? "none" : "auto",
+      });
+      const small = w < 342 * size || h < 193 * size;
+      cell.classList.toggle("compact-view", small);
+      // A zero-height heading means the author has drawn a label inside
+      // the scene. Keep a transparent hit area for comparison shortcuts.
+      const custom = head === 0 && !summary;
+      bar.classList.toggle("custom-head", custom);
+      Object.assign(bar.style, {
+        height: custom
+          ? pixels(Math.min(h * 0.24, 46 * size))
+          : pixels(head + (h - head) * summary),
+        width: pixels(w - (w - w * 0.24) * summary),
+      });
+      if (pane.caption)
+        pane.caption.hidden =
+          cfg.showStage === false || summary > 0.15 || small;
+      if (pane.missing) pane.missing.style.top = pixels(head * (1 - summary));
+      line.hidden = !summary;
+      if (summary)
+        Object.assign(line.style, {
+          opacity: String(summary),
+          left: pixels(w * 0.56),
+          width: pixels(w * 0.42),
+        });
+      const sub = pane.scene.deck;
+      // At grid scale show the authored figure, not a miniature of every
+      // paragraph on its slide. Reveal the surrounding text continuously as
+      // the speaker expands this pane and leave the local clock untouched.
+      const wide =
+        v.adaptive && v.region && !summary
+          ? ease5(
+              clamp(
+                (Math.min(w / this.deck.width, h / this.deck.height) - 0.52) /
+                  0.23,
+              ),
+            )
+          : 0;
+      const source = v.region;
+      const clip = (pane.clip =
+        wide === 1
+          ? undefined
+          : !wide
+            ? source
+            : {
+                x: mix(source.x, 0, wide),
+                y: mix(source.y, 0, wide),
+                w: mix(source.w, sub.width, wide),
+                h: mix(source.h, sub.height, wide),
+              });
+      const region = clip ?? { x: 0, y: 0, w: sub.width, h: sub.height };
+      const roomH = h - head * (1 - summary),
+        roomW = w * (1 - 0.69 * summary);
+      const k = (pane.scale = Math.min(roomW / region.w, roomH / region.h));
+      const ox = side + (roomW - region.w * k) * 0.5,
+        oy = head * (1 - summary) + (roomH - region.h * k) * 0.5;
+      Object.assign(holder.style, {
+        left: pixels(ox),
+        top: pixels(oy),
+        width: pixels(region.w * k),
+        height: pixels(region.h * k),
+      });
+      const viewport = loc.columns[pane.id]?.viewport,
+        z = viewport?.zoom ?? 1;
+      const dx =
+        ((0.5 - (viewport?.center[0] ?? 0.5) * z) * region.w - region.x * z) *
+        k;
+      const dy =
+        ((0.5 - (viewport?.center[1] ?? 0.5) * z) * region.h - region.y * z) *
+        k;
+      pane.scene.stage.style.transform =
+        "translate(" + pixels(dx) + "," + pixels(dy) + ") scale(" + k * z + ")";
+      pane.left = x + ox + dx;
+      pane.top = y + oy + dy;
+      const active = this.painted.find((item) => item.id === pane.id);
+      if (active)
+        Object.assign(active, {
+          scale: k * z,
+          left: pane.left,
+          top: pane.top,
+          clip,
+        });
+    }
+  }
   draw(index: number, ms: number, x?: Exploration, options: DrawOptions = {}) {
     const plan = this.deck.plan;
     let local = x?.local;
@@ -297,6 +506,33 @@ export class Display {
     this.split(x, views, sid);
     this.painted = [];
     this.issues = [];
+    if (this.director && local && this.group) {
+      const page = this.panes[0].scene.deck;
+      const frame = page.sample(
+        localTimeline(plan, x) ? local.step : index,
+        ms,
+      );
+      const layout = resolveLayout(
+        info,
+        local,
+        frame.layout,
+        this.deck.width,
+        this.deck.height,
+      );
+      this.group.dataset.mode = local.override
+        ? local.mode
+        : (frame.layout?.a.layout ?? info.viewLayout?.layout ?? local.mode);
+      this.director.update(
+        layout,
+        local,
+        options.interactive &&
+          !options.flat &&
+          !matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? (info.viewLayout?.durationMs ?? 340)
+          : 0,
+        (rects) => this.place(rects, info, local!),
+      );
+    }
     const stage = stages(info).find((s) => s.id === local?.stageId);
     for (const pane of this.panes) {
       const { scene, id, caption, missing } = pane,
@@ -315,19 +551,50 @@ export class Display {
           pane.name.tabIndex = 0;
           pane.name.setAttribute("role", "button");
           pane.name.title =
-            this.t("compare_single") + " · " + pane.name.textContent;
+            this.t("compare_single") +
+            " · " +
+            pane.name.textContent +
+            " · " +
+            this.t("pairHint");
         }
+        const chapter = pane.dynamic?.def?.adaptive
+          ? deck.plan.document.steps[step - 1]?.title ||
+            Object.values(deck.states[0].S.elements).find(
+              (o) => o["x-role"] === "Title",
+            )?.content ||
+            ""
+          : "";
         const text = col.missing
           ? (stage?.title ?? "")
-          : (stage?.title ? stage.title + " · " : "") +
-            step +
-            " / " +
-            deck.plan.steps.length;
+          : chapter
+            ? String(chapter).replace(/<[^>]*>/g, "")
+            : (stage?.title ? stage.title + " · " : "") +
+              step +
+              " / " +
+              deck.plan.steps.length;
         if (caption.textContent !== text) caption.textContent = text;
         missing.hidden = !col.missing;
         scene.stage.style.display = col.missing ? "none" : "";
         if (col.missing) continue;
       }
+      if (col && pane.id && !pane.dynamic) {
+        const v = col.viewport,
+          z = v?.zoom ?? 1,
+          k = pane.scale;
+        const r = pane.clip ?? { x: 0, y: 0, w: deck.width, h: deck.height };
+        const x = ((0.5 - (v?.center[0] ?? 0.5) * z) * r.w - r.x * z) * k;
+        const y = ((0.5 - (v?.center[1] ?? 0.5) * z) * r.h - r.y * z) * k;
+        scene.stage.style.transition =
+          z === 1 &&
+          !options.flat &&
+          options.interactive &&
+          !matchMedia("(prefers-reduced-motion: reduce)").matches
+            ? "transform 180ms ease-out"
+            : "none";
+        scene.stage.style.transform =
+          "translate(" + x + "px," + y + "px) scale(" + k * z + ")";
+      }
+      if (pane.dynamic?.hide && !options.interactive) continue;
       const time = col?.ms ?? ms;
       let frame: Frame = deck.sample(step, time);
       if (x && current)
@@ -469,7 +736,14 @@ export class Display {
       snapshot?.explore.index ?? index,
       snapshot?.positionMs ?? ms,
       snapshot?.explore,
-      { camera: options.camera },
+      {
+        camera: cameraOverride(
+          this.deck,
+          index,
+          options,
+          snapshot?.explore.local.sceneId,
+        ),
+      },
     );
   }
 }

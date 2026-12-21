@@ -67,7 +67,7 @@ function input(a: Action) {
     wake?.release().catch(() => {});
     started = false;
     bar.hidden = false;
-    leader!.seek(0);
+    leader!.seek(0, true);
     delete leader!.state.clipId;
     delete leader!.state.clipPlaying;
     delete leader!.state.clipMs;

@@ -78,3 +78,20 @@ func TestRehearsalTimings(t *testing.T) {
 		t.Fatalf("wrong rehearsal report: %+v", v)
 	}
 }
+
+func TestSubframeAutomaticTiming(t *testing.T) {
+	l := timingLeader(t)
+	l.BeginTiming(false, 0)
+	if s := l.Snapshot(1014); s.Position != 14 || s.Status != "playing" {
+		t.Fatalf("first tick: %+v", s)
+	}
+	if s := l.Snapshot(1261); s.Remaining != 489 || s.Status != "idle" {
+		t.Fatalf("motion boundary: %+v", s)
+	}
+	if s := l.Snapshot(1749); s.Remaining != 1 {
+		t.Fatalf("countdown: %+v", s)
+	}
+	if s := l.Snapshot(1750); l.index != 2 || s.Remaining != 800 {
+		t.Fatalf("drift: %+v", s)
+	}
+}

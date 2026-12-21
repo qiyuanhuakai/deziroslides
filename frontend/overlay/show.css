@@ -467,3 +467,67 @@ button.primary {
     animation: none !important;
   }
 }
+.stage-nav {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+#app > .stage-nav {
+  position: fixed;
+  bottom: 16px;
+  left: 18px;
+  z-index: 15;
+  padding: 4px;
+  border-radius: 12px;
+  background: #0d1422df;
+  box-shadow: 0 1px 9px #0002;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s;
+}
+#app.has-controls > .stage-nav {
+  bottom: 72px;
+}
+#app > .stage-nav:is(.wake, :focus-within, :hover) {
+  opacity: 1;
+  pointer-events: auto;
+}
+.stage-nav button {
+  font-size: 20px;
+  line-height: 1;
+  min-width: 32px;
+  padding: 5px;
+  background: transparent;
+  border-color: transparent;
+}
+.stage-nav button:is(:focus-visible, :hover) {
+  background: #40517a;
+}
+.wheel-settings {
+  max-width: min(400px, 90vw);
+  border: 1px solid #38435b;
+  border-radius: 14px;
+  padding: 22px;
+  background: #1b2130;
+  color: #f0f5ff;
+}
+.wheel-settings::backdrop {
+  background: #0005;
+}
+.wheel-settings label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 12px 0;
+}
+.wheel-settings button {
+  float: right;
+}
+#app:has(#mask:not([hidden])) > .stage-nav {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage-nav {
+    transition: none !important;
+  }
+}

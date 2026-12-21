@@ -29,6 +29,14 @@ export class Controls {
   private wheelTime = 0;
   private wheelKey = "";
   private wheelValue = 0;
+  private wheelChannel = "";
+  get dragging() {
+    return !!this.gesture;
+  }
+  get expanding() {
+    return this.spread;
+  }
+  private fanSlider?: HTMLInputElement;
   private oldIssues = "";
   private viewMode?: Mode;
   constructor(
@@ -105,7 +113,21 @@ export class Controls {
     this.bar
       .querySelector('[data-live="fanTool"]')
       ?.classList.toggle("on", this.spread);
+    if (this.fanSlider) this.fanSlider.hidden = !this.spread;
     this.tip(this.t(this.spread ? "expandHint" : "orbitHint"));
+  }
+  private firstOfPair = "";
+  private pickPane(id: string, pair: boolean) {
+    this.selectedView = id;
+    if (pair) {
+      if (!this.firstOfPair || this.firstOfPair === id) {
+        this.firstOfPair = id;
+        this.tip(this.t("secondOfPair"));
+        return;
+      }
+      this.arrange("pair", [this.firstOfPair, id]);
+    } else this.arrange("single", [id]);
+    this.firstOfPair = "";
   }
   private arrange(mode: Mode, ids?: string[], linked?: boolean) {
     this.send({ type: "compare", mode, ids, linked });
@@ -129,7 +151,17 @@ export class Controls {
     const options = views.map((v) => ({ id: v.id, title: name(v) }));
     this.field(
       "compareViews",
-      (["single", "pair", "four", "overview"] as Mode[])
+      (
+        [
+          "single",
+          "pair",
+          "four",
+          "overview",
+          "focus",
+          "summary",
+          "row",
+        ] as Mode[]
+      )
         .filter((k) => k !== "four" || views.length > 2)
         .map((id) => ({ id, title: this.t("compare_" + id) })),
       l.mode,
@@ -139,6 +171,13 @@ export class Controls {
           ...l.active,
         ]),
     );
+    if (l.beforeSolo && l.mode !== "single")
+      this.button(
+        "backToCompare",
+        () => this.send({ type: "compare", returnToGroup: true }),
+        false,
+        "↶",
+      );
     if (["single", "pair"].includes(l.mode)) {
       for (const [i, id] of l.active.entries()) {
         this.field("viewLabel" + (i + 1), options, id, (a) => {
@@ -183,9 +222,16 @@ export class Controls {
     } else
       this.button(
         "cameraLink",
-        () => this.arrange(l.mode, l.active, !l.linked),
+        () => this.send({ type: "compare", linked: !l.linked }),
         l.linked,
       );
+    if (l.mode !== "single" && l.sync)
+      for (const key of ["stage", "time", "highlight"] as const)
+        this.button(
+          "sync." + key,
+          () => this.send({ type: "sync", key, value: !l.sync![key] }),
+          l.sync[key],
+        );
     const list = stages(this.scene);
     if (list.length) {
       this.phase = this.field("phaseLabel", list, l.stageId, (stageId) =>
@@ -270,6 +316,7 @@ export class Controls {
       l.mode,
       !!l.beforeSolo,
       l.linked,
+      l.sync,
       l.mode === "single" && l.columns[l.active[0]]?.step,
       l.layers,
       l.tracking,
@@ -301,8 +348,22 @@ export class Controls {
           s.status === "paused",
         );
       if (views.length) this.comparison(x);
-      if (spec.planes?.length > 1)
+      if (spec.planes?.length > 1) {
         this.button("fanTool", () => this.toggleFan(), this.spread);
+        const slider = (this.fanSlider = document.createElement("input"));
+        slider.type = "range";
+        slider.min = "-1024";
+        slider.max = "1024";
+        slider.step = "1";
+        slider.setAttribute("aria-label", this.t("layerSpacing"));
+        slider.hidden = !this.spread;
+        let gesture = "";
+        slider.onpointerdown = () => (gesture = uid());
+        slider.oninput = () =>
+          this.send({ type: "fan", spacing: Number(slider.value), gesture });
+        slider.onchange = () => (gesture = "");
+        this.bar.append(slider);
+      }
       for (const layer of spec.layers ?? [])
         this.button(
           "layers",
@@ -324,6 +385,8 @@ export class Controls {
         this.t("undo"),
       ).disabled = !x.undoDepth;
     }
+    if (this.fanSlider && document.activeElement !== this.fanSlider)
+      this.fanSlider.value = String(l.fan ?? 0);
     if (this.phase) this.phase.value = l.stageId;
     this.timeline(s.positionMs);
   }
@@ -377,6 +440,14 @@ export class Controls {
   start(e: PointerEvent) {
     if (!this.current) return false;
     const hit = this.hit(e.target);
+    if (
+      hit.viewId &&
+      e.target instanceof Element &&
+      e.target.closest(".compare-head")
+    ) {
+      this.pickPane(hit.viewId, e.shiftKey);
+      return true;
+    }
     if (
       !hit.elementId &&
       !this.spatial &&
@@ -455,34 +526,69 @@ export class Controls {
       this.arrange("single", [g.viewId]);
     else return "next";
   }
-  wheel(e: WheelEvent) {
-    if (!this.current || !this.spatial || e.ctrlKey) return false;
-    const hit = this.hit(e.target),
-      pane = this.pane(hit.viewId);
-    if (!pane) return false;
+  wheel(type: "zoom" | "fan", delta: number, point: number[], e?: WheelEvent) {
+    if (!this.current) return false;
+    const l = this.current.local;
+    const hit = e
+      ? this.hit(e.target)
+      : {
+          viewId: l.active.includes(this.selectedView)
+            ? this.selectedView
+            : l.active[0],
+        };
+    if (!hit.viewId && l.active.length && e) {
+      hit.viewId = this.display.painted.find((item) => {
+        const cell = item.scene.stage
+          .closest("[data-view]")
+          ?.getBoundingClientRect();
+        return (
+          cell &&
+          e.clientX >= cell.left &&
+          e.clientX <= cell.right &&
+          e.clientY >= cell.top &&
+          e.clientY <= cell.bottom
+        );
+      })?.id;
+      if (!hit.viewId) return true;
+    }
     if (hit.viewId) this.selectedView = hit.viewId;
-    const now = performance.now(),
-      delta = e.deltaY * (e.deltaMode === 1 ? 20 : 1);
-    const local = hit.viewId
-      ? this.current.local.columns[hit.viewId]
-      : this.current.local;
-    const start = this.spread ? (local.fan ?? 0) : pane.state.camera.zoom;
-    if (!this.wheelKey || now - this.wheelTime > 200) {
+    const col = hit.viewId ? l.columns[hit.viewId] : l,
+      now = performance.now();
+    const channel = type + ":" + l.sceneId + ":" + (hit.viewId ?? "");
+    if (
+      !this.wheelKey ||
+      now - this.wheelTime >= 180 ||
+      channel !== this.wheelChannel
+    ) {
       this.wheelKey = uid();
-      this.wheelValue = start;
+      this.wheelValue = col.fan ?? 0;
+      this.wheelChannel = channel;
     }
     this.wheelTime = now;
     const meta = { viewId: hit.viewId, gesture: this.wheelKey };
-    if (this.spread) {
+    if (type === "fan") {
+      if (!sceneDef(this.plan, col.sceneId).planes?.length) return true;
       this.wheelValue = clamp(this.wheelValue - delta * 0.35, -2048, 2048);
       this.send({ type: "fan", ...meta, spacing: this.wheelValue });
     } else {
-      this.wheelValue = clamp(
-        this.wheelValue * Math.exp(-delta * 0.002),
-        0.05,
-        24,
-      );
-      this.send({ type: "camera", ...meta, camera: { zoom: this.wheelValue } });
+      if (hit.viewId && e) {
+        const b = this.pane(
+          hit.viewId,
+        )?.scene.stage.parentElement?.getBoundingClientRect();
+        point =
+          b?.width && b.height
+            ? [
+                clamp((e.clientX - b.left) / b.width, 0, 1),
+                clamp((e.clientY - b.top) / b.height, 0, 1),
+              ]
+            : [0.5, 0.5];
+      }
+      this.send({
+        type: "viewport",
+        ...meta,
+        factor: Math.exp(-delta * 0.002),
+        point,
+      });
     }
     return true;
   }
@@ -507,14 +613,17 @@ export class Controls {
     }
     const l = x.local,
       hit = this.hit(e.target);
+    if (e.altKey && /^[1-4]$/.test(k) && rows(this.scene)[Number(k) - 1]) {
+      this.pickPane(rows(this.scene)[Number(k) - 1].id, e.shiftKey);
+      return true;
+    }
     if (
       e.target instanceof HTMLElement &&
       e.target.matches('.compare-name[role="button"]') &&
       hit.viewId &&
       (k === "enter" || k === " ")
     ) {
-      this.selectedView = hit.viewId;
-      this.arrange("single", [hit.viewId]);
+      this.pickPane(hit.viewId, e.shiftKey);
       return true;
     }
     if (k === "escape") {
@@ -523,7 +632,11 @@ export class Controls {
         if (this.spread) this.toggleFan();
         return true;
       }
-      if (l.mode === "single" && l.beforeSolo) {
+      if (this.firstOfPair) {
+        this.firstOfPair = "";
+        return true;
+      }
+      if (l.beforeSolo) {
         this.send({ type: "compare", returnToGroup: true });
         return true;
       }

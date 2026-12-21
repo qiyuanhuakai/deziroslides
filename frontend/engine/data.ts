@@ -151,6 +151,7 @@ export function renderTable(data: Dataset, settings: Obj) {
     rows[r].forEach((value, c) => {
       if (taken.has(r + "/" + c)) return;
       const cell = document.createElement(!r ? "th" : "td");
+      cell.dataset.column = data.columns[c].id;
       row.append(cell);
       formatCell(
         cell,

@@ -172,9 +172,10 @@ async function linked() {
     args: ["--enable-precise-memory-info"],
   });
   try {
+    const width = Number(process.env.BENCH_WIDTH ?? 1920);
     const page = await browser.newPage({
       offline: true,
-      viewport: { width: 1920, height: 1080 },
+      viewport: { width, height: Math.round((width * 9) / 16) },
       deviceScaleFactor: 1,
     });
     const errors = [];
@@ -214,116 +215,178 @@ async function linked() {
       .boundingBox();
     const center = { x: cell.x + cell.width / 2, y: cell.y + cell.height / 2 };
     await page.mouse.move(center.x, center.y);
-    await page.keyboard.down("Shift");
-    await page.mouse.down();
-    const motion = await page.evaluate(
-      async ({ x, y, duration }) => {
-        const panes = [...document.querySelectorAll("#screen .compare-cell")];
-        const contents = panes.map((cell) => [
-          ...cell.querySelectorAll(".atom"),
-        ]);
-        if (panes.length !== 4 || contents.some((items) => items.length !== 50))
-          throw Error("object count");
-        const visible = () =>
-          contents.every((items, k) => {
-            const pane = panes[k]
-              .querySelector(".compare-canvas")
-              .getBoundingClientRect();
-            return items.every((el) => {
-              const rect = el.getBoundingClientRect();
-              return (
-                rect.width > 0 &&
-                rect.height > 0 &&
-                rect.top >= pane.top &&
-                rect.left >= pane.left &&
-                rect.bottom <= pane.bottom &&
-                rect.right <= pane.right &&
-                getComputedStyle(el).visibility === "visible"
-              );
+    // Slide playback and Ctrl zoom are separate gestures. Sending a wheel
+    // while a pointer is held must not interfere with the active drag.
+    const movement = async (pan, duration) => {
+      if (pan) {
+        await page.keyboard.down("Shift");
+        await page.mouse.down();
+      }
+      const measured = await page.evaluate(
+        async ({ x, y, duration, pan }) => {
+          const panes = [...document.querySelectorAll("#screen .compare-cell")];
+          const contents = panes.map((cell) => [
+            ...cell.querySelectorAll(".atom"),
+          ]);
+          if (
+            panes.length !== 4 ||
+            contents.some((items) => items.length !== 50)
+          )
+            throw Error("object count");
+          const visible = () =>
+            contents.every((items, k) => {
+              const pane = panes[k]
+                .querySelector(".compare-canvas")
+                .getBoundingClientRect();
+              return items.every((el) => {
+                const rect = el.getBoundingClientRect();
+                return (
+                  rect.width > 0 &&
+                  rect.height > 0 &&
+                  rect.top >= pane.top &&
+                  rect.left >= pane.left &&
+                  rect.bottom <= pane.bottom &&
+                  rect.right <= pane.right &&
+                  getComputedStyle(el).visibility === "visible"
+                );
+              });
             });
-          });
-        if (!visible()) throw Error("objects outside viewport");
-        const frame = () => new Promise((r) => requestAnimationFrame(r));
-        const poses = () => contents.map((group) => group[0].style.transform);
-        const first = contents[0][0];
-        let last = poses(),
-          peak = 0,
-          zoom = 0;
-        const loop = async (ms) => {
-          const start = performance.now();
-          let frames = 0,
-            updates = 0,
-            samples = 0,
-            since = 0,
-            t = 0,
-            lo = 1e6,
-            hi = 0,
-            min = 1e6,
-            max = 0;
-          while (t < ms) {
-            const u = t / 680;
-            const pointer = {
-              clientX: x + 12 * Math.cos(u),
-              clientY: y + 15 * Math.sin(u),
-              buttons: 1,
-              bubbles: true,
-              cancelable: true,
-              shiftKey: true,
-            };
-            panes[0].dispatchEvent(
-              new PointerEvent("pointermove", { ...pointer, pointerId: 1 }),
+          if (!visible()) throw Error("objects outside viewport");
+          const frame = () => new Promise((r) => requestAnimationFrame(r));
+          const poses = () =>
+            contents.map(
+              (group) =>
+                group[0].style.transform +
+                "|" +
+                group[0].closest(".stage").style.transform,
             );
-            const next = 0.055 * Math.sin(1.34 * u);
-            panes[0].dispatchEvent(
-              new WheelEvent("wheel", {
-                ...pointer,
-                deltaY: (zoom - next) / 0.002,
-              }),
-            );
-            zoom = next;
-            await frame();
-            const changed = poses();
-            if (changed.every((s, i) => s !== last[i])) frames++;
-            if (changed.some((s) => s !== changed[0]))
-              throw Error("diverging transforms");
-            last = changed;
-            updates++;
-            peak = Math.max(peak, performance.memory?.usedJSHeapSize ?? 0);
-            t = performance.now() - start;
-            if (t >= since) {
-              if (!visible())
-                throw Error("viewport clipped a shape during motion");
-              samples++;
-              since = t + 180;
-              const r = first.getBoundingClientRect();
-              lo = Math.min(lo, r.width);
-              hi = Math.max(hi, r.width);
-              min = Math.min(min, r.y);
-              max = Math.max(max, r.y);
+          const first = contents[0][0];
+          let last = poses(),
+            peak = 0,
+            zoom = 0;
+          const loop = async (ms) => {
+            const start = performance.now();
+            const samplesMs = [];
+            let frames = 0,
+              updates = 0,
+              samples = 0,
+              since = 0,
+              t = 0,
+              lo = 1e6,
+              hi = 0,
+              min = 1e6,
+              max = 0;
+            while (t < ms) {
+              const u = t / 680;
+              const pointer = {
+                clientX: x + 12 * Math.cos(u),
+                clientY: y + 15 * Math.sin(u),
+                buttons: 1,
+                bubbles: true,
+                cancelable: true,
+                shiftKey: true,
+              };
+              if (pan)
+                panes[0].dispatchEvent(
+                  new PointerEvent("pointermove", { ...pointer, pointerId: 1 }),
+                );
+              const next = 0.05 * (1 - Math.cos(1.34 * u));
+              if (!pan)
+                panes[0].dispatchEvent(
+                  new WheelEvent("wheel", {
+                    ...pointer,
+                    ctrlKey: true,
+                    buttons: 0,
+                    shiftKey: false,
+                    deltaY: (zoom - next) / 0.002,
+                  }),
+                );
+              zoom = next;
+              await frame();
+              const changed = poses();
+              if (changed.every((s, i) => s !== last[i])) frames++;
+              if (changed.some((s) => s !== changed[0]))
+                throw Error("diverging transforms");
+              last = changed;
+              updates++;
+              peak = Math.max(peak, performance.memory?.usedJSHeapSize ?? 0);
+              const elapsed = performance.now() - start;
+              samplesMs.push(elapsed - t);
+              t = elapsed;
+              if (t >= since) {
+                if (!visible())
+                  throw Error("viewport clipped a shape during motion");
+                samples++;
+                since = t + 180;
+                const r = first.getBoundingClientRect();
+                lo = Math.min(lo, r.width);
+                hi = Math.max(hi, r.width);
+                min = Math.min(min, r.y);
+                max = Math.max(max, r.y);
+              }
             }
-          }
-          if (hi - lo < 2 || max - min < 15)
-            throw Error("camera did not pan and zoom");
-          return {
-            elapsed: t,
-            frames,
-            updates,
-            visibilitySamples: samples,
-            scaleRatio: hi / lo,
-            verticalRangePx: max - min,
-            fps: (frames * 1000) / t,
+            if (pan ? max - min < 15 : hi - lo < 2)
+              throw Error(
+                "camera did not " +
+                  (pan ? "pan" : "zoom") +
+                  " ranges " +
+                  (hi - lo) +
+                  ", " +
+                  (max - min),
+              );
+            return {
+              elapsed: t,
+              frames,
+              updates,
+              visibilitySamples: samples,
+              scaleRatio: hi / lo,
+              verticalRangePx: max - min,
+              fps: (frames * 1000) / t,
+              p95Ms: samplesMs.sort((a, b) => a - b)[
+                Math.ceil(samplesMs.length * 0.95) - 1
+              ],
+              longFrames: samplesMs.filter((n) => n > 25).length,
+            };
           };
-        };
-        return {
-          warmup: await loop(2500),
-          measurement: await loop(duration),
-          peakUsedJSHeapBytes: peak || null,
-        };
-      },
-      { ...center, duration },
-    );
-    await page.mouse.up();
-    await page.keyboard.up("Shift");
+          return {
+            warmup: await loop(2500),
+            measurement: await loop(duration),
+            peakUsedJSHeapBytes: peak || null,
+          };
+        },
+        { ...center, duration, pan },
+      );
+      if (pan) {
+        await page.mouse.up();
+        await page.keyboard.up("Shift");
+      }
+      return measured;
+    };
+    const pan = await movement(true, duration / 2);
+    const zoom = await movement(false, duration / 2);
+    const combine = (k) => {
+      const a = pan[k],
+        b = zoom[k];
+      return {
+        elapsed: a.elapsed + b.elapsed,
+        frames: a.frames + b.frames,
+        updates: a.updates + b.updates,
+        visibilitySamples: a.visibilitySamples + b.visibilitySamples,
+        scaleRatio: b.scaleRatio,
+        verticalRangePx: a.verticalRangePx,
+        fps: (1000 * (a.frames + b.frames)) / (a.elapsed + b.elapsed),
+        pan: a,
+        zoom: b,
+      };
+    };
+    const motion = {
+      warmup: combine("warmup"),
+      measurement: combine("measurement"),
+      peakUsedJSHeapBytes: Math.max(
+        pan.peakUsedJSHeapBytes,
+        zoom.peakUsedJSHeapBytes,
+      ),
+    };
     const seek = await page.evaluate(async () => {
       const times = [];
       let peak = 0;
@@ -358,7 +421,8 @@ async function linked() {
     const result = { env: environment, ...motion, seek };
     write("linked.json", result);
     console.log("Offline comparison", result);
-    if (result.measurement.fps < 30) process.exitCode = 1;
+    if (Math.min(result.measurement.pan.fps, result.measurement.zoom.fps) < 30)
+      process.exitCode = 1;
   } finally {
     await browser.close();
   }

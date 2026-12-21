@@ -145,5 +145,12 @@ export function liveFrame(
     s = poseState(s, to);
   }
   if (local.camera) s = { ...s, camera: { ...s.camera, ...local.camera } };
-  return { ...frame, state: s, layers: local.layers, spatial: info.spatial };
+  return {
+    ...frame,
+    state: s,
+    layers: local.layers,
+    spatial: frame.spatial
+      ? { ...info.spatial, ...frame.spatial }
+      : info.spatial,
+  };
 }

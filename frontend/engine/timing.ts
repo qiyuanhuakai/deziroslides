@@ -122,6 +122,12 @@ export class Pacing {
   private visits: Visit[] = [];
   private index = -1;
   private active = false;
+  private carry = 0;
+  takeCarry() {
+    const amount = this.carry;
+    this.carry = 0;
+    return amount;
+  }
   constructor(readonly plan: Plan) {
     this.holds = schedule(plan);
     this.enabled = this.holds.some((v) => v > 0);
@@ -166,8 +172,12 @@ export class Pacing {
         v.motionMs += Math.min(dt, Math.max(0, left));
       }
     }
-    if (canAdvance(s) && s.remainingMs)
+    if (canAdvance(s) && s.remainingMs != null && this.holds[this.index] > 0) {
+      // Transfer sub-frame overshoot to the incoming motion. Long sleeps
+      // never skip a stop or replay a backlog of slide changes.
+      this.carry = Math.min(100, Math.max(0, dt - s.remainingMs));
       s.remainingMs = Math.max(0, s.remainingMs - dt);
+    } else this.carry = 0;
   }
   due(s: PresenterState, now: number) {
     return (

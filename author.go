@@ -42,6 +42,16 @@ func (h *host) author(kind string, extra O) error {
 	authorEvent.Emit(h.win, request)
 	return nil
 }
+func shortLabel(e O) string {
+	for _, key := range []string{"content", "text", "source", "alt", "label"} {
+		if value := store.Str(e[key]); value != "" {
+			s := []rune(value)
+			return string(s[:min(len(s), 128)])
+		}
+	}
+	return ""
+}
+
 func (b *Bridge) Authoring(scene string, revision uint64) (O, error) {
 	r := b.h.doc.Read()
 	if revision != r.Revision {
@@ -65,9 +75,9 @@ func (b *Bridge) Authoring(scene string, revision uint64) (O, error) {
 		ids := []O{}
 		sid := store.Str(sc["id"])
 		steps := []O{}
-		for _, item := range store.List(sc["steps"]) {
+		for i, item := range store.List(sc["steps"]) {
 			s := store.Obj(item)
-			steps = append(steps, O{"id": s["id"], "title": s["title"], "advanceMs": s["advanceMs"]})
+			steps = append(steps, O{"id": s["id"], "title": s["title"], "advanceMs": s["advanceMs"], "durationMs": r.Book.Scenes[sid].At(i + 1).Duration})
 		}
 		for _, e := range store.Definitions(sc) {
 			panels := []O{}
@@ -77,7 +87,7 @@ func (b *Bridge) Authoring(scene string, revision uint64) (O, error) {
 					panels = append(panels, O{"id": it["id"], "name": it["caption"]})
 				}
 			}
-			ids = append(ids, O{"id": e["id"], "name": e["name"], "type": e["type"], "kind": e["type"], "caption": e["caption"], "items": panels, "layerId": e["layerId"]})
+			ids = append(ids, O{"continuityId": e["continuityId"], "x": e["x"], "y": e["y"], "w": e["w"], "h": e["h"], "shape": e["shape"], "assetId": e["assetId"], "text": shortLabel(e), "id": e["id"], "name": e["name"], "type": e["type"], "kind": e["type"], "caption": e["caption"], "items": panels, "layerId": e["layerId"]})
 		}
 		opens := []string{}
 		for _, event := range store.List(sc["events"]) {
@@ -87,7 +97,7 @@ func (b *Bridge) Authoring(scene string, revision uint64) (O, error) {
 				}
 			}
 		}
-		summaries = append(summaries, O{"id": sc["id"], "title": sc["title"], "steps": steps, "elements": ids, "slideId": r.Book.Roots[sid]["id"], "layers": sc["layers"], "stages": sc["stages"], "views": sc["views"], "opens": opens, "supplement": sc["supplement"]})
+		summaries = append(summaries, O{"id": sc["id"], "frame": sc["frame"], "namedViews": sc["namedViews"], "title": sc["title"], "steps": steps, "elements": ids, "slideId": r.Book.Roots[sid]["id"], "layers": sc["layers"], "stages": sc["stages"], "views": sc["views"], "opens": opens, "supplement": sc["supplement"]})
 	}
 	data["scenes"] = summaries
 	data["cited"] = r.Book.Cited()
@@ -150,6 +160,15 @@ func (h *host) dropImages(paths []string) error {
 	}
 	return h.author("image", O{"assets": assets})
 }
+func (b *Bridge) MotionExamples(language string, revision uint64) ([]store.Example, error) {
+	r := b.h.doc.Read()
+	if r.Revision != revision {
+		return nil, fmt.Errorf("CONFLICT")
+	}
+	vp := store.Obj(store.Obj(r.Doc["meta"])["viewport"])
+	return store.MotionExamples(language, store.Num(vp["width"], 1280), store.Num(vp["height"], 720))
+}
+
 func (b *Bridge) InspectScene(scene string, revision uint64) (*store.Plan, error) {
 	r := b.h.doc.Read()
 	if r.Revision != revision {

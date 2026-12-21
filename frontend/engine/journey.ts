@@ -1,3 +1,4 @@
+import { zoomAt, unitView, type ZoomView } from "./wheel";
 import type { Obj, Plan } from "./plan";
 import {
   dict,
@@ -54,7 +55,11 @@ type ClockFrame = {
   clipPlaying: boolean;
   clipMs: number;
 };
-type ReturnFrame = ClockFrame & { local: Location; index: number };
+type ReturnFrame = ClockFrame & {
+  local: Location;
+  index: number;
+  route?: boolean;
+};
 export type Exploration = {
   serial: number;
   index: number;
@@ -98,7 +103,7 @@ export function localTimeline(plan: Plan, x?: Exploration) {
   if (!x) return false;
   const meta = plan.document.meta;
   return (
-    !!x.stack.length ||
+    (!!x.stack.length && !x.stack.at(-1)?.route) ||
     (!!meta["x-previewTargets"] && x.local.sceneId !== meta["x-sceneId"])
   );
 }
@@ -321,12 +326,39 @@ export class Journey {
       }
       syncStage();
       if (enter) fire({ type: "enter" });
+      // An entry chain belongs to the page change, not a second click.
+      if (
+        !reverse &&
+        !input.static &&
+        !navigated &&
+        data.status === "idle" &&
+        x.local.step === 0 &&
+        current() === n &&
+        line.steps[n]?.enter &&
+        (input.type === "start" ||
+          input.type === "next" ||
+          input.type === "settle")
+      ) {
+        position(n + 1, true);
+        return;
+      }
       if (data.status === "idle" && x.local.sceneId === sid && current() === n)
         fire({ type: "stop" });
     }
     function finish() {
+      const n = current();
+      if (
+        data.direction === "reverse" &&
+        timeline().steps[n - 1]?.enter &&
+        n > 1 &&
+        !nested()
+      ) {
+        position(n - 1, true, true);
+        if (data.durationMs === 0) position(n - 2, false, true);
+        return;
+      }
       position(
-        current() - (data.direction === "reverse" ? 1 : 0),
+        n - (data.direction === "reverse" ? 1 : 0),
         false,
         data.direction === "reverse",
       );
@@ -335,7 +367,7 @@ export class Journey {
       if (!x.stack.length) fail("NO_RETURN");
       const saved = home ? x.stack[0] : x.stack[x.stack.length - 1];
       x.stack.length = home ? 0 : x.stack.length - 1;
-      const { local, index, ...rest } = saved;
+      const { local, index, route: _, ...rest } = saved;
       x.local = local;
       x.index = index;
       if (x.sharedTrack) {
@@ -361,6 +393,8 @@ export class Journey {
       data.clipId = "";
       data.clipPlaying = false;
       data.clipMs = 0;
+      data.view = unitView();
+      for (const column of Object.values(l.columns)) delete column.viewport;
       const dir = forward ? "forward" : "reverse";
       if (
         data.status === "paused" ||
@@ -468,7 +502,10 @@ export class Journey {
         : id
           ? related(meta["x-links"] ?? [], sid, id)
           : [];
-      l.highlights = match;
+      l.highlights =
+        l.sync?.highlight === false
+          ? match.filter((p) => p.sceneId === sid)
+          : match;
       l.unmatched =
         !!id && !explicit && rows(scene()).length > 0 && match.length === 1;
     }
@@ -586,6 +623,23 @@ export class Journey {
         v && l.linked ? Object.values(l.columns) : [dest];
       changed = true;
       switch (a.type) {
+        case "visitPage": {
+          // A temporary visit uses a real route occurrence. It can be
+          // nested with subscenes, even when the route revisits a page.
+          if (!Number.isSafeInteger(a.index) || !p.stops?.[a.index])
+            fail("OFF_ROUTE");
+          if (x.stack.length >= 8) fail("SCENE_DEPTH");
+          x.stack.push({
+            ...clock(data),
+            index: x.index,
+            local: x.local,
+            route: true,
+          });
+          clean();
+          data.strokes = [];
+          position(a.index, false, false, true);
+          break;
+        }
         case "hold":
           if (data.status === "paused") data.status = "playing";
           else pause();
@@ -611,22 +665,45 @@ export class Journey {
           if (a.shared || x.sharedTrack) x.sharedTrack = l.highlights;
           break;
         }
+        case "sync": {
+          if (!l.sync || !["stage", "time", "highlight"].includes(a.key))
+            fail("INVALID_VALUE");
+          l.sync[a.key as keyof typeof l.sync] = !!a.value;
+          if (!l.sync.highlight && l.selectedScene)
+            l.highlights = l.highlights.filter(
+              (p) => p.sceneId === l.selectedScene,
+            );
+          break;
+        }
         case "compare": {
           // Changing the layout keeps an independently advanced column.
           // The explicit Back command restores the pre-focus composition.
           const back = a.returnToGroup && l.beforeSolo;
           const mode = back?.mode ?? a.mode ?? l.mode;
-          if (mode === "single" && l.mode !== "single") {
+          const dynamic =
+            !!scene().viewLayout ||
+            ["focus", "summary", "row"].includes(mode) ||
+            !!l.override;
+          if (a.linked !== undefined && !a.mode) {
+            l.linked = !!a.linked;
+            break;
+          }
+          if (
+            !back &&
+            ((dynamic && !l.beforeSolo) ||
+              (mode === "single" && l.mode !== "single" && !dynamic))
+          ) {
             pause();
             l.beforeSolo = copy({
               mode: l.mode,
+              override: l.override,
               active: l.active,
               linked: l.linked,
               columns: l.columns,
               followMs: l.followMs,
             });
             delete l.followMs;
-          } else if (mode !== "single" && back && l.beforeSolo) {
+          } else if (back && l.beforeSolo) {
             const saved = l.beforeSolo;
             for (const [id, column] of Object.entries(saved.columns)) {
               const { vars, layers } = l.columns[id];
@@ -635,7 +712,7 @@ export class Journey {
             l.linked = saved.linked;
             l.followMs = saved.followMs;
           }
-          if (mode !== "single") {
+          if (back || (!dynamic && mode !== "single")) {
             if (l.beforeSolo && !back && data.status === "paused") {
               data.positionMs = data.durationMs;
               data.status = "idle";
@@ -648,6 +725,7 @@ export class Journey {
             back?.active ?? a.ids ?? (a.viewId ? [a.viewId] : l.active),
           );
           l.mode = mode;
+          l.override = back ? !!back.override : dynamic;
           if (a.linked !== undefined) l.linked = !!a.linked;
           break;
         }
@@ -666,6 +744,28 @@ export class Journey {
             scrubStage(a.stageId, a.progress ?? 1);
           else setStage(p, scene(), l, a.stageId, a.progress ?? 1);
           break;
+        case "viewport": {
+          if (
+            !finite(a.factor) ||
+            a.factor <= 0 ||
+            !Array.isArray(a.point) ||
+            a.point.length !== 2 ||
+            !a.point.every(
+              (n: unknown) => finite(n) && Number(n) >= 0 && Number(n) <= 1,
+            )
+          )
+            fail("INVALID_VALUE");
+          pause();
+          if (v) {
+            for (const item of affected)
+              item.viewport = zoomAt(
+                item.viewport ?? unitView(),
+                a.factor,
+                a.point,
+              );
+          } else data.view = zoomAt(data.view as ZoomView, a.factor, a.point);
+          break;
+        }
         case "camera": {
           pause();
           const pose = validPose(a.camera);
@@ -722,6 +822,7 @@ export class Journey {
         }
         case "restore": {
           for (const item of [l, ...Object.values(l.columns)]) {
+            delete item.viewport;
             delete item.camera;
             delete item.effects;
             delete item.fan;

@@ -1,8 +1,8 @@
 import { Deck, Plan, Obj } from "../engine/plan";
 import { settle } from "../engine/content";
-import { diagnostics } from "../engine/diagnostics";
+import { diagnostics, visibleTextOverlaps } from "../engine/diagnostics";
 import { Surface } from "./show";
-import { replay } from "../engine/display";
+import { replay, cameraOverride } from "../engine/display";
 import { call } from "../bridge";
 
 export async function preview(id: string) {
@@ -36,7 +36,14 @@ export async function preview(id: string) {
         snapshot?.explore.index ?? index,
         snapshot?.positionMs ?? ms,
         snapshot?.explore,
-        { camera: options.camera },
+        {
+          camera: cameraOverride(
+            deck,
+            index,
+            options,
+            snapshot?.explore.local.sceneId,
+          ),
+        },
       );
     };
     draw();
@@ -60,6 +67,8 @@ export async function preview(id: string) {
       fonts: [],
       views: {},
     };
+    const layers: Obj[] = [],
+      matches: Obj[] = [];
     for (const {
       scene,
       state,
@@ -95,7 +104,47 @@ export async function preview(id: string) {
       }
       const tag = (v: Obj) =>
         viewId ? { ...v, view_id: viewId, scene_id: sid } : v;
-      report.layout.push(...g.layout.map(tag));
+      report.layout.push(
+        ...g.layout.map(tag),
+        ...visibleTextOverlaps(scene, state).map(tag),
+      );
+      for (const [order, id] of state.order.entries()) {
+        const o = state.elements[id];
+        if (!o || !g.bounds[id]) continue;
+        layers.push(
+          tag({
+            id,
+            order,
+            depth: o.z ?? 0,
+            layer: o["x-layerId"],
+            plane: o["x-planeId"],
+            screen_fixed: !!o["x-screenFixed"],
+            continuity_id: o["x-continuityId"],
+          }),
+        );
+      }
+      const trans = scene.deck.plan.steps[step - 1]?.transition;
+      if (trans?.type === "morph" && step > 0) {
+        const { pairKeys } = scene.deck.boundary(step, trans);
+        for (const [to, from] of pairKeys)
+          matches.push(tag({ from, to, kind: "morph" }));
+      }
+      for (const track of scene.deck.plan.steps[step - 1]?.motion ?? []) {
+        const { id, kind, targets, to, match, pairs } = track.spec;
+        if (to)
+          matches.push(
+            tag({
+              id,
+              kind,
+              targets,
+              to,
+              match,
+              pairs,
+              start: track.start,
+              end: track.end,
+            }),
+          );
+      }
       report.fonts.push(...g.fonts.map(tag));
       if (viewId)
         report.views[viewId] = {
@@ -110,6 +159,13 @@ export async function preview(id: string) {
       id,
       JSON.stringify({
         ...report,
+        layers,
+        matches,
+        renderers: painted.map((p) => ({
+          view_id: p.id,
+          backend: p.scene.stage.dataset.backend,
+          fallback: p.scene.stage.dataset.fallback,
+        })),
         issues: surface.display.issues,
         state: {
           camera: painted[0]?.state.camera ?? deck.states[index].S.camera,

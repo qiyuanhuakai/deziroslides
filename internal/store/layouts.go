@@ -272,8 +272,56 @@ func Resize(d O, w, h float64, mode string) error {
 			o[k] = Num(o[k], 0)*f + base
 		}
 	}
+	distance := func(o O, k string, limit float64) {
+		if value, ok := o[k]; ok && value != nil {
+			o[k] = max(-limit, min(limit, Num(value, 0)*zoom))
+		}
+	}
+	appearance := func(o O) {
+		if o == nil {
+			return
+		}
+		scale(o, true)
+		scale(Obj(o["focus"]), true)
+		for key, limit := range map[string]float64{"stroke": 128, "glow": 256, "shadow": 256, "blur": 80, "dash": 500, "depth": 100000, "feather": 1024} {
+			distance(o, key, limit)
+		}
+	}
+	// Keep element-local crop and annotation coordinates independent of
+	// letterboxing. Page-space cameras, layout regions and their paths
+	// receive the same offset as the authored page.
+	cue := func(o O, local bool) {
+		kind := Str(o["kind"])
+		scale(o, true)
+		scale(Obj(o["origin"]), local || kind == "follow")
+		scale(Obj(o["rect"]), local || kind == "mask" || kind == "spotlight" || kind == "magnify")
+		for _, k := range []string{"region", "fromRegion", "camera"} {
+			scale(Obj(o[k]), false)
+		}
+		for _, k := range []string{"path", "lookPath", "controlPoints"} {
+			for _, pt := range List(o[k]) {
+				scale(Obj(pt), k == "controlPoints" || local && kind == "path")
+			}
+		}
+		for _, k := range []string{"feather", "dash"} {
+			distance(o, k, 1024)
+		}
+		if slices.Contains([]string{"float", "indicate", "surround", "trace", "write", "shadow", "glow", "blur"}, kind) {
+			distance(o, "amount", 1e5)
+		}
+	}
 	for _, x := range List(d["scenes"]) {
 		sc := Obj(x)
+		for _, v := range List(sc["namedViews"]) {
+			cue(Obj(v), false)
+		}
+		for _, v := range List(sc["views"]) {
+			scale(Obj(Obj(v)["region"]), false)
+		}
+		board := Obj(sc["viewLayout"])
+		scale(board, true)
+		scale(Obj(board["region"]), false)
+		distance(board, "head", 1e4)
 		camera := Ensure(Ensure(sc, "base"), "camera")
 		if !Has(camera, "perspective") {
 			camera["perspective"] = 1200.
@@ -282,6 +330,7 @@ func Resize(d O, w, h float64, mode string) error {
 		for _, v := range allObjects(sc) {
 			scale(v, Str(v["parentId"]) != "" || Str(v["planeId"]) != "")
 			scale(Obj(v["style"]), true)
+			appearance(Obj(v["appearance"]))
 			if v["type"] == "figure" {
 				scale(Obj(v["data"]), true)
 			}
@@ -292,6 +341,14 @@ func Resize(d O, w, h float64, mode string) error {
 			}
 		}
 		for _, s := range List(sc["steps"]) {
+			for _, m := range List(Obj(s)["motion"]) {
+				a := Obj(m)
+				var def O
+				if targets := List(a["targets"]); len(targets) > 0 {
+					def = Definition(sc, Str(targets[0]))
+				}
+				cue(a, Str(def["parentId"]) != "" || Str(def["planeId"]) != "")
+			}
 			for _, x := range List(Obj(s)["ops"]) {
 				op := Obj(x)
 				def := Definition(sc, Str(op["targetId"]))
@@ -299,6 +356,7 @@ func Resize(d O, w, h float64, mode string) error {
 				set := Obj(op["set"])
 				scale(set, Str(def["parentId"]) != "" || Str(def["planeId"]) != "")
 				scale(Obj(set["style"]), true)
+				appearance(Obj(set["appearance"]))
 			}
 		}
 	}

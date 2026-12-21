@@ -23,7 +23,12 @@
   z-index: auto;
   padding: 0;
 }
+.slide-list .nav-actions .tool {
+  min-width: 0;
+  flex: 0 1 var(--tool-size, 32px);
+}
 .slide-list .nav-actions {
+  gap: 3px;
   min-height: 48px;
   justify-content: center;
   padding: 0 8px;

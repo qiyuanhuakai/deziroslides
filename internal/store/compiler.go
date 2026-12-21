@@ -67,7 +67,7 @@ func compileProjection(d O, old *Plan) (*Plan, error) {
 		duration := int(Num(Obj(item)["x-stageDurationMs"], 0))
 		plan.Steps[i].Duration = max(plan.Steps[i].Duration, duration)
 	}
-	return plan, nil
+	return plan, compileMotion(plan)
 }
 func compileScene(d O, old *Plan) (*Plan, error) {
 	w, h := Viewport(d)

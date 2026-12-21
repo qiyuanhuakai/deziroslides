@@ -77,6 +77,18 @@ func isolateData(clip O) {
 			ids.config(Obj(obj["data"]))
 		}
 		for _, v := range List(scene["steps"]) {
+			for _, raw := range List(Obj(v)["motion"]) {
+				cue := Obj(raw)
+				if keys := motionIDs(cue, "targets"); len(keys) > 0 {
+					ids := items[owner{sid, keys[0]}]
+					ids.field(cue, "rowId")
+					for i, item := range List(cue["itemIds"]) {
+						if name := ids[Str(item)]; name != "" {
+							List(cue["itemIds"])[i] = name
+						}
+					}
+				}
+			}
 			for _, x := range List(Obj(v)["ops"]) {
 				op := Obj(x)
 				data := Obj(Obj(op["set"])["data"])

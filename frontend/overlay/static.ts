@@ -88,9 +88,12 @@ export async function staticRender(id: string) {
       (print ? "visible" : "hidden") +
       ";print-color-adjust:exact;-webkit-print-color-adjust:exact}" +
       ".sheet{position:relative;overflow:hidden;margin:0;padding:0;break-inside:avoid;page-break-inside:avoid;transform-origin:0 0;background:#fff}" +
-      ".sheet+.sheet{break-before:page;page-break-before:always}";
+      ".sheet+.sheet{break-before:page;page-break-before:always}.sheet .motion-divider,.sheet .motion-guides,.sheet [data-playback-command]{display:none!important}";
     document.head.append(style);
+    let live: Display[] = [];
     const render = async (first: number) => {
+      for (const d of live) d.destroy();
+      live = [];
       app.replaceChildren();
       const scenes = job.states
         .slice(first, print ? undefined : first + 1)
@@ -103,6 +106,7 @@ export async function staticRender(id: string) {
           holder.style.height = local.height + "px";
           const scene = new Scene(local, holder);
           const display = new Display(scene, options.language ?? "en");
+          live.push(display);
           if (!print) {
             // Letterbox against the requested pixels, then compensate for
             // fractional DPI rounding of the hidden WebView. The native

@@ -1,0 +1,106 @@
+import { session } from "./mcp-client.mjs";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+
+// Use the public three-page fixture. Trigger the actual authoring protocol over stdio.
+await session("examples/route.deziro.json", async ({ tool, tools }) => {
+  for (const name of [
+    "get_motion_catalog",
+    "get_motion_targets",
+    "preflight_motion",
+    "apply_motion",
+  ])
+    assert(tools.some((t) => t.name === name));
+  const cap = await tool("get_motion_catalog");
+  assert.equal(cap.version, 1);
+  assert.equal(Object.keys(cap.catalog["x-catalog"]).length, 50);
+  assert.ok(cap.features.includes("motion.timeline.v1"));
+  const targets = () =>
+    tool("get_motion_targets", { scene_id: "sceneA", step_index: 0 });
+  const before = await targets();
+  const orb = before.targets.find((t) => t.id === "orb");
+  assert.equal(orb.key, "common");
+  assert.deepEqual(orb.path, ["sceneA", "orb"]);
+  assert.equal(before.steps.length, 0);
+  const plan = JSON.parse(
+    readFileSync(
+      new URL("../examples/motion-plan.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  const args = { expected_revision: before.revision, plan };
+  const check = await tool("preflight_motion", args);
+  assert.deepEqual(
+    check.order.map((a) => [a.start, a.end]),
+    [
+      [0, 800],
+      [0, 800],
+      [0, 300],
+      [0, 280],
+    ],
+  );
+  assert.equal(check.durationMs, 1080);
+  assert.equal(check.stops.length, 2);
+  assert.ok(check.requiredFeatures.includes("motion.timeline.v1"));
+  assert.deepEqual(await targets(), before);
+  const invalid = structuredClone(args);
+  invalid.plan.steps[1].actions[0].targets = ["absent"];
+  await assert.rejects(
+    tool("apply_motion", { ...invalid, request_id: "invalid" }),
+    /MOTION_TARGET/,
+  );
+  assert.deepEqual(await targets(), before);
+  const request = { ...args, request_id: "demo-v1" };
+  const result = await tool("apply_motion", request);
+  assert.equal(result.revision, before.revision + 1);
+  const again = await tool("apply_motion", request);
+  assert.ok(again.replayed);
+  assert.equal(result.revision, again.revision);
+  await assert.rejects(
+    tool("apply_motion", { ...invalid, request_id: "demo-v1" }),
+    /REQUEST_ID_REUSED/,
+  );
+  await assert.rejects(
+    tool("apply_motion", { ...args, request_id: "new" }),
+    /CONFLICT/,
+  );
+  const after = await targets();
+  assert.equal(after.steps.length, 2);
+  assert.equal(after.steps[0].motion[0].style, "Technical");
+  const frame = async (position_ms) => {
+    const shot = await tool("wait_for_render_settle", {
+      expected_revision: result.revision,
+      slide_id: "A",
+      step_index: 1,
+      position_ms,
+      timeout_ms: 15000,
+    });
+    try {
+      assert(shot.ready);
+      assert(
+        Array.isArray(shot.layers) &&
+          Array.isArray(shot.matches) &&
+          shot.renderers.length > 0,
+      );
+      assert(Object.keys(shot.bounds).length > 0);
+      const png = readFileSync(shot.capture_target);
+      assert.equal(png.subarray(1, 4).toString(), "PNG");
+      return createHash("sha256").update(png).digest("hex");
+    } finally {
+      await tool("release_preview", { preview_id: shot.preview_id });
+      assert(!existsSync(shot.capture_target));
+    }
+  };
+  const frames = new Set();
+  for (const t of [0, 400, 800]) frames.add(await frame(t));
+  assert.equal(frames.size, 3);
+  const undone = await tool("history", {
+    expected_revision: result.revision,
+    direction: "undo",
+  });
+  assert.deepEqual(await targets(), { ...before, revision: undone.revision });
+  console.log(
+    "Motion catalog, atomic plan, idempotent retry, three native samples and single undo passed",
+  );
+});

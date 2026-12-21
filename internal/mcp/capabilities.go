@@ -18,6 +18,7 @@ var arguments = map[string]string{
 	"create_base_element": "element", "delete_base_element": "element_id", "update_base_element": "element_id patch",
 	"insert_step": "step after_step_id", "delete_step": "step_id", "reorder_steps": "step_ids", "update_step_meta": "step_id patch",
 	"insert_op": "step_id after_op_id op", "update_op": "step_id op_id patch", "delete_op": "step_id op_id",
+	"set_motion":      "steps ?replace",
 	"set_camera":      "target ?patch ?op ?after_op_id ?step_id",
 	"assign_plane":    "element_ids ?plane_id",
 	"insert_slide":    "slide ?scene ?section_id ?after_slide_id ?language",
@@ -49,7 +50,9 @@ func commandSchema() O {
 				rule = O{"enum": []string{"base", "step"}}
 			case "after_step_id", "after_op_id", "after_slide_id", "after_section_id":
 				rule = O{"type": []string{"string", "null"}}
-			case "delete_slides", "continuity":
+			case "steps":
+				rule = O{"type": "array", "items": O{"type": "object"}}
+			case "delete_slides", "continuity", "replace":
 				rule = O{"type": "boolean"}
 			case "width", "height":
 				rule = O{"type": "number", "exclusiveMinimum": 0}
@@ -58,7 +61,7 @@ func commandSchema() O {
 			case "collection":
 				values := "scenes themes masters layouts assets datasets references routes variables links"
 				if strings.HasSuffix(name, "scene_item") {
-					values = "events views stages layers planes variables containers"
+					values = "events views stages layers planes variables containers namedViews"
 				}
 				rule = O{"enum": strings.Fields(values)}
 			}
@@ -70,7 +73,7 @@ func commandSchema() O {
 }
 func (s *Service) capabilities() O {
 	return O{"schema_version": store.PresentationVersion, "command_names": store.CommandNames(), "command_schema": commandSchema(),
-		"document_schema": json.RawMessage(contract.Presentation), "legacy_schema": json.RawMessage(contract.Document),
+		"document_schema": json.RawMessage(contract.Presentation), "motion_schema": json.RawMessage(contract.Motion), "motion_version": 1, "legacy_schema": json.RawMessage(contract.Document),
 		"layouts": store.Layouts, "content_types": strings.Fields("shape group text edge markdown image svg code equation table chart figure citation reference"),
 		"selectors": strings.Fields("slide_id scene_id view_id step_id step_index stop route"), "export_enabled": s.Export != nil}
 }

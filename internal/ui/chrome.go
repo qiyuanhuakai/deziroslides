@@ -128,11 +128,11 @@ type menuState struct {
 }
 type toolState struct {
 	Prefs
-	scope                                      string
-	static, base, readOnly, ortho, pair, group bool
+	scope                                                string
+	static, base, readOnly, ortho, pair, group, selected bool
 }
 
-func ordinary(m *Model) bool { return m != nil && m.PageID != "" && len(m.Cards) == 1 }
+func ordinary(m *Model) bool { return m != nil && m.PageID != "" && (len(m.Cards) == 1 || m.Ordinary) }
 
 // On plain slides the count is bound independently. Keep a notes field open
 // between pages, but always replace its contents when the source note changes.
@@ -141,9 +141,9 @@ func sameBottom(a, b *Model) bool {
 }
 
 func (p panel) tools() toolState {
-	return toolState{p.Prefs, p.Model.Scope, p.PageID != "" && len(p.Cards) == 1, p.Index == 0, p.ReadOnly, p.Ortho,
+	return toolState{p.Prefs, p.Model.Scope, ordinary(p.Model), p.Index == 0, p.ReadOnly, p.Ortho,
 		len(p.Selected) == 2 && p.selectedKinds("shape", "text"),
-		p.selectedKinds("shape", "text", "group")}
+		p.selectedKinds("shape", "text", "group"), len(p.Selected) > 0}
 }
 func (w *Shell) content() {
 	menu := ui.NewMemo(func() menuState {
@@ -208,7 +208,7 @@ func (p panel) header() {
 			}
 		}).Style(s.Height(30))
 		p.menu("interactionMenu", []string{"eventsEditor", "dataBindings", "subsceneLibrary", "compareEditor", "semanticLinks", "simulateEvents"}, author).Style(s.Height(30))
-		p.menu("motionMenu", []string{"add", "timeEditor", "spaceMotion", "spacePlanes", "spaceTags", "spaceLayers", "spaceStyle", "pagePreview", "preview", "current"}, func(k string) {
+		p.menu("motionMenu", []string{"motionEditor", "motionTransition", "motionArrange", "motionStyle", "motionLibrary", "spaceMap", "motionAdvanced", "add", "timeEditor", "spaceMotion", "spacePlanes", "spaceTags", "spaceLayers", "spaceStyle", "pagePreview", "preview", "current"}, func(k string) {
 			switch k {
 			case "add", "preview", "current":
 				p.Do(k, "")
@@ -264,6 +264,13 @@ func (p panel) toolBar(state toolState) {
 			})
 			ui.Spacer()
 		}
+		if p.PageID != "" {
+			kind := "motionTransition"
+			if state.selected || p.Subscene {
+				kind = "motionEditor"
+			}
+			p.appearance().form.Action(ui.Current(), p.T(kind), icons["timeline"], state.readOnly).Style(s.Height(32)).Tooltip(p.T(kind)).OnClick(func() { p.Do("author", kind) })
+		}
 		p.iconButton("ortho", state.ortho, false, p.run("ortho"))
 		if static {
 			p.appearance().form.Action(ui.Current(), p.T("preview"), icons["preview"], false).Style(s.Height(32)).Tooltip(p.T("pagePreview")).OnClick(func() { p.Do("author", "pagePreview") })
@@ -282,18 +289,21 @@ func (p panel) bottom() {
 		p.lastIndex = -1
 		return
 	}
-	if p.PageID != "" && (p.timelinePage == "" || (p.timelinePage != p.PageID && len(p.Cards) > 1) || p.hadSteps != (len(p.Cards) > 1)) {
-		p.timelinePage, p.hadSteps = p.PageID, len(p.Cards) > 1
+	if p.PageID != "" && (p.timelinePage == "" || (p.timelinePage != p.PageID && !ordinary(p.Model)) || p.hadSteps != (!ordinary(p.Model))) {
+		p.timelinePage, p.hadSteps = p.PageID, !ordinary(p.Model)
 		p.compactTimeline = ui.NewSignal(!p.hadSteps)
 		p.lastIndex = -1
 	}
-	static := p.PageID != "" && len(p.Cards) == 1
+	static := ordinary(p.Model)
 	compact := p.compactTimeline.Get()
 	height := float32(151)
 	if compact {
 		height = 52
 	}
 	card := p.Cards[p.Index]
+	if static {
+		card = p.Cards[0]
+	}
 	if p.note == nil || p.noteID != card.ID || p.noteBase != card.Note {
 		p.note, p.noteID, p.noteBase = ui.NewSignal(card.Note), card.ID, card.Note
 	}
@@ -311,7 +321,7 @@ func (p panel) bottom() {
 					}
 				}
 				p.iconButton(toggle, false, false, func() { p.lastIndex = -1; p.compactTimeline.Set(!compact) })
-				if p.PageID != "" && len(p.Cards) == 1 {
+				if ordinary(p.Model) {
 					p.heading("notes")
 					ui.Text(func() string {
 						m := p.Shell.Model.Get()
@@ -320,7 +330,7 @@ func (p panel) bottom() {
 				} else {
 					p.heading("timeline")
 				}
-				if len(p.Cards) > 1 {
+				if !static && len(p.Cards) > 1 {
 					p.caption(fmt.Sprintf("%d / %d", p.Index, len(p.Cards)-1))
 				}
 				if compact {
@@ -338,7 +348,7 @@ func (p panel) bottom() {
 					}
 				}
 				ui.Spacer()
-				if len(p.Cards) > 1 {
+				if !static && len(p.Cards) > 1 {
 					p.iconButton("timeline", false, p.ReadOnly, func() { p.Do("author", "timeEditor") }).Tooltip(p.T("timeEditor"))
 					p.iconButton("prev", false, p.Index == 0, func() { p.Do("seek", str(p.Index-1)) })
 					p.iconButton("next", false, p.Index >= len(p.Cards)-1, func() { p.Do("seek", str(p.Index+1)) })
@@ -427,7 +437,7 @@ func (p panel) stepName(i int) string {
 	return p.T("step") + " " + str(i)
 }
 func (p panel) options() {
-	ui.Column().Style(s.Width(370), s.Gap(14), s.Padding(8)).Children(func() {
+	ui.Column().Style(s.Width(394), s.Gap(6), s.Padding(6)).Children(func() {
 		ui.Row().Style(row).Children(func() { p.heading("settings"); ui.Spacer(); p.caption("DeziroSlides  " + p.Version) })
 		ui.Row().Style(row).Children(func() {
 			p.caption("material")
@@ -441,6 +451,18 @@ func (p panel) options() {
 		ui.Divider()
 		p.toggle("private", p.Strip)
 		p.toggle("keep", p.Keep)
+		ui.Row().Style(row).Children(func() {
+			current := p.Backend
+			if current == "" {
+				current = "autoGPU"
+			}
+			p.caption("graphicsBackend")
+			p.choice("graphicsBackend", []string{"autoGPU", "compatGPU", "forceGPU"}, current, func(v string) { p.Do("backend", v) })
+		})
+		p.toggle("wheelZoom", p.WheelZoom)
+		if !p.WheelZoom {
+			p.toggle("reverseWheel", p.ReverseWheel)
+		}
 		p.toggle("auto", p.Auto)
 		if p.Auto {
 			p.toggle("autoInstall", p.AutoInstall)

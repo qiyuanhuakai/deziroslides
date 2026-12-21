@@ -108,6 +108,9 @@ func compileBook(d O, old *Plan) (*Plan, error) {
 		}
 		b.Collections[kind] = index
 	}
+	if err := b.checkSpace(d); err != nil {
+		return nil, err
+	}
 	seen := map[string]bool{}
 	for si, v := range List(d["sections"]) {
 		section := Obj(v)
@@ -269,6 +272,7 @@ func EditLocal(d O, slide, scene string, edit func(O) error) error {
 }
 
 type Transition struct {
+	Matches   []any  `json:"matches,omitempty"`
 	Type      string `json:"type"`
 	Direction string `json:"direction,omitempty"`
 	Base      State  `json:"base"`
@@ -329,12 +333,26 @@ func (p *Plan) ForPages(pages []Page) *Plan {
 		} else {
 			t := Obj(page.Slide["transition"])
 			typ := cmp.Or(Str(t["type"]), "cut")
-			duration := int(Num(t["duration"], 400))
+			defaultMs := 400.0
+			if typ == "cover" || typ == "pushIn" || typ == "pullOut" {
+				defaultMs = 350
+			}
+			duration := int(Num(t["duration"], defaultMs))
+			pairs := []any{}
+			for _, m := range List(t["matches"]) {
+				if Obj(m)["slideId"] == pages[route-1].ID() {
+					entry := O{"from": Obj(m)["from"], "to": Obj(m)["to"]}
+					if Obj(m)["disabled"] == true {
+						entry["disabled"] = true
+					}
+					pairs = append(pairs, entry)
+				}
+			}
 			if typ == "cut" {
 				duration = 0
 			}
 			out.Steps = append(out.Steps, Step{P: scene.Base, S: scene.Base, Tracks: []*Track{}, Duration: duration,
-				Transition: &Transition{Type: typ, Direction: Str(t["direction"]), Base: scene.Base}})
+				Transition: &Transition{Matches: pairs, Type: typ, Direction: Str(t["direction"]), Base: scene.Base}})
 		}
 		out.Steps = append(out.Steps, scene.Steps...)
 		for i := 0; i <= len(scene.Steps); i++ {

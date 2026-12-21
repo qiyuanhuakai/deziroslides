@@ -318,6 +318,9 @@ func (h *host) preview(ctx context.Context, r store.Snapshot, i int, a O) (out O
 			return nil, fmt.Errorf("CAPTURE_UNAVAILABLE")
 		}
 		time.AfterFunc(time.Minute, func() { h.release(id) })
-		return O{"ready": true, "preview_id": id, "capture_target": filepath.Clean(path), "capture_source": "mygo.CapturePage", "automation_window": fmt.Sprintf("w%d", p.window.ID()), "bounds": details["bounds"], "layout": details["layout"], "fonts": details["fonts"], "state": details["state"], "views": details["views"], "issues": details["issues"]}, nil
+		return O{"ready": true, "preview_id": id, "capture_target": filepath.Clean(path), "capture_source": "mygo.CapturePage", "automation_window": fmt.Sprintf("w%d", p.window.ID()),
+			"bounds": details["bounds"], "layout": details["layout"], "fonts": details["fonts"],
+			"state": details["state"], "views": details["views"], "issues": details["issues"],
+			"layers": details["layers"], "matches": details["matches"], "renderers": details["renderers"]}, nil
 	}
 }

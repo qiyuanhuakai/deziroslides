@@ -6,6 +6,8 @@ Start with a blank slide. Add a chart, a figure and an equation. When you need t
 
 ![The English editor with the first animation step selected. The sample content is in Chinese.](liquid-glass.png)
 
+The **v0.2 development branch** adds [motion and spatial navigation](motion.md#english). Use **Animation → Motion library** to try eight offline examples. The downloads below are the last public release. Use a compatible editor for a project that requires new motion features. Share its offline HTML with viewers.
+
 ## Install or just watch
 
 | Platform | Downloads | Getting started |
@@ -53,9 +55,9 @@ If a legacy font such as Segoe UI lacks some of the Chinese characters, prefligh
 
 1. Pick **Cover** on the [first screen](welcome.png) and double-click a placeholder. [All layouts](layouts.png) offers 14 layouts plus a blank slide. Choose a language, light or dark mode and material under **Settings**. Flat, Liquid Glass, Mica and Acrylic affect the editor. Document themes control the slides. When transparency is unavailable the editor uses a solid background.
 2. Select a thumbnail and press **Ctrl+M** for a new page or **Ctrl+D** to duplicate it. Drag to reorder pages and sections. Collapse or hide a section from its menu. Inside the canvas, copy, cut and delete operate on the selection. Text input keeps its own editing shortcuts.
-3. Insert an image, paste spreadsheet cells, or link a chart to a table's dataset. Use Markdown or rich text and edit equations from source. **Ctrl+Enter** commits rich text and **Esc** cancels. Drag a corner or edge handle to resize text boxes and images. Hold Shift to keep the aspect ratio. Hold Space to pan. Use the wheel to zoom, arrows to nudge and Shift for larger movements. **Ctrl+Shift+C / V** copies and applies formatting.
+3. Insert an image, paste spreadsheet cells, or link a chart to a table's dataset. Use Markdown or rich text and edit equations from source. **Ctrl+Enter** commits rich text and **Esc** cancels. Drag a corner or edge handle to resize text boxes and images. Hold Shift to keep the aspect ratio. Hold Space to pan. Scroll to pan vertically, Shift+scroll to pan horizontally and Ctrl+scroll to zoom at the pointer. Nudge with the arrows or hold Shift for larger movements. **Ctrl+Shift+C / V** copies and applies formatting.
 4. Click the background for slide properties. Review unplaced content after a layout change. Preview resizing before applying it to the deck. Type speaker notes at the bottom and save with **Ctrl+S**. If recovery drafts appear after a crash, inspect the preview, recover the draft you need and save it separately.
-5. For animation choose **Add step**. The original picture becomes step 0. **From here** persists into later steps, **This step** changes one stop and **Global** changes the object's original definition. Set the start to `0` for parallel playback, `<<` to match the previous start, `<` to follow its end, or leave it empty to append. Scrub and reverse the preview before applying.
+5. Select text or an image and open **Animate**. Use **Animations** to change timing and order, or select a slide and choose **Transitions**. To build a sequence manually, choose **Add step**. The original picture becomes step 0. **From here** persists into later steps, **This step** changes one stop and **Global** changes the object's original definition. Set the start to `0` for parallel playback, `<<` to match the previous start, `<` to follow its end, or leave it empty to append. Scrub and reverse the preview before applying.
 
 ## Try the examples in File
 
@@ -70,6 +72,9 @@ If a legacy font such as Segoe UI lacks some of the Chinese characters, prefligh
 | --- | --- |
 | Start at the beginning / current position | F5 / Shift+F5 |
 | Advance / reverse | →, Space, PageDown / ←, PageUp |
+| Scroll down / up | Advance / reverse. Ctrl+scroll zooms the view under the pointer. Alt+scroll adjusts layer spacing. |
+| Open the map / go / visit temporarily | M / Enter / Shift+Enter. Press Esc to return from a visit. |
+| Focus or compare | Click a pane heading or press Alt+1 through 4. Shift-click two headings to compare them. |
 | Jump | Type a page or `page.step`, then Enter. Single-slide shows use step numbers with 0 for the initial picture. G opens the overview. |
 | Hold or resume / return one level / return to main sequence | K / Esc / Backspace |
 | Separate or reassemble layers / orbit / reset view | X / Alt+arrows / R |

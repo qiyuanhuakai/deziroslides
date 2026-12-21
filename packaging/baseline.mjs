@@ -6,6 +6,16 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const baselines = {
+  "0.1.1": {
+    "windows-amd64-setup.exe":
+      "8eba4dd463aae4ba3496e6db49ea5a2e3545d216d87cb2293f72be6e1f05cae0",
+    "windows-arm64-setup.exe":
+      "3feb4b6bb6e264cfbc411ed50c7677de23a3aec8244ebb5a88e378613cabc36e",
+    "linux-amd64.deb":
+      "545481b84ba6996909c9559809e0dcd22f14964c1e5e9d301a1945c4b1291901",
+    "linux-arm64.deb":
+      "eeeefddf60d718fdab47268323f566641f099614d173a474847019fddb44d547",
+  },
   "0.1.0": {
     "windows-amd64-setup.exe":
       "ce16d3773dab00538034c8c4a54006ad2d52408fb09c3f4e8d9396de4f44908e",

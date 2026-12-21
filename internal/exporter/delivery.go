@@ -22,6 +22,7 @@ type Options struct {
 	Scale         float64   `json:"scale,omitempty"`
 	Width         int       `json:"width,omitempty"`
 	Height        int       `json:"height,omitempty"`
+	NamedView     string    `json:"named_view,omitempty"`
 	Camera        store.O   `json:"camera,omitempty"`
 	Position      *float64  `json:"position_ms,omitempty"`
 	Stage         string    `json:"stage,omitempty"`
@@ -148,7 +149,7 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 	if len(o.Interactions) > 512 {
 		return nil, fail("EXPRESSION_LIMIT", "interactions")
 	}
-	if o.Mode != "" && !slices.Contains([]string{"single", "pair", "four", "overview"}, o.Mode) {
+	if o.Mode != "" && !slices.Contains([]string{"single", "pair", "four", "overview", "focus", "row", "summary"}, o.Mode) {
 		return nil, fail("INVALID_COMPARISON", "mode")
 	}
 	if o.Stage == "" && o.Progress != nil {
@@ -157,7 +158,10 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 	if len(o.ViewIDs) > 0 && o.Mode == "" {
 		return nil, fail("INVALID_COMPARISON", "view_ids")
 	}
-	if format == "html" && (o.Stage != "" || o.Mode != "" || len(o.Interactions) > 0) {
+	if o.NamedView != "" && len(o.Camera) > 0 {
+		return nil, fail("INVALID_CAMERA", "named_view", o.NamedView)
+	}
+	if format == "html" && (o.Position != nil || len(o.Camera) != 0 || o.NamedView != "" || o.Stage != "" || o.Mode != "" || len(o.Interactions) > 0) {
 		return nil, fail("STATIC_ONLY", "stage")
 	}
 	route, err := selectRoute(p, o)
@@ -217,9 +221,20 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 	}
 	requested := strings.Split(states, ",")
 	matched := map[string]bool{}
+	warned := map[string]bool{}
 	for i, stop := range stops {
 		if o.SceneID != "" && stop.SceneID != o.SceneID {
 			continue
+		}
+		if o.NamedView != "" {
+			if route.Book == nil {
+				continue
+			}
+			def := route.Book.Get("scenes", stop.SceneID)
+			saved := store.Find(def, "namedViews", o.NamedView)
+			if saved == nil || store.IsPrivate(saved) {
+				continue
+			}
 		}
 		if o.Stage != "" || o.Mode != "" {
 			if route.Book == nil {
@@ -241,7 +256,10 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 			if key == "" {
 				return nil, fail("INVALID_STATES", "states")
 			}
-			hit := key == "all" || key == "base" && stop.Index == 0 || key == "final" && stop.Index == stop.Count
+			// Automatic entrances are part of page arrival. Their raw starting
+			// pose is addressable explicitly but is not a second speaker stop.
+			entering := stop.Index == 0 && i < len(route.Steps) && route.Steps[i].Enter
+			hit := key == "all" && !entering || key == "base" && stop.Index == 0 || key == "final" && stop.Index == stop.Count
 			if key != "all" && key != "base" && key != "final" {
 				hit = key == strconv.Itoa(stop.Index) || key == fmt.Sprintf("%d.%d", stop.Number, stop.Index) || key == stop.StepID
 				if hit {
@@ -258,6 +276,13 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 		if o.Position != nil && *o.Position > float64(route.At(i).Duration) {
 			return nil, fail("INVALID_POSITION", "position_ms", stop.SlideID, stop.StepID)
 		}
+		if format != "html" && route.Book != nil && !warned[stop.SceneID] {
+			def := route.Book.Get("scenes", stop.SceneID)
+			if len(store.List(def["events"])) > 0 || len(store.List(def["views"])) > 0 || hasInteractiveCue(route.Book.Scenes[stop.SceneID]) {
+				d.Warnings = append(d.Warnings, store.Problem{Code: "STATIC_INTERACTION", Path: "/scenes/" + stop.SceneID, IDs: []string{stop.SceneID}})
+				warned[stop.SceneID] = true
+			}
+		}
 		d.States = append(d.States, Still{Index: i, Page: stop.Number, Route: stop.Route + 1, Step: stop.Index, Scene: stop.SceneID})
 	}
 	if o.Supplements && p.Book != nil && format != "html" {
@@ -270,6 +295,15 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 				continue
 			}
 			if o.SceneID != "" && o.SceneID != id {
+				continue
+			}
+			if o.NamedView != "" {
+				saved := store.Find(sc, "namedViews", o.NamedView)
+				if saved == nil || store.IsPrivate(saved) {
+					continue
+				}
+			}
+			if o.Stage != "" || o.Mode != "" || o.Position != nil {
 				continue
 			}
 			if aux[id] == nil {
@@ -288,6 +322,9 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 		}
 	}
 	if len(d.States) == 0 {
+		if o.NamedView != "" {
+			return nil, fail("UNKNOWN_CAMERA_VIEW", "named_view", o.NamedView)
+		}
 		if o.Stage != "" {
 			return nil, fail("STAGE_CONFLICT", "stage", o.Stage)
 		}
@@ -309,6 +346,20 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 	}
 	return d, nil
 }
+func hasInteractiveCue(p *store.Plan) bool {
+	if p == nil {
+		return false
+	}
+	for _, s := range p.Steps {
+		for _, m := range s.Motion {
+			if m.Spec["kind"] == "compare" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (d *Delivery) Names(filename string) []string {
 	if d.Format != "png" || len(d.States) == 1 {
 		return []string{filename}

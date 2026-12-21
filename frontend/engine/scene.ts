@@ -1,3 +1,6 @@
+import { Effects } from "./motion/effects";
+import { MotionPainter } from "./motion/paint";
+import { countText } from "./motion/parts";
 import { getBoxToBoxArrow } from "perfect-arrows";
 import { Deck, Frame, Obj, Track, emptyFrame } from "./plan";
 import { boundary, geometry, Point, Projection } from "./project";
@@ -75,6 +78,8 @@ const radius = (o: Obj) =>
       ? "999px"
       : px(o.style?.radius ?? (o.type === "text" ? 0 : 14));
 export class Scene {
+  private effects = new Effects(this);
+  private painter = new MotionPainter(this);
   readonly stage = document.createElement("div");
   readonly wires = svg("svg");
   private backWires?: SVGSVGElement;
@@ -109,12 +114,14 @@ export class Scene {
     host.append(this.stage);
   }
   destroy() {
+    this.effects.destroy();
+    this.painter.clear();
     this.stage.remove();
   }
   show(i: number, ms?: number) {
     this.draw(
       ms === undefined
-        ? emptyFrame(this.deck.states[i].S)
+        ? this.deck.sample(i, Infinity)
         : this.deck.sample(i, ms),
       i,
     );
@@ -150,10 +157,12 @@ export class Scene {
       if (document.fonts.status === "loaded") cache.set(t, point);
       return point;
     } finally {
+      scene.destroy();
       scratch.remove();
     }
   }
   draw(frame: Frame, i: number) {
+    this.painter.clear();
     const { elements, order } = frame.state;
     const meta = this.deck.plan.document.meta;
     const sid = this.deck.plan.stops?.[i]?.sceneId ?? meta["x-sceneId"] ?? "";
@@ -311,7 +320,13 @@ export class Scene {
           "translate(" + u + " " + v + ") rotate(" + (r * 180) / Math.PI + ")",
         );
         attr(tip, "fill", stroke);
-        attr(tip, "display", anchors?.arrow === false ? "none" : "inline");
+        attr(
+          tip,
+          "display",
+          (o["x-appearance"]?.arrow ?? anchors?.arrow) === false
+            ? "none"
+            : "inline",
+        );
         attr(tip, "opacity", Math.max(0, 10 * (f?.draw ?? 1) - 9));
         if (label.textContent !== (o.label || ""))
           label.textContent = o.label || "";
@@ -351,6 +366,12 @@ export class Scene {
       const blur =
         quality === 0 &&
         settings.depthOfField &&
+        !settings.focusIds?.includes(id) &&
+        !(
+          o.type === "text" &&
+          (!o["x-kind"] ||
+            ["markdown", "equation", "code"].includes(o["x-kind"]))
+        ) &&
         !this.flat &&
         !o["x-screenFixed"]
           ? Math.min(7, Math.abs(p.depth - (settings.focusZ ?? 0)) / 120)
@@ -368,11 +389,15 @@ export class Scene {
       if (level) node.dataset.detail = level;
       else if (node.dataset.detail) delete node.dataset.detail;
       const override = level && o["x-semanticZoom"]?.[level];
-      const content = p.back
+      let content = p.back
         ? o.backContent || ""
         : typeof override === "string"
           ? override
           : (o.content ?? o.text ?? "");
+      const number = frame.motion
+        ?.get(id)
+        ?.findLast((m) => m.a.kind === "count");
+      if (number && !p.back) content = countText(content, number.r, number);
       const token = mediaKey(o, content, p.back);
       if (this.contents.get(node) !== token) {
         renderMedia(face, o, content, this.deck.plan.document.meta, p.back);
@@ -450,5 +475,7 @@ export class Scene {
         fitContent(node, Number(node.dataset.fit));
       } else delete node.dataset.fit;
     }
+    this.painter.draw(frame);
+    this.effects.draw(frame);
   }
 }

@@ -1,7 +1,7 @@
 import type { PresenterState, Input } from "../generated";
 import type { Plan, Obj } from "../engine/plan";
 import { Journey } from "../engine/journey";
-import { Pacing } from "../engine/timing";
+import { Pacing, canAdvance } from "../engine/timing";
 export type Action = Partial<Input> & { type: string };
 export type State = PresenterState;
 export type Session = { plan: Plan; prefs: Obj; state: State };
@@ -159,10 +159,16 @@ export class Leader {
     };
     if (plan.document.meta["x-scenes"]) {
       this.journey = new Journey(plan, keep);
-      this.seek(0);
+      this.seek(0, true);
     }
   }
   beginTiming(rehearse = false, now = performance.now()) {
+    if (
+      !this.index &&
+      this.plan.steps[0]?.enter &&
+      this.state.status === "idle"
+    )
+      this.seek(0);
     this.pacing.start(this.state, this.index, rehearse, now);
   }
   private run(input: Obj) {
@@ -174,9 +180,9 @@ export class Leader {
       this.state.laser.active = false;
     if (exit) return "exit";
   }
-  seek(n: number) {
+  seek(n: number, still = false) {
     if (this.journey) {
-      this.run({ type: "start", value: n });
+      this.run({ type: "start", value: n, static: still });
       return;
     }
     this.index = Math.min(this.plan.steps.length, Math.max(0, Math.trunc(n)));
@@ -191,6 +197,7 @@ export class Leader {
     const s = this.state,
       { positionMs, valueMs } = sampleTime(s, now);
     const dt = Math.max(0, now - s.sentAt);
+    const left = s.durationMs - s.positionMs;
     this.pacing.charge(s, dt);
     if (s.clipPlaying) s.clipMs = (s.clipMs ?? 0) + dt;
     s.sentAt = Math.max(s.sentAt, now);
@@ -203,8 +210,16 @@ export class Leader {
           s.direction === "forward"
             ? positionMs >= s.durationMs
             : positionMs <= 0
-        )
+        ) {
+          const forward = s.direction === "forward";
           this.run({ type: "settle" });
+          if (forward && canAdvance(this.state) && this.state.remainingMs) {
+            this.pacing.charge(
+              this.state,
+              Math.min(100, Math.max(0, dt - left)),
+            );
+          }
+        }
         return;
       }
       if (s.direction === "forward" && positionMs >= s.durationMs)
@@ -218,16 +233,24 @@ export class Leader {
     if (this.pacing.due(this.state, now)) {
       const prev = this.index;
       if (this.journey) this.run({ type: "next" });
-      else this.dispatch({ type: "next", inputId: uid() }, now);
+      else this.dispatch({ type: "next", inputId: uid() }, now, true);
+      if (this.state.status === "playing")
+        this.state.positionMs = Math.min(
+          this.state.durationMs,
+          this.pacing.takeCarry(),
+        );
+      else this.pacing.takeCarry();
       if (this.index === prev && this.state.status !== "ended")
         this.state.automatic = false;
     }
     this.state.sequence++;
     return structuredClone(this.state);
   }
-  dispatch(a: Action, now = performance.now()) {
+  dispatch(a: Action, now = performance.now(), scheduled = false) {
     if (!a.inputId || this.seen.has(a.inputId)) return;
     this.seen.add(a.inputId);
+    if (!scheduled && ["prev", "next", "jump"].includes(a.type))
+      this.state.automatic = false;
     this.advance(now);
     if (
       a.type === "jump" &&

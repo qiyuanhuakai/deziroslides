@@ -204,3 +204,77 @@ func TestComponentLibrary(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+
+func TestMotionPackagePreservesPathsAndStyle(t *testing.T) {
+	d, sc := motionFixture()
+	Obj(d["meta"])["motionStyle"] = O{"style": "Technical", "speed": 2.}
+	sc["x-path"] = "file:///PRIVATE"
+	sc["x-traces"] = []any{O{"path": []any{"file:///PRIVATE"}}, O{"x-absolutePath": "file:///PRIVATE"}}
+	points := []any{O{"x": 100., "y": 200., "t": 0.}, O{"x": 260., "y": 400., "t": 1.}}
+	sc["namedViews"] = []any{O{"id": "spot", "title": "Detail", "camera": O{"x": 260., "y": 400., "zoom": 2.}, "path": clone(points)}}
+	sc["steps"] = []any{O{"id": "approach", "ops": []any{}, "motion": []any{
+		O{"version": 1., "id": "push", "kind": "camera.move", "targets": []any{}, "path": points, "durationMs": 600.},
+		O{"version": 1., "id": "mark", "kind": "path", "targets": []any{"a"}, "path": clone(points), "durationMs": 600.},
+	}}}
+	Find(d, "slides", "p1")["advanceMs"] = 1500.
+	p, e := Compile(d)
+	if e != nil {
+		t.Fatal(e)
+	}
+	for _, kind := range []string{"scene", "template"} {
+		var b *Bundle
+		if kind == "template" {
+			b, e = MakeTemplate(p, true, "en")
+		} else {
+			b, e = Extract(p, Selection{SlideID: "p1"})
+		}
+		if e != nil {
+			t.Fatal(kind, e)
+		}
+		pr := saveBundle(t, b)
+		if bytes.Contains(asJSON(t, pr.Doc), []byte("PRIVATE")) {
+			t.Fatal("private path in package", kind)
+		}
+		if kind == "template" {
+			pr, e = pr.Instance()
+			if e != nil {
+				t.Fatal(e)
+			}
+		}
+		pg := pr.Book.Pages[len(pr.Book.Pages)-1]
+		steps := pr.Book.Scenes[pg.SceneID()].Steps
+		if len(steps) != 1 || len(steps[0].Motion) != 2 || Num(pg.Slide["advanceMs"], 0) != 1500 {
+			t.Fatal(kind, "timing lost")
+		}
+		for _, track := range steps[0].Motion {
+			if len(List(track.Spec["path"])) != 2 || track.End-track.Start != 300 || track.Spec["style"] != "Technical" {
+				t.Fatal(kind, track)
+			}
+		}
+		if len(List(Find(Find(pr.Doc, "scenes", pg.SceneID()), "namedViews", "spot")["path"])) != 2 {
+			t.Fatal("lost camera track", kind)
+		}
+	}
+}
+
+func TestResizeMotionInWorldAndLocalSpace(t *testing.T) {
+	d, sc := motionFixture()
+	Obj(d["meta"])["viewport"] = O{"width": 1280., "height": 720.}
+	path := []any{O{"x": 230., "y": 150.}, O{"x": 480., "y": 240.}}
+	rect := O{"x": 10., "y": 15., "w": 100., "h": 55.}
+	camera := O{"x": 500., "y": 300., "zoom": 1.5}
+	sc["namedViews"] = []any{O{"id": "zoom", "title": "Focus", "camera": camera}}
+	sc["steps"] = []any{O{"id": "look", "ops": []any{}, "motion": []any{
+		O{"kind": "path", "id": "move", "version": 1., "targets": []any{"a"}, "path": path},
+		O{"kind": "mask", "id": "crop", "version": 1., "targets": []any{"b"}, "rect": rect},
+	}}}
+	if e := Resize(d, 1920, 1200, "fit"); e != nil {
+		t.Fatal(e)
+	}
+	if camera["x"] != 750. || camera["y"] != 510. || camera["zoom"] != 1.5 || Obj(path[1])["y"] != 420. || rect["y"] != 22.5 || rect["w"] != 150. {
+		t.Fatal(camera, path, rect)
+	}
+	if _, err := Compile(d); err != nil {
+		t.Fatal(err)
+	}
+}

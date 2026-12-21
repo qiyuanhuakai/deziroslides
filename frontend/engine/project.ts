@@ -34,8 +34,16 @@ export function geometry(
   const mix = frame.mix;
   const project = (state: Frame["state"]) =>
     geometry({ state, fx: new Map() }, width, height, flat);
-  const prev: Map<string, Projection> | undefined = mix && project(mix.from);
-  const incoming: Map<string, Projection> | undefined = mix && project(mix.to);
+  const prev: Map<string, Projection> | undefined =
+    mix &&
+    (mix.sourceFrame
+      ? geometry(mix.sourceFrame, width, height, flat)
+      : project(mix.from));
+  const incoming: Map<string, Projection> | undefined =
+    mix &&
+    (mix.targetFrame
+      ? geometry(mix.targetFrame, width, height, flat)
+      : project(mix.to));
   function element(id: string): Projection {
     const done = result.get(id);
     if (done) return done;
@@ -51,7 +59,12 @@ export function geometry(
       y = o.pivotY ?? h / 2;
     const scale = (o.scale ?? 1) * (f?.scale ?? 1);
     const m = p ? DOMMatrix.fromMatrix(p.world) : new DOMMatrix();
-    m.translateSelf(o.x + x, o.y + y, flat ? 0 : o.z || 0);
+    const appearance = o["x-appearance"];
+    m.translateSelf(
+      o.x + x,
+      o.y + y,
+      flat ? 0 : (o.z ?? 0) + (appearance?.depth ?? 0),
+    );
     if (o.rotateZ || (!flat && (o.rotateX || o.rotateY)))
       m.rotateSelf(
         flat ? 0 : o.rotateX || 0,
@@ -135,12 +148,26 @@ export function geometry(
       } else if (src || dest) {
         const g = src ?? dest!,
           t = src ? r : r - 1;
-        corners = g.corners.map(([x, y]) => [x + dx * t, y + dy * t]);
+        const shift = src && mix.mode === "cover" ? 0 : t;
+        const zoom =
+          (mix.mode === "pushIn" ? 0.35 : mix.mode === "pullOut" ? -0.35 : 0) *
+          t;
+        corners = g.corners.map(([x, y]) => [
+          x + dx * shift + (x - width / 2) * zoom,
+          y + dy * shift + (y - height / 2) * zoom,
+        ]);
         opacity = g.alpha * (dx || dy ? 1 : src ? 1 - r : r);
         depth = g.depth;
       }
     }
     const [tl, tr, br, bl] = corners;
+    if (mix && w && h)
+      projectPoint = (x, y) =>
+        [0, 1].map(
+          (i) =>
+            (tl[i] * (1 - x / w) + (tr[i] * x) / w) * (1 - y / h) +
+            ((bl[i] * (1 - x / w) + (br[i] * x) / w) * y) / h,
+        ) as Point;
     const l = Math.min(tl[0], tr[0], br[0], bl[0]),
       t = Math.min(tl[1], tr[1], br[1], bl[1]);
     const box: Box = [
@@ -159,6 +186,9 @@ export function geometry(
       alpha:
         opacity ??
         (o.visible === false ||
+        (appearance?.startMs != null &&
+          (frame.timeMs ?? 0) < appearance.startMs) ||
+        (appearance?.endMs != null && (frame.timeMs ?? 0) > appearance.endMs) ||
         attachedHidden ||
         frame.layers?.[o["x-layerId"]] === false
           ? 0
@@ -178,7 +208,9 @@ export function geometry(
       },
     };
     if (frame.parallax && !flat && !fixed && !attached && o.type !== "group") {
-      const amount = Math.max(-1, Math.min(1, g.depth / c.perspective));
+      const amount =
+        Math.max(-1, Math.min(1, g.depth / c.perspective)) *
+        (appearance?.parallax ?? 1);
       offset[0] += frame.parallax[0] * amount;
       offset[1] += frame.parallax[1] * amount;
     }

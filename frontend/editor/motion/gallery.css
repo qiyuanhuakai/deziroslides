@@ -1,0 +1,74 @@
+.editor-dialog.wide:has(.motion-gallery) {
+  width: min(1270px, calc(100% - 32px));
+}
+.motion-gallery {
+  display: grid;
+  grid-template-columns: minmax(156px, 21%) minmax(250px, 1fr) minmax(
+      165px,
+      22%
+    );
+  gap: 14px;
+  height: clamp(284px, calc(100vh - 174px), 728px);
+}
+.motion-gallery :is(main, aside, section:not(.motion-preview)) {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 3px;
+  min-width: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.motion-gallery section:not(.motion-preview) > *,
+.motion-gallery main > * {
+  flex: none;
+}
+.motion-gallery .motion-preview {
+  pointer-events: auto;
+}
+.motion-gallery .motion-output {
+  pointer-events: none;
+}
+.motion-gallery .motion-film {
+  max-width: min(100%, 74vh);
+  margin: 0 auto;
+}
+.gallery-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.editor-dialog .dialog-body .gallery-list button {
+  display: block;
+  height: auto;
+  min-width: 0;
+  padding: 5px;
+  font-size: 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.gallery-list button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.gallery-cover {
+  display: block;
+  width: 100%;
+  position: relative;
+  aspect-ratio: 16/9;
+  border-radius: 4px;
+  overflow: hidden;
+  pointer-events: none;
+  margin-bottom: 4px;
+}
+@media (max-width: 930px) {
+  .gallery-list {
+    grid-template-columns: 1fr;
+  }
+  .motion-gallery {
+    gap: 8px;
+    grid-template-columns: 132px minmax(210px, 1fr) 164px;
+  }
+}

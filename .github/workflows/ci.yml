@@ -63,6 +63,7 @@ jobs:
             timeout 120s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node scripts/mcp-guide.mjs .tmp/dev
             timeout 120s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node scripts/mcp-explore.mjs .tmp/dev
             timeout 180s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node scripts/mcp-dzs.mjs .tmp/dev
+            timeout 150s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node scripts/mcp-motion.mjs .tmp/dev
             /usr/bin/python3 scripts/dzs-interop.py .tmp/dev
           else
             SLIDES_SMOKE=.tmp .tmp/dev.exe
@@ -71,6 +72,7 @@ jobs:
             node scripts/mcp-guide.mjs .tmp/dev.exe
             node scripts/mcp-explore.mjs .tmp/dev.exe
             node scripts/mcp-dzs.mjs .tmp/dev.exe
+            node scripts/mcp-motion.mjs .tmp/dev.exe
           fi
       - name: Verify static delivery, vector text and uncropped PNG edges
         run: |
@@ -85,6 +87,7 @@ jobs:
           if [[ "$RUNNER_OS" == "Linux" ]]; then
             npx playwright install --with-deps chromium firefox
             npx playwright test --project=chromium --project=firefox
+            node tests/benchmark-motion.mjs --quick --software
           else
             npx playwright test --project=edge
           fi
@@ -105,6 +108,7 @@ jobs:
             .tmp/matrix.png
             .tmp/timeline.png
             .tmp/inspection.png
+            .tmp/motion-panel.png
             .tmp/resize-dzs.png
             frontend/test-results/**/trace.zip
           include-hidden-files: true
@@ -190,3 +194,42 @@ jobs:
       - name: Check Debian installation, upgrade and removal
         if: runner.os == 'Linux'
         run: bash packaging/test-linux.sh
+
+  attest-installers:
+    # Keep the signer isolated from all build scripts and untrusted PRs.
+    if: github.event_name != 'pull_request'
+    needs: [check, verify-install]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      attestations: write
+      id-token: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: installer-candidates
+      - name: Identify exactly the four tested installers
+        shell: bash
+        run: |
+          shopt -s nullglob
+          files=(dist/*-setup.exe dist/*.deb)
+          test "${#files[@]}" = 4
+          for arch in amd64 arm64; do
+            test -s dist/*-windows-"$arch"-setup.exe
+            test -s dist/*-linux-"$arch".deb
+          done
+      - name: Sign installer provenance with GitHub
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: |
+            dist/*-setup.exe
+            dist/*.deb
+      - name: Verify GitHub provenance against the source commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for file in dist/*-setup.exe dist/*.deb; do
+            gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" --source-digest "$GITHUB_SHA" --source-ref "$GITHUB_REF"
+          done

@@ -1,3 +1,6 @@
+import { applyMotion } from "./motion/evaluate";
+import type { Cue, MotionFrame } from "./motion/types";
+import { colorMix } from "./motion/math";
 import { eases } from "animejs";
 import type { Stop } from "../generated";
 export type Obj = Record<string, any>;
@@ -20,8 +23,15 @@ export type Track = {
   patch?: Obj;
   anim?: Obj;
 };
-export type Transition = { type: string; direction?: string; base: State };
+export type Transition = {
+  matches?: { from: string; to: string; disabled?: boolean }[];
+  type: string;
+  direction?: string;
+  base: State;
+};
 export type Timeline = {
+  motion?: import("./motion/types").MotionTrack[];
+  enter?: boolean;
   durationMs: number;
   tracks: Track[];
   transition?: Transition;
@@ -52,8 +62,13 @@ export type Effects = {
   progress?: number;
 };
 export type Mix = {
+  mode?: string;
+  width?: number;
+  height?: number;
   from: State;
   to: State;
+  sourceFrame?: Frame;
+  targetFrame?: Frame;
   prev: Map<string, string>;
   pairs: Map<string, string>;
   ratio: number;
@@ -61,6 +76,9 @@ export type Mix = {
   dy: number;
 };
 export type Frame = {
+  motion?: Map<string, MotionFrame[]>;
+  layout?: MotionFrame;
+  timeMs?: number;
   state: State;
   fx: Map<string, Effects>;
   mix?: Mix;
@@ -158,7 +176,14 @@ function interpolate(a: Obj, b: Obj, r: number, style = false): Obj {
     else if (style) {
       const c = rgb(v),
         d = rgb(w);
-      if (c && d)
+      if (
+        typeof v === "string" &&
+        typeof w === "string" &&
+        v.startsWith("#") &&
+        w.startsWith("#")
+      )
+        result[k] = colorMix(v, w, r);
+      else if (c && d)
         result[k] =
           "rgb(" +
           c.map((x, i) => Math.round(x + r * (d[i] - x))).join(",") +
@@ -235,12 +260,13 @@ function crossPage(
   transition: Transition,
   ms: number,
 ): Frame {
-  const a = deck.states[i - 1].S,
-    b = transition.base,
+  const { sourceFrame, targetFrame, pairKeys } = deck.boundary(i, transition);
+  const a = sourceFrame.state,
+    b = targetFrame.state,
     stops = deck.plan.stops;
   if (ms <= 0)
     return {
-      ...emptyFrame(a),
+      ...sourceFrame,
       background: stops?.[i - 1].background ?? "#ffffff",
     };
   const ratio = eases.inOutQuad(ms / deck.plan.steps[i - 1].durationMs);
@@ -250,36 +276,23 @@ function crossPage(
     pairs = new Map<string, string>(),
     map = new Map<string, string>();
   if (transition.type === "morph") {
-    const continuity = new Map<string, string>();
-    for (const id of b.order) {
-      const cid = b.elements[id]["x-continuityId"];
-      if (cid) continuity.set(cid, id);
-    }
-    for (const id of a.order) {
+    for (const [to, id] of pairKeys) {
       const el = a.elements[id],
-        to = continuity.get(el["x-continuityId"]);
-      if (!to) continue;
-      const dest = b.elements[to];
-      if (
-        el.type === "edge" ||
-        dest.type !== el.type ||
-        dest.shape !== el.shape ||
-        [
-          "x-kind",
-          "x-assetId",
-          "x-cells",
-          "x-dataset",
-          "content",
-          "text",
-          "backContent",
-        ].some((k) => el[k] !== dest[k])
-      )
-        continue;
+        dest = b.elements[to];
       pairs.set(to, id);
       map.set(id, to);
       state.elements[to] = {
         ...dest,
         ...interpolate(el, dest, ratio),
+        ...(el["x-crop"] || dest["x-crop"]
+          ? {
+              "x-crop": interpolate(
+                { x: 0, y: 0, width: 1, height: 1, ...el["x-crop"] },
+                { x: 0, y: 0, width: 1, height: 1, ...dest["x-crop"] },
+                ratio,
+              ),
+            }
+          : {}),
         style: {
           ...dest.style,
           ...interpolate(el.style ?? {}, dest.style ?? {}, ratio, true),
@@ -298,11 +311,16 @@ function crossPage(
     const o: ElementData = { ...a.elements[id], id: key };
     for (const k of ["parentId", "from", "to"] as const)
       if (o[k]) o[k] = map.get(o[k]);
+    if (o["x-anchor"]?.targetId)
+      o["x-anchor"] = {
+        ...o["x-anchor"],
+        targetId: map.get(o["x-anchor"].targetId),
+      };
     state.order.push(key);
     state.elements[key] = o;
   }
   state.order.push(...b.order);
-  const slide = transition.type === "slide",
+  const slide = ["slide", "cover"].includes(transition.type),
     dir = transition.direction ?? "left";
   const dx = slide
     ? deck.width * (dir === "left" ? -1 : dir === "right" ? 1 : 0)
@@ -311,6 +329,50 @@ function crossPage(
     ? deck.height * (dir === "up" ? -1 : dir === "down" ? 1 : 0)
     : 0;
   const frame = emptyFrame(state);
+  const motion = new Map(targetFrame.motion ?? []);
+  for (const [id, items] of sourceFrame.motion ?? []) {
+    const next = map.get(id);
+    if (next && !pairs.has(next)) motion.set(next, items);
+  }
+  for (const [to, id] of pairs) {
+    const el = a.elements[id],
+      dest = b.elements[to];
+    const text =
+      el.type === "text" &&
+      !el["x-kind"] &&
+      (el.content !== dest.content || el.text !== dest.text);
+    const svg = el["x-kind"] === "svg" && el["x-assetId"] !== dest["x-assetId"];
+    if (svg || text) {
+      const shared = state.elements[to];
+      state.elements[to] = {
+        ...shared,
+        "x-assetId": el["x-assetId"],
+        content: el.content,
+        text: el.text,
+      };
+      motion.set(to, [
+        ...(motion.get(to) ?? []),
+        {
+          a: {
+            version: 1,
+            id: "match-" + to,
+            kind: "match",
+            match: svg ? "path" : "word",
+            targets: [to],
+            destination: dest,
+          },
+          duration: deck.plan.steps[i - 1].durationMs,
+          active: true,
+          raw: ratio,
+          r: ratio,
+          t: ms,
+          past: false,
+          future: false,
+        },
+      ]);
+    }
+  }
+  frame.motion = motion;
   for (const id of state.order)
     if (state.elements[id].type === "edge")
       frame.fx.set(id, { alpha: slide ? 1 : prev.has(id) ? 1 - ratio : ratio });
@@ -319,7 +381,20 @@ function crossPage(
   frame.background =
     interpolate({ fill: from }, { fill: to }, ratio, true).fill ??
     (ratio < 0.5 ? from : to);
-  frame.mix = { from: a, to: b, prev, pairs, ratio, dx, dy };
+  frame.mix = {
+    from: a,
+    to: b,
+    sourceFrame,
+    targetFrame,
+    prev,
+    pairs,
+    ratio,
+    dx,
+    dy,
+    mode: transition.type,
+    width: deck.width,
+    height: deck.height,
+  };
   return frame;
 }
 // Lower the Go compiler's absolute tracks into independent, seekable JS
@@ -327,12 +402,104 @@ function crossPage(
 export class Deck {
   readonly states: Snapshot[] = [];
   readonly tracks: Track[][] = [[]];
+  readonly cues: Cue[][] = [];
+  readonly elapsed: number[] = [];
   readonly width: number;
   readonly height: number;
+  private endpoints = new Map<
+    number,
+    { sourceFrame: Frame; targetFrame: Frame; pairKeys: Map<string, string> }
+  >();
+  boundary(i: number, transition: Transition) {
+    const cached = this.endpoints.get(i);
+    if (cached) return cached;
+    const sourceFrame = this.sample(i - 1, Infinity);
+    const targetFrame = this.pose(i, 0, emptyFrame(transition.base));
+    const a = sourceFrame.state,
+      b = targetFrame.state;
+    const pairKeys = new Map<string, string>();
+    if (transition.type === "morph") {
+      const manual = new Map(
+        transition.matches?.map((m) => [m.from, m.disabled ? "" : m.to]),
+      );
+      const stable = (state: State) => {
+        const map = new Map<string, string>();
+        for (const id of state.order) {
+          const key = state.elements[id]["x-continuityId"];
+          if (key) map.set(key, map.has(key) ? "" : id);
+        }
+        return map;
+      };
+      const src = stable(a),
+        dest = stable(b),
+        reserved = new Set(manual.values());
+      for (const id of a.order) {
+        const el = a.elements[id],
+          key = el["x-continuityId"];
+        const to =
+          manual.get(id) ?? (src.get(key) === id ? dest.get(key) : undefined);
+        if (
+          !to ||
+          !Object.hasOwn(b.elements, to) ||
+          pairKeys.has(to) ||
+          (reserved.has(to) && !manual.has(id))
+        )
+          continue;
+        const target = b.elements[to],
+          kind = el["x-kind"];
+        if (
+          el.type === "edge" ||
+          target.type !== el.type ||
+          el.shape !== target.shape ||
+          target["x-kind"] !== kind
+        )
+          continue;
+        if (kind !== "svg" && target["x-assetId"] !== el["x-assetId"]) continue;
+        if (
+          ["x-cells", "x-dataset", "backContent"].some(
+            (k) =>
+              target[k] !== el[k] &&
+              JSON.stringify(el[k]) !== JSON.stringify(target[k]),
+          )
+        )
+          continue;
+        if (
+          kind &&
+          kind !== "svg" &&
+          kind !== "image" &&
+          target["x-source"] !== el["x-source"]
+        )
+          continue;
+        if (
+          el.type !== "text" &&
+          (el.text !== target.text || el.content !== target.content)
+        )
+          continue;
+        pairKeys.set(to, id);
+      }
+    }
+    const out = { sourceFrame, targetFrame, pairKeys };
+    this.endpoints.set(i, out);
+    return out;
+  }
   constructor(readonly plan: Plan) {
     const { width, height } = size(plan);
     this.width = width;
     this.height = height;
+    let cues: Cue[] = [];
+    this.cues.push(cues);
+    this.elapsed.push(0);
+    let elapsed = 0;
+    plan.steps.forEach((st, j) => {
+      if (st.transition) {
+        cues = [];
+        elapsed = 0;
+      }
+      this.cues.push(cues);
+      this.elapsed.push(elapsed);
+      if (!st.transition) elapsed += st.durationMs;
+      for (const t of st.motion ?? []) cues.push({ ...t, index: j + 1 });
+    });
     this.states.push({ P: plan.base, S: plan.base });
     for (const step of plan.steps) {
       if (step.transition) {
@@ -355,7 +522,59 @@ export class Deck {
       this.states.push({ P, S });
     }
   }
+  pose(i: number, ms: number, base: Frame) {
+    // A lagged dependency can be visited by more than one follower.
+    // Rebuild only its ancestry, with a per-sample cache and a depth bound.
+    let delayed: Map<string, ElementData | undefined> | undefined,
+      depth = 0;
+    const previous = (id: string, t: number): ElementData | undefined => {
+      if (depth >= 64) return;
+      const key = t + "/" + id;
+      delayed ??= new Map();
+      if (delayed.has(key)) return delayed.get(key);
+      depth++;
+      const previousFrame = applyMotion(
+        this.raw(i, t),
+        this.cues[i],
+        i,
+        t,
+        this.width,
+        this.height,
+        previous,
+        id,
+      );
+      depth--;
+      const value = previousFrame.state.elements[id];
+      delayed.set(key, value);
+      return value;
+    };
+    const frame = applyMotion(
+      base,
+      this.cues[i],
+      i,
+      ms,
+      this.width,
+      this.height,
+      previous,
+    );
+    frame.timeMs =
+      this.elapsed[i] +
+      (this.plan.steps[i - 1]?.transition
+        ? 0
+        : Math.min(ms, this.plan.steps[i - 1]?.durationMs ?? 0));
+    return frame;
+  }
   sample(i: number, ms: number, before?: Track): Frame {
+    const base = this.raw(i, ms, before);
+    if (
+      i > 0 &&
+      this.plan.steps[i - 1].transition &&
+      ms < this.plan.steps[i - 1].durationMs
+    )
+      return base;
+    return this.pose(i, ms, base);
+  }
+  private raw(i: number, ms: number, before?: Track): Frame {
     if (!i || (!before && ms >= this.plan.steps[i - 1].durationMs))
       return emptyFrame(this.states[i].S);
     const transition = this.plan.steps[i - 1].transition;

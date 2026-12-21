@@ -4,6 +4,12 @@
 
 一个文件包含可编辑内容、资源和可选预览。`.dzs`、`.dzst`、`.dzss` 共用 ZIP 与 MessagePack 编码。文稿按 [v2 Schema](../schema/deziro-v2.schema.json) 解释。容器不加密，没有口令、脚本运行时或作者认证。SHA-256 用于检测字节损坏。向观众分发时，请使用默认移除备注的离线 HTML。
 
+## v0.2 的能力协商
+
+容器仍为 1.0，文档仍为 2.0.0。[动作 Schema](../schema/motion.schema.json) 定义动作版本、目标、参数与五套风格。写入时按照实际内容推导必需能力。时间线使用 `motion.timeline.v1`，几何变换使用 `motion.geometry.v1`，命名视角和空间地图使用 `space.map.v1`，动态布局使用 `views.layout.v1`。有静态回退的装饰可以只声明可选能力 `motion.decoration.v1`。GPU 后端由放映端选择。
+
+遇到不理解的必需能力，请保留原包并换用兼容的编辑器。默认离线 HTML 适合分享给只需要观看的人。另存 JSON 会保留动作字段，旧版播放器可能忽略它们。参阅[动画与交付指南](motion.md)。
+
 ## 样稿对照
 
 | 可下载样稿 | 对照输入 | 页数 | 观察点 |

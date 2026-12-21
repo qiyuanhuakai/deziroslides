@@ -179,7 +179,7 @@ func (a *Archive) compatible() error {
 	if !strings.HasPrefix(str(a.Meta["formatVersion"]), "1.") || str(a.Meta["documentVersion"]) != Model {
 		return Fail("UNSUPPORTED_VERSION", Manifest)
 	}
-	if len(array(a.Meta["requiredFeatures"])) > 0 {
+	if !Supported(array(a.Meta["requiredFeatures"])) {
 		return Fail("UNSUPPORTED_FEATURE", Manifest)
 	}
 	return nil

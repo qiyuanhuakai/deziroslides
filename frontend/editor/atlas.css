@@ -1,0 +1,88 @@
+.editor-dialog.wide:has(.atlas-edit) {
+  width: min(1280px, calc(100% - 32px));
+}
+.atlas-edit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(215px, 25vw, 312px);
+  gap: 14px;
+  min-height: 0;
+  height: clamp(270px, calc(100vh - 225px), 770px);
+}
+.atlas-edit .atlas-field {
+  border: 1px solid var(--border);
+  --atlas-page: color-mix(in srgb, var(--panel) 80%, var(--bg));
+}
+.atlas-edit aside {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 0 3px;
+}
+.atlas-edit aside > * {
+  flex: none;
+}
+.atlas-edit strong {
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.editor-dialog .dialog-body .atlas-field .atlas-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  white-space: normal;
+  padding: 0 0.74em;
+  line-height: 1.36;
+}
+.editor-dialog .dialog-body .atlas-field .atlas-tile.compact {
+  align-items: center;
+  padding: 0;
+}
+.editor-dialog .atlas-tile[aria-pressed="true"] .atlas-cap,
+.editor-dialog .atlas-tile:is(:focus-visible, :hover) .atlas-cap {
+  color: inherit;
+}
+.editor-dialog .atlas-tile .atlas-title {
+  max-width: 100%;
+  text-align: left;
+}
+.atlas-controls,
+.atlas-entry,
+.atlas-tabs {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.atlas-controls :is(input, select) {
+  flex: 1;
+  max-width: 320px;
+}
+.atlas-controls output {
+  min-width: 50px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.atlas-entry button:first-child {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.atlas-tabs {
+  flex-wrap: wrap;
+}
+.atlas-tabs button {
+  padding: 4px 6px;
+  line-height: 1.4;
+  font-size: 12px;
+}
+.atlas-tabs [aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--tool-selected-bg);
+  border-color: var(--accent);
+}

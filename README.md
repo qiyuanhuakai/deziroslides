@@ -6,6 +6,8 @@
 
 ![普通汇报示例第 4 页。表格与柱状图读取同一份数据，显示从 15 段到 16 段时误差降到 1 像素以内。](docs/report.png)
 
+**v0.2 开发版**已加入普通页动画、对象形变、空间地图和动态比较。先看[从普通页到分步演示](docs/motion.md)，再试「动画 → 动画场景库」。下表仍指向已发布的 v0.1.1。使用新动作的工作稿请留在支持对应能力的版本里编辑，给观众发送离线 HTML。
+
 ## 安装与试用
 
 | 平台 | 下载 | 打开方式 |
@@ -15,6 +17,8 @@
 | 只看演示 | [五页普通汇报](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/DeziroSlides-report.html) · [互动与四栏对比](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/DeziroSlides-demo.html) | 下载 HTML，用 Edge、Chromium 或 Firefox 打开。 |
 
 Windows 安装到当前用户目录 `%LOCALAPPDATA%\Programs\DeziroSlides`，可在系统「设置 → 应用」卸载。安装程序未加 Authenticode 签名，发布页提供 [SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/SHA256SUMS)。Ubuntu 可在应用菜单启动，或运行 `deziroslides`，卸载用 `sudo apt remove deziroslides`。卸载保留用户文稿。
+
+从开发分支下载的安装包可用 [GitHub 构建来源证明](docs/releasing.md#核对构建来源)核对源码提交和文件摘要。
 
 **已有旧稿**可以直接打开。按 **Ctrl+S** 时，`报告.deziro.json` 会建议另存为 `报告.dzs`，原稿保留。给 v0.1.0 用户发可编辑副本时，选「文件 → 另存与分享 → 可编辑 JSON」。[旧稿迁移与恢复](docs/migration.md)介绍了同名文件、恢复副本和版本兼容性。
 
@@ -36,9 +40,9 @@ Windows 安装到当前用户目录 `%LOCALAPPDATA%\Programs\DeziroSlides`，可
 
 1. 启动后选「封面」，双击占位符输入题目。[全部版式](docs/layouts.png)包含目录、左右对比、方法流程、图表结论等 14 种版式和空白页。
 2. 选中左侧页面，按 **Ctrl+M** 新建页，**Ctrl+D** 复制页。拖动缩略图排序，章节菜单能折叠或隐藏整章。在画布中，复制和删除作用于所选对象。编辑文字时保留文本快捷键。
-3. 直接插入文字、图片、表格、图表和公式。可粘贴电子表格中的单元格，或让表格与图表共用数据。双击文字编辑，**Ctrl+Enter** 提交富文本，**Esc** 取消。空格拖动画布，滚轮缩放。选中对象后用方向键微调，按住 **Shift** 加大步长。用 **Ctrl+Shift+C / V** 复制和应用格式。
+3. 直接插入文字、图片、表格、图表和公式。可粘贴电子表格中的单元格，或让表格与图表共用数据。双击文字编辑，**Ctrl+Enter** 提交富文本，**Esc** 取消。空格拖动画布，滚轮纵移，Shift 加滚轮横移，Ctrl 加滚轮围绕指针缩放。选中对象后用方向键微调，按住 **Shift** 加大步长。用 **Ctrl+Shift+C / V** 复制和应用格式。
 4. 在右侧调整页面、母版和文稿主题。换版式后检查「待安置」内容。调整画布尺寸前先预览，批量变更可一次撤销。底部输入 Markdown 演讲备注，按 **Ctrl+S** 保存项目。
-5. 普通页可直接放映。需要演示变化时点「添加步骤」。当前页面保留为初始画面，时间轴和动画编辑范围随之展开。
+5. 选中文字或图片，打开「动画」选择预设。用「动画列表」修改顺序和触发方式。选择页面后打开「切换」。需要手工定义一组操作时，仍可用「添加步骤」保留原画面并展开时间轴。
 
 [新建界面](docs/welcome.png) · [分步编辑](docs/editor.png) · [English / 液态玻璃](docs/liquid-glass.png)
 
@@ -65,6 +69,9 @@ Windows 安装到当前用户目录 `%LOCALAPPDATA%\Programs\DeziroSlides`，可
 | --- | --- |
 | 从头放映 / 从当前位置放映 | F5 / Shift+F5 |
 | 前进 / 倒放 | →、Space、PageDown / ←、PageUp |
+| 滚轮下 / 上 | 前进 / 后退。Ctrl 加滚轮缩放指针下的画面，Alt 加滚轮调展开间距。 |
+| 地图预览 / 前往 / 临时前往 | M / Enter / Shift+Enter。临时访问后按 Esc 返回。 |
+| 聚焦或比较 | 单击栏头或按 Alt+1 至 4。按住 Shift 依次选两个栏头进行比较。 |
 | 定位 | 多页输入页码或 `页.步` 再按 Enter。单页输入步号，0 是初始画面。G 打开总览。 |
 | 暂停或继续 / 逐层返回 / 回主线 | K / Esc / Backspace |
 | 分离或合拢空间层 / 环绕 / 视角复位 | X / Alt+方向键 / R |

@@ -1,4 +1,4 @@
-import phrases from "../internal/ui/strings.json";
+import phrases from "../internal/ui/strings.json" with { type: "json" };
 import type { CanvasTheme } from "./generated";
 import type { Obj } from "./engine/plan";
 export const translate = (lang: string) => (key: string) =>

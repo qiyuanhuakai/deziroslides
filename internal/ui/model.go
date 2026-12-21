@@ -28,14 +28,17 @@ func init() {
 }
 
 type Prefs struct {
-	NoPreviews  bool   `json:"noPreviews,omitempty"`
-	Language    string `json:"language"`
-	Material    string `json:"material"`
-	Dark        bool   `json:"dark"`
-	Strip       bool   `json:"strip"`
-	Auto        bool   `json:"auto"`
-	AutoInstall bool   `json:"autoInstall"`
-	Keep        bool   `json:"keep"`
+	NoPreviews   bool   `json:"noPreviews,omitempty"`
+	Language     string `json:"language"`
+	Material     string `json:"material"`
+	Dark         bool   `json:"dark"`
+	Strip        bool   `json:"strip"`
+	Auto         bool   `json:"auto"`
+	AutoInstall  bool   `json:"autoInstall"`
+	Keep         bool   `json:"keep"`
+	Backend      string `json:"backend,omitempty"`
+	WheelZoom    bool   `json:"wheelZoom,omitempty"`
+	ReverseWheel bool   `json:"reverseWheel,omitempty"`
 }
 
 func (p Prefs) T(key string) string {
@@ -73,6 +76,7 @@ type Card struct {
 type Model struct {
 	SourceKind string
 	Subscene   bool
+	Ordinary   bool
 	Prefs
 	PageID, PageTitle, Layout, Background, Transition, ThemeID, RouteID string
 	PageNumber, PageCount                                               int

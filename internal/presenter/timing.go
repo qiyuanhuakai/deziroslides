@@ -20,6 +20,7 @@ type Timing struct {
 type pace struct {
 	delays  []float64
 	enabled bool
+	carry   float64
 	last    int
 	visits  []Timing
 }
@@ -93,7 +94,9 @@ func (l *Leader) chargeTime(dt float64) {
 			v.Motion += math.Min(dt, math.Max(0, left))
 		}
 	}
+	l.pace.carry = 0
 	if l.waiting() {
+		l.pace.carry = math.Min(100, math.Max(0, dt-l.Remaining))
 		l.Remaining = math.Max(0, l.Remaining-dt)
 	}
 }
@@ -110,6 +113,10 @@ func (l *Leader) autoAdvance() {
 		l.page(true)
 	}
 	l.syncTiming()
+	if l.Status == "playing" {
+		l.Position = math.Min(l.Duration, l.pace.carry)
+	}
+	l.pace.carry = 0
 	if n == l.index && l.Status != "ended" {
 		l.Automatic = false
 	}

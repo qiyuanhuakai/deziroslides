@@ -327,7 +327,7 @@ func ExportJSON(ctx context.Context, t dzs.Transaction, d O, p dzs.Package) erro
 	if !strings.HasSuffix(strings.ToLower(t.Path), ".deziro.json") {
 		return dzs.Fail("KIND_MISMATCH", "/destination", "JSON", ".deziro.json")
 	}
-	if len(p.Extensions) > 0 || len(List(p.Meta["requiredFeatures"])) > 0 {
+	if len(p.Extensions) > 0 || !dzs.Supported(List(p.Meta["requiredFeatures"])) {
 		return dzs.Fail("UNSUPPORTED_FEATURE", "/extensions")
 	}
 	if p.Archive != nil {

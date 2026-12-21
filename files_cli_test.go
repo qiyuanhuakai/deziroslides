@@ -188,3 +188,21 @@ func TestCoverSelectionAndPrivacy(t *testing.T) {
 		t.Fatal("unsafe cover")
 	}
 }
+
+func TestFirstSpeakerFrameCover(t *testing.T) {
+	d := store.NewPresentation()
+	sc := store.Find(d, "scenes", "s1")
+	sc["steps"] = []any{O{"id": "arrive", "ops": []any{}, "enter": true, "minDurationMs": 270.}}
+	p, err := store.Compile(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	job, _, err := previewDelivery(p, "")
+	if err != nil || len(job.States) != 1 || job.States[0].Step != 1 || job.States[0].Index != 1 {
+		t.Fatal("unstable cover", err, job)
+	}
+	base, e := exporter.PlanDelivery(p, "png", exporter.Options{States: "base"})
+	if e != nil || base.States[0].Index != 0 {
+		t.Fatal("base is no longer addressable", e, base)
+	}
+}

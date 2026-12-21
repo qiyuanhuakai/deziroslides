@@ -23,6 +23,19 @@ export function Deliver({ view, doc, t, request, close }: ToolProps) {
   const [compare, pickScene] = useState("");
   const [stage, pickStage] = useState("");
   const [fraction, progress] = useState(1);
+  const [exact, setExact] = useState(false);
+  const [scene, setScene] = useState(request.scene);
+  const [step, setStep] = useState(view.index);
+  const [ms, setMS] = useState("");
+  const [named, setNamed] = useState("");
+  const [layout, setLayout] = useState("");
+  const [ids, setIDs] = useState<string[]>([]);
+  const scenes: Obj[] = (doc.scenes ?? []).filter((s: Obj) => s.slideId);
+  const target = scenes.find((s) => s.id === scene) ?? scenes[0];
+  const choices: Obj[] = target?.views ?? [];
+  const first = ids[0] || choices[0]?.id;
+  const second = ids[1] || choices.find((v) => v.id !== first)?.id;
+  const duration = target?.steps[step - 1]?.durationMs ?? 0;
   const available: Obj[] = (doc.scenes ?? []).filter(
     (s: Obj) => s.slideId && s.stages?.length && s.views?.length,
   );
@@ -32,23 +45,48 @@ export function Deliver({ view, doc, t, request, close }: ToolProps) {
   const [err, report] = useState("");
   const [busy, block] = useState(false);
   const html = format === "html",
-    png = format === "png";
+    png = format === "png",
+    precise = png && exact && !!target;
   const change = (patch: Obj) => set((o) => ({ ...o, ...patch }));
   const payload = JSON.stringify({
     ...options,
     notes: html && options.notes,
     scale: png ? options.scale : 1,
-    states: html ? "final" : states === "custom" ? custom : states,
-    supplements: !html && !chosen && options.supplements,
-    ...(!html && chosen
+    states: precise
+      ? String(step)
+      : html
+        ? "final"
+        : states === "custom"
+          ? custom
+          : states,
+    supplements: !html && !chosen && !precise && options.supplements,
+    ...(precise
       ? {
-          scene_id: compare,
-          stage: stage || chosen.stages[0].id,
-          progress: fraction,
+          pages: "",
+          scene_id: target.id,
+          position_ms: ms !== "" && duration ? Number(ms) : undefined,
+          named_view: named || undefined,
+          mode: layout || undefined,
+          view_ids:
+            layout === "pair"
+              ? [first, second]
+              : layout === "single" || layout === "focus"
+                ? [first]
+                : undefined,
         }
-      : {}),
+      : !html && chosen
+        ? {
+            scene_id: compare,
+            stage: stage || chosen.stages[0].id,
+            progress: fraction,
+          }
+        : {}),
   });
-  const disabled = states === "custom" && !html && !custom;
+  const disabled = precise
+    ? !!duration &&
+      ms !== "" &&
+      (!Number.isFinite(+ms) || +ms < 0 || +ms > duration)
+    : states === "custom" && !html && !custom;
   function message(err: unknown) {
     const text = String(err instanceof Error ? err.message : err);
     return text.replace(/[A-Z]+(?:_[A-Z]+)+/, (key) => t(key));
@@ -168,15 +206,143 @@ export function Deliver({ view, doc, t, request, close }: ToolProps) {
               );
             })}
           </div>
+          {png && target && (
+            <Check label={t("exactFrame")} value={exact} change={setExact} />
+          )}
+          {precise && (
+            <>
+              <div className="pair">
+                <label>
+                  {t("frameSource")}
+                  <select
+                    value={target.id}
+                    onChange={(e) => {
+                      setScene(e.target.value);
+                      setStep(0);
+                      setMS("");
+                      setNamed("");
+                      setLayout("");
+                      setIDs([]);
+                    }}
+                  >
+                    {scenes.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.title || s.id}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  {t("stateChoice")}
+                  <select
+                    value={step}
+                    onChange={(e) => {
+                      setStep(+e.target.value);
+                      setMS("");
+                    }}
+                  >
+                    <option value={0}>{t("baseState")}</option>
+                    {target.steps.map((s: Obj, i: number) => (
+                      <option key={s.id} value={i + 1}>
+                        {i + 1} · {s.title || s.id}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {duration > 0 && (
+                  <label>
+                    {t("frameTime")} · 0–{duration} ms
+                    <input
+                      type="number"
+                      value={ms}
+                      placeholder={String(duration)}
+                      min={0}
+                      max={duration}
+                      step="any"
+                      aria-invalid={disabled}
+                      onChange={(e) => setMS(e.target.value)}
+                    />
+                  </label>
+                )}
+              </div>
+              {target.namedViews?.length > 0 && (
+                <label>
+                  {t("frameCamera")}
+                  <select
+                    value={named}
+                    onChange={(e) => setNamed(e.target.value)}
+                  >
+                    <option value="">{t("selectDefault")}</option>
+                    {target.namedViews
+                      .filter((v: Obj) => !v.private && !v["x-private"])
+                      .map((v: Obj) => (
+                        <option key={v.id} value={v.id}>
+                          {v.title || v.id}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              )}
+              {choices.length > 0 && (
+                <div className="pair">
+                  <label>
+                    {t("frameLayout")}
+                    <select
+                      value={layout}
+                      onChange={(e) => setLayout(e.target.value)}
+                    >
+                      <option value="">{t("selectDefault")}</option>
+                      {["single", "pair", "focus", "four", "row", "summary"]
+                        .filter((k) => choices.length > 1 || k === "single")
+                        .map((k) => (
+                          <option key={k} value={k}>
+                            {t("fx." + (k === "four" ? "grid" : k))}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  {["single", "pair", "focus"].includes(layout) &&
+                    [0, ...(layout === "pair" ? [1] : [])].map((i) => (
+                      <label key={i}>
+                        {t("frameView")} {i + 1}
+                        <select
+                          value={i ? second : first}
+                          onChange={(e) =>
+                            setIDs(
+                              i
+                                ? [first, e.target.value]
+                                : [
+                                    e.target.value,
+                                    second === e.target.value ? first : second,
+                                  ],
+                            )
+                          }
+                        >
+                          {choices
+                            .filter((v) => !i || first !== v.id)
+                            .map((v) => (
+                              <option key={v.id} value={v.id}>
+                                {v.title || v.id}
+                              </option>
+                            ))}
+                        </select>
+                      </label>
+                    ))}
+                </div>
+              )}
+            </>
+          )}
           <div className="pair">
-            <label>
-              {t("pageRanges")}
-              <input
-                value={options.pages ?? ""}
-                placeholder={t("rangeHint")}
-                onChange={(e) => change({ pages: e.target.value })}
-              />
-            </label>
+            {!precise && (
+              <label>
+                {t("pageRanges")}
+                <input
+                  value={options.pages ?? ""}
+                  placeholder={t("rangeHint")}
+                  onChange={(e) => change({ pages: e.target.value })}
+                />
+              </label>
+            )}
             <label>
               {t("exportRoute")}
               <select
@@ -194,21 +360,23 @@ export function Deliver({ view, doc, t, request, close }: ToolProps) {
           </div>
           {!html && (
             <div className="pair">
-              <label>
-                {t("stateChoice")}
-                <select value={states} onChange={(e) => mode(e.target.value)}>
-                  {Object.entries({
-                    final: "finalState",
-                    base: "baseState",
-                    all: "allStates",
-                    custom: "chosenState",
-                  }).map(([k, label]) => (
-                    <option key={k} value={k}>
-                      {t(label)}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {!precise && (
+                <label>
+                  {t("stateChoice")}
+                  <select value={states} onChange={(e) => mode(e.target.value)}>
+                    {Object.entries({
+                      final: "finalState",
+                      base: "baseState",
+                      all: "allStates",
+                      custom: "chosenState",
+                    }).map(([k, label]) => (
+                      <option key={k} value={k}>
+                        {t(label)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               {png && (
                 <label>
                   {t("scaleOutput")}
@@ -222,7 +390,7 @@ export function Deliver({ view, doc, t, request, close }: ToolProps) {
                   />
                 </label>
               )}
-              {states === "custom" && (
+              {!precise && states === "custom" && (
                 <label>
                   {t("stopInput")}
                   <input
@@ -247,14 +415,17 @@ export function Deliver({ view, doc, t, request, close }: ToolProps) {
                 change={(notes) => change({ notes })}
               />
             ) : (
-              <Check
-                label={t("extraScenes")}
-                value={options.supplements}
-                change={(supplements) => change({ supplements })}
-              />
+              !precise &&
+              !chosen && (
+                <Check
+                  label={t("extraScenes")}
+                  value={options.supplements}
+                  change={(supplements) => change({ supplements })}
+                />
+              )
             )}
           </div>
-          {!html && available.length > 0 && (
+          {!html && !precise && available.length > 0 && (
             <>
               <label>
                 {t("specificStage")}
@@ -341,6 +512,9 @@ export function Deliver({ view, doc, t, request, close }: ToolProps) {
                   {t("GLYPH_MISSING")} · {glyphs.join(", ")}
                 </p>
               )}
+              {head.warnings?.some(
+                (x: Obj) => x.code === "STATIC_INTERACTION",
+              ) && <p className="hint">{t("STATIC_INTERACTION")}</p>}
               {head.warnings?.some(
                 (x: Obj) => x.code === "PROJECTED_EFFECT",
               ) && <p>{t("projectedEffect")}</p>}

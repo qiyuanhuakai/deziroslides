@@ -53,7 +53,7 @@ func (h *host) act(k, v string) error {
 	p := &h.prefs
 	t := p.T
 	switch k {
-	case "dark", "language", "material", "private", "keep", "auto", "autoInstall":
+	case "dark", "language", "material", "private", "keep", "wheelZoom", "reverseWheel", "backend", "auto", "autoInstall":
 		switch k {
 		case "dark":
 			p.Dark = !p.Dark
@@ -67,6 +67,14 @@ func (h *host) act(k, v string) error {
 			h.win.SetVibrancy(p.Vibrancy())
 		case "private":
 			p.Strip = !p.Strip
+		case "backend":
+			if v == "autoGPU" || v == "compatGPU" || v == "forceGPU" {
+				p.Backend = v
+			}
+		case "wheelZoom":
+			p.WheelZoom = !p.WheelZoom
+		case "reverseWheel":
+			p.ReverseWheel = !p.ReverseWheel
 		case "keep":
 			p.Keep = !p.Keep
 		case "auto":

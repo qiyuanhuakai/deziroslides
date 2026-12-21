@@ -1,3 +1,5 @@
+import { preferBackend, modes } from "../engine/motion/effects";
+import { WheelGate, ownsWheel, zoomAt } from "../engine/wheel";
 import { Deck, Obj } from "../engine/plan";
 import { Scene } from "../engine/scene";
 import { rich } from "../engine/content";
@@ -5,7 +7,13 @@ import { translate } from "../i18n";
 import { Action, State, sampleTime, uid } from "./protocol";
 import { Movie } from "./movie";
 import { Display, subdeck } from "../engine/display";
-import { Journey, sceneDef, initExplore } from "../engine/journey";
+import { openPresenterMap } from "./speakerMap";
+import {
+  Journey,
+  sceneDef,
+  initExplore,
+  localTimeline,
+} from "../engine/journey";
 import { schedule } from "../engine/timing";
 import { PaintBudget } from "../engine/semantics";
 import { Controls, exploration } from "./controls";
@@ -62,6 +70,7 @@ export class Surface {
       ")";
   }
   destroy() {
+    this.display.destroy();
     this.resize.disconnect();
     this.frame.remove();
   }
@@ -73,7 +82,9 @@ export class Surface {
       key = JSON.stringify(v);
     if (this.view !== key) {
       this.canvas.style.transition =
-        v.zoom === 1 ? "transform 200ms ease-out" : "none";
+        v.zoom === 1 && !matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "transform 200ms ease-out"
+          : "none";
       this.canvas.style.transform =
         "translate(" +
         (50 - 100 * v.center[0] * v.zoom) +
@@ -177,12 +188,15 @@ export class Show {
   private stroke = false;
   private ctrlLaser = false;
   private timed = false;
+  private visited = new Set<number>();
+  private map?: ReturnType<typeof openPresenterMap>;
   constructor(
     readonly deck: Deck,
     readonly prefs: Obj,
     readonly presenter: boolean,
     readonly dispatch: (a: Action) => void,
   ) {
+    preferBackend(prefs.backend);
     this.t = translate(prefs.language);
     this.timed = schedule(deck.plan).some((v) => v > 0);
     deck.plan.document.steps.forEach((step, i) =>
@@ -268,6 +282,7 @@ export class Show {
     }
     window.addEventListener("keydown", (e) => this.key(e));
     this.pointing();
+    this.navigation();
     requestAnimationFrame(this.draw);
   }
   get multi() {
@@ -309,9 +324,11 @@ export class Show {
     this.snapshot = s;
     this.controls.update(s);
     const x = exploration(s),
-      nested = x?.stack.length;
+      nested = localTimeline(this.deck.plan, x);
     const deck = nested ? subdeck(this.deck, x!.local.sceneId) : this.deck;
     this.index = s.stepId === null ? 0 : this.stepMap.get(s.stepId)!;
+    if (!nested) this.visited.add(this.index);
+    this.map?.update(this.index);
     const i = nested ? x!.local.step : this.index;
     const dest =
       s.status === "playing" && s.direction === "reverse"
@@ -587,7 +604,7 @@ export class Show {
       const b = make("button", grid),
         thumb = make("div", b, "thumb");
       const surface = new Surface(thumb, this.deck, this.prefs.language);
-      surface.display.still(i);
+      surface.display.still(this.deck.plan.steps[i]?.enter ? i + 1 : i);
       this.views.push(surface);
       b.append(this.multi ? this.title(i) : i + "  " + this.title(i));
       b.onclick = () => {
@@ -597,6 +614,26 @@ export class Show {
     }
   }
   command(k: string) {
+    if (k === "spaceMap" && this.deck.plan.stops?.length) {
+      if (this.map || this.snapshot?.blackout !== "none") return;
+      if (!$("overview").hidden) this.grid();
+      this.map = openPresenterMap({
+        deck: this.deck,
+        presenter: this.presenter,
+        language: this.prefs.language,
+        index: this.index,
+        visited: this.visited,
+        title: (i) => this.title(i),
+        state: () => this.snapshot!,
+        event: (event) =>
+          this.dispatch({ type: "event", inputId: uid(), event }),
+        go: (i) => this.go("jump", i),
+        close: () => {
+          this.map = undefined;
+        },
+      });
+      return;
+    }
     if (k === "grid") {
       this.grid();
       return;
@@ -729,6 +766,7 @@ export class Show {
       arrowleft: "prev",
       pageup: "prev",
       g: "grid",
+      m: "spaceMap",
       r: "reset",
       b: "black",
       w: "white",
@@ -744,6 +782,106 @@ export class Show {
     if (cmd[k]) {
       e.preventDefault();
       this.command(cmd[k]);
+    }
+  }
+  private changeView(
+    type: "zoom" | "fan",
+    delta: number,
+    point: number[],
+    e?: WheelEvent,
+  ) {
+    if (this.controls.wheel(type, delta, point, e) || type === "fan") return;
+    const v = this.snapshot?.view;
+    if (v) {
+      const to = zoomAt(v, Math.exp(-delta * 0.002), point);
+      this.go("zoom", to.zoom, to.center);
+    }
+  }
+  private navigation() {
+    const t = this.t,
+      bar = make("nav", this.presenter ? $("tools") : $("app"), "stage-nav");
+    bar.setAttribute("aria-label", t("wheelSettings"));
+    const btn = (key: string, icon: string, fn: () => void) => {
+      const b = make("button", bar) as HTMLButtonElement;
+      b.type = "button";
+      b.dataset.playbackCommand = key;
+      b.title = t(key);
+      b.setAttribute("aria-label", t(key));
+      b.textContent = icon;
+      b.onclick = () => {
+        fn();
+        b.blur();
+      };
+      return b;
+    };
+    if (!this.presenter) btn("prev", "‹", () => this.command("prev"));
+    btn("zoomOut", "−", () => this.changeView("zoom", 92, [0.5, 0.5]));
+    btn("zoomIn", "+", () => this.changeView("zoom", -92, [0.5, 0.5]));
+    if (!this.presenter) btn("reset", "↺", () => this.command("reset"));
+    if (this.deck.plan.stops?.length)
+      btn("spaceMap", this.presenter ? t("spaceMap") + "  M" : "⌖", () =>
+        this.command("spaceMap"),
+      );
+    const more = btn("wheelSettings", "⋯", () => dlg.showModal());
+    more.title = t("wheelHint");
+    if (!this.presenter) btn("next", "›", () => this.command("next"));
+    const dlg = make("dialog", $("app"), "wheel-settings") as HTMLDialogElement;
+    dlg.setAttribute("aria-label", t("wheelSettings"));
+    make("strong", dlg).textContent = t("wheelSettings");
+    make("p", dlg).textContent = t("wheelHint");
+    for (const key of ["wheelZoom", "reverseWheel"]) {
+      const label = make("label", dlg);
+      const input = make("input", label) as HTMLInputElement;
+      input.type = "checkbox";
+      input.dataset.setting = key;
+      input.checked = !!this.prefs[key];
+      input.onchange = () => {
+        this.prefs[key] = input.checked;
+      };
+      label.append(t(key));
+    }
+    const label = make("label", dlg);
+    label.textContent = t("graphicsBackend");
+    const select = make("select", label) as HTMLSelectElement;
+    select.dataset.setting = "backend";
+    for (const key of modes) select.add(new Option(t(key), key));
+    select.value = this.prefs.backend || "autoGPU";
+    const diagnostic = make("p", dlg);
+    const status = () => {
+      const backends = new Set(
+        [
+          ...this.current.canvas.querySelectorAll<HTMLElement>(
+            "[data-backend]",
+          ),
+        ].map((el) =>
+          [el.dataset.backend, el.dataset.fallback].filter(Boolean).join(" · "),
+        ),
+      );
+      diagnostic.textContent =
+        t("actualBackend") + "  " + ([...backends].join(" + ") || "SVG");
+    };
+    select.onchange = () => {
+      this.prefs.backend = select.value;
+      preferBackend(select.value);
+      this.last = "";
+      this.paint();
+      status();
+    };
+    more.onclick = () => {
+      status();
+      dlg.showModal();
+    };
+    const close = make("button", dlg) as HTMLButtonElement;
+    close.textContent = t("close");
+    close.onclick = () => dlg.close();
+    if (!this.presenter) {
+      let timer = 0;
+      window.addEventListener("pointermove", (e) => {
+        if (e.clientY < window.innerHeight - 138) return;
+        bar.classList.add("wake");
+        clearTimeout(timer);
+        timer = window.setTimeout(() => bar.classList.remove("wake"), 2100);
+      });
     }
   }
   private pointing() {
@@ -786,23 +924,43 @@ export class Show {
     f.onpointerleave = () => {
       if (this.snapshot?.laser.active) this.go("off");
     };
-    f.onwheel = (e) => {
-      const xy = point(e),
-        v = this.snapshot?.view;
-      if (!xy || !v) return;
-      e.preventDefault();
-      if (this.controls.wheel(e)) return;
-      const z = Math.min(8, Math.max(1, v.zoom * Math.exp(-e.deltaY * 0.002)));
-      this.go(
-        "zoom",
-        z,
-        xy.map((n, i) =>
-          Math.max(
-            0,
-            Math.min(1, v.center[i] + (n - 0.5) * (1 / v.zoom - 1 / z)),
-          ),
-        ),
-      );
-    };
+    const gate = new WheelGate();
+    f.addEventListener(
+      "wheel",
+      (e) => {
+        if (!ownsWheel(e, f)) return;
+        const xy = point(e),
+          s = this.snapshot;
+        if (!xy || !s) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (
+          this.stroke ||
+          this.ctrlLaser ||
+          e.buttons ||
+          this.controls.dragging ||
+          s.blackout !== "none" ||
+          !$("overview").hidden ||
+          document.querySelector("dialog[open]")
+        ) {
+          gate.reset();
+          return;
+        }
+        const intent = gate.read(e, {
+          ...this.prefs,
+          spread: this.controls.expanding,
+          pageHeight: f.getBoundingClientRect().height,
+        });
+        if (!intent) return;
+        if (intent.type === "prev" || intent.type === "next")
+          this.command(intent.type);
+        else if (intent.type === "zoom" || intent.type === "fan") {
+          if (this.presenter && intent.type === "zoom")
+            this.tip(this.t("wheelAudience"), 1050);
+          this.changeView(intent.type, intent.delta, xy, e);
+        }
+      },
+      { passive: false },
+    );
   }
 }

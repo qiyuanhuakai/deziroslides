@@ -41,6 +41,22 @@ export interface Draft {
   bytes: number;
 }
 
+/**
+ * Entries in the library are ordinary, dependency-complete editing commands.
+ * Each call allocates new record IDs. Immutable media can share a digest.
+ */
+export interface Example {
+  kind: string;
+  title: string;
+  use: string;
+  style: string;
+  page: string;
+  scene: string;
+  commands: unknown[];
+  cover: Plan | null;
+  features: unknown[];
+}
+
 export interface FontUse {
   scene: string;
   id: string;
@@ -71,6 +87,16 @@ export interface LayoutHint {
   id: string;
   title: string;
   slots: SlotHint[];
+}
+
+/**
+ * MotionTrack stores a resolved time range and the validated, editable intent.
+ * No rendered geometry or transient view state is serialized.
+ */
+export interface MotionTrack {
+  start: number;
+  end: number;
+  spec: Record<string, unknown>;
 }
 
 export interface Navigator {
@@ -113,6 +139,9 @@ export interface Prefs {
   auto: boolean;
   autoInstall: boolean;
   keep: boolean;
+  backend?: string;
+  wheelZoom?: boolean;
+  reverseWheel?: boolean;
 }
 
 export interface PresenterState {
@@ -176,6 +205,8 @@ export interface State {
 }
 
 export interface Step {
+  motion?: MotionTrack[];
+  enter?: boolean;
   durationMs: number;
   tracks: (Track | null)[];
   transition?: Transition;
@@ -236,6 +267,7 @@ export interface Track {
 }
 
 export interface Transition {
+  matches?: unknown[];
   type: string;
   direction?: string;
   base: State;
@@ -264,6 +296,7 @@ export const Bridge = {
   inspectScene: bind<[string, number], Plan | null>("Bridge.InspectScene", (arg0: string, arg1: number) => [arg0, arg1]),
   layoutDone: bind<[string, string], void>("Bridge.LayoutDone", (arg0: string, arg1: string) => [arg0, arg1]),
   lookupDOI: bind<[string], Record<string, unknown>>("Bridge.LookupDOI", (arg0: string) => [arg0]),
+  motionExamples: bind<[string, number], Example[]>("Bridge.MotionExamples", (arg0: string, arg1: number) => [arg0, arg1]),
   preview: bind<[string], Record<string, unknown>>("Bridge.Preview", (arg0: string) => [arg0]),
   previewChanges: bind<[string], Plan | null>("Bridge.PreviewChanges", (arg0: string) => [arg0]),
   recoverDraft: bind<[string, boolean], boolean>("Bridge.RecoverDraft", (arg0: string, arg1: boolean) => [arg0, arg1]),

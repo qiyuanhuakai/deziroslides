@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
+  GalleryHorizontalEnd,
+  Map as SpaceMapIcon,
   ArrowUp,
   ArrowDown,
   CheckSquare,
@@ -31,6 +33,7 @@ import { Scene } from "../engine/scene";
 import { Display } from "../engine/display";
 import { call, send, type View } from "../bridge";
 import { translate } from "../i18n";
+import { tool } from "./authoring";
 import { IconButton } from "./toolbar";
 import "./pages.css";
 
@@ -654,6 +657,30 @@ export function SlideList({ view }: { view: View }) {
               <FolderPlus />
             </IconButton>
           </>
+        )}
+        {!collapsed && (
+          <IconButton
+            label={t("motionTransition")}
+            disabled={locked}
+            onClick={() =>
+              tool("motionTransition", undefined, {
+                slides: selected.length
+                  ? selectedSlides.map((p) => p.id)
+                  : picked,
+              })
+            }
+          >
+            <GalleryHorizontalEnd />
+          </IconButton>
+        )}
+        {!collapsed && (
+          <IconButton
+            label={t("spaceMap")}
+            disabled={locked}
+            onClick={() => tool("spaceMap")}
+          >
+            <SpaceMapIcon />
+          </IconButton>
         )}
         <IconButton
           label={t(collapsed ? "expandPages" : "collapsePages")}

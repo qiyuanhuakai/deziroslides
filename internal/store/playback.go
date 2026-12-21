@@ -37,6 +37,9 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 		}
 		allowed[stop.SlideID] = true
 	}
+	if layout := book.playbackMap(allowed); len(layout) > 0 {
+		meta["x-map"] = layout
+	}
 	assets, runtime, aux, tables := O{}, O{}, O{}, O{}
 	var add func(string, bool) error
 	add = func(id string, child bool) error {
@@ -78,6 +81,7 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 				info[k] = publicInfo(scene[k])
 			}
 		}
+		runtimeLayout(scene, info)
 		for _, k := range []string{"events", "bindings"} {
 			if err := book.fieldAccess(info[k], scene, tables, false); err != nil {
 				return err
@@ -231,6 +235,18 @@ func (p *Plan) filterLists(book *Book, sid string, allowed, cited map[string]boo
 		step := &p.Steps[i]
 		if len(p.Stops) > i+1 {
 			sid = p.Stops[i+1].SceneID
+		}
+		if len(step.Motion) > 0 {
+			step.Motion = append([]MotionTrack{}, step.Motion...)
+			for j, t := range step.Motion {
+				clean := Copy(Obj(publicInfo(t.Spec)))
+				for k := range clean {
+					if len(k) > 2 && k[:2] == "x-" {
+						delete(clean, k)
+					}
+				}
+				step.Motion[j].Spec = clean
+			}
 		}
 		if step.Transition != nil {
 			tr := *step.Transition

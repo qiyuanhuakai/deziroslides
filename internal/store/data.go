@@ -84,7 +84,7 @@ func Parse(b []byte) (O, error) {
 
 func schemaFor(name string) *js.Schema {
 	c := js.NewCompiler()
-	for file, src := range map[string][]byte{"deziro.schema.json": schema.Document, "deziro-v2.schema.json": schema.Presentation} {
+	for file, src := range map[string][]byte{"deziro.schema.json": schema.Document, "deziro-v2.schema.json": schema.Presentation, "motion.schema.json": schema.Motion} {
 		doc, err := js.UnmarshalJSON(bytes.NewReader(src))
 		if err != nil {
 			panic(err)
@@ -268,11 +268,21 @@ type Track struct {
 	index  int
 	path   string
 }
+
+// MotionTrack stores a resolved time range and the validated, editable intent.
+// No rendered geometry or transient view state is serialized.
+type MotionTrack struct {
+	Start int `json:"start"`
+	End   int `json:"end"`
+	Spec  O   `json:"spec"`
+}
 type Step struct {
-	Duration   int         `json:"durationMs"`
-	Tracks     []*Track    `json:"tracks"`
-	Transition *Transition `json:"transition,omitempty"`
-	P, S       State       `json:"-"`
+	Motion     []MotionTrack `json:"motion,omitempty"`
+	Enter      bool          `json:"enter,omitempty"`
+	Duration   int           `json:"durationMs"`
+	Tracks     []*Track      `json:"tracks"`
+	Transition *Transition   `json:"transition,omitempty"`
+	P, S       State         `json:"-"`
 }
 type Plan struct {
 	Doc   O      `json:"document"`

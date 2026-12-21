@@ -83,3 +83,82 @@ export function diagnostics(scene: Scene, state: State) {
   }
   return { bounds, layout, fonts };
 }
+
+// Restrict preflight to actual text runs. Two caption boxes may intersect
+// without covering any of the letters. Read only after the preview settles.
+export function visibleTextOverlaps(scene: Scene, state: State, limit = 64) {
+  const lines: { id: string; rect: DOMRect }[] = [];
+  const range = document.createRange();
+  const viewport = scene.stage.getBoundingClientRect();
+  for (const [id, node] of scene.nodes) {
+    const item = state.elements[id];
+    if (
+      !item ||
+      item.type !== "text" ||
+      (scene.geo.get(id)?.alpha ?? 0) < 0.12 ||
+      node.offsetWidth === 0
+    )
+      continue;
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    for (
+      let t = walker.nextNode();
+      t && lines.length < 4096;
+      t = walker.nextNode()
+    ) {
+      if (
+        !t.textContent?.trim() ||
+        t.parentElement?.closest(
+          'style,script,svg,[aria-hidden="true"],.katex-mathml',
+        )
+      )
+        continue;
+      const style = getComputedStyle(t.parentElement!);
+      if (style.visibility !== "visible" || Number(style.opacity) < 0.12)
+        continue;
+      range.selectNodeContents(t);
+      for (const rect of range.getClientRects()) {
+        if (
+          rect.width > 1 &&
+          rect.height > 1 &&
+          rect.bottom > viewport.top &&
+          rect.top < viewport.bottom &&
+          rect.left < viewport.right &&
+          rect.right > viewport.left
+        )
+          lines.push({ id, rect });
+      }
+    }
+  }
+  const pairs: Obj[] = [];
+  lines.sort((a, b) => a.rect.top - b.rect.top);
+  for (let i = 0; i < lines.length && pairs.length < limit; i++) {
+    const { id, rect: a } = lines[i];
+    for (let j = i + 1; j < lines.length && pairs.length < limit; j++) {
+      const { id: other, rect: b } = lines[j];
+      if (b.top >= a.bottom) break;
+      if (id === other) continue;
+      const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+      const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      if (
+        w > 2 &&
+        h > Math.min(a.height, b.height) * 0.25 &&
+        !pairs.some(
+          (p) =>
+            (p.id === id && p.other === other) ||
+            (p.id === other && p.other === id),
+        )
+      ) {
+        pairs.push({
+          id,
+          other,
+          code: "TEXT_OVERLAP",
+          fraction:
+            Math.round(
+              (1000 * w * h) / Math.min(a.width * a.height, b.width * b.height),
+            ) / 1000,
+        });
+      }
+    }
+  }
+  return pairs;
+}

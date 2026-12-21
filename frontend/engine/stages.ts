@@ -1,11 +1,19 @@
 import type { Obj, Plan } from "./plan";
 import { dict, fail, finite, get } from "./expressions";
-export type Mode = "single" | "pair" | "four" | "overview";
+export type Mode =
+  "single" | "pair" | "four" | "overview" | "focus" | "summary" | "row";
 export type Position = { step: number; ms: number; missing?: boolean };
-export type ViewPose = { camera?: Obj; fan?: number; effects?: Obj[] };
+export type ViewPose = {
+  viewport?: import("./wheel").ZoomView;
+  camera?: Obj;
+  fan?: number;
+  effects?: Obj[];
+};
 export type Column = Position &
   ViewPose & { sceneId: string; vars: Obj; layers: Obj };
 export type Comparison = {
+  override?: boolean;
+  sync?: { stage: boolean; time: boolean; highlight: boolean };
   mode: Mode;
   stageId: string;
   progress: number;
@@ -14,6 +22,7 @@ export type Comparison = {
   columns: Record<string, Column>;
   followMs?: number;
   beforeSolo?: {
+    override?: boolean;
     mode: Mode;
     active: string[];
     linked: boolean;
@@ -31,7 +40,15 @@ export const stages = (scene: Obj): Obj[] => scene.stages ?? [];
 export function modes(scene: Obj, mode: Mode, choice: string[]): string[] {
   const ids = rows(scene).map((v) => v.id);
   if (!ids.length) return [];
-  if (mode === "overview" || mode === "four") return ids;
+  if (
+    mode === "overview" ||
+    mode === "four" ||
+    mode === "row" ||
+    mode === "summary"
+  )
+    return ids;
+  if (mode === "focus" && choice.every((id) => ids.includes(id)))
+    return [...new Set([...choice, ...ids])];
   if (
     !["single", "pair"].includes(mode) ||
     choice.some((id) => !ids.includes(id))
@@ -51,7 +68,12 @@ export function comparison(scene: Obj): Comparison {
     mode,
     stageId: "",
     progress: 1,
-    linked: !!scene.linked,
+    linked: !!(scene.sync?.view ?? scene.linked),
+    sync: {
+      stage: scene.sync?.stage !== false,
+      time: scene.sync?.time !== false,
+      highlight: scene.sync?.highlight !== false,
+    },
     active: modes(scene, mode, []),
     columns: dict<Column>(),
   };
@@ -106,13 +128,18 @@ export function setStage(
     fail("STAGE_CONFLICT");
   target.stageId = key;
   delete target.followMs;
-  delete target.beforeSolo;
+  if (target.beforeSolo && target.override && target.mode !== "single") {
+    target.beforeSolo.columns = JSON.parse(JSON.stringify(target.columns));
+  } else delete target.beforeSolo;
   target.progress = clamp(progress, 0, 1);
   for (const v of rows(scene)) {
+    if (target.sync?.stage === false && target.active[0] !== v.id) continue;
     const pos = stagePosition(
       localPlan(plan, v.sceneId),
       get(v.stages, key),
-      target.progress,
+      target.sync?.time === false && target.active[0] !== v.id
+        ? 1
+        : target.progress,
     );
     const column = get(target.columns, v.id);
     if (!column) fail("DANGLING_VIEW");
@@ -134,6 +161,13 @@ export function atStageTime<T extends Comparison>(
   if (progress === where.progress) return where;
   const columns = dict<Column>();
   for (const v of rows(scene)) {
+    if (
+      (where.sync?.time === false || where.sync?.stage === false) &&
+      v.id !== where.active[0]
+    ) {
+      columns[v.id] = where.columns[v.id];
+      continue;
+    }
     const pos = stagePosition(
       localPlan(plan, v.sceneId),
       get(v.stages, where.stageId),

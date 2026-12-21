@@ -87,6 +87,14 @@ func previewDelivery(p *store.Plan, cover string) (*exporter.Delivery, string, e
 	if e != nil {
 		return nil, "", errNoPreview
 	}
+	// A cover shows the first stable speaker pose. Base remains separately
+	// addressable for print/export and legacy documents keep their base.
+	for i, st := range d.States {
+		if st.Step == 0 && st.Index < len(d.Plan.Steps) && d.Plan.Steps[st.Index].Enter {
+			d.States[i].Index++
+			d.States[i].Step++
+		}
+	}
 	return d, first, nil
 }
 

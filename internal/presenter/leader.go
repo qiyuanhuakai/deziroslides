@@ -114,14 +114,19 @@ func (l *Leader) advance(ms float64) {
 		return
 	}
 	if l.journey != nil {
+		left := l.Duration - l.Position
 		if l.Direction == "reverse" {
 			l.Position = math.Max(0, l.Position-dt)
 		} else {
 			l.Position = math.Min(l.Duration, l.Position+dt)
 		}
 		if l.Direction == "reverse" && l.Position == 0 || l.Direction == "forward" && l.Position == l.Duration {
+			forward := l.Direction == "forward"
 			l.apply(Input{Type: "settle"})
 			l.syncTiming()
+			if forward && l.waiting() {
+				l.chargeTime(math.Min(100, math.Max(0, dt-left)))
+			}
 		}
 		return
 	}
@@ -188,6 +193,9 @@ func (l *Leader) Dispatch(in Input, ms float64) (exit bool) {
 	l.seen[in.ID] = true
 	l.advance(ms)
 	defer l.syncTiming()
+	if in.Type == "next" || in.Type == "prev" || in.Type == "jump" {
+		l.Automatic = false
+	}
 	if in.Type == "jump" && l.index == int(in.Value) && l.index < len(l.pace.delays) {
 		l.Remaining = l.pace.delays[l.index]
 	}

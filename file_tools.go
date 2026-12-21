@@ -207,7 +207,7 @@ func (h *host) fileAction(k, v string) error {
 			return errors.New(h.prefs.T("commitFailed"))
 		}
 		return h.save(h.files.saveAs)
-	case "fileShare", "fileLibrary", "fileInsert":
+	case "fileShare", "files.shareScene", "fileLibrary", "fileInsert":
 		if e := h.flushNote(); e != nil {
 			return e
 		}
@@ -217,6 +217,10 @@ func (h *host) fileAction(k, v string) error {
 		}
 		if k == "fileInsert" {
 			return h.load(k, "")
+		}
+		if k == "files.shareScene" {
+			h.fileMenu("scene")
+			return nil
 		}
 		h.fileMenu("template")
 		return nil

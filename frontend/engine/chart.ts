@@ -109,6 +109,7 @@ export function chart(o: Obj, data: Dataset, config: Obj) {
   const tag = (g: SVGElement, r: Row, c: Column, i: number) => {
     g.dataset.item = r.id;
     g.dataset.series = c.id;
+    if (Number.isFinite(value(r, c))) g.dataset.numeric = String(value(r, c));
     const focus = config.emphasis;
     g.setAttribute(
       "opacity",
@@ -285,6 +286,7 @@ export function chart(o: Obj, data: Dataset, config: Obj) {
         fill = tag(g, row, col, k);
       pts.push(g);
       if (type === "bar") {
+        g.dataset.zero = String(y(0));
         const w = (step * 0.73) / series.length;
         put(g, "rect", {
           x: cx - step * 0.365 + k * w,

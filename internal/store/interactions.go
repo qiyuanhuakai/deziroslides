@@ -164,6 +164,25 @@ func (b *Book) validateInteractions(d O) error {
 		if err := cycles(deps, nodes, "BINDING_CYCLE", where+"/bindings"); err != nil {
 			return err
 		}
+		for i, step := range List(s["steps"]) {
+			for j, item := range List(Obj(step)["motion"]) {
+				a := Obj(item)
+				if a["kind"] != "layout" {
+					continue
+				}
+				path := fmt.Sprintf("%s/steps/%d/motion/%d", where, i, j)
+				if len(List(s["views"])) == 0 {
+					return issue("DANGLING_VIEW", path)
+				}
+				for _, k := range []string{"fromViewIds", "viewIds"} {
+					for _, key := range List(a[k]) {
+						if Find(s, "views", Str(key)) == nil {
+							return issue("DANGLING_VIEW", path+"/"+k, Str(key))
+						}
+					}
+				}
+			}
+		}
 		for j, item := range List(s["views"]) {
 			view := Obj(item)
 			target := Str(view["sceneId"])

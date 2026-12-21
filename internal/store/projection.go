@@ -10,7 +10,7 @@ import (
 
 // Keep the authoring model intact. Compile resolved styles, layouts, rich
 // content and plane groups to the same motion primitives used by 1.0 files.
-var extendedFields = strings.Fields("role slotId continuityId planeId layerId name data assetId datasetId referenceId citationIds source language crop mask alt fit caption codeLines semanticZoom billboard screenFixed anchor slice layout containerId autoFit locked bindings styleId referenceKey dataKey")
+var extendedFields = strings.Fields("appearance motionStyle role slotId continuityId planeId layerId name data assetId datasetId referenceId citationIds source language crop mask alt fit caption codeLines semanticZoom billboard screenFixed anchor slice layout containerId autoFit locked bindings styleId referenceKey dataKey")
 
 func LowerObject(o O) {
 	if o == nil {
@@ -86,6 +86,12 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 	if master != nil && slide != nil && slide["hideMaster"] != true {
 		decor := b.masterElements(doc, slide, master)
 		base["elements"] = append(decor, List(base["elements"])...)
+	}
+	if style := motionCascade(global, slide, scene); len(style) > 0 {
+		meta["x-motionStyle"] = style
+	}
+	if len(List(scene["namedViews"])) > 0 {
+		meta["x-namedViews"] = scene["namedViews"]
 	}
 	steps := clone(List(scene["steps"])).([]any)
 	flat := O{"schemaVersion": "1.0.0", "meta": meta, "base": base, "steps": steps}
@@ -231,7 +237,7 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 		if ms := Num(stage["durationMs"], 0); ms > 0 {
 			step["x-stageDurationMs"] = ms
 		}
-		for _, key := range []string{"advanceMs", "stageId"} {
+		for _, key := range []string{"advanceMs", "stageId", "motion", "minDurationMs", "autoMotion", "enter"} {
 			if Has(step, key) {
 				step["x-"+key] = step[key]
 				delete(step, key)

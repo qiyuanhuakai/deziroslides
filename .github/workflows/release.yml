@@ -11,6 +11,11 @@ concurrency:
   cancel-in-progress: false
 jobs:
   tests:
+    permissions:
+      contents: read
+      attestations: write
+      id-token: write
+      artifact-metadata: write
     uses: ./.github/workflows/ci.yml
   package:
     needs: tests

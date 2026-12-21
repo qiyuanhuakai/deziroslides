@@ -1,0 +1,123 @@
+.atlas-field {
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+  isolation: isolate;
+  touch-action: none;
+  cursor: grab;
+  background-color: var(--bg, #172030);
+  background-image: radial-gradient(
+    circle 1px at 1px 1px,
+    color-mix(in srgb, var(--ink, #c1d4e8) 16%, transparent) 80%,
+    transparent
+  );
+  user-select: none;
+  border-radius: var(--radius, 10px);
+}
+.atlas-field:active {
+  cursor: grabbing;
+}
+.atlas-field:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.atlas-routes,
+.atlas-tiles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.atlas-field .atlas-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  text-align: left;
+  box-sizing: border-box;
+  position: absolute;
+  left: 0;
+  top: 0;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-width: none;
+  padding: 0 0.6em;
+  gap: 0.26em;
+  border-radius: 0.32em;
+  overflow: hidden;
+  white-space: normal;
+  pointer-events: auto;
+  border: 1px solid var(--border, #566981);
+  background: var(--atlas-page, var(--bg, #213049));
+  color: var(--ink, #fff);
+  box-shadow: 0 2px 5px #0a172618;
+  line-height: 1.22;
+  cursor: pointer;
+}
+.atlas-field .atlas-tile.folded {
+  box-shadow:
+    3px 3px 0 var(--border, #657995),
+    6px 6px 0 var(--accent);
+}
+.atlas-field .atlas-tile:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  background: color-mix(
+    in srgb,
+    var(--accent) 12%,
+    var(--atlas-page, var(--bg, #263851))
+  );
+  border-color: var(--accent);
+  outline: 1.5px solid var(--accent);
+  z-index: 1;
+}
+.atlas-field .atlas-tile.current {
+  box-shadow: inset 0 0.23em var(--accent);
+}
+.atlas-field .atlas-tile.compact {
+  padding: 0 2px;
+  align-items: center;
+}
+.atlas-tile.compact .atlas-title {
+  display: none;
+}
+.atlas-cap {
+  color: color-mix(in srgb, var(--accent) 74%, var(--ink));
+  font-size: 0.85em;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.atlas-title {
+  font-size: 0.95em;
+  font-weight: 600;
+  line-height: 1.26;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+}
+.atlas-mini {
+  position: absolute;
+  z-index: 5;
+  bottom: 10px;
+  right: 10px;
+  width: min(144px, 24%);
+  height: min(90px, 22%);
+  border-radius: 6px;
+  box-shadow: 0 2px 10px #0c122842;
+  background: var(--bg, #141e31);
+  border: 1px solid var(--border, #5d7390);
+  cursor: crosshair;
+}
+.atlas-box:not([hidden]) {
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  border: 1px solid var(--accent);
+}

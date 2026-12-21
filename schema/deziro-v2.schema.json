@@ -8,6 +8,7 @@
     "schemaVersion": {"const":"2.0.0"},
     "meta": {"type":"object", "properties":{
       "title":{"type":"string"}, "viewport":{"$ref":"deziro.schema.json#/$defs/meta/properties/viewport"},
+      "motionStyle":{"$ref":"motion.schema.json#/$defs/style"},
       "fps":{"type":"number","exclusiveMinimum":0}, "themeId":{"$ref":"#/$defs/id"}, "masterId":{"$ref":"#/$defs/id"}
     }},
     "sections":{"type":"array","minItems":1,"items":{"$ref":"#/$defs/section"}},
@@ -47,15 +48,18 @@
     }},
     "section":{"allOf":[{"$ref":"#/$defs/named"},{"required":["slideIds"],"properties":{
       "slideIds":{"type":"array","items":{"$ref":"#/$defs/id"}},
-      "hidden":{"type":"boolean"},"collapsed":{"type":"boolean"}
+      "hidden":{"type":"boolean"},"collapsed":{"type":"boolean"},
+      "spaceParentId":{"$ref":"#/$defs/id"},"spaceOverviewId":{"$ref":"#/$defs/id"},"spaceCollapsed":{"type":"boolean"}
     }}]},
     "slide":{"allOf":[{"$ref":"#/$defs/named"},{"required":["sceneId"],"properties":{
       "sceneId":{"$ref":"#/$defs/id"}, "masterId":{"$ref":"#/$defs/id"}, "layoutId":{"$ref":"#/$defs/id"},
       "hidden":{"type":"boolean"}, "private":{"type":"boolean"}, "note":{"type":"string"}, "background":{"type":"string"},
+      "frame":{"$ref":"motion.schema.json#/$defs/frame"},"motionStyle":{"$ref":"motion.schema.json#/$defs/style"},
       "advanceMs":{"$ref":"#/$defs/advance"},
       "transition":{"type":"object","properties":{
-        "type":{"enum":["cut","fade","slide","morph"]},"duration":{"type":"integer","minimum":0,"maximum":600000},
-        "direction":{"enum":["left","right","up","down"]}
+        "type":{"enum":["cut","fade","slide","morph","cover","pushIn","pullOut"]},"duration":{"type":"integer","minimum":0,"maximum":600000},
+        "direction":{"enum":["left","right","up","down"]},"locked":{"type":"boolean"},
+        "matches":{"type":"array","items":{"type":"object","required":["slideId","from","to"],"properties":{"slideId":{"$ref":"#/$defs/id"},"from":{"$ref":"#/$defs/id"},"to":{"$ref":"#/$defs/id"},"disabled":{"type":"boolean"}}}}
       }},
       "unplaced":{"type":"array","items":{"$ref":"#/$defs/id"}}
     }}]},
@@ -65,12 +69,18 @@
       "scope":{"enum":["local","session"]},"shared":{"type":"boolean"},"private":{"type":"boolean"}
     }}]},
     "scene":{"allOf":[{"$ref":"#/$defs/named"},{"required":["base","steps"],"properties":{
+      "frame":{"$ref":"motion.schema.json#/$defs/frame"},
+      "motionStyle":{"$ref":"motion.schema.json#/$defs/style"},
+      "namedViews":{"type":"array","items":{"$ref":"motion.schema.json#/$defs/view"}},
       "base":{"type":"object","required":["elements"],"properties":{
         "elements":{"type":"array","items":{"$ref":"#/$defs/element"}},"camera":{"$ref":"deziro.schema.json#/$defs/camera"}
       }},
       "steps":{"type":"array","items":{"type":"object","required":["id","ops"],"properties":{
         "id":{"$ref":"#/$defs/id"},"title":{"type":"string"},"note":{"type":"string"},
         "advanceMs":{"$ref":"#/$defs/advance"},
+        "motion":{"type":"array","maxItems":1024,"items":{"$ref":"motion.schema.json#/$defs/action"}},
+        "minDurationMs":{"type":"integer","minimum":0,"maximum":600000},
+        "autoMotion":{"type":"boolean"},"enter":{"type":"boolean"},
         "ops":{"type":"array","items":{"type":"object","required":["op_id","action"]}}
       }}},
       "planes":{"$ref":"#/$defs/collection"},"layers":{"$ref":"#/$defs/collection"},
@@ -79,7 +89,7 @@
         "parallax":{"type":"boolean"},"transparency":{"type":"boolean"},"description":{"type":"string"}
       }},
       "views":{"type":"array","items":{"allOf":[{"$ref":"#/$defs/named"},{"required":["sceneId"],"properties":{
-        "sceneId":{"$ref":"#/$defs/id"},"stages":{"type":"object"},
+        "sceneId":{"$ref":"#/$defs/id"},"stages":{"type":"object"},"summary":{"type":"string","maxLength":1024},
         "adaptive":{"type":"boolean"},"accent":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},
         "region":{"type":"object","required":["x","y","w","h"],"properties":{
           "x":{"type":"number"},"y":{"type":"number"},"w":{"type":"number","exclusiveMinimum":0},"h":{"type":"number","exclusiveMinimum":0}
@@ -88,6 +98,8 @@
         "stepId":{"oneOf":[{"const":""},{"$ref":"#/$defs/id"}]},
         "durationMs":{"type":"integer","minimum":0,"maximum":600000}
       }}]}},
+      "viewLayout":{"$ref":"motion.schema.json#/$defs/board"},
+      "sync":{"type":"object","properties":{"stage":{"type":"boolean"},"time":{"type":"boolean"},"view":{"type":"boolean"},"highlight":{"type":"boolean"}}},
       "mode":{"enum":["single","pair","four","overview"]},"linked":{"type":"boolean"},"arrangement":{"enum":["row","grid"]},
       "events":{"type":"array","items":{"$ref":"#/$defs/event"}},
       "bindings":{"type":"array","items":{"type":"object","required":["targetId","property","expr"]}},
@@ -95,6 +107,7 @@
     }}]},
     "element":{"allOf":[{"$ref":"#/$defs/named"},{"required":["type"],"properties":{
       "type":{"enum":["text","shape","edge","group","markdown","equation","code","image","svg","table","chart","citation","reference","figure"]},
+      "motionStyle":{"$ref":"motion.schema.json#/$defs/style"},"appearance":{"$ref":"motion.schema.json#/$defs/appearance"},
       "continuityId":{"$ref":"#/$defs/id"},"assetId":{"$ref":"#/$defs/id"},"planeId":{"$ref":"#/$defs/id"},
       "anchor":{"$ref":"#/$defs/anchor"},"semanticZoom":{"$ref":"#/$defs/semanticZoom"},"layerId":{"$ref":"#/$defs/id"},
       "billboard":{"type":"boolean"},"screenFixed":{"type":"boolean"},"slice":{"type":"boolean"},

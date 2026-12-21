@@ -44,6 +44,30 @@ func isolateElements(clip O) {
 	for _, raw := range List(clip["scenes"]) {
 		sc := Obj(raw)
 		names := byScene[Str(sc["id"])]
+		views := map[string]string{}
+		for _, v := range List(sc["namedViews"]) {
+			o := Obj(v)
+			views[Str(o["id"])] = Unique("pose")
+			sub(o, "id", views)
+		}
+		for _, step := range List(sc["steps"]) {
+			for _, m := range List(Obj(step)["motion"]) {
+				a := Obj(m)
+				a["id"] = Unique("cue")
+				sub(a, "viewId", views)
+				sub(a, "to", names)
+				sub(a, "followId", names)
+				for i, v := range List(a["to"]) {
+					if target := names[Str(v)]; target != "" {
+						List(a["to"])[i] = target
+					}
+				}
+				for _, v := range List(a["pairs"]) {
+					sub(Obj(v), "from", names)
+					sub(Obj(v), "to", names)
+				}
+			}
+		}
 		bindings := map[string]string{}
 		for _, v := range List(sc["bindings"]) {
 			o := Obj(v)
@@ -79,6 +103,11 @@ func isolateElements(clip O) {
 			for _, k := range []string{"targetId", "parentId", "elementId", "x-elementId", "x-targetId"} {
 				sub(o, k, n)
 			}
+			for i, v := range List(o["targets"]) {
+				if to := n[Str(v)]; to != "" {
+					List(o["targets"])[i] = to
+				}
+			}
 			if o["type"] != "compare" {
 				for i, v := range List(o["ids"]) {
 					if to := n[Str(v)]; to != "" {
@@ -101,6 +130,11 @@ func isolateElements(clip O) {
 	for _, raw := range List(clip["slides"]) {
 		slide := Obj(raw)
 		names := byScene[Str(slide["sceneId"])]
+		for _, v := range List(Obj(slide["transition"])["matches"]) {
+			m := Obj(v)
+			sub(m, "from", byScene[SlideScene(clip, Str(m["slideId"]))])
+			sub(m, "to", names)
+		}
 		for i, el := range List(slide["unplaced"]) {
 			if next := names[Str(el)]; next != "" {
 				List(slide["unplaced"])[i] = next

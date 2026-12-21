@@ -1,0 +1,83 @@
+.speaker-map {
+  --ink: #e8eef9;
+  --bg: #141d2c;
+  --border: #465876;
+  --accent: #84b9ff;
+  --atlas-page: #273953;
+  background: #1b2537;
+  color: var(--ink);
+  width: min(1250px, 94vw);
+  height: min(830px, 92vh);
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: auto;
+}
+.speaker-map[open] {
+  display: grid;
+  grid-template-rows: auto auto minmax(190px, 1fr) auto;
+  gap: 10px;
+}
+.speaker-map::backdrop {
+  background: #06101ed1;
+}
+.speaker-map :is(header, footer, .map-tools) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.speaker-map time,
+.speaker-map footer button[data-map-action="mapTemp"] {
+  margin-left: auto;
+}
+.speaker-map :is(select, input) {
+  font: inherit;
+  min-width: 0;
+  max-width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--ink);
+  padding: 7px 10px;
+  border-radius: 7px;
+}
+.speaker-map input {
+  flex: 1;
+}
+.speaker-map button:disabled {
+  opacity: 0.5;
+  cursor: auto;
+}
+.speaker-map .map-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(205px, 29%, 375px);
+  gap: 14px;
+  min-height: 0;
+}
+.speaker-map aside {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  overflow: auto;
+}
+.speaker-map .map-thumb {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  flex: none;
+  overflow: hidden;
+  pointer-events: none;
+}
+.speaker-map .map-next,
+.speaker-map .map-notes {
+  font-size: 0.93em;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.speaker-map .map-next {
+  color: var(--accent);
+}
+.speaker-map .map-notes {
+  white-space: pre-wrap;
+  overflow: auto;
+  min-height: 50px;
+}
