@@ -1,30 +1,39 @@
-# v0.0.x 文稿迁移到 v0.1.0
+# 从旧版 JSON 迁移到 DZS
 
-应用版本和文稿格式独立。v0.0.2 写入的单画布文稿使用 [1.0.0](../schema/deziro.schema.json)。v0.1.0 可以打开它，新保存的文稿使用 [2.0.0](../schema/deziro-v2.schema.json)。两个版本都使用 `.deziro.json` 后缀。请保留旧稿，新格式没有向旧版回写的功能。
+v0.1.1 默认使用 DZS 1.0 保存文稿。容器保存的逻辑文档仍符合[多页模型 2.0.0](../schema/deziro-v2.schema.json)。[单画布 1.0.0](../schema/deziro.schema.json) 和多页 JSON 都可以直接打开。
 
 ## 在编辑器中迁移
 
-1. 在旧版保存文稿并退出。通过应用内更新或同平台的安装包升级。v0.0.1 的独立程序用户如需系统快捷方式和卸载入口，直接安装新版。
-2. 选择「文件 → 打开」。原画布成为第一张幻灯片，原始图元、步骤、镜头和备注随之保留。检查时间轴上的初始画面、中间步骤和最后一步，再试一次倒放。
-3. 按 **Ctrl+S**，首次保存会建议一个带 `-v2` 后缀的新文件。选择未占用的文件名。取消对话框会继续保留内存中的文稿。再次保存时使用刚才选定的路径。
-4. 重新打开新文件，在要放映的设备上检查字体、版式和媒体。需要更换字体时先预览影响范围。旧稿保留原有字体约定，新建文稿默认使用系统界面字体。
-5. 异常退出后如有恢复草稿，可先看首屏和页数，再决定恢复或丢弃。恢复的内容请另存。草稿与原文件分开保存。
+1. 启动新版，打开旧稿。单画布稿会在内存中成为一页，保留原有对象、相机、步骤和备注。
+2. 按 **Ctrl+S**。打开 `talk.deziro.json` 时建议同目录的 `talk.dzs`。若有同名文稿则建议 `talk (2).dzs`，可取消并继续编辑。
+3. 重开保存的文件，检查首尾页、字体和图片，放映并试一次倒放。保留原始 JSON 作为备份。
+4. 协作者仍在使用 v0.1.0 时，选择「文件 → 另存与分享 → 可编辑 JSON」，发送独立的 v2 副本。此操作保留工作路径。v0.0.x 只能打开旧的单画布稿。
+
+模板默认新建文稿，场景默认打开独立预览。需要修改源文件时，请使用「最近文件与模板」里的源文件编辑入口。导出为 JSON 后按多页文稿打开，模板起始页、组件锚点等容器入口语义不会传递。遇到无法转换的扩展时请保留原包。
 
 ## 在命令行中迁移
 
-把 [旧版分步示例](../examples/traversal.deziro.json) 放入工作目录。安装目录下的 Windows 程序名是 `DeziroSlides.exe`，Linux 使用 `deziroslides`。
+把[单画布示例](../examples/traversal.deziro.json)放入工作目录。Windows 在安装目录运行 `DeziroSlides.exe`，Linux 使用 `deziroslides`。
 
 ```sh
-DeziroSlides validate traversal.deziro.json
-DeziroSlides migrate traversal.deziro.json traversal-v2.deziro.json
-DeziroSlides validate traversal-v2.deziro.json
-DeziroSlides export traversal-v2.deziro.json traversal.html
-DeziroSlides export traversal-v2.deziro.json steps.pdf --states all --preflight
+DeziroSlides convert traversal.deziro.json traversal.dzs
+DeziroSlides inspect traversal.dzs --json
+DeziroSlides validate traversal.dzs --full
+DeziroSlides convert traversal.dzs traversal-v2.deziro.json
+DeziroSlides export traversal.dzs traversal.html
+DeziroSlides export traversal.dzs steps.pdf --states all --preflight
 ```
 
-`migrate` 只写入新的项目文件。目标已存在时返回 `OUTPUT_EXISTS`，无法用 `--overwrite` 绕过。旧项目可直接校验和导出，迁移只在需要保存新版项目时进行。`--preflight` 输出页数、尺寸、文件名和警告，不写入 PDF。静态文件实际渲染需要系统 WebView 和图形会话。
+`inspect` 只检查清单与封面。请用 `validate` 检查整个文稿。旧命令 `migrate traversal.deziro.json traversal-v2.deziro.json` 仍可直接生成 v2 JSON。默认保护同名目标，命令行不会自动选新名称。静态渲染需要系统 WebView 和图形会话。
 
-### 预检提示缺字时
+## 发生冲突或损坏时
+
+- 保存前发现磁盘版本变化时，先选择另存副本，比较两个版本。仅在确定放弃内存改动时重新加载。
+- 编辑暂停 2 秒后创建恢复点，持续编辑时每 30 秒安排一次写入。重启后核对草稿标题、时间、页数及预览。恢复到独立副本，确认完成保存后再清理其余草稿。
+- 封面损坏时可继续编辑，重新保存后生成新预览。图片或页面损坏时，先保留原件，在抢救界面检查受影响页面。可以重新指定媒体，再把通过校验的页面另存为新文稿。
+- 目录、清单或全局索引已不可读时，使用恢复草稿、备份或版本库里的副本。详见[格式与工具](dzs.md)。
+
+## 预检提示缺字时
 
 在本机用旧版中文示例执行最后一条命令时，原有的 Segoe UI 字体会触发 `GLYPH_MISSING`。这表示选定字体缺少某些字形，屏幕上仍可能看到系统回退字体绘制的文字。打开「设计 → 字体与资源」，选择受影响的字体，逐一核对对象和字符。在「替换为」中选择覆盖这些字符的本机字体，预览后应用，再次预检。请把更改保存在新版副本中。
 

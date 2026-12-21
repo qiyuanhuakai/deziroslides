@@ -1,0 +1,100 @@
+# DZS 1.0 文件格式与开发工具
+
+[用户指南](../README.md) · [旧稿迁移](migration.md) · [MCP](mcp.md) · [验收记录](acceptance-v0.1.1.md) · [参考实现](../internal/dzs)
+
+一个文件包含可编辑内容、资源和可选预览。`.dzs`、`.dzst`、`.dzss` 共用 ZIP 与 MessagePack 编码。文稿按 [v2 Schema](../schema/deziro-v2.schema.json) 解释。容器不加密，没有口令、脚本运行时或作者认证。SHA-256 用于检测字节损坏。向观众分发时，请使用默认移除备注的离线 HTML。
+
+## 样稿对照
+
+| 可下载样稿 | 对照输入 | 页数 | 观察点 |
+| --- | --- | ---: | --- |
+| [minimal.dzs](../examples/dzs/minimal.dzs) | [生成程序](../scripts/dzs-samples.mjs) | 1 | 红点从零移动到中点，随后显示数值。 |
+| [minimal.dzst](../examples/dzs/minimal.dzst) | minimal.dzs 的设计 | 1 | 新建带母版和主题的空白文稿。 |
+| [minimal.dzss](../examples/dzs/minimal.dzss) | minimal.dzs 的 `ruler` 场景 | 1 | 预览动画，插入为新页或子场景。 |
+| [traversal.dzs](../examples/dzs/traversal.dzs) | [v1 单画布](../examples/traversal.deziro.json) | 1 | 初态、逐步遍历与倒放。 |
+| [geometry.dzs](../examples/dzs/geometry.dzs) | [v2 静态文稿](../examples/geometry.deziro.json) | 5 | 图表和表格共享数据，`short` 路线选三页。 |
+| [explore.dzs](../examples/dzs/explore.dzs) | [v2 互动文稿](../examples/explore.deziro.json) | 2 | 进入细节、逐层返回、四视图和语义关联。 |
+| [route.dzs](../examples/dzs/route.dzs) | [v2 跨页转场](../examples/route.deziro.json) | 3 | 跨页连续对象、正向播放与回退。 |
+
+生成样稿需要有图形会话的桌面渲染器。每次新建都分配新 UUID。示例使用公开素材和合成图形。
+
+```sh
+node scripts/dzs-samples.mjs ./build/dev .tmp/new-samples
+```
+
+## 读取与写入顺序
+
+1. 从文件第一个字节开始读取单卷 ZIP 或 ZIP64。只接受 Store 和 Deflate。首个本地条目和中央目录首项为 `manifest.msgpack`，压缩方式为 Store。检查目录、偏移、数据描述符与本地头是否一致。
+2. 解码清单，确认 `format`、版本、必需能力和类型。后缀不一致时提供只读检查与正确后缀提示。不能把 ZIP 解析失败当作旧版 JSON。系统缩略图和 `inspect` 在此层结束，可以额外读取封面。
+3. 按清单内的 `size` 和 `sha256` 核对解压后的 `document.msgpack`。检查每个索引行的路径、ID、顺序和依赖。先读入口页及其依赖，随后建立全稿引用索引。小文稿直接解码全部结构。媒体只在使用时读取。
+4. 逐页组装逻辑对象，经 Schema、引用和场景编译器检查。完整校验还读取所有正文、资源和扩展字节。损坏的预览可以再生。
+5. 保存前完成文本和备注输入，冻结修订与磁盘基线。在目标目录独占创建临时文件，写完整 ZIP，刷新并复读校验。在提交锁内再次比较磁盘身份、内容摘要与工作区修订。首次创建保证不覆盖已有文件，后续保存以原子替换提交。原始压缩数据可复用，磁盘仍需容纳完整的新文件。
+
+### 清单
+
+| 字段 | 约束 |
+| --- | --- |
+| `format`、`formatVersion`、`documentVersion` | 固定标识 `DeziroSlides`，本文使用 `1.0` 和 `2.0.0`。兼容的容器小版本会保留。逻辑模型须能通过当前 Schema。 |
+| `kind`、`documentId` | `presentation`、`template` 或 `scene`。文档身份是非零 UUID。普通保存、文件改名和开发者打包保留身份。另存副本、模板实例、场景提取和恢复产生独立身份。 |
+| `createdWith`、`modifiedWith` | 非空版本字符串，供诊断使用。 |
+| `requiredFeatures`、`optionalFeatures` | 两个互不重复的字符串数组。1.0 核心不要求额外能力。未知必需能力只能检查元数据和封面。保留可选声明、`x-*` 字段和已声明的扩展条目。 |
+| `pageCount`、`entry` | 逻辑页数，包含隐藏页。全局入口固定为 `document.msgpack`。 |
+| `entries` | 以条目路径为键。除清单自身外，每项包含非负整数 `size` 和 64 位小写十六进制 `sha256`。摘要针对未压缩原始字节。 |
+| 可选 `title`、`cover`、`assetCount` | 显示标题、`previews/cover.webp` 和逻辑资源数。未提供资源数时，快速检查以媒体条目数作估计。`x-coverSlideId` 记录作者指定的公开页。 |
+
+### 逻辑映射
+
+`document.msgpack` 的 `header` 等于 v2 根对象去掉 `slides`、`scenes`、`datasets`、`assets` 之后的字段。`sections[].slideIds` 决定阅读顺序。集合缺省和空数组分别保存。
+
+| 索引 | 记录 |
+| --- | --- |
+| `slides`、`scenes`、`datasets` | 各自为有序的 `{id, path}` 数组。正文示例为 `scenes/00000001.msgpack`，记录内 `id` 必须匹配。路径键从 00000001 分配，重排时尽量复用，文件名中没有页面标题或用户 ID。 |
+| `assets` | 有序的 `{record, path}` 数组。`record` 为去掉 `data` 的资源对象。`path` 为 `assets/sha256/ab/` 加完整摘要，其中 `ab` 是摘要前两位。相同字节最多一项，逻辑 ID 各自独立。输出兼容 JSON 时恢复 Base64。 |
+| `entryPoint` | 文稿为 `{slideId}`。模板为 `{slideId, exampleSlideIds}`，起始页和示例覆盖全部页面。场景为 `{sceneId, mode, anchor}`，`mode` 是 `scene` 或 `component`，`anchor` 为 `{x,y}`。根场景与单页包装的 `sceneId` 相同。组件插入时没有包装页。 |
+
+预览是可丢弃的 WebP 缓存。`previews/cover.webp` 长边最多 1280 像素，`previews/slides/00000001.webp` 长边最多 384 像素。默认使用第一个公开页的初始画面，无法确认可见性或渲染器不可用时使用通用图标。关闭预览后，下次保存移除所有预览。Linux thumbnailer 和 Windows [IThumbnailProvider](https://learn.microsoft.com/en-us/windows/win32/shell/building-thumbnail-providers) 只读取嵌入封面，不启动放映。
+
+扩展的原始字节放在 `extensions/lab/reference.bin` 这类路径下。命名空间 `lab` 由能力名 `lab`、`x-lab` 或 `extension:lab` 声明。路径仅含规范允许的小写 ASCII，分隔符为正斜杠。外部读写器应原样保留不认识的可选内容，无法保证无损写入时使用只读模式。
+
+### 二进制约束与预算
+
+- 每个结构条目只有一个 MessagePack 对象。map 键为不重复的 UTF-8 字符串，写入时按字节升序排列。数组保持原顺序。数值必须有限，整数在 ±(2⁵³−1) 内，非整数写 float64。其余值可为布尔、字符串或 null。原始媒体独立存放。禁止 MessagePack 二进制值、扩展类型、尾随对象和无效 UTF-8。
+- 桌面上限为 100,000 项、64 MiB 中央目录、32 MiB 清单、128 MiB 单个结构、2 GiB 单个资源、8 GiB 解压总量、128 层嵌套。解压后超过 16 MiB 且压缩比超过 500 倍会拒绝。结构解码另有节点预算。
+- 位图最多 64 × 1024² 像素，单边不超过 32768，编码字节最多 128 MiB。SVG 最多 16 MiB，字体最多 64 MiB，MP4 分块检查。禁止加密、分卷、自解压前缀、链接、设备、重复或重叠条目、路径逃逸与不匹配的本地头。
+- 错误码包括 `INVALID_CONTAINER`、`KIND_MISMATCH`、`UNSUPPORTED_VERSION`、`UNSUPPORTED_FEATURE`、`LIMIT_EXCEEDED`、`UNSAFE_PATH`、`BAD_DIGEST`、`MISSING_DEPENDENCY`、`CONFLICT`、`WRITE_FAILED`。命令成功返回 0，失败返回非零。使用 `--json` 时结果走标准输出，诊断走标准错误。
+
+## Git 工作流
+
+使用空目录作为解包目标。下面的命令在存放样稿的目录中执行。Windows 使用 `DeziroSlides.exe`，Ubuntu 使用 `deziroslides`。
+
+```sh
+DeziroSlides inspect geometry.dzs --json
+DeziroSlides unpack geometry.dzs report-src
+DeziroSlides pack report-src rebuilt.dzs
+DeziroSlides validate rebuilt.dzs --full --json
+```
+
+1. 将 `report-src` 加入 Git。`manifest.json` 和 `document.json` 保存清单、索引与入口，`slides`、`scenes`、`datasets` 内每项为独立 JSON。`assets` 与 `extensions` 保留原始字节。默认省略可再生预览。
+2. 修改单页标题时，先在 `document.json` 中按 ID 找到它的文件。改变阅读顺序请编辑 `header.sections[].slideIds`。替换媒体可直接更新资产路径下的文件内容。同一路径的全部逻辑记录都会绑定新字节。
+3. `pack` 保留类型、入口和文档身份，重算媒体摘要、路径及清单。输出文件放在源目录之外。无图形会话的测试可加 `--no-previews`。不要把 Git 元数据或链接放进解包目录。
+4. 核对逻辑模型、各正文摘要和资源字节。ZIP 的压缩方式、时间戳和再生封面可能变化。使用 [Python 互操作测试](../scripts/dzs-interop.py) 独立验证编码。它也能在新目录生成异常样本。
+
+```sh
+python -m pip install msgpack==1.1.2
+python scripts/dzs-interop.py ./build/dev --fixtures .tmp/diagnostic-examples
+```
+
+## 创建和抢救
+
+```sh
+DeziroSlides template geometry.dzs lab.dzst --preflight
+DeziroSlides template geometry.dzs lab.dzst
+DeziroSlides new --template lab.dzst talk.dzs
+DeziroSlides extract minimal.dzs --scene ruler --preflight
+DeziroSlides extract minimal.dzs --scene ruler detail.dzss
+DeziroSlides extract minimal.dzs --scene ruler --elements marker --step 0 point.dzss
+DeziroSlides salvage broken.dzs --preflight --json
+DeziroSlides salvage broken.dzs recovered.dzs --json
+```
+
+模板默认只携带设计与占位符。加 `--examples` 才包含公开示例。选区可以使用 `--resolve expand` 扩展依赖、`--rebind '{"old":"new"}'` 重绑定或 `--resolve detach` 显式解除。先看预检结果，再决定是否继续。抢救时用 `--replace '{"asset-id":"replacement.png"}'` 指定替代媒体，文件名由本机操作者提供。抢救仅输出通过校验的页面，保留原件。

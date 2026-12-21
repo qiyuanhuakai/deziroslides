@@ -1,6 +1,6 @@
 # DeziroSlides
 
-[![CI](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml/badge.svg)](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml) · [下载 v0.1.0](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.1.0) · [发行说明](docs/releases/v0.1.0.md) · [旧稿迁移](docs/migration.md) · [English](docs/en.md)
+[![CI](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml/badge.svg)](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml) · [下载 v0.1.1](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.1.1) · [发行说明](docs/releases/v0.1.1.md) · [旧稿迁移](docs/migration.md) · [English](docs/en.md)
 
 用 DeziroSlides 制作一场汇报。普通页放标题、配图、表格和公式，讲到重点时在同一页逐步展开。听众提问时，打开细节或并排比较几种情况，返回后从刚才的画面继续。收件人用浏览器就能断网放映。
 
@@ -10,13 +10,25 @@
 
 | 平台 | 下载 | 打开方式 |
 | --- | --- | --- |
-| Windows | [x64 安装程序](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.0/DeziroSlides-0.1.0-windows-amd64-setup.exe) · [ARM64 安装程序](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.0/DeziroSlides-0.1.0-windows-arm64-setup.exe) | 运行向导，随后从开始菜单启动。需要 WebView2 Runtime。 |
-| Ubuntu 24.04 | [x64 Debian 包](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.0/DeziroSlides-0.1.0-linux-amd64.deb) · [ARM64 Debian 包](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.0/DeziroSlides-0.1.0-linux-arm64.deb) | 在下载目录执行 `sudo apt install ./DeziroSlides-0.1.0-linux-amd64.deb`。ARM64 设备把文件名中的 `amd64` 改成 `arm64`。 |
-| 只看演示 | [五页普通汇报](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.0/DeziroSlides-report.html) · [互动与四栏对比](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.0/DeziroSlides-demo.html) | 下载 HTML，用 Edge、Chromium 或 Firefox 打开。 |
+| Windows | [x64 安装程序](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/DeziroSlides-0.1.1-windows-amd64-setup.exe) · [ARM64 安装程序](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/DeziroSlides-0.1.1-windows-arm64-setup.exe) | 运行向导，随后从开始菜单启动。需要 WebView2 Runtime。 |
+| Ubuntu 24.04 | [x64 Debian 包](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/DeziroSlides-0.1.1-linux-amd64.deb) · [ARM64 Debian 包](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/DeziroSlides-0.1.1-linux-arm64.deb) | 在下载目录执行 `sudo apt install ./DeziroSlides-0.1.1-linux-amd64.deb`。ARM64 设备把文件名中的 `amd64` 改成 `arm64`。 |
+| 只看演示 | [五页普通汇报](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/DeziroSlides-report.html) · [互动与四栏对比](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/DeziroSlides-demo.html) | 下载 HTML，用 Edge、Chromium 或 Firefox 打开。 |
 
-Windows 安装到当前用户目录 `%LOCALAPPDATA%\Programs\DeziroSlides`，可在系统「设置 → 应用」卸载。安装程序未加 Authenticode 签名，发布页提供 [SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.0/SHA256SUMS)。Ubuntu 可在应用菜单启动，或运行 `deziroslides`，卸载用 `sudo apt remove deziroslides`。卸载保留用户文稿。
+Windows 安装到当前用户目录 `%LOCALAPPDATA%\Programs\DeziroSlides`，可在系统「设置 → 应用」卸载。安装程序未加 Authenticode 签名，发布页提供 [SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/SHA256SUMS)。Ubuntu 可在应用菜单启动，或运行 `deziroslides`，卸载用 `sudo apt remove deziroslides`。卸载保留用户文稿。
 
-**从 v0.0.2 升级**时先保存文稿。打开旧稿会在内存中升级，第一次保存会建议另存为 `原文件名-v2.deziro.json`。保留原件供旧版继续使用。[迁移说明](docs/migration.md)包含命令行示例和恢复方法。
+**已有旧稿**可以直接打开。按 **Ctrl+S** 时，`报告.deziro.json` 会建议另存为 `报告.dzs`，原稿保留。给 v0.1.0 用户发可编辑副本时，选「文件 → 另存与分享 → 可编辑 JSON」。[旧稿迁移与恢复](docs/migration.md)介绍了同名文件、恢复副本和版本兼容性。
+
+## 选择文件类型
+
+| 文件 | 打开时 | 如何复用 |
+| --- | --- | --- |
+| [文稿 .dzs](examples/dzs/minimal.dzs) | 编辑原文件。 | 发送给协作者，保留动画、备注、隐藏页、私有内容及原始媒体。 |
+| [模板 .dzst](examples/dzs/minimal.dzst) | 新建一份独立文稿。 | 在「另存与分享」中选择「模板」，核对文字、字体和资源，按需加入公开示例。 |
+| [场景 .dzss](examples/dzs/minimal.dzss) | 预览步骤，当前文稿保持不变。 | 将静态组件放入画布，或将独立的动画插为新页或可点击的子场景。 |
+
+想试一遍完整流程，可先打开模板，再选「插入 → 插入场景」，选上表里的场景并插为新页。按 F5 放映，翻到新页后再前进一步，红点会移到线段中点。返回编辑器后，拖动对象四角或边上的手柄改变大小。按住 Shift 等比缩放，用 Ctrl+Z 撤销整次拖动。
+
+从较早版本通过应用内更新升级后，如需文件管理器的图标、打开方式和封面，请再运行一次本版安装程序。现有默认程序保持不变。「文件 → 最近文件与模板」可直接查看已打开的模板和场景。
 
 ## 从一张空白页开始
 
@@ -32,7 +44,7 @@ Windows 安装到当前用户目录 `%LOCALAPPDATA%\Programs\DeziroSlides`，可
 
 ## 用内置示例练习
 
-从「文件」选示例，可直接编辑并另存。下面的公开项目也可以独立下载。
+从「文件」选示例，可直接编辑并另存。下表链接指向原有 JSON 项目。[二进制样稿与原稿对照](docs/dzs.md#样稿对照)包含 DZS 版。
 
 | 示例 | 可尝试的操作 |
 | --- | --- |
@@ -65,18 +77,19 @@ Windows 安装到当前用户目录 `%LOCALAPPDATA%\Programs\DeziroSlides`，可
 
 - 分享互动演示，选择单文件 HTML。**默认移除演讲备注。** 选择保留备注后，拿到文件的人都能读到它们。分发前检查文稿中的资源、标签和文字。
 - 分享讲义，选择 PDF。可输出每页初态、终态或全部步骤。PNG 适合指定页、步骤、比较阶段或放大后的局部。批量 PNG 使用不同文件名，先预检页数、尺寸及告警。
-- 分享给协作者，发送 `.deziro.json` 项目。项目包含可编辑内容和备注。字体可用性会影响排版，先检查缺字和替换预览，确认有权随稿分发后再嵌入字体。
+- 分享可编辑源文件前，检查私有页、备注和媒体。字体可用性会影响排版，先检查缺字和替换预览，确认有权随稿分发后再嵌入字体。
 
 在安装目录运行以下示例，Linux 使用 `deziroslides`。默认保护已有目标文件，显式覆盖单个导出文件可用 `--overwrite`。
 
 ```sh
-DeziroSlides validate geometry.deziro.json
-DeziroSlides export geometry.deziro.json short.html --route short
-DeziroSlides export geometry.deziro.json handout.pdf --preflight
-DeziroSlides export geometry.deziro.json handout.pdf
-DeziroSlides export explore.deziro.json comparison.png --pages 2 --stage motion --mode four --scale 2
+DeziroSlides inspect geometry.dzs --json
+DeziroSlides validate geometry.dzs --full
+DeziroSlides export geometry.dzs short.html --route short
+DeziroSlides export geometry.dzs handout.pdf --preflight
+DeziroSlides export geometry.dzs handout.pdf
+DeziroSlides export explore.dzs comparison.png --pages 2 --stage motion --mode four --scale 2
 mkdir output
-DeziroSlides --mcp geometry.deziro.json --output-dir output
+DeziroSlides --mcp geometry.dzs --output-dir output
 ```
 
 [命令行、MCP 与独立预览](docs/mcp.md) · [演示编排指南](skills/deziro-assembly-animator/SKILL.md)
@@ -93,7 +106,7 @@ npm run build --prefix frontend
 go run .
 ```
 
-[项目格式 v2](schema/deziro-v2.schema.json) · [旧格式](schema/deziro.schema.json) · [验收与性能记录](docs/verification.md) · [原始规格](spec.md)
+[DZS 1.0 文件格式与 Git 工作流](docs/dzs.md) · [v0.1.1 验收](docs/acceptance-v0.1.1.md) · [项目格式 v2](schema/deziro-v2.schema.json) · [旧格式](schema/deziro.schema.json) · [v0.1.0 验收与性能记录](docs/verification.md) · [原始规格](spec.md)
 
 ## 许可
 

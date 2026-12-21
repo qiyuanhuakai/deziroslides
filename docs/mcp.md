@@ -75,3 +75,31 @@ Use a new basename inside the granted directory for `export_document`. The exten
 另开 [互动示例](../examples/explore.deziro.json)。在 `wait_for_render_settle` 中把 `scene_id` 设为 `matrix`，`step_index` 设为 0，`stage` 设为 `motion`，`progress` 设为 0.58。`interactions` 可重放一组按顺序发生的现场动作。需要导出同一画面时把同一组选项传给 `export_document` 并提供新的 PNG 文件名。
 
 For an executable example with nested returns, locked highlights, a missing stage and a matching PNG, see [mcp-explore.mjs](../scripts/mcp-explore.mjs). [mcp-book.mjs](../scripts/mcp-book.mjs) covers layout changes, data and page order. The [stdio helper](../scripts/mcp-client.mjs) copies each fixture to a fresh directory.
+
+## 6. DZS 1.0 文件工具 · Package tools
+
+从仓库根目录启动。使用上方已创建的 `output` 目录。`--package` 可重复指定，每个授权文件应使用不同的基本文件名。启动后以 `{"file_protocol":"dzs/1.0"}` 调用 `get_capabilities`，核对 `files.protocol`、`files.tools`、`files.write_enabled` 和 `files.package_grants`。已有 JSON 调用仍可使用。
+
+```sh
+DeziroSlides --mcp examples/dzs/geometry.dzs --package examples/dzs/minimal.dzss --package examples/dzs/minimal.dzst --output-dir output
+```
+
+| 目标 | 调用方式 |
+| --- | --- |
+| 选择性读取 | `get_document_index` 给出修订号、类型、入口和页面顺序。用 `get_slide` 和 `get_scene` 分别传入 `slide_id` 与 `scene_id`。授权包可另传 `package_id`。 |
+| 读取媒体 | `list_assets` 只含元数据。`read_asset_chunk` 接收 `expected_revision`、`asset_id`、从零开始的 `offset` 和 1 到 262144 之间的 `length`。解码 Base64 后按实际字节数移动偏移，直至 `eof`。 |
+| 创建独立文件 | `create_template` 和 `extract_scene` 支持 `preflight: true`。检查 `review` 后提供 `filename` 并关闭预检。`instantiate_template` 需要模板的 `package_id` 和新的 `.dzs` 文件名。 |
+| 插入场景 | 对 `preflight_insert_scene` 和 `insert_scene` 使用同一份参数。`mode` 可为 `page`、`child`，无独立时间轴的普通组件还可用 `component`。一次 `history` 即可撤销整个插入。 |
+| 保存与检查 | `save_as` 在授权目录创建新文件并切换编辑路径。此后可用 `save_document` 更新该文件。`validate_package` 全量检查当前文稿或指定的授权包。 |
+
+下例把刻度动画插为新页。将 0 替换为刚读取的修订号。如有冲突或依赖缺失，先处理提示并重新预检。插入成功后，使用返回的新修订号执行 `wait_for_render_settle`、`save_as` 及后续编辑。
+
+```json
+{"expected_revision":0,"package_id":"minimal.dzss","mode":"page"}
+```
+
+```json
+{"expected_revision":1,"filename":"working.dzs"}
+```
+
+The server speaks JSON over stdio. Discover `dzs/1.0` through `get_capabilities`. Use an ID from `files.package_grants` or a newly created output. A path embedded in a slide cannot grant access. Use `save_as` first to create a working copy in the granted directory. `save_document` can only replace that session’s own active working file. A stale revision returns `CONFLICT`. The [DZS example client](../scripts/mcp-dzs.mjs) exercises these operations and validates the saved document after reopening it. See the [file reference](dzs.md) for the container and Git workflow.

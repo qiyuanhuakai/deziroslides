@@ -1,6 +1,6 @@
 # DeziroSlides
 
-[中文](../README.md) · [Download v0.1.0](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.1.0) · [MCP guide](mcp.md) · [Test report](verification.md)
+[中文](../README.md) · [Download v0.1.1](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.1.1) · [MCP guide](mcp.md) · [Test report](acceptance-v0.1.1.md) · [DZS 1.0](dzs.md)
 
 Start with a blank slide. Add a chart, a figure and an equation. When you need to explain a change, add a step on that slide. During a talk you can open a detail, compare views and return to the frame you left. Your audience can open the exported HTML offline.
 
@@ -10,15 +10,36 @@ Start with a blank slide. Add a chart, a figure and an equation. When you need t
 
 | Platform | Downloads | Getting started |
 | --- | --- | --- |
-| Windows | [x64 setup](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.0/DeziroSlides-0.1.0-windows-amd64-setup.exe) · [ARM64 setup](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.0/DeziroSlides-0.1.0-windows-arm64-setup.exe) | Run the per-user installer and launch from Start. WebView2 Runtime is required. |
-| Ubuntu 24.04 | [x64 Debian package](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.0/DeziroSlides-0.1.0-linux-amd64.deb) · [ARM64 Debian package](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.0/DeziroSlides-0.1.0-linux-arm64.deb) | Open the package in the software installer or run `sudo apt install ./DeziroSlides-0.1.0-linux-amd64.deb` in your download folder. Use `arm64` in the filename for ARM devices. Launch from Applications or run `deziroslides`. |
-| Browser | [Five-slide report](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.0/DeziroSlides-report.html) · [Interactive comparison](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.0/DeziroSlides-demo.html) | Download the HTML and open it in Edge, Chromium or Firefox. |
+| Windows | [x64 setup](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/DeziroSlides-0.1.1-windows-amd64-setup.exe) · [ARM64 setup](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/DeziroSlides-0.1.1-windows-arm64-setup.exe) | Run the per-user installer and launch from Start. WebView2 Runtime is required. |
+| Ubuntu 24.04 | [x64 Debian package](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/DeziroSlides-0.1.1-linux-amd64.deb) · [ARM64 Debian package](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/DeziroSlides-0.1.1-linux-arm64.deb) | Open the package in the software installer or run `sudo apt install ./DeziroSlides-0.1.1-linux-amd64.deb` in your download folder. Use `arm64` in the filename for ARM devices. Launch from Applications or run `deziroslides`. |
+| Browser | [Five-slide report](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/DeziroSlides-report.html) · [Interactive comparison](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/DeziroSlides-demo.html) | Download the HTML and open it in Edge, Chromium or Firefox. |
 
-The Windows installer has no Authenticode signature. [SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.0/SHA256SUMS) covers the release assets. Uninstall through Windows Settings or your Linux package manager. Your presentations stay in place.
+The Windows installer has no Authenticode signature. [SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/SHA256SUMS) covers the release assets. Uninstall through Windows Settings or your Linux package manager. Your presentations stay in place.
+
+## Choose an editable file
+
+| Example | Opening it | Saving it |
+| --- | --- | --- |
+| [Presentation .dzs](../examples/dzs/minimal.dzs) | Edit the original. | Ctrl+S updates the working file. A copy gets a new identity. |
+| [Template .dzst](../examples/dzs/minimal.dzst) | Start an independent presentation. | Ctrl+S prompts for a new .dzs. Use **Edit template source** to update the template itself. |
+| [Scene .dzss](../examples/dzs/minimal.dzss) | Review the animation without disturbing the current deck. | Insert an animated scene as a slide or a clickable child. A static component can go directly on the canvas. |
+
+Choose **File → Save a copy & share** to extract a page or selection, save a design with optional public examples, or choose which opening frame to use as the cover. **Cover & previews** can disable embedded images. Save again to remove existing previews. Editable decks retain hidden slides, private content, original media and notes.
+
+Use **File → Recent files & templates** for recently used files. After an in-app upgrade from an older release, run the installer once to register icons, file types and shell previews. Your existing defaults stay in place.
 
 ## Open an older project
 
-Save your work and exit the previous version before installing. Open a v0.0.2 project in v0.1.0. It becomes a single slide in memory with the original steps, IDs, camera and notes. Press **Ctrl+S**, choose the proposed `-v2.deziro.json` name and reopen the copy. Keep the original for older versions. The command `DeziroSlides migrate old.deziro.json new.deziro.json` also creates an upgraded copy and refuses to overwrite an existing project.
+Open a single-canvas v1 file or a multi-slide v2 JSON project. **Ctrl+S** suggests `talk.dzs` for `talk.deziro.json`, adding a number when necessary. The original stays intact. To share with someone using v0.1.0, choose **File → Save a copy & share → Editable JSON**. The resulting self-contained v2 presentation omits container-specific metadata and entry behavior. Keep your original template or scene. Earlier builds cannot open DZS files.
+
+```sh
+DeziroSlides convert talk.deziro.json talk.dzs
+DeziroSlides inspect talk.dzs --json
+DeziroSlides validate talk.dzs --full
+DeziroSlides convert talk.dzs collaboration.deziro.json
+```
+
+Use a new name when a save reports a conflict. Recovery opens a separate copy. For damaged content, review affected slides and locate missing media before saving the recoverable slides to a new file.
 
 Project version [2.0.0](../schema/deziro-v2.schema.json) supports multiple pages. Each section's `slideIds` list determines reading order. Each slide points to a root scene with a base picture and zero or more steps. Reusable detail scenes have no page number. The [original schema](../schema/deziro.schema.json) remains available.
 
@@ -28,7 +49,7 @@ If a legacy font such as Segoe UI lacks some of the Chinese characters, prefligh
 
 1. Pick **Cover** on the [first screen](welcome.png) and double-click a placeholder. [All layouts](layouts.png) offers 14 layouts plus a blank slide. Choose a language, light or dark mode and material under **Settings**. Flat, Liquid Glass, Mica and Acrylic affect the editor. Document themes control the slides. When transparency is unavailable the editor uses a solid background.
 2. Select a thumbnail and press **Ctrl+M** for a new page or **Ctrl+D** to duplicate it. Drag to reorder pages and sections. Collapse or hide a section from its menu. Inside the canvas, copy, cut and delete operate on the selection. Text input keeps its own editing shortcuts.
-3. Insert an image, paste spreadsheet cells, or link a chart to a table's dataset. Use Markdown or rich text and edit equations from source. **Ctrl+Enter** commits rich text and **Esc** cancels. Hold Space to pan. Use the wheel to zoom, arrows to nudge and Shift for larger movements. **Ctrl+Shift+C / V** copies and applies formatting.
+3. Insert an image, paste spreadsheet cells, or link a chart to a table's dataset. Use Markdown or rich text and edit equations from source. **Ctrl+Enter** commits rich text and **Esc** cancels. Drag a corner or edge handle to resize text boxes and images. Hold Shift to keep the aspect ratio. Hold Space to pan. Use the wheel to zoom, arrows to nudge and Shift for larger movements. **Ctrl+Shift+C / V** copies and applies formatting.
 4. Click the background for slide properties. Review unplaced content after a layout change. Preview resizing before applying it to the deck. Type speaker notes at the bottom and save with **Ctrl+S**. If recovery drafts appear after a crash, inspect the preview, recover the draft you need and save it separately.
 5. For animation choose **Add step**. The original picture becomes step 0. **From here** persists into later steps, **This step** changes one stop and **Global** changes the object's original definition. Set the start to `0` for parallel playback, `<<` to match the previous start, `<` to follow its end, or leave it empty to append. Scrub and reverse the preview before applying.
 
@@ -62,11 +83,11 @@ Use **File → Export**. HTML keeps interactions in one offline file. **Speaker 
 PDF defaults to each page's final picture. PNG can capture a specific stop or comparison stage. Use `--preflight` to check output names, warnings and size without writing files. Static output needs a working desktop web engine. Use fresh names, or explicitly pass `--overwrite` for a single output.
 
 ```sh
-DeziroSlides validate geometry.deziro.json
-DeziroSlides export geometry.deziro.json short.html --route short
-DeziroSlides export geometry.deziro.json handout.pdf --preflight
-DeziroSlides export geometry.deziro.json handout.pdf
-DeziroSlides export explore.deziro.json comparison.png --pages 2 --stage motion --mode four --scale 2
+DeziroSlides validate geometry.dzs --full
+DeziroSlides export geometry.dzs short.html --route short
+DeziroSlides export geometry.dzs handout.pdf --preflight
+DeziroSlides export geometry.dzs handout.pdf
+DeziroSlides export explore.dzs comparison.png --pages 2 --stage motion --mode four --scale 2
 ```
 
 On Ubuntu use `deziroslides`. A trusted local [MCP client](mcp.md) can also edit, preview, undo and export projects.

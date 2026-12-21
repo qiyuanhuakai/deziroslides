@@ -8,7 +8,7 @@ const guide = readFileSync(new URL("../docs/mcp.md", import.meta.url), "utf8");
 const calls = [...guide.matchAll(/```json\r?\n([\s\S]*?)```/g)].map((m) =>
   JSON.parse(m[1]),
 );
-assert.equal(calls.length, 4);
+assert.equal(calls.length, 6);
 await session("examples/geometry.deziro.json", async ({ tool, output }) => {
   const cap = await tool("get_capabilities"),
     before = await tool("get_document");
@@ -57,3 +57,35 @@ await session("examples/geometry.deziro.json", async ({ tool, output }) => {
     "MCP guide passed: report, conflict, isolated capture, export and undo",
   );
 });
+
+await session(
+  "examples/dzs/geometry.dzs",
+  async ({ tool, output }) => {
+    const cap = await tool("get_capabilities", { file_protocol: "dzs/1.0" });
+    assert.equal(cap.files.protocol, "dzs/1.0");
+    assert.deepEqual(cap.files.package_grants.map((p) => p.package_id).sort(), [
+      "minimal.dzss",
+      "minimal.dzst",
+    ]);
+    const before = await tool("get_document_index");
+    const args = { ...calls[4], expected_revision: before.revision };
+    const preview = await tool("preflight_insert_scene", args);
+    assert(!preview.review.issues);
+    assert.equal(preview.revision, before.revision);
+    const inserted = await tool("insert_scene", args);
+    const saved = await tool("save_as", {
+      ...calls[5],
+      expected_revision: inserted.revision,
+    });
+    const path = resolve(output, calls[5].filename);
+    assert(existsSync(path));
+    const reopened = await tool("get_document_index", {
+      package_id: saved.package_id,
+    });
+    assert.equal(reopened.document_id, saved.document_id);
+    assert.equal(reopened.slides.length, before.slides.length + 1);
+    assert(reopened.slides.some((s) => s.slide_id === inserted.slide_id));
+    console.log("MCP guide passed: DZS inputs, preview, insertion and Save As");
+  },
+  ["examples/dzs/minimal.dzss", "examples/dzs/minimal.dzst"],
+);
