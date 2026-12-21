@@ -95,6 +95,21 @@ func testNativeFile(h *host, dir string, wait, eval, snapshot func(string)) {
 	}
 	resized := h.doc.Read()
 	wait(photo)
+	wait(`!!document.querySelector(".hit[data-target=badge]") && !document.querySelector(".selection-tools input[type=color]")`)
+	mygo.RunOnMain(func() { check(h.act("author", "editContent")) })
+	wait(`!!document.querySelector(".editor-dialog[open] option[value=stretch]")`)
+	eval(`(()=>{
+		const fit = document.querySelector(".editor-dialog[open] option[value=stretch]").closest("select")
+		fit.value = "stretch"
+		fit.dispatchEvent(new Event("change", {bubbles:true}))
+	})()`)
+	wait(`document.querySelector(".editor-dialog option[value=stretch]").selected && !!document.querySelector(".editor-dialog footer .primary:enabled")`)
+	eval(`document.querySelector(".editor-dialog footer .primary").click()`)
+	wait(`!document.querySelector(".editor-dialog[open]")`)
+	wait(photo)
+	if r := h.doc.Read(); len(r.Base.Elements) != 2 || r.Base.Elements["badge"]["x-fit"] != "stretch" {
+		log.Fatal("image inspector did not edit the selected image")
+	}
 	snapshot("resize-dzs.png")
 	mygo.RunOnMain(func() { check(h.requestSave(false)) })
 	for range 600 {
@@ -113,6 +128,9 @@ func testNativeFile(h *host, dir string, wait, eval, snapshot func(string)) {
 	a := next.Origin.Container.Archive
 	if len(a.Cover()) == 0 || len(a.Preview(dzs.ThumbPath("slides/00000001.msgpack"))) == 0 {
 		log.Fatal("DZS preview missing")
+	}
+	if len(next.Base.Elements) != 2 || next.Base.Elements["badge"]["x-fit"] != "stretch" {
+		log.Fatal("image fit was not saved")
 	}
 	for _, id := range []string{"headline", "badge"} {
 		for _, key := range []string{"x", "y", "w", "h"} {

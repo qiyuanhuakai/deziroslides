@@ -175,6 +175,28 @@ func layerName(o Object) string {
 	return str(o["id"])
 }
 
+// The motion engine lowers rich objects to text primitives. The inspector
+// and layers panel use the authored kind, while animation keeps its primitive.
+func displayKind(o Object) string {
+	switch kind := str(o["x-kind"]); kind {
+	case "image", "svg":
+		return "picture"
+	case "figure", "table", "chart", "equation", "code", "markdown", "citation", "reference":
+		return kind
+	}
+	return str(o["type"])
+}
+
+func (p panel) hasPicture() bool {
+	return slices.ContainsFunc(p.Objects, func(obj Object) bool {
+		if !slices.Contains(p.Selected, str(obj["id"])) {
+			return false
+		}
+		kind := displayKind(obj)
+		return kind == "picture" || kind == "figure"
+	})
+}
+
 func (p panel) layers() {
 	if len(p.Objects) == 0 {
 		p.caption("emptyLayers")
@@ -196,7 +218,7 @@ func (p panel) layers() {
 				b.Style(s.Background(s.Hex(p.palette.Selected)), s.TextColor(s.Palette.Accent))
 			}
 			b.Children(func() {
-				icon(str(o["type"]))
+				icon(displayKind(o))
 				ui.Text(name).Style(flex, s.SingleLine(true))
 			})
 			action := "hide"
@@ -210,7 +232,7 @@ func (p panel) layers() {
 }
 
 func (p panel) object(o Object) {
-	typ := str(o["type"])
+	typ := displayKind(o)
 	if o["x-locked"] == true {
 		p.caption("unlockFirst")
 		p.button("lockObject", false, p.run("lockObject")).Disabled(p.ReadOnly)
@@ -239,7 +261,17 @@ func (p panel) object(o Object) {
 		p.iconButton(k, false, p.ReadOnly, p.run("delete")).Tooltip(p.T(k) + "  Del")
 	})
 	style := store.Obj(o["style"])
-	if p.selectedKinds("shape", "text") {
+	picture := p.hasPicture()
+	if !multi && typ != str(o["type"]) {
+		action := "editContent"
+		if picture {
+			action = "editImage"
+		}
+		p.appearance().form.Action(ui.Current(), p.T(action), icons[typ], p.ReadOnly).Style(s.Height(32)).OnClick(func() {
+			p.Do("author", "editContent")
+		})
+	}
+	if !picture && p.selectedKinds("shape", "text") {
 		p.typography(o, style)
 		ui.Divider()
 	}
@@ -254,7 +286,7 @@ func (p panel) object(o Object) {
 			p.choice("shape", []string{"rect", "pill", "ellipse", "diamond"}, cmp.Or(str(o["shape"]), "rect"), func(v string) { p.Do("prop.shape", v) })
 		})
 	}
-	if p.selectedKinds("shape", "text") {
+	if !picture && p.selectedKinds("shape", "text") {
 		p.colorField("bg", "bg", style)
 		p.colorField("border", "border", style)
 	}

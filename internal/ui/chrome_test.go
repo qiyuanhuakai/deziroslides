@@ -7,6 +7,38 @@ import (
 	"testing"
 )
 
+func TestMediaInspector(t *testing.T) {
+	for _, lang := range []string{"zh", "en"} {
+		for _, kind := range []string{"image", "svg", "figure", "chart", "table", "code", "equation", "markdown", "citation", "reference"} {
+			t.Run(lang+"/"+kind, func(t *testing.T) {
+				item := Object{"id": "item", "type": "text", "x-kind": kind, "x": 32, "y": 26, "w": 285, "h": 170}
+				m := &Model{Prefs: Prefs{Language: lang, Material: "flat"}, Scope: "global", PageID: "first", PageNumber: 1, PageCount: 1, Cards: []Card{{}}, Objects: []Object{item}, Selected: []string{"item"}}
+				var event, value string
+				w := New(m, func(k, v string) { event, value = k, v })
+				a := ui.NewTester(w.View, 1090, 670)
+				defer a.Close()
+				a.Frame()
+				name, action := kind, "editContent"
+				if kind == "image" || kind == "svg" {
+					name = "picture"
+				}
+				if name == "picture" || kind == "figure" {
+					action = "editImage"
+					if a.HasText(m.T("fontFamily")) || a.HasText(m.T("fontSize")) {
+						t.Fatal("font controls on a selected picture")
+					}
+				}
+				if !a.HasText(m.T(name)) || !a.HasText(m.T("geometry")) || icons[name] == nil {
+					t.Fatal(name, a.Texts())
+				}
+				if err := a.Click(m.T(action)); err != nil || event != "author" || value != "editContent" {
+					t.Fatal("edit selected", err, event, value)
+				}
+			})
+		}
+	}
+}
+
 func TestEditor(t *testing.T) {
 	for _, material := range []string{"mica", "acrylic", "glass", "flat"} {
 		for _, lang := range []string{"zh", "en"} {

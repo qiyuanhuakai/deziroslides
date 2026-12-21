@@ -16,6 +16,10 @@ Start with a blank slide. Add a chart, a figure and an equation. When you need t
 
 The Windows installer has no Authenticode signature. [SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/SHA256SUMS) covers the release assets. Uninstall through Windows Settings or your Linux package manager. Your presentations stay in place.
 
+## Resize text boxes and images
+
+Drag a side handle to change one dimension or a corner to change both. Hold Shift to keep the proportions. For exact values, use **Position and size**. Text reflows in its box and keeps its font size. Choose **Edit image → Image fit** to switch from **Contain** to **Cover** or **Stretch**. Undo a whole drag with Ctrl+Z.
+
 ## Choose an editable file
 
 | Example | Opening it | Saving it |

@@ -13,7 +13,7 @@
 | 文本框 | 360 × 90 | 475.8 × 163.4 | 474.1 × 162.8 |
 | PNG 图片 | 120 × 120 | 235.5 × 193.8 | 233.9 × 192.8 |
 
-保存后重新全量读取并核对两个对象的 `x`、`y`、`w` 和 `h`，与保存前一致。再打开编辑器检查图片已加载，文件包含 WebP 封面和页面缩略图。
+在图片属性栏修改图片适配后，原对象的 ID、位置和手动调整的尺寸保持不变。保存后重新全量读取并核对两个对象的 `x`、`y`、`w` 和 `h`，与保存前一致。再打开编辑器检查图片已加载，文件包含 WebP 封面和页面缩略图。[属性栏测试](../internal/ui/chrome_test.go)还在中英文界面检查十种对象的标识和编辑入口。
 
 ## 文件和编辑验证
 
@@ -36,7 +36,7 @@
 
 - 本机为 Intel Core Ultra 9 275HX，24 核，64 GB 内存，Windows 11 Insider Preview 10.0.29728 x64。系统列出 Intel Graphics 和 NVIDIA GeForce RTX 5080 Laptop GPU，测试未强制选择显卡。Ubuntu 24.04.5 LTS x64 使用 WSL2 与 Xvfb。该显示会话没有可用的 Vulkan 设备，原生 WebKitGTK 功能测试仍通过。以上记录用于功能复现。
 - Windows 和 Linux 使用 Go 1.27.5。Windows 使用 Node.js 22.24.0。本地 `go test -count=1 ./...`、`go vet ./...` 及 Linux `go test -race -count=1 ./...` 通过。前端单元测试 33 项、浏览器离线测试 84 项通过。五组 MCP 脚本以及 Windows 原生导出测试通过。
-- [首轮 CI](https://github.com/qiyuanhuakai/deziroslides/actions/runs/50730942418) 共 7 项通过，包括 Windows 与 Ubuntu 编辑器、安装包构建及四种系统架构组合。安装脚本从 v0.0.2 覆盖升级，随后加入 v0.1.0 的真实安装包和中断回退用例。[主分支 CI](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml?query=branch%3Amain) 和 [v0.1.1 发布任务](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/release.yml?query=branch%3Av0.1.1) 保存后续逐项结果。
+- [首轮 CI](https://github.com/qiyuanhuakai/deziroslides/actions/runs/50730942418) 和加入 v0.1.0 升级与桌面文件启动验证的[第二轮 CI](https://github.com/qiyuanhuakai/deziroslides/actions/runs/50734241250) 均为 7 项通过，包括 Windows 与 Ubuntu 编辑器、安装包构建及四种系统架构组合。安装脚本覆盖 v0.0.2 和 v0.1.0 的真实安装包及中断回退。[主分支 CI](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml?query=branch%3Amain) 和 [v0.1.1 发布任务](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/release.yml?query=branch%3Av0.1.1) 保存后续逐项结果。
 - Windows 检查三组 ProgID、打开命令、图标、打开方式、既有其他程序关联、缩略图 DLL、中文和空格路径、长路径读写。Ubuntu 检查桌面入口、三种 MIME 和缩略图、原默认配置不变。自动化使用实际安装的程序和单文件参数，在隔离配置中核对最近打开记录及原件字节。系统文件管理器是否即时显示缩略图还受缓存、用户选择和桌面设置影响。
 - 安装测试使用托管环境，覆盖 Windows x64、Windows 11 ARM64、Ubuntu 24.04 x64、Ubuntu 24.04 ARM64。签名流程复用测试过的安装包与程序，再从草稿和正式发布分别回下载校验。参见[构建与验签步骤](releasing.md)。
 

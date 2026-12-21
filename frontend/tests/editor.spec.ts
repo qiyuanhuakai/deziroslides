@@ -376,6 +376,9 @@ for (const image of [false, true]) {
       if (image) await expect(node.locator("img")).toBeVisible();
       if (image) await page.setViewportSize({ width: 1056, height: 680 });
       await node.click({ position: { x: 26, y: 28 } });
+      await expect(
+        page.locator(".selection-tools input[type=color]"),
+      ).toHaveCount(image ? 0 : 1);
       let count = 0;
       for (const dir of ["se", "nw", "e", "s", "w", "n", "ne", "sw"]) {
         const knob = page

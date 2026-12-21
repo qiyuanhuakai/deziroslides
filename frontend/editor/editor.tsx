@@ -17,6 +17,8 @@ import {
   Unlock,
   Unlink,
   TextCursorInput,
+  Image as ImageIcon,
+  Pencil,
   Group,
   EyeOff,
 } from "lucide-react";
@@ -238,6 +240,7 @@ function Workspace({ view: v }: { view: View }) {
   }, [deck, index, ortho, v.prefs.language]);
   const selected = ids.map((id) => s.elements[id]);
   const first = selected[0];
+  const picture = (o: Obj) => ["image", "svg", "figure"].includes(o["x-kind"]);
   const canEdit =
     ids.length === 1 &&
     !first["x-locked"] &&
@@ -910,14 +913,26 @@ function Workspace({ view: v }: { view: View }) {
           >
             {canEdit && (
               <IconButton
-                label={t("editInline")}
+                label={t(
+                  picture(first)
+                    ? "editImage"
+                    : first["x-kind"]
+                      ? "editContent"
+                      : "editInline",
+                )}
                 shortcut="F2"
                 onClick={() => editObject(first.id)}
               >
-                <TextCursorInput />
+                {picture(first) ? (
+                  <ImageIcon />
+                ) : first["x-kind"] ? (
+                  <Pencil />
+                ) : (
+                  <TextCursorInput />
+                )}
               </IconButton>
             )}
-            {selected.every((o) => o.type !== "group") && (
+            {selected.every((o) => o.type !== "group" && !picture(o)) && (
               <input
                 aria-label={t("color")}
                 title={t("color")}

@@ -14,6 +14,10 @@ var symbols = map[string]string{
 	"chart":            "M3 3V21H21 M8 16V11 M13 16V4 M18 16V8",
 	"table":            "M2 4H22V20H2Z M2 10H22 M2 15H22 M9 10V20 M15 10V20",
 	"equation":         "M19 8V4H5L13 12L5 20H19V16",
+	"code":             "M8 6L2 12L8 18 M16 6L22 12L16 18 M14 3L10 21",
+	"figure":           "M3 3H10V10H3Z M14 3H21V10H14Z M3 14H10V21H3Z M14 14H21V21H14Z",
+	"citation":         "M4 6H10V13L6 18H4L7 13H4Z M14 6H20V13L16 18H14L17 13H14Z",
+	"reference":        "M10 14L14 10 M9 7L7 7Q2 7 2 12Q2 17 7 17H10 M14 7H17Q22 7 22 12Q22 17 17 17H15",
 	"brand":            "M3 5L12 1L21 5L12 9Z M3 11L12 15L21 11 M3 17L12 21L21 17",
 	"undo":             "M9 5L3 11L9 17 M3 11H14C18 11 21 13 21 19",
 	"redo":             "M15 5L21 11L15 17 M21 11H10C6 11 3 13 3 19",
@@ -57,6 +61,7 @@ func init() {
 	}
 	icons["expandNotes"], icons["collapseNotes"] = icons["expandTimeline"], icons["collapseTimeline"]
 	icons["removeOp"], icons["delete"] = icons["delStep"], icons["delStep"]
+	icons["picture"], icons["markdown"] = icons["image"], icons["text"]
 }
 func icon(id string) { ui.Icon(icons[id]).Style(s.Width(17), s.Height(17), s.NoShrink(true)) }
 func (p panel) iconButton(id string, active, disabled bool, fn func()) ui.Element {

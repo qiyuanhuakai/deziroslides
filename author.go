@@ -22,7 +22,24 @@ func (h *host) author(kind string, extra O) error {
 	if err := h.flushNote(); err != nil {
 		return err
 	}
-	authorEvent.Emit(h.win, O{"kind": kind, "ids": h.selection, "scene": h.sceneID, "revision": h.doc.Read().Revision, "extra": extra})
+	r := h.doc.Read()
+	request := O{"kind": kind, "ids": h.selection, "scene": h.sceneID, "revision": r.Revision, "extra": extra}
+	if kind == "editContent" {
+		if len(h.selection) != 1 || r.Book == nil {
+			return outputProblem("NO_VISIBLE_SELECTION")
+		}
+		id := h.selection[0]
+		scene := r.Book.Scenes[h.sceneID]
+		if scene == nil || h.index < 0 || h.index > len(scene.Steps) {
+			return outputProblem("CONFLICT")
+		}
+		obj := scene.At(h.index).S.Elements[id]
+		if store.Str(obj["x-kind"]) == "" || obj["x-locked"] == true {
+			return outputProblem("NO_VISIBLE_SELECTION")
+		}
+		request["target"], request["kind"] = id, obj["x-kind"]
+	}
+	authorEvent.Emit(h.win, request)
 	return nil
 }
 func (b *Bridge) Authoring(scene string, revision uint64) (O, error) {
