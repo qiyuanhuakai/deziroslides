@@ -72,24 +72,34 @@ async function open(page: Page, info: TestInfo, durationMs: number) {
 test("native and editable motion leaves no decorations after a stop and survives reversing", async ({
   page,
 }, info) => {
+  // A cold graphics context can delay the keypress response longer than
+  // the entire 650 ms effect. Sample it before advancing to the stop.
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
   const screen = await open(page, info, 650),
     title = screen.locator(".atom[data-id=title]"),
     orb = screen.locator(".atom[data-id=orb]");
   await expect(title).toBeHidden();
   await expect(orb).toHaveCSS("background-image", /linear-gradient/);
   await page.keyboard.press("ArrowRight");
+  await page.clock.runFor(700);
   await expect(screen).toHaveAttribute("data-position-ms", "640");
   await expect(title).toBeVisible();
   const start = await title.boundingBox();
   await page.keyboard.press("ArrowRight");
+  await page.clock.runFor(320);
+  await expect(screen).toHaveAttribute("data-playback", "playing");
   await expect(screen.locator(".motion-outline")).toBeVisible();
+  await page.clock.runFor(380);
   await expect(screen).toHaveAttribute("data-position-ms", "650");
   await expect(screen.locator(".motion-outline")).toHaveCount(0);
   await expect(screen.locator(".motion-effects:visible")).toHaveCount(0);
   expect(await title.boundingBox()).toEqual(start);
   await page.keyboard.press("ArrowLeft");
+  await page.clock.runFor(700);
   await expect(screen).toHaveAttribute("data-step-index", "1");
   await page.keyboard.press("ArrowLeft");
+  await page.clock.runFor(700);
   await expect(screen).toHaveAttribute("data-step-index", "0");
   await expect(title).toBeHidden();
 });
