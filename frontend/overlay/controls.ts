@@ -67,7 +67,7 @@ export class Controls {
   }
   private button(
     label: string,
-    fn: () => void,
+    fn: (event: MouseEvent) => void,
     hot = false,
     text = this.t(label),
   ) {
@@ -77,8 +77,8 @@ export class Controls {
     el.title = this.t(label);
     el.dataset.live = label;
     el.classList.toggle("on", hot);
-    el.onclick = () => {
-      fn();
+    el.onclick = (event) => {
+      fn(event);
       el.blur();
     };
     this.bar.append(el);
@@ -117,19 +117,39 @@ export class Controls {
     this.tip(this.t(this.spread ? "expandHint" : "orbitHint"));
   }
   private firstOfPair = "";
-  private pickPane(id: string, pair: boolean) {
+  private pairHint = document.createElement("span");
+  private markFirst(id = "") {
+    this.firstOfPair = id;
+    this.display.markPairStart(id);
+    this.pairHint.remove();
+    for (const button of this.bar.querySelectorAll<HTMLElement>(
+      "[data-focus-view]",
+    )) {
+      const pressed = button.dataset.focusView === id;
+      button.classList.toggle("on", pressed);
+      button.setAttribute("aria-pressed", String(pressed));
+    }
+    if (!id) return;
+    // Keep the instruction outside the projected content, even on narrow screens.
+    this.pairHint.dataset.live = "secondOfPair";
+    this.pairHint.setAttribute("role", "status");
+    this.pairHint.textContent = this.t("secondOfPair");
+    this.bar.prepend(this.pairHint);
+    if (!this.pairHint.classList.contains("sr-hint")) this.bar.scrollLeft = 0;
+  }
+  private pickPane(id: string, pair: boolean, fromButton = false) {
+    if (pair && (!this.firstOfPair || this.firstOfPair === id)) {
+      // Numbered buttons already show selection. Keep the next target under the pointer.
+      this.pairHint.classList.toggle("sr-hint", fromButton);
+      this.markFirst(this.firstOfPair ? "" : id);
+      return;
+    }
     this.selectedView = id;
-    if (pair) {
-      if (!this.firstOfPair || this.firstOfPair === id) {
-        this.firstOfPair = id;
-        this.tip(this.t("secondOfPair"));
-        return;
-      }
-      this.arrange("pair", [this.firstOfPair, id]);
-    } else this.arrange("single", [id]);
-    this.firstOfPair = "";
+    if (pair) this.arrange("pair", [this.firstOfPair, id]);
+    else this.arrange("single", [id]);
   }
   private arrange(mode: Mode, ids?: string[], linked?: boolean) {
+    if (this.firstOfPair) this.markFirst();
     this.send({ type: "compare", mode, ids, linked });
   }
   private columnStep(delta: number) {
@@ -193,15 +213,17 @@ export class Controls {
       for (const [i, v] of views.entries()) {
         const btn = this.button(
           "compare_single",
-          () => {
-            this.selectedView = v.id;
-            this.arrange("single", [v.id]);
-          },
+          (event) => this.pickPane(v.id, event.shiftKey, true),
           false,
           String(i + 1),
         );
         btn.dataset.focusView = v.id;
-        btn.title = this.t("compare_single") + " · " + name(v);
+        btn.title =
+          this.t("compare_single") +
+          " · " +
+          name(v) +
+          " · " +
+          this.t("pairHint");
       }
     }
     if (l.mode === "single") {
@@ -278,6 +300,16 @@ export class Controls {
     const l = x.local,
       prior = this.current;
     const moved = l.sceneId !== prior?.local.sceneId;
+    if (
+      this.firstOfPair &&
+      (moved ||
+        x.index !== prior?.index ||
+        x.stack.length !== prior.stack.length ||
+        l.step !== prior.local.step ||
+        l.stageId !== prior.local.stageId ||
+        l.mode !== prior.local.mode)
+    )
+      this.markFirst();
     if (moved) {
       this.selectedView = "";
       this.spread = false;
@@ -384,6 +416,7 @@ export class Controls {
         false,
         this.t("undo"),
       ).disabled = !x.undoDepth;
+      if (this.firstOfPair) this.markFirst(this.firstOfPair);
     }
     if (this.fanSlider && document.activeElement !== this.fanSlider)
       this.fanSlider.value = String(l.fan ?? 0);
@@ -633,7 +666,7 @@ export class Controls {
         return true;
       }
       if (this.firstOfPair) {
-        this.firstOfPair = "";
+        this.markFirst();
         return true;
       }
       if (l.beforeSolo) {

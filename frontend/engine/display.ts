@@ -182,6 +182,13 @@ export class Display {
   get deck() {
     return this.scene.deck;
   }
+  markPairStart(id: string) {
+    for (const pane of this.panes) {
+      if (!pane.name) continue;
+      if (id && pane.id === id) pane.name.setAttribute("aria-pressed", "true");
+      else pane.name.removeAttribute("aria-pressed");
+    }
+  }
   private release() {
     this.director?.cancel();
     this.director = undefined;
@@ -422,9 +429,14 @@ export class Display {
           : pixels(head + (h - head) * summary),
         width: pixels(w - (w - w * 0.24) * summary),
       });
-      if (pane.caption)
+      if (pane.caption) {
+        // During expansion reserve the narrow header for the pane's identity.
+        // Use the interpolated geometry, without measuring the DOM each frame.
+        const room = ease5(clamp((w / f - 25) / 4));
         pane.caption.hidden =
-          cfg.showStage === false || summary > 0.15 || small;
+          cfg.showStage === false || summary > 0.15 || small || room === 0;
+        pane.caption.style.opacity = String(room);
+      }
       if (pane.missing) pane.missing.style.top = pixels(head * (1 - summary));
       line.hidden = !summary;
       if (summary)

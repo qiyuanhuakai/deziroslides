@@ -418,6 +418,13 @@ button.primary {
 .live-controls span {
   color: #c8d4ed;
 }
+.live-controls .sr-hint {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 #app > .live-controls {
   position: fixed;
   bottom: 0;

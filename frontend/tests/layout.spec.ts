@@ -10,6 +10,8 @@ async function board(page:Page,info:TestInfo){
  const scene=doc.scenes.find((s:any)=>s.id==="matrix");
  scene.viewLayout={layout:"grid",durationMs:155};
  scene.arrangement="grid";
+ scene.views[0].title="Reference track";
+ scene.stages[0].title="Initial position before the first rotation of the two aligned points";
  scene.views.forEach((v:any,i:number)=>{v.summary="Track "+i});
  scene.steps[0].motion=[{id:"focus",kind:"layout",targets:[],version:1,fromLayout:"grid",layout:"focus",viewIds:["view3"],durationMs:1300}];
  scene.steps[1].motion=[{id:"unfocus",kind:"layout",targets:[],version:1,layout:"grid",durationMs:410}];
@@ -71,4 +73,64 @@ test("phase scrubbing preserves mappings, missing states, focus transitions and 
  await page.keyboard.press("Escape");
  await expect(screen.locator(".compare-cell:visible")).toHaveCount(4);
  await expect(slider).toHaveValue("2000");
+});
+test("an incomplete comparison stays in the controls and never follows navigation", async ({
+  page,
+}, info) => {
+  const screen = await board(page, info),
+    cells = screen.locator(".compare-cell:visible");
+  const title = screen.locator("[data-view=view0] .compare-name");
+  await expect(title).toHaveText("Reference track");
+  expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  const pick = (i: number) =>
+    screen
+      .locator("[data-view=view" + i + "] .compare-name")
+      .click({ modifiers: ["Shift"] });
+  const hint = page.locator('.live-controls [data-live="secondOfPair"]');
+  const selected = screen.locator('.compare-name[aria-pressed="true"]');
+  await pick(0);
+  await expect(page.locator("#tip")).toBeHidden({ timeout: 600 });
+  await expect(hint).toBeVisible();
+  await expect(selected).toHaveCount(1);
+  await pick(2);
+  await expect(hint).toHaveCount(0);
+  await expect(selected).toHaveCount(0);
+  await expect(cells).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(cells).toHaveCount(4);
+  await page.keyboard.press("Alt+Shift+1");
+  await expect(hint).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(hint).toHaveCount(0);
+  await expect(selected).toHaveCount(0);
+  const button = page.locator("[data-focus-view=view1]");
+  const next = page.locator("[data-focus-view=view2]");
+  const before = await next.boundingBox();
+  await button.click({ modifiers: ["Shift"] });
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  expect(await next.boundingBox()).toEqual(before);
+  await expect(hint).toHaveAttribute("role", "status");
+  await button.click({ modifiers: ["Shift"] });
+  await expect(hint).toHaveCount(0);
+  await expect(cells).toHaveCount(4);
+  await pick(1);
+  await page.keyboard.press("1");
+  await page.keyboard.press("Enter");
+  await expect(cells).toHaveCount(0);
+  await expect(hint).toHaveCount(0);
+  await page.keyboard.press("2");
+  await page.keyboard.press("Enter");
+  await expect(cells).toHaveCount(4);
+  await pick(2);
+  await expect(hint).toBeVisible();
+  await expect(cells).toHaveCount(4);
+  await pick(3);
+  await expect(cells).toHaveCount(2);
+  expect(
+    await cells.evaluateAll((els) =>
+      els.map((el) => el.getAttribute("data-view")),
+    ),
+  ).toEqual(["view2", "view3"]);
 });

@@ -71,7 +71,7 @@ Windows 安装到当前用户目录 `%LOCALAPPDATA%\Programs\DeziroSlides`，可
 | 前进 / 倒放 | →、Space、PageDown / ←、PageUp |
 | 滚轮下 / 上 | 前进 / 后退。Ctrl 加滚轮缩放指针下的画面，Alt 加滚轮调展开间距。 |
 | 地图预览 / 前往 / 临时前往 | M / Enter / Shift+Enter。临时访问后按 Esc 返回。 |
-| 聚焦或比较 | 单击栏头或按 Alt+1 至 4。按住 Shift 依次选两个栏头进行比较。 |
+| 聚焦或比较 | 单击栏头或按 Alt+1 至 4。按住 Shift 依次点两个栏头或底部编号进行比较。按 Esc 取消选择或恢复布局。 |
 | 定位 | 多页输入页码或 `页.步` 再按 Enter。单页输入步号，0 是初始画面。G 打开总览。 |
 | 暂停或继续 / 逐层返回 / 回主线 | K / Esc / Backspace |
 | 分离或合拢空间层 / 环绕 / 视角复位 | X / Alt+方向键 / R |

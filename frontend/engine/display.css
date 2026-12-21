@@ -100,6 +100,9 @@
 .compare-name[role="button"] {
   cursor: pointer;
 }
+.compare-name[aria-pressed="true"] {
+  box-shadow: inset 0 -0.14em currentColor;
+}
 .compare-name[role="button"]:is(:hover, :focus-visible) {
   text-decoration: underline;
   text-underline-offset: 0.18em;
@@ -222,6 +225,10 @@
 }
 .moving-board .compare-cell[hidden] {
   display: none;
+}
+.moving-board .compare-name {
+  flex-shrink: 0;
+  max-width: 100%;
 }
 .moving-board .compare-state {
   font-size: 0.91em;

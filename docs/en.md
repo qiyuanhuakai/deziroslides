@@ -74,7 +74,7 @@ If a legacy font such as Segoe UI lacks some of the Chinese characters, prefligh
 | Advance / reverse | →, Space, PageDown / ←, PageUp |
 | Scroll down / up | Advance / reverse. Ctrl+scroll zooms the view under the pointer. Alt+scroll adjusts layer spacing. |
 | Open the map / go / visit temporarily | M / Enter / Shift+Enter. Press Esc to return from a visit. |
-| Focus or compare | Click a pane heading or press Alt+1 through 4. Shift-click two headings to compare them. |
+| Focus or compare | Click a pane heading or press Alt+1 through 4. Shift-click two headings or numbered buttons to compare panes. Press Esc to cancel or restore the previous layout. |
 | Jump | Type a page or `page.step`, then Enter. Single-slide shows use step numbers with 0 for the initial picture. G opens the overview. |
 | Hold or resume / return one level / return to main sequence | K / Esc / Backspace |
 | Separate or reassemble layers / orbit / reset view | X / Alt+arrows / R |
