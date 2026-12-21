@@ -259,11 +259,31 @@ func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result) (b
 		if old == "" || target == "" || asset == nil || !strings.HasPrefix(Str(asset["mediaType"]), "image/") {
 			return false, bad("replacement")
 		}
-		for _, key := range []string{"scenes", "masters", "layouts"} {
-			for _, v := range List(d[key]) {
-				if replaceMedia(v, old, target) {
-					affect(Str(Obj(v)["id"]))
+		if id := Str(c["element_id"]); id != "" {
+			if scene == "" {
+				scene = SlideScene(d, page)
+			}
+			if scene == "" || !replaceInstance(Find(d, "scenes", scene), id, old, target) {
+				return false, issue("NOT_FOUND", "/element_id", scene, id, old)
+			}
+			affect(scene)
+			affect(id)
+		} else {
+			if c["only_instance"] == true {
+				return false, bad("element_id")
+			}
+			for _, key := range collections {
+				if key == "assets" {
+					continue
 				}
+				for _, v := range List(d[key]) {
+					if replaceMedia(v, old, target) {
+						affect(Str(Obj(v)["id"]))
+					}
+				}
+			}
+			if replaceMedia(d["meta"], old, target) {
+				affect("meta")
 			}
 		}
 	case "replace_font":

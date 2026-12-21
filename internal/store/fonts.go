@@ -2,11 +2,12 @@ package store
 
 import (
 	"cmp"
-	"encoding/base64"
-	"github.com/qiyuanhuakai/deziroslides/internal/fontlist"
-	"golang.org/x/net/html"
 	"slices"
 	"strings"
+
+	"github.com/qiyuanhuakai/deziroslides/internal/dzs"
+	"github.com/qiyuanhuakai/deziroslides/internal/fontlist"
+	"golang.org/x/net/html"
 )
 
 type FontUse struct {
@@ -188,11 +189,13 @@ func (p *Plan) FontReport() []FontUse {
 		if !strings.HasPrefix(Str(a["mediaType"]), "font/") || a["private"] == true {
 			continue
 		}
-		bytes, err := base64.StdEncoding.DecodeString(Str(a["data"]))
+		bytes, release, err := dzs.AssetBytes(a)
 		if err != nil {
 			continue
 		}
-		if m, e := fontlist.Inspect(bytes); e == nil && m.Embeddable {
+		m, e := fontlist.Inspect(bytes)
+		release()
+		if e == nil && m.Embeddable {
 			inspector.Add(m)
 			embedded[strings.ToLower(m.Family)] = true
 		}

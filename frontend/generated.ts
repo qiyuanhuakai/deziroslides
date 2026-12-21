@@ -22,6 +22,7 @@ export interface CanvasTheme {
 }
 
 export interface CanvasView {
+  files?: Record<string, unknown>;
   navigator: Navigator;
   plan: Plan | null;
   index: number;
@@ -104,6 +105,7 @@ export interface Plan {
 export type Point = number[];
 
 export interface Prefs {
+  noPreviews?: boolean;
   language: string;
   material: string;
   dark: boolean;
@@ -252,6 +254,7 @@ export const Bridge = {
   clock: bind<[], number>("Bridge.Clock", () => []),
   delivery: bind<[number, string, string, boolean], Record<string, unknown>>("Bridge.Delivery", (arg0: number, arg1: string, arg2: string, arg3: boolean) => [arg0, arg1, arg2, arg3]),
   drafts: bind<[], Draft[]>("Bridge.Drafts", () => []),
+  fileReview: bind<[string], Record<string, unknown>>("Bridge.FileReview", (arg0: string) => [arg0]),
   fontFile: bind<[string, string, boolean], Record<string, unknown>>("Bridge.FontFile", (arg0: string, arg1: string, arg2: boolean) => [arg0, arg1, arg2]),
   fontReport: bind<[number], FontUse[]>("Bridge.FontReport", (arg0: number) => [arg0]),
   importAsset: bind<[string, string, string, string], Record<string, unknown>>("Bridge.ImportAsset", (arg0: string, arg1: string, arg2: string, arg3: string) => [arg0, arg1, arg2, arg3]),
@@ -266,6 +269,7 @@ export const Bridge = {
   recoverDraft: bind<[string, boolean], boolean>("Bridge.RecoverDraft", (arg0: string, arg1: boolean) => [arg0, arg1]),
   saveTimings: bind<[Timing[]], void>("Bridge.SaveTimings", (arg0: Timing[]) => [arg0]),
   settled: bind<[string, string], void>("Bridge.Settled", (arg0: string, arg1: string) => [arg0, arg1]),
+  storedPreview: bind<[string, number], string>("Bridge.StoredPreview", (arg0: string, arg1: number) => [arg0, arg1]),
   sync: bind<[], Record<string, unknown>>("Bridge.Sync", () => []),
   thumbnail: bind<[string, number], Plan | null>("Bridge.Thumbnail", (arg0: string, arg1: number) => [arg0, arg1]),
   view: bind<[], CanvasView>("Bridge.View", () => []),
@@ -282,6 +286,7 @@ export const Printer = {
 export const events = {
   layout: event<Record<string, unknown>>("layout"),
   author: event<Record<string, unknown>>("author"),
+  commitInput: event<string>("commitInput"),
   view: event<CanvasView>("view"),
   preview: event<boolean>("preview"),
   playback: event<PresenterState>("playback"),

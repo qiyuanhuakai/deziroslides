@@ -6,10 +6,9 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
+	"encoding/json"
 	"encoding/xml"
 	"fmt"
-	"github.com/qiyuanhuakai/deziroslides/internal/fontlist"
-	_ "golang.org/x/image/webp"
 	"image"
 	_ "image/gif"
 	_ "image/jpeg"
@@ -18,11 +17,18 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+
+	"github.com/qiyuanhuakai/deziroslides/internal/dzs"
+	"github.com/qiyuanhuakai/deziroslides/internal/fontlist"
+	_ "golang.org/x/image/webp"
 )
 
 // Resource creates a portable, content-addressed asset. Caller-supplied file
 // paths are never stored. Resolve all external references before import.
 func Resource(filename, media, alt string, data []byte) (O, error) {
+	if int64(len(data)) > encodedBudget(media) {
+		return nil, issue("LIMIT_EXCEEDED", "/assets")
+	}
 	if media == "image/svg+xml" {
 		safe, err := SafeSVG(data)
 		if err != nil {
@@ -55,9 +61,41 @@ func EmbeddedFont(filename string, data []byte, confirmed bool) (O, error) {
 		"embeddingAllowed": true, "family": m.Family, "weight": m.Weight, "italic": m.Italic}, nil
 }
 
+// Movies stream up to the container limit. Other decoders need a complete
+// buffer, so cap the encoded byte size independently from the pixel budget.
+func encodedBudget(media string) int64 {
+	switch {
+	case media == "video/mp4":
+		return dzs.Desktop().Resource
+	case media == "image/svg+xml":
+		return 16 << 20
+	case strings.HasPrefix(media, "font/"):
+		return 64 << 20
+	default:
+		return 128 << 20
+	}
+}
 func checkAsset(a O, path string) error {
 	id := Str(a["id"])
-	data, err := base64.StdEncoding.DecodeString(Str(a["data"]))
+	limit := encodedBudget(Str(a["mediaType"]))
+	if text, ok := a["data"].(string); ok && int64(len(text)) > (limit+2)/3*4 {
+		return issue("LIMIT_EXCEEDED", path, id)
+	}
+	if blob, ok := a["data"].(*dzs.Blob); ok {
+		if blob.Size() > limit {
+			return issue("LIMIT_EXCEEDED", path, id)
+		}
+		if blob.Digest() != strings.ToLower(strings.TrimPrefix(Str(a["digest"]), "sha256:")) {
+			return issue("CORRUPT_ASSET", path+"/digest", id)
+		}
+		if a["mediaType"] == "video/mp4" {
+			return checkMovieStream(blob, path, id)
+		}
+	}
+	data, release, err := dzs.AssetBytes(a)
+	if err == nil {
+		defer release()
+	}
 	if err != nil || len(data) == 0 {
 		return issue("CORRUPT_ASSET", path+"/data", id)
 	}
@@ -68,7 +106,7 @@ func checkAsset(a O, path string) error {
 	switch typ := Str(a["mediaType"]); typ {
 	case "image/png", "image/jpeg", "image/webp", "image/gif":
 		size, format, err := image.DecodeConfig(bytes.NewReader(data))
-		if err != nil || "image/"+format != typ || size.Width <= 0 || size.Height <= 0 {
+		if err != nil || "image/"+format != typ || size.Width <= 0 || size.Height <= 0 || max(size.Width, size.Height) > 32768 || int64(size.Width) > dzs.Desktop().Pixels/int64(size.Height) {
 			return issue("CORRUPT_ASSET", path, id)
 		}
 	case "image/svg+xml":
@@ -139,6 +177,12 @@ func (b *Book) validateResources(d O, old *Plan) error {
 		// Validated prior snapshots are immutable. In particular do not
 		// decode the entire media library on each text edit.
 		if old != nil && old.Book != nil && reflect.DeepEqual(v, old.Book.Get("assets", Str(Obj(v)["id"]))) {
+			continue
+		}
+		if b, ok := Obj(v)["data"].(*dzs.Blob); ok {
+			if b.Size() == 0 || b.Digest() != strings.ToLower(strings.TrimPrefix(Str(Obj(v)["digest"]), "sha256:")) {
+				return issue("CORRUPT_ASSET", fmt.Sprintf("/assets/%d", i), Str(Obj(v)["id"]))
+			}
 			continue
 		}
 		if err := checkAsset(Obj(v), fmt.Sprintf("/assets/%d", i)); err != nil {
@@ -235,10 +279,10 @@ func replaceMedia(value any, old, target string) bool {
 	switch x := value.(type) {
 	case O:
 		for key, v := range x {
-			if (key == "assetId" || key == "logoId" || key == "x-assetId") && Str(v) == old {
+			if (strings.TrimPrefix(key, "x-") == "assetId" || strings.TrimPrefix(key, "x-") == "logoId") && Str(v) == old {
 				x[key] = target
 				changed = true
-			} else if !strings.HasPrefix(key, "x-") && replaceMedia(v, old, target) {
+			} else if replaceMedia(v, old, target) {
 				changed = true
 			}
 		}
@@ -253,9 +297,11 @@ func replaceMedia(value any, old, target string) bool {
 }
 
 func PublicAsset(a O) O {
-	data := Str(a["data"])
-	if a["mediaType"] == "image/svg+xml" {
-		raw, _ := base64.StdEncoding.DecodeString(data)
+	data := a["data"]
+	if _, ok := data.(*dzs.Blob); ok {
+		data = renderAsset{a}
+	} else if a["mediaType"] == "image/svg+xml" {
+		raw, _ := base64.StdEncoding.DecodeString(Str(data))
 		safe, _ := SafeSVG(raw)
 		data = base64.StdEncoding.EncodeToString(safe)
 	}
@@ -264,4 +310,185 @@ func PublicAsset(a O) O {
 		o["family"], o["weight"], o["italic"] = Str(a["family"]), Num(a["weight"], 400), a["italic"] == true
 	}
 	return o
+}
+
+// Validate a stream's box boundaries without allocating an entire movie.
+func checkMovieStream(b *dzs.Blob, path, id string) error {
+	r, w := io.Pipe()
+	go func() { _ = w.CloseWithError(b.Stream(w)) }()
+	defer r.Close()
+	left := b.Size()
+	var header [16]byte
+	first, index, media := true, false, false
+	for left > 0 {
+		if _, e := io.ReadFull(r, header[:8]); e != nil {
+			return issue("CORRUPT_ASSET", path, id)
+		}
+		typ := string(header[4:8])
+		if first && typ != "ftyp" {
+			return issue("CORRUPT_ASSET", path, id)
+		}
+		first = false
+		size := int64(binary.BigEndian.Uint32(header[:4]))
+		offset := int64(8)
+		if size == 0 {
+			size = left
+		} else if size == 1 {
+			if _, e := io.ReadFull(r, header[8:]); e != nil {
+				return issue("CORRUPT_ASSET", path, id)
+			}
+			size = int64(binary.BigEndian.Uint64(header[8:]))
+			offset = 16
+		}
+		if size < offset || size > left || typ == "ftyp" && size-offset < 8 {
+			return issue("CORRUPT_ASSET", path, id)
+		}
+		if typ == "moov" && size-offset >= 8 {
+			index = true
+		}
+		if typ == "mdat" && size > offset {
+			media = true
+		}
+		if _, err := io.CopyN(io.Discard, r, size-offset); err != nil {
+			return issue("CORRUPT_ASSET", path, id)
+		}
+		left -= size
+	}
+	if _, err := r.Read(header[:1]); err != io.EOF || !index || !media {
+		return issue("CORRUPT_ASSET", path, id)
+	}
+	return nil
+}
+
+type renderAsset struct{ record O }
+
+func (a renderAsset) MarshalJSON() ([]byte, error) {
+	if err := checkAsset(a.record, "/assets"); err != nil {
+		return nil, err
+	}
+	if a.record["mediaType"] != "image/svg+xml" {
+		return json.Marshal(a.record["data"])
+	}
+	raw, done, e := dzs.AssetBytes(a.record)
+	if e != nil {
+		return nil, e
+	}
+	defer done()
+	safe, e := SafeSVG(raw)
+	if e != nil {
+		return nil, e
+	}
+	return json.Marshal(safe)
+}
+
+// CheckRenderedAsset validates a visible raster, font or SVG before it
+// becomes accessible to the editor's local resource handler.
+func CheckRenderedAsset(a O) error {
+	if err := checkAsset(a, "/assets"); err != nil {
+		return err
+	}
+	media := Str(a["mediaType"])
+	if !strings.HasPrefix(media, "image/") || media == "image/svg+xml" {
+		return nil
+	}
+	data, release, e := dzs.AssetBytes(a)
+	if e != nil {
+		return e
+	}
+	defer release()
+	if _, _, e = image.Decode(bytes.NewReader(data)); e != nil {
+		return issue("CORRUPT_ASSET", "/assets", Str(a["id"]))
+	}
+	return nil
+}
+
+func ValidateMedia(doc O) error {
+	checked := map[string]bool{}
+	for _, v := range List(doc["assets"]) {
+		a := Obj(v)
+		key := Str(a["digest"]) + "\x00" + Str(a["mediaType"])
+		if checked[key] && !strings.HasPrefix(Str(a["mediaType"]), "font/") {
+			continue
+		}
+		if err := CheckRenderedAsset(a); err != nil {
+			return err
+		}
+		checked[key] = true
+	}
+	return nil
+}
+
+func replaceInstance(sc O, id, old, target string) bool {
+	el := Definition(sc, id)
+	if el == nil {
+		return false
+	}
+	changed := replaceMedia(el, old, target)
+	for _, v := range List(sc["steps"]) {
+		for _, item := range List(Obj(v)["ops"]) {
+			op := Obj(item)
+			if op["targetId"] == id && replaceMedia(op["set"], old, target) {
+				changed = true
+			}
+		}
+	}
+	return changed
+}
+
+// AssetUses counts logical locations, including hidden and private pages,
+// supplementary scenes, keyframes and design records. No bytes are read.
+func AssetUses(d O) map[string][]O {
+	result := map[string][]O{}
+	type loc struct{ key, id, el, asset string }
+	seen := map[loc]bool{}
+	collect := func(v any, k, id, el string) {
+		walkFields(v, func(o O, prop, kind string) {
+			if kind != "assets" || Str(o[prop]) == "" {
+				return
+			}
+			asset := Str(o[prop])
+			l := loc{k, id, el, asset}
+			if seen[l] {
+				return
+			}
+			seen[l] = true
+			loc := O{"collection": k, "id": id}
+			if k == "scenes" {
+				loc["scene"] = id
+				if el != "" {
+					loc["element"] = el
+				}
+			}
+			result[asset] = append(result[asset], loc)
+		})
+	}
+	collect(d["meta"], "meta", "", "")
+	for _, k := range collections {
+		if k == "assets" {
+			continue
+		}
+		for _, raw := range List(d[k]) {
+			o := Obj(raw)
+			id := Str(o["id"])
+			if k != "scenes" {
+				collect(o, k, id, "")
+				continue
+			}
+			for _, el := range allObjects(o) {
+				collect(el, k, id, Str(el["id"]))
+			}
+			for _, v := range List(o["steps"]) {
+				for _, x := range List(Obj(v)["ops"]) {
+					op := Obj(x)
+					collect(op["set"], k, id, Str(op["targetId"]))
+				}
+			}
+			for key, x := range o {
+				if key != "base" && key != "steps" {
+					collect(x, k, id, "")
+				}
+			}
+		}
+	}
+	return result
 }

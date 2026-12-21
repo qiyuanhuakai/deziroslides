@@ -6,10 +6,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"github.com/egoist/mygo"
-	"github.com/qiyuanhuakai/deziroslides/internal/presenter"
-	"github.com/qiyuanhuakai/deziroslides/internal/store"
-	desktop "github.com/qiyuanhuakai/deziroslides/internal/ui"
 	"image"
 	"image/draw"
 	"image/png"
@@ -19,6 +15,11 @@ import (
 	"path/filepath"
 	"runtime"
 	"time"
+
+	"github.com/egoist/mygo"
+	"github.com/qiyuanhuakai/deziroslides/internal/presenter"
+	"github.com/qiyuanhuakai/deziroslides/internal/store"
+	desktop "github.com/qiyuanhuakai/deziroslides/internal/ui"
 )
 
 func init() {
@@ -566,6 +567,7 @@ func init() {
 				log.Fatal("rehearsal undo")
 			}
 			log.Print("Native rehearse, review, apply, manual holds and undo passed")
+			testNativeFile(h, dir, wait, snapshot)
 			log.Print("smoke complete")
 		}()
 	})

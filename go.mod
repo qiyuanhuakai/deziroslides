@@ -3,6 +3,7 @@ module github.com/qiyuanhuakai/deziroslides
 go 1.27.5
 
 require (
+	github.com/HugoSmits86/nativewebp v1.3.0
 	github.com/adrg/sysfont v0.1.2
 	github.com/dop251/goja v0.0.0-20261220122146-9812e7653544
 	github.com/egoist/mygo v1.0.0-beta.11

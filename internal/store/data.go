@@ -6,11 +6,13 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"github.com/qiyuanhuakai/deziroslides/schema"
-	js "github.com/santhosh-tekuri/jsonschema/v6"
 	"maps"
 	"strings"
 	"sync"
+
+	"github.com/qiyuanhuakai/deziroslides/internal/dzs"
+	"github.com/qiyuanhuakai/deziroslides/schema"
+	js "github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 type O = map[string]any
@@ -114,6 +116,23 @@ func Validate(d O) error {
 	validate := contract
 	if v := Str(d["schemaVersion"]); v == PresentationVersion {
 		validate = presentationContract
+		// Raw media handles are checked separately; only the logical string
+		// slot is relevant to the JSON schema. Never hydrate the entire library.
+		var substituted []any
+		for i, v := range List(d["assets"]) {
+			a := Obj(v)
+			if _, ok := a["data"].(*dzs.Blob); !ok {
+				continue
+			}
+			if substituted == nil {
+				d = maps.Clone(d)
+				substituted = append([]any{}, List(d["assets"])...)
+				d["assets"] = substituted
+			}
+			row := maps.Clone(a)
+			row["data"] = ""
+			substituted[i] = row
+		}
 	} else if v != "" && v != "1.0.0" {
 		return issue("READ_ONLY_VERSION", "/schemaVersion", v)
 	}

@@ -6,14 +6,16 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"io/fs"
-	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/egoist/mygo"
+	"github.com/qiyuanhuakai/deziroslides/internal/dzs"
 	"github.com/qiyuanhuakai/deziroslides/internal/exporter"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
@@ -27,7 +29,7 @@ func init() {
 			return false
 		}
 		if err := exportCLI(args); err != nil {
-			log.Fatal(err)
+			exitDiagnostic(err, slices.Contains(args, "--json"))
 		}
 		return true
 	})
@@ -36,6 +38,7 @@ func init() {
 func parseExport(args []string) (exporter.Options, bool, bool, error) {
 	var o exporter.Options
 	f := flag.NewFlagSet("export", flag.ContinueOnError)
+	f.SetOutput(io.Discard)
 	f.StringVar(&o.Pages, "pages", "", "page numbers or ranges (1,3-5)")
 	f.StringVar(&o.States, "states", "final", "base, final, all, step ID, or page.step")
 	f.StringVar(&o.Route, "route", "", "route ID")
@@ -67,41 +70,46 @@ func parseExport(args []string) (exporter.Options, bool, bool, error) {
 }
 
 func exportCLI(args []string) error {
-	if len(args) < 2 || args[0] == "export" && len(args) < 3 || args[0] == "validate" && len(args) != 2 || args[0] == "migrate" && len(args) != 3 {
-		return errors.New("validate file.deziro.json | migrate input.deziro.json new.deziro.json | export file.deziro.json out.html|out.pdf|out.png [--pages 1-3] [--states base|final|all] [--route ID] [--scale N] [--notes] [--overwrite]")
+	if len(args) < 2 {
+		return outputProblem("INVALID_ARGUMENT")
 	}
-	raw, err := os.ReadFile(args[1])
+	if args[0] == "validate" {
+		return filesCLI(args, false)
+	}
+	jsonOutput := slices.Contains(args, "--json")
+	args = slices.DeleteFunc(slices.Clone(args), func(s string) bool { return s == "--json" })
+	if len(args) < 3 || args[0] == "migrate" && len(args) != 3 {
+		return outputProblem("INVALID_ARGUMENT")
+	}
+	project, err := store.OpenProject(args[1], true)
 	if err != nil {
 		return err
 	}
-	doc, err := store.Parse(raw)
-	if err != nil {
-		return err
+	if a := project.Origin.Container.Archive; a != nil {
+		defer a.Close()
 	}
-	if args[0] == "migrate" {
-		if !strings.HasSuffix(strings.ToLower(args[2]), ".deziro.json") {
-			return outputProblem("UNSUPPORTED_FORMAT")
-		}
-		doc, err = store.Migrate(doc)
+	plan := project.Plan
+	path := args[2]
+	if args[0] == "migrate" && (!project.Origin.Legacy || !strings.HasSuffix(strings.ToLower(path), ".deziro.json")) {
+		return outputProblem("UNSUPPORTED_FORMAT")
+	}
+	// The single-scene JSON playback contract is still available to v1 users.
+	if args[0] == "export" && project.Origin.V1 {
+		plan, err = project.SingleCanvas()
 		if err != nil {
 			return err
 		}
 	}
-	plan, err := store.Compile(doc)
-	if err != nil {
-		return err
+	if dzs.SamePath(args[1], path) && args[0] != "migrate" {
+		return outputProblem("CONFLICT")
 	}
-	if args[0] == "validate" {
-		if plan.Book != nil && len(plan.Book.Warnings) > 0 {
-			return json.NewEncoder(os.Stdout).Encode(O{"warnings": plan.Book.Warnings})
-		}
-		return nil
-	}
-	path := args[2]
 	if args[0] == "migrate" {
 		// Project copies preserve notes and authoring data. Never replace
 		// the source or an existing destination, even via an alias.
-		_, err = deliver(context.Background(), filepath.Dir(path), filepath.Base(path), plan, exporter.Options{}, "", false, false)
+		result, err := deliver(context.Background(), filepath.Dir(path), filepath.Base(path), plan, exporter.Options{}, "", false, false)
+		if jsonOutput && err == nil {
+			return json.NewEncoder(os.Stdout).Encode(result)
+		}
 		return err
 	}
 	extension := strings.ToLower(filepath.Ext(path))
@@ -124,7 +132,7 @@ func exportCLI(args []string) error {
 		if err != nil {
 			return err
 		}
-		if extension != ".html" {
+		if extension != ".html" || jsonOutput {
 			return json.NewEncoder(os.Stdout).Encode(result)
 		}
 		return nil
@@ -132,6 +140,9 @@ func exportCLI(args []string) error {
 	if extension == ".html" {
 		return run()
 	}
+	return runWithRenderer(run)
+}
+func runWithRenderer(run func() error) error {
 	// Command-line static exports need the same system web engine as the GUI,
 	// without loading the editor, user settings, updates or a project window.
 	frontend, err := fs.Sub(assets, "frontend/dist")

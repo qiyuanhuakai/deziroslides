@@ -71,19 +71,25 @@ async function openEditor(page: Page, setup?: (p: Obj) => void) {
     };
     const win = window as any;
     win.inputs = [];
+    win.fileActions = [];
     win.actions = [];
     win.setView = (data: any) => {
       Object.assign(view, data);
       events.view(structuredClone(view));
     };
     const events: any = {};
+    win.emitFileEvent = (k: string, data: any) => events[k](data);
     win.mygo = {
       on: (key: string, fn: any) => (events[key] = fn),
-      call: async () => view,
+      call: async (method: string, request: string) =>
+        method === "Bridge.FileReview"
+          ? win.fileReview(JSON.parse(request), plan)
+          : view,
       callWith: async (method: string, args: any[]) => {
         if (method === "Bridge.Action") {
           const [k, val] = args;
           win.actions.push(k);
+          if (k === "files.command") win.fileActions.push(JSON.parse(val));
           if (k === "patch") {
             const payload = JSON.parse(val);
             win.inputs.push(payload);
@@ -414,7 +420,137 @@ for (const image of [false, true]) {
         }
         await expect(page.locator(".hit[data-target=title]")).toHaveCount(1);
       }
+      // The everyday gesture, with snapping enabled and no modifier,
+      // must also shrink both axes while the far corner stays put.
+      const knob = page.locator(".moveable-control[data-direction=se]").first();
+      const grip = (await knob.boundingBox())!,
+        before = (await node.boundingBox())!;
+      const x = grip.x + grip.width / 2,
+        y = grip.y + grip.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x - 60, y - 42, { steps: 9 });
+      await page.mouse.up();
+      await expect
+        .poll(() => page.evaluate(() => (window as any).inputs.length))
+        .toBe(count + 1);
+      const after = (await node.boundingBox())!;
+      expect(Math.abs(before.x - after.x)).toBeLessThan(2);
+      expect(Math.abs(before.y - after.y)).toBeLessThan(2);
+      expect(Math.abs(before.width - after.width - 60)).toBeLessThan(9);
+      expect(Math.abs(before.height - after.height - 42)).toBeLessThan(9);
       expect(errors).toEqual([]);
     },
   );
 }
+
+test("finishes inline editing before a native save request", async ({
+  page,
+}) => {
+  const { errors } = await openEditor(page);
+  await page.locator(".atom[data-id=title]").dblclick();
+  await page.locator(".tiptap").press("Control+End");
+  await page.keyboard.insertText("保留这句");
+  await page.evaluate(() =>
+    (window as any).emitFileEvent("commitInput", "save-1"),
+  );
+  await expect
+    .poll(() => page.evaluate(() => (window as any).actions.slice(-2)))
+    .toEqual(["patch", "files.ready"]);
+  expect(
+    await page.evaluate(
+      () => (window as any).inputs.at(-1).patches.title.content,
+    ),
+  ).toContain("保留这句");
+  expect(errors).toEqual([]);
+});
+
+test("package dialogs keep the canvas intact, explain dependencies and respect a narrow viewport", async ({
+  page,
+}, info) => {
+  const { errors } = await openEditor(page);
+  await page.evaluate(() => {
+    const w = window as any;
+    w.fileReview = (q: any, plan: any) => ({
+      review: {
+        kind: "scene",
+        entryPoint: { mode: "scene" },
+        requiresTimeline: true,
+        counts: { slides: 1, scenes: 2, assets: 4, variables: 1, datasets: 2 },
+        text: ["Two samples"],
+        files: ["example.svg"],
+        scale: 0.75,
+        conflicts: ["themes/custom"],
+      },
+      plan,
+    });
+    w.setView({
+      files: {
+        mode: "insert",
+        token: "one",
+        name: "多步骤演示.dzss",
+        data: {},
+      },
+    });
+  });
+  const dialog = page.locator("dialog[open]");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator("option")).toHaveCount(2);
+  await expect(dialog.locator(".package-screen .stage")).toBeVisible();
+  await dialog.locator("select").selectOption("child");
+  await expect(dialog.getByRole("textbox")).toBeVisible();
+  await dialog.getByRole("textbox").fill("Compare");
+  await dialog.getByRole("checkbox").check();
+  await expect(dialog.getByText(/75%/)).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Insert scene", exact: true }),
+  ).toBeEnabled();
+  if (process.env.DZS_SCREENSHOTS && info.project.name === "chromium")
+    await dialog.screenshot({ path: "../.tmp/dzs/insert-en.png" });
+  await dialog
+    .getByRole("button", { name: "Insert scene", exact: true })
+    .click();
+  expect(
+    await page.evaluate(() => (window as any).fileActions.at(-1)),
+  ).toMatchObject({
+    token: "one",
+    mode: "child",
+    targetTheme: true,
+    action: "insert",
+    label: "Compare",
+  });
+  await page.setViewportSize({ width: 615, height: 500 });
+  await page.evaluate(() => {
+    (window as any).setView({
+      prefs: { language: "zh", material: "flat" },
+      files: {
+        mode: "share",
+        token: "two",
+        data: {
+          kind: "presentation",
+          tab: "template",
+          selection: 0,
+          scene: "s1",
+          scenes: [{ id: "s1", title: "本页" }],
+        },
+      },
+    });
+  });
+  await expect(dialog.getByRole("checkbox")).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: /另存为模板/ }),
+  ).toBeEnabled();
+  expect(
+    await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  ).toBe(true);
+  if (process.env.DZS_SCREENSHOTS && info.project.name === "chromium")
+    await dialog.screenshot({ path: "../.tmp/dzs/template-zh.png" });
+  await dialog.getByRole("button", { name: "可编辑 JSON" }).click();
+  await expect(dialog.getByText(/v0\.1\.0/)).toBeVisible();
+  await dialog.getByRole("button", { name: "取消" }).click();
+  expect(
+    await page.evaluate(() => (window as any).fileActions.at(-1).action),
+  ).toBe("close");
+  expect(await page.evaluate(() => (window as any).inputs)).toHaveLength(0);
+  expect(errors).toEqual([]);
+});

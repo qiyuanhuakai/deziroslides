@@ -1,17 +1,28 @@
 import { spawn } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync } from "node:fs";
 import { createInterface } from "node:readline";
-import { resolve } from "node:path";
+import { resolve, extname } from "node:path";
 
-export async function session(project, run) {
+export async function session(project, run, packages = []) {
   mkdirSync(".tmp", { recursive: true });
 
   const output = mkdtempSync(resolve(".tmp", "mcp-"));
-  const input = resolve(output, "input.deziro.json");
+  const input = resolve(
+    output,
+    project && extname(project).startsWith(".dz")
+      ? "input" + extname(project)
+      : "input.deziro.json",
+  );
   if (project) copyFileSync(project, input);
   const proc = spawn(
     process.argv[2],
-    ["--mcp", ...(project ? [input] : []), "--output-dir", output],
+    [
+      "--mcp",
+      ...(project ? [input] : []),
+      ...packages.flatMap((file) => ["--package", resolve(file)]),
+      "--output-dir",
+      output,
+    ],
     {
       windowsHide: true,
       stdio: ["pipe", "pipe", "inherit"],

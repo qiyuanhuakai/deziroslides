@@ -65,7 +65,32 @@ export function Resources(props: ToolProps) {
     ),
     ...items(images, (o) => o.filename || o.id),
   ];
-  const image = target || options[0]?.[0] || "";
+  const chosen = request.ids?.length === 1 ? request.ids[0] : "";
+  const matches = (u: Obj) =>
+    chosen && u.element === chosen && u.scene === request.scene;
+  const image =
+    target ||
+    options.find(([id]) => doc.assetUses?.[id]?.some(matches))?.[0] ||
+    options[0]?.[0] ||
+    "";
+  const locations: Obj[] = doc.assetUses?.[image] || [];
+  const [scope, setScope] = useState("");
+  const one = scope
+    ? locations[Number(scope) - 1]
+    : !target
+      ? locations.find(matches)
+      : undefined;
+  const active = one ? String(locations.indexOf(one) + 1) : "all";
+  const places = locations.map(
+    (u, i) =>
+      [
+        String(i + 1),
+        u.scene
+          ? label(props, u.scene) + " · " + (u.element || u.id)
+          : t(u.collection) + " · " + u.id,
+      ] as [string, string],
+  );
+  const replaceHere = one?.element && one?.scene;
   const [remove, detach] = useState("");
   const existing = doc.assets.find((o: Obj) => o.id === asset?.id);
   useEffect(() => {
@@ -112,11 +137,18 @@ export function Resources(props: ToolProps) {
   if ((media || embed) && asset && !existing)
     commands.push(record("assets", asset));
   if (media && asset && image && asset.id !== image)
-    commands.push({ type: "replace_asset", id: image, replacement: asset.id });
+    commands.push({
+      type: "replace_asset",
+      id: image,
+      replacement: asset.id,
+      ...(replaceHere ? { scene_id: one.scene, element_id: one.element } : {}),
+    });
   if (embed && remove)
     commands.push({ type: "delete_record", collection: "assets", id: remove });
   const scene = media
-    ? missing.find((w) => w.ids[2] === image)?.ids[0] || request.scene
+    ? one?.scene ||
+      missing.find((w) => w.ids[2] === image)?.ids[0] ||
+      request.scene
     : focus?.scene || request.scene;
   const preview = usePreview(props, commands, scene);
   const frame =
@@ -186,12 +218,43 @@ export function Resources(props: ToolProps) {
               {options.length ? (
                 <>
                   <Pick
-                    label={t("replaceEverywhere")}
+                    label={t("assetSource")}
                     value={image}
-                    change={chooseTarget}
+                    change={(id) => {
+                      chooseTarget(id);
+                      setScope("all");
+                    }}
                     options={options}
                   />
-                  <p className="hint">{t("assetHelp")}</p>
+                  <Pick
+                    label={t("assetScope")}
+                    value={active}
+                    change={setScope}
+                    options={[
+                      [
+                        "all",
+                        t("replaceEverywhere") + " (" + locations.length + ")",
+                      ],
+                      ...places.filter((_, i) => !!locations[i]?.element),
+                    ]}
+                  />
+                  <p className="hint">
+                    {t(replaceHere ? "assetInstanceHelp" : "assetHelp")}
+                  </p>
+                  {locations.length > 0 && (
+                    <details className="asset-locations">
+                      <summary>
+                        {t("affectedUses")} ·{" "}
+                        {replaceHere ? 1 : locations.length}
+                      </summary>
+                      {(replaceHere
+                        ? [places[Number(active) - 1]]
+                        : places
+                      ).map(([key, name]) => (
+                        <p key={key}>{name}</p>
+                      ))}
+                    </details>
+                  )}
                   <input
                     type="file"
                     accept="image/png,image/svg+xml,image/jpeg,image/webp,image/gif"

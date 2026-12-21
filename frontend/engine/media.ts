@@ -100,6 +100,16 @@ function codeBlock(o: Obj, source: string) {
   return pre;
 }
 
+// Local editor handles have a fixed, opaque shape. Untrusted document fields
+// can never turn this into a remote URL. Standalone players retain inline data.
+function mediaURL(asset: Obj) {
+  if (
+    typeof asset.localURL === "string" &&
+    /^\/__dzs\/[a-f0-9-]{36}$/.test(asset.localURL)
+  )
+    return asset.localURL;
+  return "data:" + asset.mediaType + ";base64," + asset.data;
+}
 const loaded = new Map<string, Promise<boolean>>();
 const faces = new Map<string, FontFace>();
 export function releaseFonts(keep?: Set<string>) {
@@ -114,13 +124,13 @@ export function ensureFonts(meta: Obj) {
   const jobs = [];
   for (const asset of Object.values(meta["x-assets"] ?? {}) as Obj[]) {
     if (!asset.mediaType?.startsWith("font/") || !asset.family) continue;
-    const key = asset.id + "|" + asset.family;
+    const key = asset.id + "|" + asset.family + "|" + (asset.localURL ?? "");
     let job = loaded.get(key);
     if (!job) {
       try {
         const face = new FontFace(
           JSON.stringify(asset.family),
-          "url(data:" + asset.mediaType + ";base64," + asset.data + ")",
+          "url(" + mediaURL(asset) + ")",
           {
             weight: String(asset.weight ?? 400),
             style: asset.italic ? "italic" : "normal",
@@ -155,7 +165,7 @@ function photo(o: Obj, assets: Obj) {
   const movie = o["x-data"]?.videoAssetId;
   if (movie && assets[movie]?.mediaType === "video/mp4" && assets[movie].data)
     el.dataset.movie = movie;
-  img.src = "data:" + asset.mediaType + ";base64," + asset.data;
+  img.src = mediaURL(asset);
   img.alt = o["x-alt"] ?? asset.alt ?? "";
   img.draggable = false;
   const crop = o["x-crop"] ?? {};

@@ -1,9 +1,10 @@
 package main
 
 import (
+	"path/filepath"
+
 	"github.com/egoist/mygo"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
-	"path/filepath"
 )
 
 func (h *host) initRecovery() {
@@ -32,7 +33,7 @@ func (b *Bridge) RecoverDraft(id string, discard bool) (bool, error) {
 	if discard {
 		return true, h.drafts.Forget(id)
 	}
-	p, err := h.drafts.Read(id)
+	p, err := h.drafts.Recovered(id)
 	if err != nil {
 		return false, err
 	}
@@ -41,13 +42,12 @@ func (b *Bridge) RecoverDraft(id string, discard bool) (bool, error) {
 		if !h.discard() {
 			return
 		}
-		h.clearRecovered()
 		h.recovered = id
-		h.doc.Restore(p)
+		h.doc.RestoreProject(p)
 		h.selection = nil
 		h.index = 0
 		h.scope = "global"
-		h.workspace = workspace{token: store.Unique("work"), suggest: "Recovered.deziro.json"}
+		h.workspace = workspace{token: store.Unique("work"), suggest: "Recovered.dzs"}
 		h.readonly = false
 		h.refresh()
 		ok = true

@@ -1,32 +1,41 @@
 package store
 
 import (
-	"encoding/json"
+	"context"
 	"errors"
 	"fmt"
+	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/qiyuanhuakai/deziroslides/internal/dzs"
 )
 
 // A process owns at most one working draft. It never saves to the project
 // path. Work on immutable snapshots off the UI thread, with a bounded delay
 // even when the author never stops typing.
 type Drafts struct {
-	dir, current                string
-	mu                          sync.Mutex
-	pending                     Snapshot
-	last, generation, published uint64
-	dirty                       bool
-	timer                       *time.Timer
-	closed                      bool
-	alert                       func(error)
+	dir, current, session, documentID, sourceKey string
+	origin                                       *Origin
+	waiting                                      time.Time
+	next                                         uint64
+	writer                                       sync.Mutex
+	mu                                           sync.Mutex
+	pending                                      Snapshot
+	last, generation, published                  uint64
+	dirty                                        bool
+	timer                                        *time.Timer
+	closed                                       bool
+	alert                                        func(error)
 }
 type Draft struct {
 	ID       string `json:"id"`
@@ -34,10 +43,40 @@ type Draft struct {
 	Bytes    int64  `json:"bytes"`
 }
 
-var draftName = regexp.MustCompile(`^([0-9]{1,10})-[a-f0-9-]{36}\.deziro\.json$`)
+var draftName = regexp.MustCompile(`^([0-9]{1,10})-[a-f0-9-]{36}(?:\.deziro\.json|-[a-f0-9-]{36}-[a-f0-9]{16}\.dzs)$`)
 
+const checkpointKey = "x-local-checkpoint"
+const debounce = 2 * time.Second
+const maxInterval = 30 * time.Second
+
+func pathDigest(path string) string {
+	if path == "" {
+		return ""
+	}
+	abs, e := filepath.Abs(path)
+	if e != nil {
+		return ""
+	}
+	if runtime.GOOS == "windows" {
+		abs = strings.ToLower(abs)
+	}
+	return dzs.Sum([]byte(abs))
+}
 func NewDrafts(dir string, alert func(error)) *Drafts {
-	return &Drafts{dir: dir, current: filepath.Join(dir, fmt.Sprintf("%d-%s.deziro.json", os.Getpid(), uuid.NewString())), alert: alert}
+	return &Drafts{dir: dir, session: uuid.NewString(), alert: alert}
+}
+func (d *Drafts) cancel() {
+	d.generation++
+	d.next++
+	if d.timer != nil {
+		d.timer.Stop()
+		d.timer = nil
+	}
+	d.pending = Snapshot{}
+	d.waiting = time.Time{}
+	if d.current != "" {
+		_ = os.Remove(d.current)
+	}
 }
 func (d *Drafts) Schedule(r Snapshot) {
 	if d == nil {
@@ -45,64 +84,105 @@ func (d *Drafts) Schedule(r Snapshot) {
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.closed || r.Revision == d.last && d.dirty == r.Dirty {
+	if d.closed || r.Revision == d.last && d.dirty == r.Dirty && r.Origin == d.origin {
 		return
 	}
 	d.dirty = r.Dirty
 	d.last = r.Revision
-	d.pending = r
-	if !r.Dirty {
-		d.generation++
-		if d.timer != nil {
-			d.timer.Stop()
-			d.timer = nil
+	if r.Origin != d.origin {
+		d.cancel()
+		d.origin = r.Origin
+		d.documentID = r.Origin.ID()
+		if d.documentID == "" {
+			d.documentID = uuid.NewString()
 		}
-		d.pending = Snapshot{}
-		_ = os.Remove(d.current)
-		return
+		d.sourceKey = pathDigest(r.Origin.Source)
+		if d.sourceKey == "" {
+			d.sourceKey = r.Origin.RecoverySource
+		}
+		if d.sourceKey == "" {
+			d.sourceKey = pathDigest(r.Path)
+		}
+		key := d.sourceKey
+		if len(key) < 16 {
+			key = dzs.Sum([]byte(d.documentID))
+		}
+		d.current = filepath.Join(d.dir, fmt.Sprintf("%d-%s-%s-%s.dzs", os.Getpid(), d.session, d.documentID, key[:16]))
 	}
-	if d.timer == nil {
-		d.timer = time.AfterFunc(1250*time.Millisecond, d.write)
-	}
-}
-func (d *Drafts) write() {
-	d.mu.Lock()
-	r := d.pending
-	epoch := d.generation
-	d.pending = Snapshot{}
-	d.timer = nil
-	d.mu.Unlock()
 	if !r.Dirty {
+		d.cancel()
 		return
 	}
-	data, err := json.Marshal(r.Doc)
-	if err == nil {
-		err = os.MkdirAll(d.dir, 0700)
+	d.pending = r
+	now := time.Now()
+	if d.waiting.IsZero() {
+		d.waiting = now
 	}
-	// Stage large documents off the UI thread. A save or close invalidates
-	// all in-flight writes. Never publish an older draft over a newer one.
-	stage := d.current + "." + strconv.FormatUint(r.Revision, 10)
-	if err == nil {
-		err = AtomicWrite(stage, data)
+	delay := min(debounce, maxInterval-now.Sub(d.waiting))
+	if d.timer != nil {
+		d.timer.Stop()
 	}
-	defer os.Remove(stage)
+	d.next++
+	tick := d.next
+	d.timer = time.AfterFunc(delay, func() { d.flush(tick) })
+}
+func (d *Drafts) write() { d.flush(0) }
+func (d *Drafts) flush(tick uint64) {
+	d.writer.Lock()
+	defer d.writer.Unlock()
 	d.mu.Lock()
-	if d.closed || epoch != d.generation || r.Revision <= d.published {
+	if d.closed || tick != 0 && tick != d.next {
 		d.mu.Unlock()
 		return
 	}
-	if err == nil {
-		err = os.Rename(stage, d.current)
+	r, epoch, dest, sourceKey, id := d.pending, d.generation, d.current, d.sourceKey, d.documentID
+	d.pending = Snapshot{}
+	if d.timer != nil {
+		d.timer.Stop()
+		d.timer = nil
 	}
-	if err == nil {
-		d.published = r.Revision
+	d.waiting = time.Time{}
+	d.mu.Unlock()
+	if !r.Dirty {
+		return
 	}
-	if err != nil && r.Revision == d.last {
+	// Full immutable checkpoints include all new records and media. No local
+	// baseline, path identifier or session data enters an author's document.
+	c := r.Origin.Container
+	c.Kind = dzs.Presentation
+	c.ID = id
+	c.Previews = nil
+	c.Entry = O{"slideId": c.Entry["slideId"]}
+	c.Meta = maps.Clone(c.Meta)
+	if c.Meta == nil {
+		c.Meta = O{}
+	}
+	fingerprint := r.Origin.Fingerprint
+	c.Meta[checkpointKey] = O{"session": d.session, "sourceKey": sourceKey, "revision": strconv.FormatUint(r.Revision, 10), "digest": fingerprint.Digest, "size": fingerprint.Size, "modified": strconv.FormatInt(fingerprint.Time, 10)}
+	ctx := context.Background()
+	err := os.MkdirAll(d.dir, 0700)
+	if err == nil {
+		err = (dzs.Transaction{Path: dest, Overwrite: true, Write: func(w io.Writer) error { return c.Write(ctx, w, r.Doc) }, Validate: verifyContainer, Commit: func(swap func() (dzs.Fingerprint, error)) error {
+			d.mu.Lock()
+			defer d.mu.Unlock()
+			if d.closed || epoch != d.generation || r.Revision <= d.published {
+				return nil
+			}
+			_, e := swap()
+			if e == nil {
+				d.published = r.Revision
+			}
+			return e
+		}}).Run(ctx)
+	}
+	d.mu.Lock()
+	report := err != nil && epoch == d.generation && !d.closed
+	if report && r.Revision == d.last {
 		d.last = 0
 	}
 	d.mu.Unlock()
-	if err != nil && d.alert != nil {
-		d.alert(err)
+	if report && d.alert != nil {
+		d.alert(FileError(err))
 	}
 }
 func (d *Drafts) Close() {
@@ -112,11 +192,7 @@ func (d *Drafts) Close() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.closed = true
-	if d.timer != nil {
-		d.timer.Stop()
-	}
-	d.pending = Snapshot{}
-	_ = os.Remove(d.current)
+	d.cancel()
 }
 func (d *Drafts) available(id string) bool {
 	m := draftName.FindStringSubmatch(id)
@@ -162,24 +238,33 @@ func (d *Drafts) path(id string) (string, error) {
 	}
 	return path, nil
 }
-func (d *Drafts) Read(id string) (*Plan, error) {
+func (d *Drafts) Recovered(id string) (*Project, error) {
 	path, err := d.path(id)
 	if err != nil {
 		return nil, err
 	}
-	buf, err := os.ReadFile(path)
+	p, err := OpenProjectMode(path, true, true)
 	if err != nil {
 		return nil, err
 	}
-	doc, err := Parse(buf)
-	if err != nil {
-		return nil, err
+	c := p.Origin.Container
+	cp := Obj(c.Meta[checkpointKey])
+	c.Meta = maps.Clone(c.Meta)
+	delete(c.Meta, checkpointKey)
+	c.ID = uuid.NewString()
+	c.Kind = dzs.Presentation
+	key := Str(cp["sourceKey"])
+	if len(key) != 64 || strings.Trim(key, "0123456789abcdef") != "" {
+		key = ""
 	}
-	project, err := Migrate(doc)
-	if err != nil {
-		return nil, err
+	return &Project{p.Plan, Origin{Container: c, Protected: []string{path}, RecoverySource: key}}, nil
+}
+func (d *Drafts) Read(id string) (*Plan, error) {
+	p, e := d.Recovered(id)
+	if e != nil {
+		return nil, e
 	}
-	return Compile(project)
+	return p.Plan, nil
 }
 func (d *Drafts) Forget(id string) error {
 	path, err := d.path(id)
@@ -188,10 +273,16 @@ func (d *Drafts) Forget(id string) error {
 	}
 	return os.Remove(path)
 }
-func (s *Store) Restore(p *Plan) {
+func (s *Store) Restore(p *Plan) { s.RestoreProject(&Project{Plan: p}) }
+func (s *Store) RestoreProject(p *Project) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.current, s.saved, s.path = p, nil, ""
+	if s.origin.Indexing() {
+		s.origin.pending.cancel()
+	}
+	s.current, s.saved, s.path = p.Plan, nil, ""
+	o := p.Origin
+	s.origin = &o
 	s.revision = serial.Add(1)
 	s.undo, s.redo = nil, nil
 }

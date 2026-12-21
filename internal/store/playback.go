@@ -32,7 +32,7 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 	book := p.Book
 	allowed := map[string]bool{}
 	for _, stop := range p.Stops {
-		if book.Get("slides", stop.SlideID)["private"] == true {
+		if page, ok := book.Page(stop.SlideID); !ok || IsPrivate(page.Slide) || IsPrivate(page.Section) {
 			return nil, issue("PRIVATE_SLIDE", "/slides", stop.SlideID)
 		}
 		allowed[stop.SlideID] = true
@@ -41,7 +41,7 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 	var add func(string, bool) error
 	add = func(id string, child bool) error {
 		scene := book.Get("scenes", id)
-		if scene == nil || scene["private"] == true {
+		if scene == nil || IsPrivate(scene) {
 			return issue("PRIVATE_SCENE", "/scenes", id)
 		}
 		if root := book.Roots[id]; root != nil && !allowed[Str(root["id"])] {
@@ -82,7 +82,7 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 			}
 		}
 		for key, data := range Obj(Obj(local.Doc["meta"])["x-assets"]) {
-			if book.Get("assets", key)["private"] == true {
+			if IsPrivate(book.Get("assets", key)) {
 				return issue("PRIVATE_ASSET", "/assets", key, id)
 			}
 			if Obj(data)["mediaType"] == "video/mp4" {
@@ -250,6 +250,15 @@ func (p *Plan) filterLists(book *Book, sid string, allowed, cited map[string]boo
 }
 
 func (b *Book) checkPublic(sceneID string) error {
+	if IsPrivate(b.Get("scenes", sceneID)) {
+		return issue("PRIVATE_SCENE", "/scenes", sceneID)
+	}
+	for _, element := range b.Scenes[sceneID].Base.Elements {
+		if IsPrivate(element) {
+			return issue("PRIVATE_CONTENT", "/scenes", sceneID, Str(element["id"]))
+		}
+	}
+
 	for _, e := range allObjects(b.Get("scenes", sceneID)) {
 		if e["type"] == "citation" {
 			for _, v := range citationIDs(e) {

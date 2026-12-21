@@ -4,11 +4,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/qiyuanhuakai/deziroslides/internal/store"
 	"math"
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
 func (h *host) flushNote() error {
@@ -22,6 +23,9 @@ func (h *host) flushNote() error {
 }
 
 func (h *host) act(k, v string) error {
+	if strings.HasPrefix(k, "files.") || k == "fileShare" || k == "fileInsert" || k == "fileLibrary" {
+		return h.fileAction(k, v)
+	}
 	if k == "wideDialog" {
 		h.shell.WideDialog.Set(v == "open")
 		return nil
@@ -128,7 +132,7 @@ func (h *host) act(k, v string) error {
 		h.refresh()
 		return nil
 	case "save", "saveAs":
-		return h.save(k == "saveAs")
+		return h.requestSave(k == "saveAs")
 	case "copy":
 		return h.copyObjects(root)
 	case "duplicate", "paste":

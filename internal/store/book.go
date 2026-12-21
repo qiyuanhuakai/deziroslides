@@ -52,6 +52,7 @@ type Book struct {
 	Roots       map[string]O
 	Warnings    []Problem
 	numbers     numbering
+	reverse     backrefs
 }
 type Page struct {
 	Slide, Section O
@@ -181,6 +182,7 @@ func compileBook(d O, old *Plan) (*Plan, error) {
 	if err := b.validateInteractions(d); err != nil {
 		return nil, err
 	}
+	b.reverse = dependencyGraph(d)
 	p := &Plan{Doc: d, Book: b}
 	route, err := p.Route("", false)
 	// Hidden pages remain editable even if nothing is currently presentable.
@@ -308,7 +310,7 @@ func (p *Plan) Route(id string, includeHidden bool) (*Plan, error) {
 		}
 	} else {
 		for _, page := range b.Pages {
-			if page.Slide["private"] != true && (includeHidden || !page.Hidden()) {
+			if !IsPrivate(page.Slide) && !IsPrivate(page.Section) && !IsPrivate(b.Get("scenes", page.SceneID())) && (includeHidden || !page.Hidden()) {
 				pages = append(pages, page)
 			}
 		}

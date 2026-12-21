@@ -1,12 +1,15 @@
 package store
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
 	"sync"
 	"sync/atomic"
+
+	"github.com/qiyuanhuakai/deziroslides/internal/dzs"
 )
 
 var serial atomic.Uint64
@@ -16,6 +19,7 @@ type Snapshot struct {
 	Revision          uint64
 	Dirty, Undo, Redo bool
 	Path              string
+	Origin            *Origin
 }
 type Store struct {
 	mu             sync.RWMutex
@@ -23,6 +27,7 @@ type Store struct {
 	undo, redo     []*Plan
 	revision       uint64
 	path           string
+	origin         *Origin
 }
 
 func New(d O, path string) (*Store, error) {
@@ -30,12 +35,12 @@ func New(d O, path string) (*Store, error) {
 	if e != nil {
 		return nil, e
 	}
-	return &Store{current: p, saved: p, path: path, revision: serial.Add(1)}, nil
+	return &Store{origin: &Origin{}, current: p, saved: p, path: path, revision: serial.Add(1)}, nil
 }
-func (s *Store) Read() Snapshot {
+func (s *Store) Visible() Snapshot {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return Snapshot{s.current, s.revision, s.current != s.saved, len(s.undo) > 0, len(s.redo) > 0, s.path}
+	return Snapshot{s.current, s.revision, s.current != s.saved, len(s.undo) > 0, len(s.redo) > 0, s.path, s.origin}
 }
 func (s *Store) Load(d O, path string) error {
 	p, err := Compile(d)
@@ -44,7 +49,11 @@ func (s *Store) Load(d O, path string) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.origin.Indexing() {
+		s.origin.pending.cancel()
+	}
 	s.current, s.saved, s.path = p, p, path
+	s.origin = &Origin{}
 	s.revision = serial.Add(1)
 	s.undo, s.redo = nil, nil
 	return nil
@@ -56,6 +65,9 @@ func (s *Store) change(rev uint64, preview bool, edit func(O, *Plan) error, chec
 	r := s.Read()
 	if r.Revision != rev {
 		return r.Revision, issue("CONFLICT", "/expected_revision")
+	}
+	if r.Origin != nil && r.Origin.ReadOnly {
+		return r.Revision, issue("READ_ONLY", "/file")
 	}
 	d := Copy(r.Doc)
 	if err := edit(d, r.Plan); err != nil {
@@ -139,18 +151,24 @@ func AtomicWrite(path string, data []byte) error {
 	return os.Rename(f.Name(), path)
 }
 func (s *Store) Save(path string) error {
+	if dzs.Kind(path) != "" {
+		return s.SaveProject(context.Background(), path, SaveOptions{})
+	}
 	r := s.Read()
+	if r.Origin.ReadOnly || r.Origin.Legacy || r.Origin.Container.Kind != "" {
+		return issue("KIND_MISMATCH", "/file")
+	}
 	data, e := json.MarshalIndent(r.Doc, "", "  ")
 	if e != nil {
-		return e
-	}
-	if e = AtomicWrite(path, append(data, '\n')); e != nil {
 		return e
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if r.Revision != s.revision {
 		return issue("CONFLICT", "/expected_revision")
+	}
+	if e = AtomicWrite(path, append(data, '\n')); e != nil {
+		return e
 	}
 	s.path = path
 	s.saved = r.Plan

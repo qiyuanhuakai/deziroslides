@@ -58,6 +58,13 @@ const ParagraphFormat = Extension.create({
   },
 });
 
+let activeCommit: (() => Promise<void>) | undefined;
+let writing: Promise<void> | undefined;
+export async function finishInline() {
+  await activeCommit?.();
+  await writing;
+}
+
 export function Inline({
   obj,
   box,
@@ -143,13 +150,31 @@ export function Inline({
   async function commit(cancel = false, after?: string) {
     if (done.current) return;
     done.current = true;
-    await finish(
+    const current = finish(
       !cancel && editor?.can().undo() ? sanitize(editor.getHTML()) : undefined,
     );
+    writing = current;
+    try {
+      await current;
+    } finally {
+      if (writing === current) writing = undefined;
+    }
     if (after) await send(after);
   }
   useEffect(() => {
     if (!editor) return;
+    const flush = async () => {
+      if (editor.view.composing) {
+        (editor.view.dom as HTMLElement).blur();
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => resolve()),
+        );
+        if (!editor.isDestroyed && editor.view.composing)
+          throw new Error("COMPOSITION_PENDING");
+      }
+      await commit();
+    };
+    activeCommit = flush;
     const outside = (e: PointerEvent) => {
       if (!ref.current?.contains(e.target as Node)) commit();
     };
@@ -161,6 +186,7 @@ export function Inline({
     document.addEventListener("pointerdown", outside, true);
     window.addEventListener("blur", blur);
     return () => {
+      if (activeCommit === flush) activeCommit = undefined;
       document.removeEventListener("pointerdown", outside, true);
       window.removeEventListener("blur", blur);
     };

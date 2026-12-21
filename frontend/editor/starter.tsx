@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FolderOpen, LayoutGrid, Presentation } from "lucide-react";
+import { FolderOpen, LayoutGrid, Presentation, Library } from "lucide-react";
 import { error, send, type View } from "../bridge";
 import type { LayoutHint } from "../generated";
 import { translate } from "../i18n";
@@ -175,6 +175,10 @@ export function Starter({ view, hide }: { view: View; hide: () => void }) {
             <button type="button" onClick={() => send("open")}>
               <FolderOpen />
               {t("openProject")}
+            </button>
+            <button type="button" onClick={() => send("fileLibrary")}>
+              <Library />
+              {t("fileLibrary")}
             </button>
             <button
               type="button"

@@ -240,6 +240,9 @@ func sameRecord(prev, source O, rename map[string]map[string]string) bool {
 }
 
 func importRecords(d, clip O, pages bool) (map[string]map[string]string, error) {
+	return importWithPolicy(d, clip, pages, false)
+}
+func importWithPolicy(d, clip O, pages, isolate bool) (map[string]map[string]string, error) {
 	rename := map[string]map[string]string{}
 	kinds := []string{"assets", "references", "datasets"}
 	if pages {
@@ -254,10 +257,10 @@ func importRecords(d, clip O, pages bool) (map[string]map[string]string, error) 
 				return nil, issue("INVALID_ID", "/clipboard/"+kind, id)
 			}
 			name := id
-			if prev := Find(d, kind, id); kind == "slides" || kind == "scenes" || kind == "links" || prev != nil && !sameRecord(prev, o, rename) {
+			if prev := Find(d, kind, id); isolate || kind == "slides" || kind == "scenes" || kind == "links" || prev != nil && !sameRecord(prev, o, rename) {
 				name = Unique(kind)
 			}
-			if kind == "assets" {
+			if kind == "assets" && !isolate {
 				for _, v := range List(d[kind]) {
 					if Str(o["digest"]) != "" && Obj(v)["digest"] == o["digest"] {
 						name = Str(Obj(v)["id"])
@@ -337,8 +340,8 @@ func continueObjects(d, clip O) error {
 }
 
 type placement struct {
-	after, section         string
-	sections, continuation bool
+	after, section                  string
+	sections, continuation, isolate bool
 }
 
 func pasteBatch(d, clip O, place placement) (string, error) {
@@ -355,7 +358,7 @@ func pasteBatch(d, clip O, place placement) (string, error) {
 	} else {
 		isolateContinuity(clip)
 	}
-	rename, err := importRecords(d, clip, true)
+	rename, err := importWithPolicy(d, clip, true, place.isolate)
 	if err != nil {
 		return "", err
 	}

@@ -86,6 +86,7 @@ func (b *Bridge) Authoring(scene string, revision uint64) (O, error) {
 	data["themesAll"] = themes
 	data["layoutsBuiltin"] = store.Layouts
 	data["warnings"] = r.Book.Warnings
+	data["assetUses"] = store.AssetUses(r.Doc)
 	return data, nil
 }
 

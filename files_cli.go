@@ -1,0 +1,360 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/qiyuanhuakai/deziroslides/internal/dzs"
+	"github.com/qiyuanhuakai/deziroslides/internal/store"
+)
+
+var fileCommands = map[string]string{
+	"inspect": "", "validate": "full", "unpack": "", "pack": "overwrite no-previews",
+	"new": "template= overwrite no-previews", "template": "examples overwrite no-previews language= preflight",
+	"extract": "scene= slide= elements= step= resolve= rebind= overwrite no-previews preflight",
+	"convert": "overwrite no-previews", "thumbnail": "size=", "salvage": "replace= no-previews preflight",
+}
+
+func init() {
+	cli = append(cli, func(args []string) bool {
+		if len(args) == 0 {
+			return false
+		}
+		if _, ok := fileCommands[args[0]]; !ok {
+			return false
+		}
+		if err := filesCLI(args, true); err != nil {
+			exitDiagnostic(err, slices.Contains(args, "--json"))
+		}
+		return true
+	})
+}
+
+func exitDiagnostic(err error, structured bool) {
+	p := store.FileError(err)
+	if p.Code == "WRITE_FAILED" {
+		// Renderer errors may have a public code but may also include file paths,
+		// a command payload or operating system details. Never echo the latter.
+		token := strings.Fields(err.Error())
+		if len(token) > 0 && len(token[0]) < 64 && strings.Trim(token[0], "ABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789") == "" {
+			p.Code = token[0]
+		}
+	}
+	if structured {
+		_ = json.NewEncoder(os.Stderr).Encode(p)
+	} else {
+		fmt.Fprintln(os.Stderr, p)
+	}
+	os.Exit(1)
+}
+
+type fileFlags map[string]string
+
+func fileArgs(args []string) (fileFlags, []string, error) {
+	if len(args) < 2 {
+		return nil, nil, outputProblem("INVALID_ARGUMENT")
+	}
+	allowed, ok := fileCommands[args[0]]
+	if !ok {
+		return nil, nil, outputProblem("INVALID_COMMAND")
+	}
+	keys := strings.Fields(allowed + " json")
+	opts := fileFlags{}
+	var pos []string
+	for i := 1; i < len(args); i++ {
+		word := args[i]
+		if word == "--" {
+			pos = append(pos, args[i+1:]...)
+			break
+		}
+		if !strings.HasPrefix(word, "--") {
+			pos = append(pos, word)
+			continue
+		}
+		k, v, has := strings.Cut(strings.TrimPrefix(word, "--"), "=")
+		if opts[k] != "" {
+			return nil, nil, outputProblem("INVALID_ARGUMENT")
+		}
+		if slices.Contains(keys, k+"=") {
+			if !has {
+				i++
+				if i >= len(args) {
+					return nil, nil, outputProblem("INVALID_ARGUMENT")
+				}
+				v = args[i]
+			}
+			if v == "" || strings.HasPrefix(v, "--") {
+				return nil, nil, outputProblem("INVALID_ARGUMENT")
+			}
+		} else if has || !slices.Contains(keys, k) {
+			return nil, nil, outputProblem("INVALID_ARGUMENT")
+		} else {
+			v = "true"
+		}
+		opts[k] = v
+	}
+	want := 2
+	if args[0] == "new" || args[0] == "inspect" || args[0] == "validate" || opts["preflight"] != "" && len(pos) == 1 {
+		want = 1
+	}
+	if len(pos) != want {
+		return nil, nil, outputProblem("INVALID_ARGUMENT")
+	}
+	return opts, pos, nil
+}
+
+func filesCLI(args []string, native bool) error {
+	flags, pos, e := fileArgs(args)
+	if e != nil {
+		return e
+	}
+	op := args[0]
+	src := pos[0]
+	dst := ""
+	if len(pos) > 1 {
+		dst = pos[1]
+	}
+	if op == "new" {
+		if flags["template"] == "" {
+			return outputProblem("INVALID_ARGUMENT")
+		}
+		src, dst = flags["template"], pos[0]
+	}
+	emit := func(x any) error { return json.NewEncoder(os.Stdout).Encode(x) }
+	result := func(x any) error {
+		if flags["json"] != "" {
+			return emit(x)
+		}
+		return nil
+	}
+	ctx := context.Background()
+	if op == "thumbnail" {
+		size := 256
+		if flags["size"] != "" {
+			size, e = strconv.Atoi(flags["size"])
+			if e != nil || size < 1 || size > 1280 {
+				return outputProblem("INVALID_SIZE")
+			}
+		}
+		return thumbnailFile(src, dst, size)
+	}
+	if op == "inspect" || op == "unpack" {
+		a, e := dzs.Open(src)
+		if e != nil {
+			return e
+		}
+		defer a.Close()
+		if op == "inspect" {
+			return emit(a.Info(src))
+		}
+		if e = a.CheckKind(src); e != nil {
+			return e
+		}
+		if e = a.Unpack(ctx, dst); e != nil {
+			return e
+		}
+		return result(O{"ok": true, "kind": a.Meta["kind"], "documentId": a.Meta["documentId"]})
+	}
+	t := dzs.Transaction{Path: dst, Overwrite: flags["overwrite"] != "", Protect: []string{src}}
+	var d O
+	var file dzs.Package
+	var bundle *store.Bundle
+	var rescue *store.Rescue
+	if op == "salvage" {
+		replacements := map[string]O{}
+		if spec := flags["replace"]; spec != "" {
+			var names map[string]string
+			if json.Unmarshal([]byte(spec), &names) != nil {
+				return outputProblem("INVALID_ARGUMENT")
+			}
+			for id, name := range names {
+				asset, err := replacementAsset(name)
+				if err != nil {
+					return err
+				}
+				replacements[id] = asset
+			}
+		}
+		rescue, e = store.Salvage(ctx, src, replacements)
+		if rescue != nil && flags["preflight"] != "" {
+			return emit(rescue)
+		}
+		if e != nil {
+			return e
+		}
+		d, file = rescue.Project.Doc, rescue.Project.Origin.Container
+	} else if op == "pack" {
+		d, file, e = dzs.ReadTree(src)
+		if e != nil {
+			return e
+		}
+		if rel, err := filepath.Rel(src, dst); err == nil && filepath.IsLocal(rel) {
+			return outputProblem("UNSAFE_PATH")
+		}
+	} else {
+		p, e := store.OpenProject(src, true)
+		if e != nil {
+			return e
+		}
+		if a := p.Origin.Container.Archive; a != nil {
+			defer a.Close()
+		}
+		d = p.Doc
+		switch op {
+		case "validate":
+			r := O{"ok": true, "scope": "full", "kind": p.Origin.Kind(), "pageCount": len(p.Book.Pages), "assets": len(store.List(d["assets"]))}
+			if len(p.Book.Warnings) > 0 {
+				safe := make([]*store.Problem, 0, len(p.Book.Warnings))
+				for i := range p.Book.Warnings {
+					safe = append(safe, store.FileError(&p.Book.Warnings[i]))
+				}
+				r["warnings"] = safe
+				return emit(r)
+			}
+			return result(r)
+		case "convert":
+			if p.Origin.Legacy {
+				file = dzs.New(dzs.Presentation)
+			} else {
+				if p.Origin.Kind() != dzs.Presentation {
+					return outputProblem("KIND_MISMATCH")
+				}
+				if e = store.ExportJSON(ctx, t, d, p.Origin.Container); e != nil {
+					return e
+				}
+				return result(O{"ok": true, "documentVersion": store.PresentationVersion, "format": "JSON"})
+			}
+		case "new":
+			instance, err := p.Instance()
+			if err != nil {
+				return err
+			}
+			d = instance.Doc
+			file = instance.Origin.Container
+		case "extract":
+			sel := store.Selection{SceneID: flags["scene"], SlideID: flags["slide"], Resolve: flags["resolve"]}
+			if (sel.SceneID == "") == (sel.SlideID == "") || !slices.Contains([]string{"", "detach", "expand"}, sel.Resolve) {
+				return outputProblem("INVALID_ARGUMENT")
+			}
+			if flags["elements"] != "" {
+				sel.IDs = strings.Split(flags["elements"], ",")
+			}
+			if flags["step"] != "" {
+				sel.Step, e = strconv.Atoi(flags["step"])
+				if e != nil || sel.Step < 0 {
+					return outputProblem("INVALID_ARGUMENT")
+				}
+			}
+			if flags["rebind"] != "" && json.Unmarshal([]byte(flags["rebind"]), &sel.Rebind) != nil {
+				return outputProblem("INVALID_ARGUMENT")
+			}
+			bundle, e = store.Extract(p.Plan, sel)
+			if e != nil {
+				return e
+			}
+		case "template":
+			if !slices.Contains([]string{"", "en", "zh"}, flags["language"]) {
+				return outputProblem("INVALID_ARGUMENT")
+			}
+			bundle, e = store.MakeTemplate(p.Plan, flags["examples"] != "", flags["language"])
+			if e != nil {
+				return e
+			}
+		default:
+			return outputProblem("INVALID_COMMAND")
+		}
+	}
+	if bundle != nil {
+		if flags["preflight"] != "" {
+			return emit(bundle.Review)
+		}
+		if e = bundle.Ready(); e != nil {
+			return e
+		}
+		d, file = bundle.Doc, bundle.File
+	}
+	if dzs.Kind(dst) != file.Kind {
+		return dzs.Fail("KIND_MISMATCH", "/destination", file.Kind, dzs.Ext(file.Kind))
+	}
+	if dzs.SamePath(src, dst) {
+		return outputProblem("CONFLICT")
+	}
+	before, e := dzs.Baseline(dst)
+	if e != nil {
+		return e
+	}
+	if before.Exists() && !t.Overwrite {
+		return outputProblem("CONFLICT")
+	}
+	t.Expected = &before
+	if flags["no-previews"] == "" {
+		plan, e := store.Compile(d)
+		if e != nil {
+			return e
+		}
+		if e = store.ValidateReferences(plan); e != nil {
+			return e
+		}
+		if e = store.ValidateMedia(d); e != nil {
+			return e
+		}
+		file.Previews, e = cliPreviews(ctx, plan, file, native)
+		if e != nil && !errors.Is(e, errNoPreview) {
+			return e
+		}
+	}
+	if e = store.WriteProject(ctx, t, d, file); e != nil {
+		return e
+	}
+	if rescue != nil {
+		return emit(rescue)
+	}
+	return result(O{"ok": true, "kind": file.Kind, "documentId": file.ID, "pageCount": len(store.List(d["slides"])), "previews": len(file.Previews)})
+}
+
+func thumbnailFile(src, dst string, size int) error {
+	data, e := systemThumbnail(src, size)
+	if e != nil {
+		return e
+	}
+	if dst == "-" {
+		_, e = os.Stdout.Write(data)
+		return e
+	}
+	// Thumbnail managers may provide a pre-created *empty* file.
+	st, e := os.Lstat(dst)
+	if e == nil && (!st.Mode().IsRegular() || st.Size() != 0) {
+		return outputProblem("CONFLICT")
+	}
+	return (dzs.Transaction{Path: dst, Overwrite: e == nil, Protect: []string{src}, Write: func(w io.Writer) error { _, e := w.Write(data); return e }, Validate: func(*os.File) error { return nil }}).Run(context.Background())
+}
+
+func replacementAsset(name string) (O, error) {
+	info, e := os.Lstat(name)
+	if e != nil || !info.Mode().IsRegular() {
+		return nil, outputProblem("UNSAFE_PATH")
+	}
+	if info.Size() > dzs.Desktop().Resource {
+		return nil, outputProblem("LIMIT_EXCEEDED")
+	}
+	data, e := os.ReadFile(name)
+	if e != nil {
+		return nil, outputProblem("OPEN_FAILED")
+	}
+	typ := imageType(name)
+	if strings.EqualFold(filepath.Ext(name), ".mp4") {
+		typ = "video/mp4"
+	}
+	if typ == "" {
+		return nil, outputProblem("UNSUPPORTED_MEDIA")
+	}
+	return store.Resource(filepath.Base(name), typ, "", data)
+}

@@ -121,7 +121,7 @@ function Thumbnail({
     const el = host.current!;
     const observer = new IntersectionObserver(
       ([entry]) => show(entry.isIntersecting),
-      { root: el.closest(".page-scroll"), rootMargin: "30px 0px" },
+      { root: el.closest(".page-scroll"), rootMargin: "160px 0px" },
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -135,7 +135,27 @@ function Thumbnail({
       if (scene) scene.resize(el.clientWidth / width);
     };
     const ro = new ResizeObserver(measure);
+    let preview: HTMLImageElement | undefined;
     const render = async () => {
+      if (page.id !== view.navigator?.current) {
+        const stored = await call<string>(
+          "StoredPreview",
+          page.id,
+          view.revision,
+        ).catch(() => "");
+        if (cancelled) return;
+        if (
+          typeof stored === "string" &&
+          stored.startsWith("data:image/webp;base64,")
+        ) {
+          preview = document.createElement("img");
+          preview.className = "stored-preview";
+          preview.alt = "";
+          preview.src = stored;
+          el.append(preview);
+          return;
+        }
+      }
       const plan =
         page.id === view.navigator?.current && !view.navigator.trail?.length
           ? view.plan
@@ -156,8 +176,17 @@ function Thumbnail({
       cancelled = true;
       ro.disconnect();
       scene?.destroy();
+      preview?.remove();
     };
-  }, [near, page.id, cache, width, height, view.prefs.language]);
+  }, [
+    near,
+    page.id,
+    cache,
+    width,
+    height,
+    view.prefs.language,
+    page.id === view.navigator?.current,
+  ]);
   return (
     <div
       className="thumbnail"

@@ -1,6 +1,7 @@
 import { Bridge, type CanvasTheme, type Navigator } from "./generated";
 import type { Obj, Plan } from "./engine/plan";
 export interface View {
+  files?: Obj;
   plan: Plan;
   index: number;
   prefs: Obj;

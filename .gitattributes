@@ -1,3 +1,6 @@
 * text=auto eol=lf
 *.png binary
 *.ico binary
+*.dzs binary
+*.dzst binary
+*.dzss binary

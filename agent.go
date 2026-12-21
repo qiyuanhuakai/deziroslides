@@ -3,17 +3,20 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"github.com/egoist/mygo"
-	"github.com/mark3labs/mcp-go/server"
-	agent "github.com/qiyuanhuakai/deziroslides/internal/mcp"
-	"github.com/qiyuanhuakai/deziroslides/internal/store"
 	"log"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/egoist/mygo"
+	"github.com/mark3labs/mcp-go/server"
+	"github.com/qiyuanhuakai/deziroslides/internal/dzs"
+	agent "github.com/qiyuanhuakai/deziroslides/internal/mcp"
+	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
 type preview struct {
@@ -96,16 +99,35 @@ func init() {
 		if len(os.Args) < 2 || os.Args[1] != "--mcp" {
 			return
 		}
-		project, dir, err := mcpArguments(os.Args[2:])
+		project, dir, grants, err := mcpArguments(os.Args[2:])
 		if err != nil {
 			log.Fatal(err)
 		}
 		if project != "" {
-			if e := h.load("open", project); e != nil {
+			if e := h.load("mcp", project); e != nil {
 				log.Fatal(e)
 			}
 		}
-		svc := agent.Service{Store: h.doc, Current: func() (i int) { mygo.RunOnMain(func() { i = h.index }); return }, ReadOnly: func() (v bool) { mygo.RunOnMain(func() { v = h.readonly }); return }, Edited: func() { mygo.RunOnMain(h.refresh) }, Layout: h.layout, Preview: h.preview, Release: h.release}
+		if k := dzs.Kind(project); k == dzs.Template || k == dzs.Scene {
+			grants = append(grants, project)
+		}
+		files, e := agent.NewFiles(dir, grants)
+		if e != nil {
+			log.Fatal(store.FileError(e))
+		}
+		files.Previews = func(ctx context.Context, p *store.Plan, c dzs.Package) (map[string][]byte, error) {
+			var disabled bool
+			mygo.RunOnMain(func() { disabled = h.prefs.NoPreviews })
+			if disabled {
+				return nil, nil
+			}
+			previews, e := makePreviews(ctx, p, c, store.Str(c.Meta["x-coverSlideId"]), printer.render)
+			if errors.Is(e, errNoPreview) {
+				return previews, nil
+			}
+			return previews, e
+		}
+		svc := agent.Service{Files: files, Store: h.doc, Current: func() (i int) { mygo.RunOnMain(func() { i = h.index }); return }, ReadOnly: func() (v bool) { mygo.RunOnMain(func() { v = h.readonly }); return }, Edited: func() { mygo.RunOnMain(h.refresh) }, Layout: h.layout, Preview: h.preview, Release: h.release}
 		svc.Active = func() (id string) { mygo.RunOnMain(func() { id = h.sceneID }); return }
 		if dir != "" {
 			svc.Export = h.exportGrant(dir)
@@ -123,32 +145,36 @@ func init() {
 		}()
 	})
 }
-func mcpArguments(args []string) (string, string, error) {
+func mcpArguments(args []string) (string, string, []string, error) {
+	var grants []string
 	var path, dir string
 	for i := 0; i < len(args); i++ {
 		v := args[i]
 		switch {
-		case v == "--output-dir" && i+1 < len(args):
+		case v == "--package" && i+1 < len(args):
+			i++
+			grants = append(grants, args[i])
+		case v == "--output-dir" && i+1 < len(args) && dir == "":
 			i++
 			dir = args[i]
 		case !strings.HasPrefix(v, "-") && path == "":
 			path = v
 		default:
-			return "", "", fmt.Errorf("INVALID_ARGUMENT --mcp [project] [--output-dir directory]")
+			return "", "", nil, fmt.Errorf("INVALID_ARGUMENT --mcp [project] [--package file] [--output-dir directory]")
 		}
 	}
 	if dir != "" {
 		p, err := filepath.Abs(dir)
 		if err != nil {
-			return "", "", err
+			return "", "", nil, fmt.Errorf("INVALID_OUTPUT_DIR")
 		}
 		info, err := os.Stat(p)
 		if err != nil || !info.IsDir() {
-			return "", "", fmt.Errorf("INVALID_OUTPUT_DIR")
+			return "", "", nil, fmt.Errorf("INVALID_OUTPUT_DIR")
 		}
 		dir = p
 	}
-	return path, dir, nil
+	return path, dir, grants, nil
 }
 func (h *host) layout(ctx context.Context, req O) ([]O, error) {
 	token := store.Unique("layout")

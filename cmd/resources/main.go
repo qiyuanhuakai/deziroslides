@@ -4,15 +4,16 @@ package main
 
 import (
 	"fmt"
-	"github.com/tc-hib/winres"
-	"github.com/tc-hib/winres/version"
-	"golang.org/x/image/draw"
 	"image"
 	"image/color"
 	"image/png"
 	"log"
 	"math"
 	"os"
+
+	"github.com/tc-hib/winres"
+	"github.com/tc-hib/winres/version"
+	"golang.org/x/image/draw"
 )
 
 func must(e error) {
@@ -70,6 +71,7 @@ func main() {
 	must(icon.SaveICO(ico))
 	must(ico.Close())
 	must(rs.SetIcon(winres.ID(1), icon))
+	documentIcons(&rs)
 	vi := version.Info{FileVersion: n, ProductVersion: n}
 	vi.Set(0, version.ProductName, "DeziroSlides")
 	vi.Set(0, version.FileDescription, "DeziroSlides")

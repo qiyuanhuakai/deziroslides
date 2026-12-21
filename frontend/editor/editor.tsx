@@ -28,7 +28,8 @@ import { initExplore, sceneDef } from "../engine/journey";
 import { releaseFonts } from "../engine/media";
 import { View, send, on, call } from "../bridge";
 import { theme, translate } from "../i18n";
-import { Inline } from "./rich";
+import { Inline, finishInline } from "./rich";
+import { Files } from "./files";
 import { SlideList } from "./pages";
 import { Starter } from "./starter";
 import { Author } from "./author";
@@ -73,7 +74,13 @@ import { Recovery } from "./recovery";
 export function Editor() {
   const [view, set] = useState<View>();
   useEffect(() => {
-    on("view", set);
+    const off = on("view", set);
+    const offCommit = on("commitInput", (token) => {
+      finishInline().then(
+        () => send("files.ready", token),
+        () => send("files.abort", token),
+      );
+    });
     on("layout", (req: Obj) => {
       try {
         call("LayoutDone", req.token, JSON.stringify(suggest(req)));
@@ -82,6 +89,10 @@ export function Editor() {
       }
     });
     call<View>("View").then(set);
+    return () => {
+      off?.();
+      offCommit?.();
+    };
   }, []);
   if (!view) return null;
   return (
@@ -96,6 +107,7 @@ export function Editor() {
       )}
       {!!view.navigator?.sections?.length && <Recovery view={view} />}
       {!!view.navigator?.sections?.length && <Author view={view} />}
+      <Files view={view} />
     </div>
   );
 }

@@ -34,7 +34,16 @@ func checkMigration(t *testing.T, dst string) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	doc, e := store.Parse(data)
+	var doc O
+	if strings.HasSuffix(dst, ".dzs") {
+		project, err := store.OpenProject(dst, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc = project.Doc
+	} else {
+		doc, e = store.Parse(data)
+	}
 	if e != nil || doc["schemaVersion"] != store.PresentationVersion {
 		t.Fatal("invalid upgraded file", e)
 	}
@@ -53,7 +62,8 @@ func checkMigration(t *testing.T, dst string) {
 }
 
 func TestFirstSaveAfterMigrationUsesANewName(t *testing.T) {
-	src, dst := legacyExample(t)
+	src, _ := legacyExample(t)
+	dst := store.SuggestDZS(src)
 	h, a := testEditor(t, store.NewPresentation(), 0)
 	if e := h.load("open", src); e != nil {
 		t.Fatal(e)

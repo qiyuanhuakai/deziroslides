@@ -118,7 +118,7 @@ func (w *Shell) View() {
 // In particular, do not remount native button animations on every page.
 type menuState struct {
 	Prefs
-	title, available            string
+	title, available, source    string
 	dirty, undo, redo, readOnly bool
 }
 type toolState struct {
@@ -143,7 +143,7 @@ func (p panel) tools() toolState {
 func (w *Shell) content() {
 	menu := ui.NewMemo(func() menuState {
 		m := w.Model.Get()
-		return menuState{m.Prefs, m.Title, m.Available, m.Dirty, m.Undo, m.Redo, m.ReadOnly}
+		return menuState{m.Prefs, m.Title, m.Available, m.SourceKind, m.Dirty, m.Undo, m.Redo, m.ReadOnly}
 	})
 	tools := ui.NewMemo(func() toolState { return w.panel().tools() })
 	ui.Dynamic(func() { menu.Get(); w.panelFor(w.Model.Peek()).header() })
@@ -182,11 +182,17 @@ func (p panel) header() {
 	bar.Children(func() {
 		ui.Box().Style(s.Width(30), s.Height(30), s.Radius(9), s.Align(s.Center), s.Justify(s.Center), s.TextColor(s.Hex("#ffffff")), s.Background(s.Hex("#3d5be0"))).Children(func() { icon("brand") })
 		ui.Text("DeziroSlides").Style(s.FontSize(16), s.FontWeight(s.Bold))
-		p.menu("file", []string{"new", "open", "save", "saveAs", "export", "exampleReport", "example", "exampleExplore", "current", "reopen", "rehearse", "timings"}, func(k string) {
+		p.menu("file", []string{"new", "open", "fileLibrary", "save", "saveAs", "fileShare", "export", "exampleReport", "example", "exampleExplore", "current", "reopen", "rehearse", "timings"}, func(k string) {
 			p.Do(k, "")
 		}).Style(s.Height(30))
 		author := func(k string) { p.Do("author", k) }
-		p.menu("insertMenu", []string{"image", "table", "chart", "equation", "code", "markdown", "figure", "citation", "reference", "bibliography", "autoAgenda"}, author).Style(s.Height(30))
+		p.menu("insertMenu", []string{"image", "fileInsert", "table", "chart", "equation", "code", "markdown", "figure", "citation", "reference", "bibliography", "autoAgenda"}, func(k string) {
+			if k == "fileInsert" {
+				p.Do(k, "")
+			} else {
+				author(k)
+			}
+		}).Style(s.Height(30))
 		p.menu("designMenu", []string{"masters", "themeEditor", "styleOrigin", "fontsAndAssets", "layoutProblems", "pageSize", "batchLayout", "savedLayout", "changeTransition", "editRoutes"}, author).Style(s.Height(30))
 		p.menu("arrangeMenu", []string{"alignObjects", "frameOrder", "layoutBox", "copyStyle", "pasteStyle", "lockObject", "editGuide"}, func(k string) {
 			switch k {
@@ -218,6 +224,9 @@ func (p panel) header() {
 		}
 		ui.Text(title).Style(s.FontSize(13), s.SingleLine(true), s.MaxWidth(182), s.TextColor(s.Palette.TextMuted))
 		ui.Spacer()
+		if p.SourceKind != "" {
+			p.caption("source." + p.SourceKind)
+		}
 		if p.ReadOnly {
 			p.caption("readOnlyBadge")
 		}

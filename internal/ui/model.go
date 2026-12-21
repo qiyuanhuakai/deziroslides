@@ -28,6 +28,7 @@ func init() {
 }
 
 type Prefs struct {
+	NoPreviews  bool   `json:"noPreviews,omitempty"`
 	Language    string `json:"language"`
 	Material    string `json:"material"`
 	Dark        bool   `json:"dark"`
@@ -70,7 +71,8 @@ type Card struct {
 	Starts          map[string]int
 }
 type Model struct {
-	Subscene bool
+	SourceKind string
+	Subscene   bool
 	Prefs
 	PageID, PageTitle, Layout, Background, Transition, ThemeID, RouteID string
 	PageNumber, PageCount                                               int

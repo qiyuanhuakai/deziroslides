@@ -4,11 +4,6 @@ package main
 import (
 	"embed"
 	"encoding/json"
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
-	"github.com/qiyuanhuakai/deziroslides/internal/fontlist"
-	"github.com/qiyuanhuakai/deziroslides/internal/store"
-	desktop "github.com/qiyuanhuakai/deziroslides/internal/ui"
 	"io/fs"
 	"log"
 	"os"
@@ -16,6 +11,12 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+	"github.com/qiyuanhuakai/deziroslides/internal/fontlist"
+	"github.com/qiyuanhuakai/deziroslides/internal/store"
+	desktop "github.com/qiyuanhuakai/deziroslides/internal/ui"
 )
 
 //go:embed all:frontend/dist
@@ -52,6 +53,11 @@ type O = store.O
 type host struct {
 	workspace
 	connections
+	lastPrefetch      string
+	files             fileState
+	media             canvasMedia
+	mediaFailure      string
+	prefetch          store.Prefetch
 	show              *show
 	doc               *store.Store
 	drafts            *store.Drafts
@@ -68,6 +74,7 @@ type host struct {
 }
 type Bridge struct{ h *host }
 type CanvasView struct {
+	Files     O                   `json:"files,omitempty"`
 	Navigator Navigator           `json:"navigator"`
 	Plan      *store.Plan         `json:"plan"`
 	Index     int                 `json:"index"`
@@ -91,7 +98,7 @@ func (b *Bridge) View() CanvasView {
 	return view
 }
 func (h *host) canvas() CanvasView {
-	root := h.doc.Read()
+	root := h.doc.Visible()
 	r := h.local(root)
 	if root.Book != nil {
 		sc := root.Book.Get("scenes", h.sceneID)
@@ -101,7 +108,21 @@ func (h *host) canvas() CanvasView {
 			}
 		}
 	}
-	return CanvasView{Navigator: h.navigator(root), Plan: r.Plan, Index: min(h.index, len(r.Steps)), Revision: r.Revision, Prefs: h.prefs, Theme: h.prefs.CanvasTheme(), ReadOnly: h.readonly, Ortho: h.ortho, Scope: h.scope, Selection: slices.Clone(h.selection)}
+	if h.win != nil && root.Book != nil {
+		var err error
+		r.Plan, err = h.media.plan(h.token, root.Plan, r.Plan)
+		if err != nil {
+			if h.mediaFailure != h.sceneID && h.files.panel == nil {
+				h.mediaFailure = h.sceneID
+				source := root.Origin.Source
+				h.files.panel = &filePanel{token: store.Unique("file"), mode: "diagnostic", path: source, revision: root.Revision,
+					data: O{"problem": store.FileError(err), "canRescue": source != "" && !root.Origin.ReadOnly && !root.Origin.Legacy}, replacements: map[string]O{}}
+			}
+		} else {
+			h.mediaFailure = ""
+		}
+	}
+	return CanvasView{Files: h.fileView(), Navigator: h.navigator(root), Plan: r.Plan, Index: min(h.index, len(r.Steps)), Revision: r.Revision, Prefs: h.prefs, Theme: h.prefs.CanvasTheme(), ReadOnly: h.readonly, Ortho: h.ortho, Scope: h.scope, Selection: slices.Clone(h.selection)}
 }
 func (b *Bridge) Action(name, value string) error {
 	var err error
@@ -109,7 +130,7 @@ func (b *Bridge) Action(name, value string) error {
 	return err
 }
 func (h *host) model() *desktop.Model {
-	root := h.doc.Read()
+	root := h.doc.Visible()
 	r := h.local(root)
 	h.index = min(max(0, h.index), len(r.Steps))
 	scene := r.At(h.index).S
@@ -120,6 +141,9 @@ func (h *host) model() *desktop.Model {
 	w, ht := store.Viewport(r.Doc)
 	m := &desktop.Model{Prefs: h.prefs, Version: "v" + version, Title: store.Str(store.Obj(r.Doc["meta"])["title"]), Scope: h.scope, Index: h.index, Objects: scene.Objects(), Camera: scene.Camera, Selected: h.selection, Width: w, Height: ht, Dirty: r.Dirty, Undo: r.Undo, Redo: r.Redo, ReadOnly: h.readonly, Ortho: h.ortho, Fonts: h.fonts, Update: h.update}
 	m.Available = h.available
+	if root.Origin != nil && root.Origin.SourceMode {
+		m.SourceKind = root.Origin.Kind()
+	}
 	m.Objects = slices.DeleteFunc(slices.Clone(m.Objects), func(o O) bool { return store.Has(o, "x-master") })
 	m.Cards = []desktop.Card{{}}
 	h.pageModel(root, m)
@@ -140,7 +164,12 @@ func (h *host) model() *desktop.Model {
 	return m
 }
 func (h *host) refresh() {
-	h.drafts.Schedule(h.doc.Read())
+	snap := h.doc.Visible()
+	h.drafts.Schedule(snap)
+	if h.win != nil && h.lastPrefetch != h.sceneID {
+		h.prefetch.Start(snap, h.slideID)
+		h.lastPrefetch = h.sceneID
+	}
 	h.shell.Model.Set(h.model())
 	if h.win != nil {
 		viewEvent.Emit(h.win, h.canvas())
@@ -151,7 +180,7 @@ func (h *host) do(k, v string) {
 		h.report(err)
 	}
 }
-func (h *host) report(err error) { mygo.Dialog.Error(h.prefs.T("error"), err.Error()) }
+func (h *host) report(err error) { mygo.Dialog.Error(h.prefs.T("error"), h.fileError(err)) }
 func prefsPath() string {
 	dir, e := os.UserConfigDir()
 	if e != nil {
@@ -179,112 +208,6 @@ func (h *host) discard() bool {
 	return e == nil && result.Button == 1
 }
 
-var projects = []mygo.FileFilter{{Name: "DeziroSlides", Extensions: []string{"json"}}}
-var chooseProjectFile = mygo.Dialog.Save
-
-func (h *host) load(kind, path string) error {
-	var raw []byte
-	var err error
-	switch kind {
-	case "open":
-		if path == "" {
-			files, e := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: h.win, Title: h.prefs.T("open"), Filters: projects})
-			if e != nil || len(files) == 0 {
-				return e
-			}
-			path = files[0]
-		}
-		raw, err = os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-	case "new":
-		raw, _ = json.Marshal(store.NewPresentation())
-	case "exampleReport":
-		raw = reportExample
-	case "exampleExplore":
-		raw = explorationExample
-	default:
-		raw = example
-	}
-	d, err := store.Parse(raw)
-	if err != nil {
-		return err
-	}
-	legacy := d["schemaVersion"] != store.PresentationVersion
-	d, err = store.Migrate(d)
-	if err != nil {
-		return err
-	}
-	if !h.discard() {
-		return nil
-	}
-	// Never overwrite the original v1 file on the first Save.
-	suggest := ""
-	if legacy && path != "" {
-		suggest = path
-		for _, suffix := range []string{".json", ".deziro"} {
-			if strings.HasSuffix(strings.ToLower(suggest), suffix) {
-				suggest = suggest[:len(suggest)-len(suffix)]
-			}
-		}
-		suggest += "-v2.deziro.json"
-		path = ""
-	}
-	if err = h.doc.Load(d, path); err != nil {
-		return err
-	}
-	h.clearRecovered()
-	h.selection = nil
-	h.index = 0
-	h.scope = "global"
-	h.workspace = workspace{token: store.Unique("work"), suggest: suggest}
-	if kind == "new" {
-		h.starterRevision = h.doc.Read().Revision
-	}
-	h.readonly = false
-	h.refresh()
-	return nil
-}
-func (h *host) save(as bool) error {
-	path := h.doc.Read().Path
-	if path == "" || as {
-		if path == "" {
-			path = h.suggest
-			if path == "" {
-				path = "Slides.deziro.json"
-			}
-		}
-		p, e := chooseProjectFile(mygo.SaveDialogOptions{Parent: h.win, DefaultPath: path, Title: h.prefs.T("saveAs"), Filters: projects})
-		if e != nil || p == "" {
-			return e
-		}
-		path = p
-		if !strings.HasSuffix(strings.ToLower(path), ".deziro.json") {
-			if strings.EqualFold(filepath.Ext(path), ".json") {
-				path = strings.TrimSuffix(path, filepath.Ext(path))
-			}
-			path += ".deziro.json"
-			// The dialog's overwrite confirmation only covered the exact name it returned.
-			if _, statErr := os.Stat(path); statErr == nil {
-				t := h.prefs.T
-				answer, e := mygo.Dialog.Message(mygo.MessageOptions{Parent: h.win, Type: mygo.MessageWarning, Title: "DeziroSlides", Message: t("overwrite") + "\n" + path, Buttons: []string{t("cancel"), t("yes")}, DestructiveButtons: []int{1}})
-				if e != nil || answer.Button != 1 {
-					return e
-				}
-			} else if !os.IsNotExist(statErr) {
-				return statErr
-			}
-		}
-	}
-	if err := h.doc.Save(path); err != nil {
-		return err
-	}
-	h.clearRecovered()
-	h.refresh()
-	return nil
-}
-
 var ready []func(*host)
 var cli []func([]string) bool
 
@@ -304,7 +227,9 @@ func main() {
 		json.Unmarshal(data, &h.prefs)
 	}
 	frontend, _ := fs.Sub(assets, "frontend/dist")
-	mygo.SetFrontend(frontend)
+	if err := h.media.mount(frontend); err != nil {
+		log.Fatal(err)
+	}
 	mygo.App.SetName("DeziroSlides")
 	mygo.Bind(&Bridge{h})
 	mygo.Bind(printer)
@@ -329,11 +254,11 @@ func main() {
 		}
 		h.win.SetIcon(icon)
 		h.win.OnClose(func(e *mygo.CloseEvent) {
-			if !h.discard() {
+			if h.files.cancel != nil || !h.discard() {
 				e.PreventDefault()
 			}
 		})
-		h.win.OnClosed(func() { h.drafts.Close(); h.clearRecovered(); mygo.App.Quit() })
+		h.win.OnClosed(func() { h.cancelWrite(); h.drafts.Close(); mygo.App.Quit() })
 		h.win.OnFileDrop(func(event *mygo.FileDropEvent) {
 			paths := event.Paths
 			if len(paths) > 0 {

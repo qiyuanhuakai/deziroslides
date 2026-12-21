@@ -2,16 +2,17 @@ package mcp
 
 import (
 	"encoding/json"
-	"github.com/qiyuanhuakai/deziroslides/internal/store"
-	contract "github.com/qiyuanhuakai/deziroslides/schema"
 	"slices"
 	"strings"
+
+	"github.com/qiyuanhuakai/deziroslides/internal/store"
+	contract "github.com/qiyuanhuakai/deziroslides/schema"
 )
 
 // The schema exposed through tools/list and get_capabilities is built from
 // the same command set as the transaction executor. Optional fields use ?.
 var arguments = map[string]string{
-	"replace_asset":       "id replacement",
+	"replace_asset":       "id replacement scene_id? element_id?",
 	"replace_font":        "family replacement",
 	"detach_references":   "element_id",
 	"create_base_element": "element", "delete_base_element": "element_id", "update_base_element": "element_id patch",

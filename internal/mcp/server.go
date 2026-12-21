@@ -19,6 +19,7 @@ import (
 type O = store.O
 type Service struct {
 	Store    *store.Store
+	Files    *Files
 	Current  func() int
 	Active   func() string
 	Edited   func()
@@ -33,7 +34,7 @@ func (s *Service) Server(version string) *server.MCPServer {
 	srv := server.NewMCPServer("DeziroSlides", version, server.WithToolCapabilities(false), server.WithRecovery())
 	str := O{"type": "string", "minLength": 1}
 	list := O{"type": "array", "items": str, "uniqueItems": true}
-	for name, desc := range map[string]string{
+	descriptions := map[string]string{
 		"get_document":           "Read the complete editable document and current revision.",
 		"get_capabilities":       "Read command and file schemas, selectors, layouts, content types and export availability.",
 		"export_document":        "Export a revision to a new file inside the operator's --output-dir. Pass a basename with extension.",
@@ -46,12 +47,16 @@ func (s *Service) Server(version string) *server.MCPServer {
 		"auto_layout_graph":      "Suggest local coordinates for nodes. Does not mutate the document.",
 		"wait_for_render_settle": "Render the requested step in an isolated preview. Capture only capture_target, release afterwards.",
 		"release_preview":        "Destroy an isolated preview and remove its temporary image. Idempotent.",
-	} {
+	}
+	maps.Copy(descriptions, fileTools)
+	for name, desc := range descriptions {
 		props := O{}
 		required := []string{}
 		schema := O{"type": "object", "properties": props, "additionalProperties": false}
 		switch name {
-		case "get_document", "get_capabilities":
+		case "get_document":
+		case "get_capabilities":
+			props["file_protocol"] = str
 		case "history":
 			props["expected_revision"] = O{"type": "integer", "minimum": 0}
 			props["direction"] = O{"enum": []string{"undo", "redo"}}
@@ -83,6 +88,10 @@ func (s *Service) Server(version string) *server.MCPServer {
 			props["preview_id"] = str
 			required = []string{"preview_id"}
 		default:
+			if fileTools[name] != "" {
+				required = fileArgs(name, props)
+				break
+			}
 			props["step_id"] = str
 			props["step_index"] = O{"type": "integer", "minimum": 0}
 			if name != "get_scene_summary" {
@@ -105,7 +114,7 @@ func (s *Service) Server(version string) *server.MCPServer {
 				props["timeout_ms"] = O{"type": "integer", "minimum": 1, "maximum": 60000, "default": 5000}
 			}
 		}
-		if props["step_index"] != nil || props["commands"] != nil {
+		if fileTools[name] == "" && (props["step_index"] != nil || props["commands"] != nil) {
 			for _, k := range []string{"scene_id", "slide_id", "view_id"} {
 				props[k] = str
 			}
@@ -162,9 +171,16 @@ func (s *Service) Call(ctx context.Context, name string, a O) (O, error) {
 		}
 	}
 	a = maps.Clone(a)
+	if (name == "get_capabilities" || fileTools[name] != "") && store.Has(a, "file_protocol") && store.Str(a["file_protocol"]) != fileProtocol {
+		return nil, invalid("file_protocol")
+	}
+	if fileTools[name] != "" {
+		return s.fileCall(ctx, name, r, a)
+	}
 	switch name {
 	case "get_capabilities":
 		maps.Copy(out, s.capabilities())
+		out["files"] = s.fileCapabilities()
 		return out, nil
 	case "export_document":
 		if s.Export == nil {
