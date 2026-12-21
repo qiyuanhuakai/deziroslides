@@ -1,22 +1,24 @@
 # DeziroSlides
 
-[![CI](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml/badge.svg)](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml) · [下载 v0.2.0](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.2.0) · [发行说明](docs/releases/v0.2.0.md) · [旧稿迁移](docs/migration.md) · [English](docs/en.md)
+[![CI](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml/badge.svg)](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml) · [下载 v0.2.1](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.2.1) · [发行说明](docs/releases/v0.2.1.md) · [旧稿迁移](docs/migration.md) · [English](docs/en.md)
 
 用 DeziroSlides 制作一场汇报。普通页放标题、配图、表格和公式，讲到重点时在同一页逐步展开。听众提问时，打开细节或并排比较几种情况，返回后从刚才的画面继续。收件人用浏览器就能断网放映。
 
 ![普通汇报示例第 4 页。表格与柱状图读取同一份数据，显示从 15 段到 16 段时误差降到 1 像素以内。](docs/report.png)
 
-**v0.2.0** 加入普通页动画、对象形变、空间地图和动态比较。先看[从普通页到分步演示](docs/motion.md)，再试「动画 → 动画场景库」。使用新动作的工作稿请留在支持对应能力的版本里编辑，给观众发送离线 HTML。
+**v0.2.1** 支持离线 HTML 全屏放映、编辑时滚动翻页和 Windows 文件类型自动注册。旧版 HTML 需要重新导出才能使用全屏按钮。
+
+制作动画可以先看[从普通页到分步演示](docs/motion.md)，再试「动画 → 动画场景库」。使用新动作的工作稿请留在支持对应能力的版本里编辑，给观众发送离线 HTML。
 
 ## 安装与试用
 
 | 平台 | 下载 | 打开方式 |
 | --- | --- | --- |
-| Windows | [x64 安装程序](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.0/DeziroSlides-0.2.0-windows-amd64-setup.exe) · [ARM64 安装程序](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.0/DeziroSlides-0.2.0-windows-arm64-setup.exe) | 运行向导，随后从开始菜单启动。需要 WebView2 Runtime。 |
-| Ubuntu 24.04 | [x64 Debian 包](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.0/DeziroSlides-0.2.0-linux-amd64.deb) · [ARM64 Debian 包](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.0/DeziroSlides-0.2.0-linux-arm64.deb) | 在下载目录执行 `sudo apt install ./DeziroSlides-0.2.0-linux-amd64.deb`。ARM64 设备把文件名中的 `amd64` 改成 `arm64`。 |
-| 只看演示 | [五页普通汇报](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.0/DeziroSlides-report.html) · [互动与四栏对比](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.0/DeziroSlides-demo.html) | 下载 HTML，用 Edge、Chromium 或 Firefox 打开。 |
+| Windows | [x64 安装程序](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.1/DeziroSlides-0.2.1-windows-amd64-setup.exe) · [ARM64 安装程序](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.1/DeziroSlides-0.2.1-windows-arm64-setup.exe) | 运行向导，随后从开始菜单启动。需要 WebView2 Runtime。 |
+| Ubuntu 24.04 | [x64 Debian 包](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.1/DeziroSlides-0.2.1-linux-amd64.deb) · [ARM64 Debian 包](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.1/DeziroSlides-0.2.1-linux-arm64.deb) | 在下载目录执行 `sudo apt install ./DeziroSlides-0.2.1-linux-amd64.deb`。ARM64 设备把文件名中的 `amd64` 改成 `arm64`。 |
+| 只看演示 | [五页普通汇报](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.1/DeziroSlides-report.html) · [互动与四栏对比](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.1/DeziroSlides-demo.html) | 下载 HTML，用 Edge、Chromium 或 Firefox 打开。 |
 
-Windows 安装到当前用户目录 `%LOCALAPPDATA%\Programs\DeziroSlides`，可在系统「设置 → 应用」卸载。Windows 安装程序没有 Authenticode 签名。发布页提供 [SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.0/SHA256SUMS)。Ubuntu 可在应用菜单启动，或运行 `deziroslides`，卸载用 `sudo apt remove deziroslides`。卸载保留用户文稿。
+Windows 安装到当前用户目录 `%LOCALAPPDATA%\Programs\DeziroSlides`，可在系统「设置 → 应用」卸载。Windows 安装程序没有 Authenticode 签名。发布页提供 [SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.1/SHA256SUMS)。Ubuntu 可在应用菜单启动，或运行 `deziroslides`，卸载用 `sudo apt remove deziroslides`。卸载保留用户文稿。
 
 四个安装包均可用 [GitHub 构建来源证明](docs/releasing.md#核对构建来源)核对源码提交和文件摘要。
 
@@ -36,7 +38,7 @@ Windows 安装到当前用户目录 `%LOCALAPPDATA%\Programs\DeziroSlides`，可
 
 想试一遍完整流程，可先打开模板，再选「插入 → 插入场景」，选上表里的场景并插为新页。按 F5 放映，翻到新页后再前进一步，红点会移到线段中点。返回编辑器后，拖动对象四角或边上的手柄改变大小。按住 Shift 等比缩放，用 Ctrl+Z 撤销整次拖动。
 
-从较早版本通过应用内更新升级后，如需文件管理器的图标、打开方式和封面，请再运行一次本版安装程序。现有默认程序保持不变。「文件 → 最近文件与模板」可直接查看已打开的模板和场景。
+Windows 安装程序会为当前用户登记三种文件类型。通过应用内更新升级到 v0.2.1 后，首次启动也会补齐登记。没有默认关联时，双击会交给 DeziroSlides。已有选择会保留，可在「设置 → 应用 → 默认应用」中搜索扩展名进行更改。旧版未安装缩略图组件时，需运行安装程序才能显示封面。「文件 → 最近文件与模板」可直接查看已打开的模板和场景。
 
 **精确调整尺寸**时，在右侧「位置与大小」输入宽和高。文本框的宽高控制换行与可用空间，文字大小由「字号」控制。图片默认「完整显示」，只加宽外框时可能出现留白。选择「编辑图片 → 图片适配」，用「填充裁剪」铺满外框，或用「拉伸」让图片跟随宽高变化。
 
@@ -44,7 +46,7 @@ Windows 安装到当前用户目录 `%LOCALAPPDATA%\Programs\DeziroSlides`，可
 
 1. 启动后选「封面」，双击占位符输入题目。[全部版式](docs/layouts.png)包含目录、左右对比、方法流程、图表结论等 14 种版式和空白页。
 2. 选中左侧页面，按 **Ctrl+M** 新建页，**Ctrl+D** 复制页。拖动缩略图排序，章节菜单能折叠或隐藏整章。在画布中，复制和删除作用于所选对象。编辑文字时保留文本快捷键。
-3. 直接插入文字、图片、表格、图表和公式。可粘贴电子表格中的单元格，或让表格与图表共用数据。双击文字编辑，**Ctrl+Enter** 提交富文本，**Esc** 取消。空格拖动画布，滚轮纵移，Shift 加滚轮横移，Ctrl 加滚轮围绕指针缩放。选中对象后用方向键微调，按住 **Shift** 加大步长。用 **Ctrl+Shift+C / V** 复制和应用格式。
+3. 直接插入文字、图片、表格、图表和公式。可粘贴电子表格中的单元格，或让表格与图表共用数据。双击文字编辑，**Ctrl+Enter** 提交富文本，**Esc** 取消。空格拖动画布，滚轮纵移。滚到底部再向下滚进入下一页，滚到顶部再向上滚返回上一页。整页已显示时直接翻页。Shift 加滚轮横移，Ctrl 加滚轮围绕指针缩放。选中对象后用方向键微调，按住 **Shift** 加大步长。用 **Ctrl+Shift+C / V** 复制和应用格式。
 4. 在右侧调整页面、母版和文稿主题。换版式后检查「待安置」内容。调整画布尺寸前先预览，批量变更可一次撤销。底部输入 Markdown 演讲备注，按 **Ctrl+S** 保存项目。
 5. 选中文字或图片，打开「动画」选择预设。用「动画列表」修改顺序和触发方式。选择页面后打开「切换」。需要手工定义一组操作时，仍可用「添加步骤」保留原画面并展开时间轴。
 
@@ -72,6 +74,7 @@ Windows 安装到当前用户目录 `%LOCALAPPDATA%\Programs\DeziroSlides`，可
 | 操作 | 快捷键 |
 | --- | --- |
 | 从头放映 / 从当前位置放映 | F5 / Shift+F5 |
+| 离线 HTML 全屏 | 点「全屏放映」或按 F。放映中按 F 或用左下角的全屏按钮切换，退出全屏时保留当前步骤。 |
 | 前进 / 倒放 | →、Space、PageDown / ←、PageUp |
 | 滚轮下 / 上 | 前进 / 后退。Ctrl 加滚轮缩放指针下的画面，Alt 加滚轮调展开间距。 |
 | 地图预览 / 前往 / 临时前往 | M / Enter / Shift+Enter。临时访问后按 Esc 返回。 |
@@ -84,7 +87,7 @@ Windows 安装到当前用户目录 `%LOCALAPPDATA%\Programs\DeziroSlides`，可
 | 激光笔、画笔、荧光笔、清除 | L 或 Ctrl+左键、P、H、E |
 | 黑屏 / 白屏 / 退出 | B / W / Esc |
 
-桌面版有两块屏幕时会尝试把观众窗口送到第二块屏幕。演讲者窗口有下一步预览、备注和计时器。本次放映使用启动时的快照。离线网页需要允许弹窗才能打开演讲者窗口，防休眠能力取决于浏览器。用「文件 → 排练计时」记录停留时长，复查并应用后，放映时按 **A** 切换自动推进。需要由讲者决定的停驻点可以保持手动。
+桌面版有两块屏幕时会尝试把观众窗口送到第二块屏幕。演讲者窗口有下一步预览、备注和计时器。本次放映使用启动时的快照。已导出的 HTML 自带播放器。需要新控件时，请用 v0.2.1 或更新版本重新导出。打开方式受限时可用浏览器菜单进入全屏。打开演讲者窗口需要允许弹窗，防休眠能力取决于浏览器。用「文件 → 排练计时」记录停留时长，复查并应用后，放映时按 **A** 切换自动推进。需要由讲者决定的停驻点可以保持手动。
 
 ## 导出与分享
 

@@ -195,6 +195,7 @@ export class Show {
     readonly prefs: Obj,
     readonly presenter: boolean,
     readonly dispatch: (a: Action) => void,
+    readonly toggleFullscreen?: () => void,
   ) {
     preferBackend(prefs.backend);
     this.t = translate(prefs.language);
@@ -214,7 +215,7 @@ export class Show {
       : `<div id="screen" class="viewport"></div><article id="floating" class="notes" hidden></article><div id="mask" hidden></div>`;
     $("app").insertAdjacentHTML(
       "beforeend",
-      '<div id="overview" hidden></div><div id="tip" class="tip" hidden></div>',
+      '<div id="overview" hidden></div><div id="tip" class="tip" role="status" hidden></div>',
     );
     this.current = new Surface(
       $(presenter ? "main" : "screen"),
@@ -677,6 +678,17 @@ export class Show {
   private key(e: KeyboardEvent) {
     if (e.isComposing || e.repeat || document.querySelector("dialog[open]"))
       return;
+    // Some browsers consume Escape themselves, others also deliver keydown.
+    // Neither should reset the deck as a side effect of leaving fullscreen.
+    if (
+      e.key === "Escape" &&
+      this.toggleFullscreen &&
+      document.fullscreenElement
+    ) {
+      e.preventDefault();
+      this.toggleFullscreen();
+      return;
+    }
     if (e.key === "Escape" && !$("overview").hidden) {
       this.grid();
       e.preventDefault();
@@ -709,6 +721,11 @@ export class Show {
     )
       return;
     const k = e.key.toLowerCase();
+    if (k === "f" && this.toggleFullscreen && !e.shiftKey) {
+      e.preventDefault();
+      this.toggleFullscreen();
+      return;
+    }
     if (k === "v" && $("overview").hidden) {
       const a = this.movie.choose(null, e.shiftKey);
       if (a) {
@@ -818,6 +835,37 @@ export class Show {
     btn("zoomOut", "−", () => this.changeView("zoom", 92, [0.5, 0.5]));
     btn("zoomIn", "+", () => this.changeView("zoom", -92, [0.5, 0.5]));
     if (!this.presenter) btn("reset", "↺", () => this.command("reset"));
+    if (this.toggleFullscreen) {
+      const button = btn("fullscreen", "", this.toggleFullscreen);
+      button.setAttribute("aria-keyshortcuts", "F");
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("width", "20");
+      svg.setAttribute("height", "20");
+      svg.setAttribute("aria-hidden", "true");
+      const path = document.createElementNS(svg.namespaceURI, "path");
+      path.setAttribute("stroke", "currentColor");
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke-width", "2");
+      path.setAttribute("stroke-linecap", "round");
+      path.setAttribute("stroke-linejoin", "round");
+      svg.append(path);
+      button.append(svg);
+      const update = () => {
+        const full = !!document.fullscreenElement;
+        const label = t(full ? "exitFullscreen" : "enterFullscreen");
+        button.title = label + " (F)";
+        button.setAttribute("aria-label", label);
+        path.setAttribute(
+          "d",
+          full
+            ? "M8 3v5H3m13-5v5h5M3 16h5v5m13-5h-5v5"
+            : "M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5",
+        );
+      };
+      update();
+      document.addEventListener("fullscreenchange", update);
+    }
     if (this.deck.plan.stops?.length)
       btn("spaceMap", this.presenter ? t("spaceMap") + "  M" : "⌖", () =>
         this.command("spaceMap"),

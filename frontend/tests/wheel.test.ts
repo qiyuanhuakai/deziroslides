@@ -2,8 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   WheelGate,
+  paperLimit,
   unitView,
   zoomAt,
+  type WheelIntent,
   type WheelSample,
   type WheelOptions,
 } from "../engine/wheel";
@@ -76,6 +78,48 @@ test("precision pad locks decay, changes direction, ignores jitter, horizontal a
     { type: "pan", x: 60, y: 0 },
   );
 });
+test("the editor stops at each paper edge before selecting a page", () => {
+  const limit = paperLimit(840, 720);
+  assert.equal(limit, 116);
+  assert.equal(paperLimit(550, 720), 0);
+  for (const d of [-1, 1]) {
+    const gate = new WheelGate();
+    const read = (y: number, t: number): WheelIntent | undefined =>
+      gate.read(raw([d * 100], {}, t)[0], {
+        editor: true,
+        editorPage: { y, limit },
+        reverseWheel: true,
+        wheelZoom: true,
+      });
+    assert.deepEqual(read(0, 0), { type: "pan", x: 0, y: d * 100 });
+    assert.deepEqual(read(-d * 100, 15), { type: "pan", x: 0, y: d * 16 });
+    assert.equal(read(-d * limit, 30)?.type, d === 1 ? "next" : "prev");
+    assert.deepEqual(read(d * limit, 45), { type: "pan", x: 0, y: d * 100 });
+  }
+});
+
+test("only vertical wheel intent turns editor pages, with one turn per trackpad swipe", () => {
+  const opt = { editor: true, editorPage: { limit: 0, y: 0 } };
+  assert.deepEqual(run(raw([2, 8, 25, 27, 48, 28, 16, -2, 3]), opt), ["next"]);
+  assert.deepEqual(run(raw([3, 3, -3], { deltaMode: 1 }), opt), [
+    "next",
+    "next",
+    "prev",
+  ]);
+  assert.deepEqual(run(raw([1, -1], { deltaMode: 2 }), opt), ["next", "prev"]);
+  assert.deepEqual(run(raw([100], { shiftKey: true }), opt), ["pan"]);
+  assert.deepEqual(run(raw([100], { deltaX: -150 }), opt), ["pan"]);
+  assert.deepEqual(run(raw([100], { altKey: true }), opt), ["pan"]);
+  assert.deepEqual(run(raw([100], { ctrlKey: true }), opt), ["zoom"]);
+  assert.deepEqual(run(raw([100], { metaKey: true }), opt), ["zoom"]);
+  assert.deepEqual(run(raw([120], {}), { editor: true }), ["pan"]);
+  const gate = new WheelGate();
+  assert.equal(gate.read(raw([75])[0], opt)?.type, "next");
+  const nextPage = { editor: true, editorPage: { limit: 225, y: 225 } };
+  assert.equal(gate.read(raw([49], {}, 18)[0], nextPage), undefined);
+  assert.equal(gate.read(raw([27], {}, 218)[0], nextPage)?.type, "pan");
+});
+
 test("zoom preserves the pointer under repeated mixed factors and clamps exactly", () => {
   let v = unitView();
   for (const factor of [1.2, 1.3, 2, 0.8, 4]) {

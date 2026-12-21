@@ -62,6 +62,10 @@ test("route positions, page jumps, notes, projected morph and reverse", async ({
     await page.clock.runFor(ms);
   };
   await expect(orb).toHaveCount(1);
+  // Compare positions in the playback viewport, after the launch bar closes.
+  await page
+    .locator("[data-cmd=startWindowed]")
+    .evaluate((el: HTMLElement) => el.click());
   const start = await orb.boundingBox();
   await press("ArrowRight", 300);
   await expect(frame).toHaveAttribute("data-playback", "playing");

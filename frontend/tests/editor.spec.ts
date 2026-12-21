@@ -558,6 +558,122 @@ test("package dialogs keep the canvas intact, explain dependencies and respect a
   expect(errors).toEqual([]);
 });
 
+test("editor wheel pans zoomed pages first, continues at the opposite edge and respects local controls", async ({
+  page,
+}) => {
+  const { errors } = await openEditor(page);
+  await page.evaluate(() => {
+    const w = window as any;
+    const nav = {
+      workspace: "wheel",
+      current: "p1",
+      scene: "s1",
+      scenes: ["s1", "s2", "s3"],
+      sections: [1, 2, 3].map((number) => ({
+        id: "sec" + number,
+        title: "Section " + number,
+        collapsed: number === 2,
+        pages: [
+          {
+            id: "p" + number,
+            title: "Page " + number,
+            number,
+            hidden: number === 3,
+            steps: 3,
+          },
+        ],
+      })),
+    };
+    const base = w.mygo.call;
+    w.mygo.call = async (method: string) => {
+      const view = await base(method);
+      return method === "Bridge.Thumbnail" ? view.plan : view;
+    };
+    const action = w.mygo.callWith;
+    w.mygo.callWith = async (method: string, args: string[]) => {
+      await action(method, args);
+      if (method === "Bridge.Action" && args[0] === "page.select") {
+        Object.assign(nav, {
+          current: args[1],
+          scene: args[1].replace("p", "s"),
+        });
+        w.setView({ navigator: nav, selection: [] });
+      }
+    };
+    w.setView({ navigator: nav });
+  });
+  const active = page.locator(".page.active");
+  const workspace = page.locator(".workspace");
+  const paper = workspace.locator(".paper");
+  const box = () =>
+    paper.evaluate((n) => {
+      const rect = n.getBoundingClientRect(),
+        r = n.parentElement!.getBoundingClientRect();
+      return {
+        top: rect.top - r.top,
+        bottom: r.bottom - rect.bottom,
+        height: rect.height,
+      };
+    });
+  const scroll = (
+    deltaY: number,
+    opts: Pick<
+      WheelEventInit,
+      "buttons" | "deltaMode" | "ctrlKey" | "shiftKey"
+    > = {},
+  ) =>
+    workspace.evaluate(
+      (el, { deltaY, opts }) => {
+        const rect = el.getBoundingClientRect();
+        el.dispatchEvent(
+          new WheelEvent("wheel", {
+            bubbles: true,
+            cancelable: true,
+            clientX: rect.left + rect.width / 2,
+            clientY: rect.top + rect.height / 2,
+            deltaY,
+            ...opts,
+          }),
+        );
+      },
+      { deltaY, opts },
+    );
+  await expect(active).toHaveAttribute("aria-label", "1 Page 1");
+  const original = await box();
+  await scroll(-120);
+  await scroll(120, { buttons: 1 });
+  await scroll(120, { shiftKey: true });
+  await workspace
+    .locator(".percent")
+    .dispatchEvent("wheel", { deltaY: 120, bubbles: true });
+  await expect(active).toHaveAttribute("aria-label", "1 Page 1");
+  expect(await box()).toEqual(original);
+  await page.keyboard.press("Control+0");
+  await scroll(120);
+  await expect(active).toHaveAttribute("aria-label", "3 Page 3");
+  await scroll(120);
+  await scroll(-120);
+  await expect(active).toHaveAttribute("aria-label", "1 Page 1");
+  await scroll(-650, { ctrlKey: true });
+  await expect.poll(async () => (await box()).height).toBeGreaterThan(800);
+  const zoomed = await box();
+  await scroll(1, { deltaMode: 2 });
+  await expect.poll(async () => (await box()).bottom).toBeCloseTo(56, 0);
+  await expect(active).toHaveAttribute("aria-label", "1 Page 1");
+  await scroll(100);
+  await expect(active).toHaveAttribute("aria-label", "3 Page 3");
+  await expect.poll(async () => (await box()).top).toBeCloseTo(56, 0);
+  expect((await box()).height).toBeCloseTo(zoomed.height, 0);
+  await scroll(-120);
+  await expect(active).toHaveAttribute("aria-label", "1 Page 1");
+  await expect.poll(async () => (await box()).bottom).toBeCloseTo(56, 0);
+  const actions: string[] = await page.evaluate(() => (window as any).actions);
+  expect(actions.filter((k) => k === "page.select")).toHaveLength(4);
+  expect(actions).not.toContain("seek");
+  expect(actions).not.toContain("patch");
+  expect(errors).toEqual([]);
+});
+
 test("section disclosure stays square when expanded or collapsed", async ({
   page,
 }) => {

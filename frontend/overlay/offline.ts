@@ -20,7 +20,13 @@ let connected = false,
   disposed = false;
 let wake: WakeLockSentinel | undefined;
 const deck = new Deck(plan);
-const show = new Show(deck, prefs, child, input);
+const show = new Show(
+  deck,
+  prefs,
+  child,
+  input,
+  child ? undefined : toggleFullscreen,
+);
 const post = (type: string, payload?: unknown) => {
   if (peer && !peer.closed && !disposed)
     peer.postMessage({ type, sessionId, payload }, "*");
@@ -57,7 +63,7 @@ function input(a: Action) {
     openSpeaker();
     return;
   }
-  if (!started && a.type !== "exit") start(false);
+  if (!started && a.type !== "exit") start();
   if (leader!.dispatch(a) === "exit") {
     const visits = leader!.pacing.finish(leader!.state);
     if (peer && !peer.closed && connected) peer.close();
@@ -67,6 +73,7 @@ function input(a: Action) {
     wake?.release().catch(() => {});
     started = false;
     bar.hidden = false;
+    show.current.fit();
     leader!.seek(0, true);
     delete leader!.state.clipId;
     delete leader!.state.clipPlaying;
@@ -140,20 +147,27 @@ window.addEventListener("pagehide", () => {
 });
 const bar = document.createElement("div");
 bar.className = "bar";
-// In particular Firefox can consume Esc to leave fullscreen before the
-// page receives a keyboard event. Preserve the branch, tool and slide.
-document.addEventListener("fullscreenchange", () => {
-  if (!child && started && !document.fullscreenElement)
-    show.tip(t("fullscreenLeft"));
-});
-function start(full: boolean, rehearsal = false) {
+// Keep this in the audience window's click/key handler. A speaker message,
+// timer or a deferred start cannot supply browser user activation.
+async function toggleFullscreen() {
+  if (!started) start();
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch {
+    show.tip(t("fullscreenUnavailable"), 5200);
+  }
+}
+function start(rehearsal = false) {
   if (started) return;
   started = true;
   bar.hidden = true;
+  // A direct click on a slide can start the show. Complete the resize in
+  // this event so a second click sees the new hit targets immediately.
+  show.current.fit();
   leader!.state.timer.running = true;
   leader!.state.sentAt = performance.now();
   leader!.beginTiming(rehearsal, leader!.state.sentAt);
-  if (full) document.documentElement.requestFullscreen?.().catch(() => {});
   if (location.protocol !== "file:" && navigator.wakeLock)
     navigator.wakeLock
       .request("screen")
@@ -171,14 +185,29 @@ if (child) {
     }
   }, 2000);
 } else {
+  document.addEventListener("fullscreenchange", () => {
+    if (!started) return;
+    if (!document.fullscreenElement) {
+      show.tip(t("fullscreenLeft"));
+      return;
+    }
+    const tip = document.getElementById("tip")!;
+    if (
+      [t("fullscreenLeft"), t("fullscreenUnavailable")].includes(
+        tip.textContent,
+      )
+    )
+      tip.hidden = true;
+  });
   document.body.append(bar);
   for (const [k, fn] of [
-    ["start", () => start(true)],
-    ["rehearse", () => start(false, true)],
+    ["start", toggleFullscreen],
+    ["startWindowed", () => start()],
+    ["rehearse", () => start(true)],
     [
       "presenter",
       () => {
-        start(false);
+        start();
         openSpeaker();
       },
     ],
@@ -189,7 +218,15 @@ if (child) {
     const button = document.createElement("button");
     button.textContent = t(k);
     button.dataset.cmd = k;
-    if (k === "start") button.className = "primary";
+    if (k === "start") {
+      button.className = "primary";
+      button.textContent = t("enterFullscreen");
+      button.setAttribute("aria-keyshortcuts", "F");
+      const key = document.createElement("kbd");
+      key.setAttribute("aria-hidden", "true");
+      key.textContent = "F";
+      button.append(key);
+    }
     button.onclick = fn;
     bar.append(button);
   }
@@ -199,6 +236,7 @@ if (child) {
     bar.append(notice);
   }
   sync();
+  show.current.fit();
   let last = 0;
   const tick = (now: number) => {
     const s = leader!.state;

@@ -259,7 +259,6 @@ button.primary {
   padding-top: 10px;
 }
 .tip,
-.bar,
 #floating {
   position: fixed;
   z-index: 30;
@@ -268,14 +267,46 @@ button.primary {
   color: white;
   box-shadow: 0 8px 28px #0003;
 }
+/* Reserve space for the launch controls even on a narrow, wrapped bar.
+   Once the show starts, the surface's ResizeObserver fits the entire window. */
+body:has(> .bar:not([hidden])) {
+  display: flex;
+  flex-direction: column;
+}
+body:has(> .bar:not([hidden])) #app {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+body:has(> .bar:not([hidden])) #app > :is(.live-controls, .stage-nav) {
+  position: absolute;
+}
 .bar {
-  bottom: 18px;
-  left: 50%;
-  transform: translateX(-50%);
+  flex: none;
+  align-self: center;
   padding: 10px 12px;
-  white-space: nowrap;
+  margin: 8px auto;
+  background: #1c2438;
+  border-radius: 12px;
+  width: max-content;
   max-width: 95%;
+  max-height: 44vh;
   overflow: auto;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.bar kbd {
+  margin-inline-start: 0.55em;
+  padding: 0 0.3em;
+  border: 1px solid #ffffff70;
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 0.82em;
+}
+.bar small {
+  flex-basis: 100%;
+  text-align: center;
+  color: #bcc8de;
 }
 .tip {
   top: 24px;
@@ -437,9 +468,6 @@ button.primary {
 #app.has-controls #screen {
   height: calc(100% - 54px);
 }
-#app.has-controls ~ .bar {
-  bottom: 68px;
-}
 .left:has(.live-controls:not([hidden])) {
   grid-template-rows: minmax(0, 1fr) auto auto;
   min-height: 0;
@@ -506,6 +534,9 @@ button.primary {
   padding: 5px;
   background: transparent;
   border-color: transparent;
+}
+.stage-nav button svg {
+  display: block;
 }
 .stage-nav button:is(:focus-visible, :hover) {
   background: #40517a;

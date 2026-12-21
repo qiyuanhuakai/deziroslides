@@ -164,6 +164,9 @@ test("plane anchors follow the projected face, labels stay upright and only the 
   await page.goto(pathToFileURL(html).href);
   const screen = page.locator("#screen");
   const legend = screen.locator('[data-id="legend"]');
+  await page
+    .locator("[data-cmd=startWindowed]")
+    .evaluate((el: HTMLElement) => el.click());
   const fixed = await legend.boundingBox();
   expect(fixed?.width).toBeGreaterThan(0);
   await expect(legend).not.toHaveAttribute("role", "button");

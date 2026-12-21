@@ -1,22 +1,24 @@
 # DeziroSlides
 
-[中文](../README.md) · [Download v0.2.0](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.2.0) · [MCP guide](mcp.md) · [Test report](acceptance-v0.2.0.md) · [DZS 1.0](dzs.md)
+[中文](../README.md) · [Download v0.2.1](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.2.1) · [MCP guide](mcp.md) · [Release notes](releases/v0.2.1.md) · [v0.2.0 test report](acceptance-v0.2.0.md) · [DZS 1.0](dzs.md)
 
 Start with a blank slide. Add a chart, a figure and an equation. When you need to explain a change, add a step on that slide. During a talk you can open a detail, compare views and return to the frame you left. Your audience can open the exported HTML offline.
 
 ![The English editor with the first animation step selected. The sample content is in Chinese.](liquid-glass.png)
 
-**v0.2.0** adds [motion and spatial navigation](motion.md#english). Use **Animation → Motion library** to try eight offline examples. Use a compatible editor for a project that requires new motion features. Share its offline HTML with viewers.
+**v0.2.1** adds fullscreen playback for offline HTML, slide navigation at the edges of the editor canvas and automatic file registration on Windows. Export older HTML files again to get the new controls.
+
+For [motion and spatial navigation](motion.md#english), use **Animation → Motion library** to try eight offline examples. Use a compatible editor for a project that requires new motion features. Share its offline HTML with viewers.
 
 ## Install or just watch
 
 | Platform | Downloads | Getting started |
 | --- | --- | --- |
-| Windows | [x64 setup](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.0/DeziroSlides-0.2.0-windows-amd64-setup.exe) · [ARM64 setup](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.0/DeziroSlides-0.2.0-windows-arm64-setup.exe) | Run the per-user installer and launch from Start. WebView2 Runtime is required. |
-| Ubuntu 24.04 | [x64 Debian package](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.0/DeziroSlides-0.2.0-linux-amd64.deb) · [ARM64 Debian package](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.0/DeziroSlides-0.2.0-linux-arm64.deb) | Open the package in the software installer or run `sudo apt install ./DeziroSlides-0.2.0-linux-amd64.deb` in your download folder. Use `arm64` in the filename for ARM devices. Launch from Applications or run `deziroslides`. |
-| Browser | [Five-slide report](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.0/DeziroSlides-report.html) · [Interactive comparison](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.0/DeziroSlides-demo.html) | Download the HTML and open it in Edge, Chromium or Firefox. |
+| Windows | [x64 setup](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.1/DeziroSlides-0.2.1-windows-amd64-setup.exe) · [ARM64 setup](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.1/DeziroSlides-0.2.1-windows-arm64-setup.exe) | Run the per-user installer and launch from Start. WebView2 Runtime is required. |
+| Ubuntu 24.04 | [x64 Debian package](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.1/DeziroSlides-0.2.1-linux-amd64.deb) · [ARM64 Debian package](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.1/DeziroSlides-0.2.1-linux-arm64.deb) | Open the package in the software installer or run `sudo apt install ./DeziroSlides-0.2.1-linux-amd64.deb` in your download folder. Use `arm64` in the filename for ARM devices. Launch from Applications or run `deziroslides`. |
+| Browser | [Five-slide report](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.1/DeziroSlides-report.html) · [Interactive comparison](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.1/DeziroSlides-demo.html) | Download the HTML and open it in Edge, Chromium or Firefox. |
 
-Verify all four installers using [GitHub build provenance](releasing.md#核对构建来源). The Windows installer has no Authenticode signature. [SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.0/SHA256SUMS) covers the release assets. Uninstall through Windows Settings or your Linux package manager. Your presentations stay in place.
+Verify all four installers using [GitHub build provenance](releasing.md#核对构建来源). The Windows installer has no Authenticode signature. [SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.1/SHA256SUMS) covers the release assets. Uninstall through Windows Settings or your Linux package manager. Your presentations stay in place.
 
 ## Format mixed text and save while editing
 
@@ -38,7 +40,7 @@ Drag a side handle to change one dimension or a corner to change both. Hold Shif
 
 Choose **File → Save a copy & share** to extract a page or selection, save a design with optional public examples, or choose which opening frame to use as the cover. **Cover & previews** can disable embedded images. Save again to remove existing previews. Editable decks retain hidden slides, private content, original media and notes.
 
-Use **File → Recent files & templates** for recently used files. After an in-app upgrade from an older release, run the installer once to register icons, file types and shell previews. Your existing defaults stay in place.
+Use **File → Recent files & templates** for recently used files. On Windows, DeziroSlides registers all three file types for the current user during installation and on first launch after a binary-only upgrade from an older version. Unassigned types open in DeziroSlides. Existing choices stay in place. To change one, search for the extension under **Settings → Apps → Default apps**. If an older installation lacks the thumbnail provider, run setup to install it.
 
 ## Open an older project
 
@@ -61,7 +63,7 @@ If a legacy font such as Segoe UI lacks some of the Chinese characters, prefligh
 
 1. Pick **Cover** on the [first screen](welcome.png) and double-click a placeholder. [All layouts](layouts.png) offers 14 layouts plus a blank slide. Choose a language, light or dark mode and material under **Settings**. Flat, Liquid Glass, Mica and Acrylic affect the editor. Document themes control the slides. When transparency is unavailable the editor uses a solid background.
 2. Select a thumbnail and press **Ctrl+M** for a new page or **Ctrl+D** to duplicate it. Drag to reorder pages and sections. Collapse or hide a section from its menu. Inside the canvas, copy, cut and delete operate on the selection. Text input keeps its own editing shortcuts.
-3. Insert an image, paste spreadsheet cells, or link a chart to a table's dataset. Use Markdown or rich text and edit equations from source. **Ctrl+Enter** commits rich text and **Esc** cancels. Drag a corner or edge handle to resize text boxes and images. Hold Shift to keep the aspect ratio. Hold Space to pan. Scroll to pan vertically, Shift+scroll to pan horizontally and Ctrl+scroll to zoom at the pointer. Nudge with the arrows or hold Shift for larger movements. **Ctrl+Shift+C / V** copies and applies formatting.
+3. Insert an image, paste spreadsheet cells, or link a chart to a table's dataset. Use Markdown or rich text and edit equations from source. **Ctrl+Enter** commits rich text and **Esc** cancels. Drag a corner or edge handle to resize text boxes and images. Hold Shift to keep the aspect ratio. Hold Space to pan. Scroll vertically to the bottom of a slide, then scroll again to enter the next slide at the top. Scroll up past the top to return. If the slide fits, scrolling turns the page directly. Shift+scroll pans horizontally. Ctrl+scroll zooms at the pointer. Nudge with the arrows or hold Shift for larger movements. **Ctrl+Shift+C / V** copies and applies formatting.
 4. Click the background for slide properties. Review unplaced content after a layout change. Preview resizing before applying it to the deck. Type speaker notes at the bottom and save with **Ctrl+S**. If recovery drafts appear after a crash, inspect the preview, recover the draft you need and save it separately.
 5. Select text or an image and open **Animate**. Use **Animations** to change timing and order, or select a slide and choose **Transitions**. To build a sequence manually, choose **Add step**. The original picture becomes step 0. **From here** persists into later steps, **This step** changes one stop and **Global** changes the object's original definition. Set the start to `0` for parallel playback, `<<` to match the previous start, `<` to follow its end, or leave it empty to append. Scrub and reverse the preview before applying.
 
@@ -77,6 +79,7 @@ If a legacy font such as Segoe UI lacks some of the Chinese characters, prefligh
 | Action | Keys |
 | --- | --- |
 | Start at the beginning / current position | F5 / Shift+F5 |
+| Offline HTML fullscreen | Click **Present fullscreen** or press F. Toggle with F or the lower-left toolbar. Leaving fullscreen preserves the current step. |
 | Advance / reverse | →, Space, PageDown / ←, PageUp |
 | Scroll down / up | Advance / reverse. Ctrl+scroll zooms the view under the pointer. Alt+scroll adjusts layer spacing. |
 | Open the map / go / visit temporarily | M / Enter / Shift+Enter. Press Esc to return from a visit. |
@@ -93,7 +96,7 @@ The audience window uses the second display when available. The presenter sees a
 
 ## Export and share
 
-Use **File → Export**. HTML keeps interactions in one offline file. **Speaker notes are removed by default.** Anyone receiving a file exported with notes can read them. Project copies retain editable data and notes. Review fonts and missing resources before sharing and only embed assets you can redistribute.
+Use **File → Export**. HTML keeps interactions in one offline file. Export again to include player fixes in an older HTML file. If the browser blocks fullscreen, use its fullscreen menu or choose **Present in window**. **Speaker notes are removed by default.** Anyone receiving a file exported with notes can read them. Project copies retain editable data and notes. Review fonts and missing resources before sharing and only embed assets you can redistribute.
 
 PDF defaults to each page's final picture. PNG can capture a specific stop or comparison stage. Use `--preflight` to check output names, warnings and size without writing files. Static output needs a working desktop web engine. Use fresh names, or explicitly pass `--overwrite` for a single output.
 

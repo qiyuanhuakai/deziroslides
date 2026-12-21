@@ -20,6 +20,84 @@ test.beforeAll(() => {
     "--overwrite",
   ]);
 });
+test("fullscreen is available both at start and after navigating in a window", async ({
+  page,
+}) => {
+  await page.goto(url);
+  const frame = page.locator("#screen .frame");
+  const bar = page.locator(".bar");
+  const toggle = page.locator("[data-playback-command=fullscreen]");
+  const fullscreen = () =>
+    page.evaluate(
+      () => document.fullscreenElement === document.documentElement,
+    );
+  const start = page.locator("[data-cmd=start]");
+  await expect(start).toHaveAttribute("aria-keyshortcuts", "F");
+  await expect
+    .poll(async () => {
+      const slide = await frame.boundingBox(),
+        controls = await bar.boundingBox();
+      return !!slide && !!controls && slide.y + slide.height <= controls.y + 1;
+    })
+    .toBe(true);
+  await start.click();
+  await expect.poll(fullscreen).toBe(true);
+  await expect(bar).toBeHidden();
+  await expect(toggle).toHaveAccessibleName(/退出全屏|Exit fullscreen/);
+  await page.keyboard.press("ArrowRight");
+  await expect(frame).toHaveAttribute("data-step-index", "1");
+  await page.keyboard.press("f");
+  await expect.poll(fullscreen).toBe(false);
+  await expect(bar).toBeHidden();
+  await expect(frame).toHaveAttribute("data-step-index", "1");
+  await page.mouse.move(120, 700);
+  await expect(toggle).toHaveAccessibleName(/全屏放映|Present fullscreen/);
+  await toggle.click();
+  await expect.poll(fullscreen).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect.poll(fullscreen).toBe(false);
+  await expect(bar).toBeHidden();
+  await expect(frame).toHaveAttribute("data-step-index", "1");
+  await page.keyboard.press("Escape");
+  await expect(bar).toBeVisible();
+  await page.locator("[data-cmd=startWindowed]").click();
+  await expect(bar).toBeHidden();
+  expect(await fullscreen()).toBe(false);
+  await page.keyboard.press("f");
+  await expect.poll(fullscreen).toBe(true);
+  await expect(frame).toHaveAttribute("data-step-index", "0");
+});
+
+test("a blocked fullscreen request keeps the show usable and can be retried", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    const original = Element.prototype.requestFullscreen;
+    Element.prototype.requestFullscreen = async () => {
+      Element.prototype.requestFullscreen = original;
+      throw new TypeError("Fullscreen disabled by embedder");
+    };
+  });
+  await page.goto(url);
+  await page.keyboard.press("f");
+  await expect(page.locator("#tip")).toHaveText(
+    /浏览器未能切换全屏|Could not switch fullscreen/,
+  );
+  await expect(page.locator(".bar")).toBeHidden();
+  await page.keyboard.press("ArrowRight");
+  const frame = page.locator("#screen .frame");
+  await expect(frame).toHaveAttribute("data-step-index", "1");
+  await page.keyboard.press("f");
+  await expect
+    .poll(() => page.evaluate(() => !!document.fullscreenElement))
+    .toBe(true);
+  await expect(frame).toHaveAttribute("data-step-index", "1");
+  await expect(page.locator("#tip")).toBeHidden({ timeout: 1500 });
+  expect(errors).toEqual([]);
+});
+
 test("offline dual display, speaker controls, reverse, seek and annotations", async ({
   page,
   context,
@@ -35,6 +113,9 @@ test("offline dual display, speaker controls, reverse, seek and annotations", as
   const next = context.waitForEvent("page");
   await page.locator("[data-cmd=presenter]").click();
   const partner = await next;
+  await expect(
+    partner.locator("[data-playback-command=fullscreen]"),
+  ).toHaveCount(0);
   await expect(partner.locator("#counter")).toHaveText("0 / 5");
   const preview = partner.locator("#next .frame");
   await expect(preview.locator("[data-id=slot0]")).toHaveText("B");
@@ -151,6 +232,9 @@ test("100 complete forward/reverse cycles return all CSS poses to Base", async (
         };
       }),
     );
+  await page
+    .locator("[data-cmd=startWindowed]")
+    .evaluate((el: HTMLElement) => el.click());
   const before = await poses();
   expect(before.length).toBeGreaterThan(18);
   const frame = page.locator("#screen .frame");

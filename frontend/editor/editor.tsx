@@ -23,7 +23,7 @@ import {
   EyeOff,
 } from "lucide-react";
 import { preferBackend } from "../engine/motion/effects";
-import { WheelGate, ownsWheel } from "../engine/wheel";
+import { WheelGate, ownsWheel, paperInset, paperLimit } from "../engine/wheel";
 import { Deck, Obj, emptyFrame, fork } from "../engine/plan";
 import { localDelta, Box } from "../engine/project";
 import { Scene } from "../engine/scene";
@@ -181,12 +181,23 @@ function Workspace({ view: v }: { view: View }) {
   const space = useRef(false);
   const workspace = useRef<HTMLElement>(null);
   const positions = useRef(new Map<string, number[]>());
+  const scrollPan = useRef(pan);
+  const pageTurn = useRef<{ id: string; direction: number } | null>(null);
   useLayoutEffect(() => {
-    setPan(positions.current.get(sceneId) ?? [0, 0, 1]);
+    const turn = pageTurn.current;
+    pageTurn.current = null;
+    if (turn && turn.id === v.navigator?.current) {
+      // Keep the magnification and horizontal alignment while scrolling.
+      // A normal thumbnail selection still restores the saved view.
+      const [x, , z] = scrollPan.current;
+      const top = paperLimit(deck.height * fit * z, bounds[1]);
+      setPan([x, turn.direction * top, z]);
+    } else setPan(positions.current.get(sceneId) ?? [0, 0, 1]);
     enter([]);
     play(false);
-  }, [sceneId]);
+  }, [sceneId, v.navigator?.current]);
   useLayoutEffect(() => {
+    scrollPan.current = pan;
     positions.current.set(sceneId, pan);
   }, [pan]);
   useLayoutEffect(() => {
@@ -218,7 +229,10 @@ function Workspace({ view: v }: { view: View }) {
   );
   const fit = Math.max(
       0.01,
-      Math.min((bounds[0] - 86) / deck.width, (bounds[1] - 112) / deck.height),
+      Math.min(
+        (bounds[0] - 86) / deck.width,
+        (bounds[1] - 2 * paperInset) / deck.height,
+      ),
     ),
     scale = fit * pan[2];
   const X = (bounds[0] - scale * deck.width) / 2 + pan[0],
@@ -695,13 +709,30 @@ function Workspace({ view: v }: { view: View }) {
   const wheelGate = useRef(new WheelGate());
   const scrollWorkspace = useEffectEvent((e: WheelEvent) => {
     const host = workspace.current;
-    if (!host || editing || !ownsWheel(e, host)) return;
+    const gate = wheelGate.current;
+    if (!host || editing || !ownsWheel(e, host)) {
+      gate.reset();
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
-    if (e.buttons || document.querySelector("dialog[open]")) return;
+    if (
+      e.buttons ||
+      nudging.current ||
+      document.querySelector("dialog[open],.page-menu")
+    ) {
+      gate.reset();
+      return;
+    }
     const rect = host.getBoundingClientRect();
-    const a = wheelGate.current.read(e, {
+    const nav = v.navigator;
+    const [x, y, z] = scrollPan.current;
+    const a = gate.read(e, {
       editor: !playing,
+      editorPage:
+        nav?.sections?.length && !trail.length && !space.current
+          ? { y, limit: paperLimit(deck.height * fit * z, bounds[1]) }
+          : undefined,
       wheelZoom: prefs.wheelZoom,
       reverseWheel: prefs.reverseWheel,
       pageHeight: rect.height,
@@ -713,19 +744,33 @@ function Workspace({ view: v }: { view: View }) {
         e.clientX - rect.left,
         e.clientY - rect.top,
       );
-    else if (a.type === "pan") setPan(([x, y, z]) => [x - a.x, y - a.y, z]);
-    else if (a.type === "next" || a.type === "prev") {
+    else if (a.type === "pan") {
+      // Several wheel samples can arrive before the next React render.
+      scrollPan.current = [x - a.x, y - a.y, z];
+      setPan(scrollPan.current);
+    } else if (a.type === "next" || a.type === "prev") {
+      const direction = a.type === "next" ? 1 : -1;
+      if (!playing && nav) {
+        const pages = nav.sections.flatMap((s) =>
+          s.collapsed ? s.pages.filter((p) => p.id === nav.current) : s.pages,
+        );
+        const current = pages.findIndex((p) => p.id === nav.current);
+        const target = pages[current + direction];
+        if (current < 0 || !target || pageTurn.current?.id === target.id)
+          return;
+        const turn = { id: target.id, direction };
+        pageTurn.current = turn;
+        send("page.select", target.id).catch((err) => {
+          if (pageTurn.current === turn) pageTurn.current = null;
+          throw err;
+        });
+        return;
+      }
       play(false);
       send(
         "seek",
         String(
-          Math.max(
-            0,
-            Math.min(
-              deck.plan.steps.length,
-              index + (a.type === "next" ? 1 : -1),
-            ),
-          ),
+          Math.max(0, Math.min(deck.plan.steps.length, index + direction)),
         ),
       );
     }
@@ -1109,7 +1154,9 @@ function Workspace({ view: v }: { view: View }) {
                   ? "stepOnlyHint"
                   : ids.some(movable)
                     ? "nudge"
-                    : "pan",
+                    : v.navigator?.sections?.length && !trail.length
+                      ? "panPage"
+                      : "pan",
           )}
         </span>
       </div>

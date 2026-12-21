@@ -1,4 +1,8 @@
 {
+  "shellPresentation": ["DeziroSlides 文稿", "DeziroSlides presentation"],
+  "shellTemplate": ["DeziroSlides 模板", "DeziroSlides template"],
+  "shellScene": ["DeziroSlides 场景", "DeziroSlides scene"],
+  "shellDescription": ["创建、编辑和放映分步动画", "Create, edit and present step-by-step animations"],
   "file": [
     "文件",
     "File"
@@ -619,6 +623,7 @@
     "双击编辑文字",
     "Double-click to edit text"
   ],
+  "panPage": ["滚到页边翻页 · 空格拖动画布", "Scroll past edges to turn pages · Space-drag to pan"],
   "pan": [
     "空格拖动画布",
     "Hold Space to pan"
@@ -4252,9 +4257,13 @@
     "文件中的页面或步骤与当前路线不一致。",
     "The timing file refers to a different set of slides or steps."
   ],
+  "enterFullscreen": ["全屏放映", "Present fullscreen"],
+  "exitFullscreen": ["退出全屏", "Exit fullscreen"],
+  "startWindowed": ["窗口放映", "Present in window"],
+  "fullscreenUnavailable": ["浏览器未能切换全屏。可按 F 重试，或用浏览器菜单切换全屏。", "Could not switch fullscreen. Press F to retry or use the browser’s fullscreen menu."],
   "fullscreenLeft": [
-    "已退出全屏，放映仍在继续。按 Esc 返回上层或结束放映。",
-    "Fullscreen closed. The show is still running. Press Esc to go back or end the show."
+    "已退出全屏。按 F 恢复全屏，按 Esc 返回上层或结束放映。",
+    "Press F to return to fullscreen or Esc to go back or end the show."
   ],
   "screenFixed": [
     "固定在画面上，不随镜头移动",

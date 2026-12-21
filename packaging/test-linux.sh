@@ -28,6 +28,10 @@ test "$(deziroslides --version)" = "DeziroSlides v0.1.1"
 deziroslides convert "$runtime/user.deziro.json" "$runtime/prior.dzs" --no-previews
 sha256sum "$runtime/prior.dzs" > "$RUNNER_TEMP/prior.sha256"
 timeout 150s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node packaging/test-update-start.mjs "build/linux-$arch/DeziroSlides" "$runtime/DeziroSlides" 0.1.1
+node packaging/baseline.mjs "linux-$arch.deb" 0.2.0
+sudo dpkg -i "./.tmp/upgrade/DeziroSlides-0.2.0-linux-$arch.deb"
+test "$(deziroslides --version)" = "DeziroSlides v0.2.0"
+timeout 150s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node packaging/test-update-start.mjs "build/linux-$arch/DeziroSlides" "$runtime/DeziroSlides" 0.2.0
 export XDG_CONFIG_HOME="$RUNNER_TEMP/test-configuration"
 mkdir -p "$XDG_CONFIG_HOME"
 printf '[Default Applications]\napplication/x-deziroslides-template=other.desktop;\n' > "$XDG_CONFIG_HOME/mimeapps.list"
@@ -93,4 +97,4 @@ sudo dpkg -i "$deb"
 test "$(XDG_DATA_HOME="$RUNNER_TEMP/fresh" deziroslides --version)" = "DeziroSlides v$version"
 sudo dpkg --purge deziroslides
 test ! -e /usr/bin/deziroslides
-echo "Linux $arch setup, v0.0.2, v0.1.0 and v0.1.1 upgrades, migration, export and removal passed"
+echo "Linux $arch setup, v0.0.2, v0.1.0, v0.1.1 and v0.2.0 upgrades, migration, export and removal passed"

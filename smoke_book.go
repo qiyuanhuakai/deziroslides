@@ -45,6 +45,20 @@ func testBook(h *host, until func(*mygo.Page, string)) {
 	triples := h.doc.Read()
 	wait := func(js string) { until(page, js) }
 	wait(`document.querySelector('.slide-list .page.active')?.ariaLabel?.endsWith("QA Layout") && !!document.querySelector(".paper .atom")`)
+	// A wheel notch on a fitted slide selects the next page through the
+	// actual bridge. Neither navigation nor its reverse should edit the book.
+	scroll := func(delta int) {
+		_, err := page.Eval(fmt.Sprintf(`document.querySelector(".workspace").dispatchEvent(new WheelEvent("wheel", {bubbles:true,cancelable:true,deltaY:%d}))`, delta))
+		check(err)
+	}
+	scroll(120)
+	wait(`document.querySelector('.slide-list .page.active')?.ariaLabel?.endsWith("QA North") && !!document.querySelector(".paper [data-id=plot]")`)
+	scroll(-120)
+	wait(`document.querySelector('.slide-list .page.active')?.ariaLabel?.endsWith("QA Layout") && !!document.querySelector(".paper .atom")`)
+	if h.doc.Read().Revision != triples.Revision {
+		log.Fatal("scrolling changed the document")
+	}
+	log.Print("Native wheel page selection and return passed")
 	run("page.layout", "compare")
 	var unplaced []string
 	mygo.RunOnMain(func() {

@@ -1,6 +1,6 @@
 # 从普通页到分步演示
 
-[用户指南](../README.md) · [English](#english) · [Motion API](#motion-api) · [v0.2.0 说明](releases/v0.2.0.md)
+[用户指南](../README.md) · [English](#english) · [Motion API](#motion-api) · [v0.2.1 说明](releases/v0.2.1.md)
 
 ## 先做一页
 
@@ -31,14 +31,14 @@
 ## 地图与放映
 
 - 在「空间」中拖动画框，Shift 拖空白框选，按住 Alt 暂停吸附。移动画框会保留原页序。章节可嵌套、折叠并指定全景。需要改变讲解次序时编辑路线。
-- 编辑画布滚轮纵移，Shift 加滚轮横移，Ctrl 加滚轮缩放。放映时向下滚动前进，向上滚动后退。Ctrl 加滚轮始终围绕指针缩放。按 R 恢复作者视角。按 X 展开后可用 Alt 加滚轮调间距。旧滚轮习惯和反转方向在「放映控制」里设置。
+- 编辑画布滚轮纵移，到页底后继续向下滚可进入下一页，到页顶后继续向上滚可回到上一页。Shift 加滚轮横移，Ctrl 加滚轮缩放。放映时向下滚动前进，向上滚动后退。Ctrl 加滚轮始终围绕指针缩放。按 R 恢复作者视角。按 X 展开后可用 Alt 加滚轮调间距。旧滚轮习惯和反转方向在「放映控制」里设置。
 - 单击栏头聚焦。按住 Shift 依次点两个栏头或底部编号即可比较。选中第一栏后，栏头会显示下划线。再选一次可取消，也可按 Esc。键盘用 Alt+数字键选栏，配合 Shift 选两栏。比较完成后按 Esc 恢复之前的布局。阶段、时间、视角和高亮可分别联动。
 - 按 S 打开演讲者窗口，再按 M 查看私有地图。选择画框只预览。Enter 切换观众画面，Shift+Enter 临时前往，Esc 逐层返回。单屏用 M 也能导航，此时屏幕上的地图对现场观众可见。共享屏幕时只分享观众窗口。
 - 在「放映控制」查看实际后端。自动、兼容和优先加速都是设备偏好。文字、连线和图表可以使用原生矢量。粒子会根据设备使用 WebGL2 或 Canvas。切换后端不改变讲解位置。
 
 ## 保存与交付
 
-保留一份可编辑的 .dzs。要复用片段，可以将当前页另存为 .dzss，插入另一份文稿后核对外部绑定。模板 .dzst 会生成独立文稿。发送观众版本时选择离线 HTML，保持备注选项关闭。PDF 可导出初态、终态和停驻点，自动进页的原始过渡帧不会单独占一张讲义。PNG 可指定步内时间、视图组合或命名视角。
+保留一份可编辑的 .dzs。要复用片段，可以将当前页另存为 .dzss，插入另一份文稿后核对外部绑定。模板 .dzst 会生成独立文稿。发送观众版本时选择离线 HTML，保持备注选项关闭。打开 HTML 后点「全屏放映」或按 F，在窗口和全屏之间切换时会保留当前步骤。PDF 可导出初态、终态和停驻点，自动进页的原始过渡帧不会单独占一张讲义。PNG 可指定步内时间、视图组合或命名视角。
 
 ```sh
 DeziroSlides export talk.dzs handout.pdf --states all
@@ -54,7 +54,7 @@ Select a text box and open **Animate → By paragraph**. Advance once per item, 
 
 Open **Animation → Motion library** for eight editable examples. Try **One series** with a different data column. Row IDs keep labels and values together. In **Local detail**, adjust a named camera view and its path. Use **Space** to move frames without changing playback order. Shift-drag to select multiple frames, or hold Alt to bypass snapping.
 
-During playback, scroll to advance or reverse, Ctrl+scroll to zoom, R to reset the view and Alt+scroll to adjust layer spacing. Shift-click two headings or two numbered buttons to compare panes. The first heading is underlined. Select it again or press Esc to cancel. After comparing, press Esc to restore the previous layout. Press M in the presenter window to preview a route privately. Enter goes to the selection. Shift+Enter visits it temporarily. Esc returns one level. A map opened on a single shared screen is visible to the audience. Save an editable .dzs and share offline HTML with notes disabled. See the [English guide](en.md) for setup and export.
+In the editor, scroll past a slide’s bottom or top edge to go to the next or previous slide. In an offline HTML show, press F to toggle fullscreen. During playback, scroll to advance or reverse, Ctrl+scroll to zoom, R to reset the view and Alt+scroll to adjust layer spacing. Shift-click two headings or two numbered buttons to compare panes. The first heading is underlined. Select it again or press Esc to cancel. After comparing, press Esc to restore the previous layout. Press M in the presenter window to preview a route privately. Enter goes to the selection. Shift+Enter visits it temporarily. Esc returns one level. A map opened on a single shared screen is visible to the audience. Save an editable .dzs and share offline HTML with notes disabled. See the [English guide](en.md) for setup and export.
 
 ## Motion API
 

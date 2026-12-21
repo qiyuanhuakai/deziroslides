@@ -15,6 +15,8 @@ export type WheelOptions = {
   reverseWheel?: boolean;
   spread?: boolean;
   editor?: boolean;
+  // The position of a top-level slide, in screen pixels relative to center.
+  editorPage?: { y: number; limit: number };
   pageHeight?: number;
 };
 export type WheelIntent =
@@ -27,6 +29,13 @@ export function linesToPixels(e: WheelSample, pageHeight = 800) {
     e.deltaMode === 1 ? 20 : e.deltaMode === 2 ? Math.max(1, pageHeight) : 1;
   return [e.deltaX * scale, e.deltaY * scale];
 }
+
+// Leave room for the editor tools above and below the paper at either end.
+export const paperInset = 56;
+export function paperLimit(height: number, viewport: number) {
+  return Math.max(0, (height - viewport) / 2 + paperInset);
+}
+
 export class WheelGate {
   private last = -Infinity;
   private total = 0;
@@ -45,11 +54,17 @@ export class WheelGate {
   read(e: WheelSample, opt: WheelOptions = {}): WheelIntent | undefined {
     const [x, y] = linesToPixels(e, opt.pageHeight);
     if (!Number.isFinite(x + y)) return;
+    const page =
+      opt.editor && !e.shiftKey && !e.altKey && Math.abs(y) > Math.abs(x)
+        ? opt.editorPage
+        : undefined;
     const mode =
       e.ctrlKey || e.metaKey
         ? "ctrl"
         : opt.editor
-          ? "pan"
+          ? page
+            ? "page"
+            : "pan"
           : e.altKey || (opt.wheelZoom && opt.spread)
             ? "fan"
             : opt.wheelZoom
@@ -62,7 +77,7 @@ export class WheelGate {
       this.tail =
         !quiet &&
         (this.mode === "ctrl" || this.mode === "fan" || this.tail) &&
-        mode === "play";
+        (mode === "play" || mode === "page");
       this.total = 0;
       this.locked = false;
       this.direction = 0;
@@ -79,11 +94,25 @@ export class WheelGate {
         type: mode === "fan" ? "fan" : "zoom",
         delta: Math.max(-800, Math.min(800, y)),
       };
-    if (this.tail || Math.abs(x) >= Math.abs(y)) return;
+    if (Math.abs(x) >= Math.abs(y)) return;
     const d = Math.sign(y);
     // Browser wheel notches are normally 100 px (Chromium), 120 px
     // (WebView2), 3 lines (Firefox) or a whole page in page mode.
     const notch = e.deltaMode !== 0 || (!x && [100, 120].includes(Math.abs(y)));
+    if (this.tail && !(page && notch)) return;
+    if (page) {
+      // One event can reach the edge OR change pages. Never carry an
+      // overshoot (or the tail of a touchpad swipe) onto the next page.
+      if (!notch && this.locked && (d === this.direction || Math.abs(y) < 6))
+        return;
+      const remaining = page.limit + d * page.y;
+      if (remaining > 0.5) {
+        this.total = 0;
+        this.locked = false;
+        this.direction = d;
+        return { type: "pan", x, y: d * Math.min(Math.abs(y), remaining) };
+      }
+    }
     if (!notch) {
       if (Math.abs(y) < 1) return;
       if (d !== this.direction) {
@@ -101,7 +130,7 @@ export class WheelGate {
       this.direction = d;
       this.total = 0;
     }
-    return { type: d > 0 !== !!opt.reverseWheel ? "next" : "prev" };
+    return { type: d > 0 !== (!page && !!opt.reverseWheel) ? "next" : "prev" };
   }
 }
 export function ownsWheel(e: WheelEvent, host: Element) {

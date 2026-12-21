@@ -19,6 +19,25 @@ $classes = 'HKCU:\Software\Classes'
 $thumb = '{852C1E8D-66B2-48D3-9499-F0FFF11395F8}'
 $shell = 'ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}'
 $foreign = 'Example.Foreign.Reader'
+$changedScene = $false
+# Resolve the same file association the shell will use for a double click.
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class SlideAssociation {
+    [DllImport("shlwapi.dll", CharSet=CharSet.Unicode, ExactSpelling=true)]
+    private static extern int AssocQueryStringW(uint flags, uint kind, string ext,
+        string verb, StringBuilder result, ref uint length);
+    public static string Executable(string ext) {
+        uint length = 32768;
+        var path = new StringBuilder((int)length);
+        int hr = AssocQueryStringW(0, 2, ext, "open", path, ref length);
+        Marshal.ThrowExceptionForHR(hr);
+        return path.ToString();
+    }
+}
+'@
 if (Test-Path "$classes\.dzst") { throw 'Use an unregistered test type' }
 New-Item "$classes\.dzst" -Value $foreign | Out-Null
 New-Item "$classes\.dzst\OpenWithProgids" | Out-Null
@@ -36,6 +55,19 @@ function Assert-Associations([bool]$Installed) {
         if ((Test-Path "$classes\$id") -ne $Installed -or
             [bool]($choices -and $id -in $choices.GetValueNames()) -ne $Installed) {
             throw "Incorrect $id registration"
+        }
+        if ($ext -ne 'dzst') {
+            $base = Get-Item -LiteralPath "$classes\.$ext" -ErrorAction SilentlyContinue
+            $default = if ($base) { $base.GetValue('') }
+            if ($ext -eq 'dzss' -and $changedScene) {
+                if ($default -ne $foreign) { throw 'Uninstall removed a later choice' }
+            } elseif ($Installed) {
+                if ($default -ne $id -or [SlideAssociation]::Executable(".$ext") -ne $app) {
+                    throw "Shell did not associate .$ext with the installed application"
+                }
+            } elseif ($default -eq $id) {
+                throw "Uninstall left a stale .$ext fallback"
+            }
         }
         if (!$Installed) { continue }
         $command = (Get-Item "$classes\$id\shell\open\command").GetValue('')
@@ -116,14 +148,27 @@ if ($LASTEXITCODE -ne 0) { throw 'Could not create a v0.1.1 document' }
 $originalHash = (Get-FileHash -LiteralPath $originalDeck).Hash
 node packaging/test-update-start.mjs "build/windows-$Arch/DeziroSlides.exe" $app 0.1.1
 if ($LASTEXITCODE -ne 0) { throw 'v0.1.1 update check failed' }
+node packaging/baseline.mjs "windows-$Arch-setup.exe" 0.2.0
+if ($LASTEXITCODE -ne 0) { throw 'v0.2.0 download failed' }
+$previous = (Resolve-Path ".tmp/upgrade/DeziroSlides-0.2.0-windows-$Arch-setup.exe").Path
+Invoke-Installer $previous '/S'
+if ((& $app --version | Out-String).Trim() -ne 'DeziroSlides v0.2.0') { throw 'v0.2.0 upgrade failed' }
+node packaging/test-update-start.mjs "build/windows-$Arch/DeziroSlides.exe" $app 0.2.0
+if ($LASTEXITCODE -ne 0) { throw 'v0.2.0 update check failed' }
 Invoke-Installer $setup '/S'
 Assert-Installed
 & $app validate $originalDeck --full | Out-Host
 if ($LASTEXITCODE -ne 0 -or $originalHash -ne (Get-FileHash -LiteralPath $originalDeck).Hash) {
     throw 'The upgrade changed or failed to read the previous DZS'
 }
+# Recreate the missing base association from the older installer. A binary-only
+# update must fill it on first launch, without ever re-running setup.
+Remove-ItemProperty -LiteralPath $key -Name FileAssociationVersion
+$legacy = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Classes\.dzs', $true)
+try { $legacy.DeleteValue('') } finally { $legacy.Dispose() }
 node packaging/test-open.mjs $app
 if ($LASTEXITCODE -ne 0) { throw 'Installed shortcut file arguments failed' }
+Assert-Associations $true
 if ((Get-FileHash "$dir/DeziroSlides-NOTICES.txt").Hash -ne (Get-FileHash THIRD_PARTY_NOTICES.txt).Hash) {
     throw 'The upgrade did not refresh app notices'
 }
@@ -166,6 +211,11 @@ $app = Join-Path $dir 'DeziroSlides.exe'
 $uninstall = Join-Path $dir 'Uninstall.exe'
 Invoke-Installer $setup "/S /D=$dir"
 Assert-Installed
+# A later third-party registration must survive repair and removal.
+$changedScene = $true
+[Microsoft.Win32.Registry]::SetValue('HKEY_CURRENT_USER\Software\Classes\.dzss', '', $foreign)
+Invoke-Installer $setup '/S'
+Assert-Installed
 Invoke-Installer $uninstall '/S'
 Assert-Associations $false
 foreach ($type in $types) {
@@ -175,4 +225,4 @@ foreach ($type in $types) {
     }
 }
 if ((Test-Path $key) -or (Test-Path $shortcut) -or (Test-Path $app)) { throw 'Fresh removal failed' }
-Write-Output "Windows $Arch setup, v0.0.2, v0.1.0 and v0.1.1 upgrades, migration, export and removal passed"
+Write-Output "Windows $Arch setup, v0.0.2, v0.1.0, v0.1.1 and v0.2.0 upgrades, migration, export and removal passed"
