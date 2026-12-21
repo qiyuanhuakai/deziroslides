@@ -55,6 +55,9 @@ func fingerprint(root *os.Root, base string) (Fingerprint, error) {
 	}
 	f, e := root.Open(base)
 	if e != nil {
+		if inUse(e) {
+			return Fingerprint{}, Fail("CONFLICT", "/file/busy")
+		}
 		return Fingerprint{}, Fail("CONFLICT", "/file")
 	}
 	defer f.Close()
@@ -114,7 +117,7 @@ func (t Transaction) Run(ctx context.Context) error {
 	}
 	root, e := os.OpenRoot(filepath.Dir(t.Path))
 	if e != nil {
-		return writeFailed()
+		return writeFailed(e)
 	}
 	defer root.Close()
 	if t.Directory != nil {
@@ -136,7 +139,7 @@ func (t Transaction) Run(ctx context.Context) error {
 	temp := ".dzs-" + uuid.NewString() + ".tmp"
 	f, e := root.OpenFile(temp, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0600)
 	if e != nil {
-		return writeFailed()
+		return writeFailed(e)
 	}
 	defer root.Remove(temp)
 	defer f.Close()
@@ -148,14 +151,17 @@ func (t Transaction) Run(ctx context.Context) error {
 		if errors.As(e, &formatError) {
 			return e
 		}
-		return writeFailed()
+		return writeFailed(e)
 	}
-	if f.Sync() != nil || f.Close() != nil {
-		return writeFailed()
+	if e = f.Sync(); e != nil {
+		return writeFailed(e)
+	}
+	if e = f.Close(); e != nil {
+		return writeFailed(e)
 	}
 	check, e := root.Open(temp)
 	if e != nil {
-		return writeFailed()
+		return writeFailed(e)
 	}
 	if t.Validate != nil {
 		if e = t.Validate(check); e != nil {
@@ -188,7 +194,7 @@ func (t Transaction) Run(ctx context.Context) error {
 			}
 			defer lock.Close()
 			if !lockExisting(lock) {
-				return conflict()
+				return Fingerprint{}, Fail("CONFLICT", "/file/busy")
 			}
 		}
 		current, err := fingerprint(root, base)
@@ -211,7 +217,7 @@ func (t Transaction) Run(ctx context.Context) error {
 			err = root.Rename(temp, base)
 		}
 		if err != nil {
-			return Fingerprint{}, writeFailed()
+			return Fingerprint{}, writeFailed(err)
 		}
 		if dir, err := root.Open("."); err == nil {
 			_ = dir.Sync()

@@ -266,7 +266,7 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 		for _, v := range store.List(p.Doc["scenes"]) {
 			sc := store.Obj(v)
 			id := store.Str(sc["id"])
-			if sc["supplement"] != true || p.Book.Roots[id] != nil || sc["private"] == true {
+			if sc["supplement"] != true || p.Book.Roots[id] != nil || store.IsPrivate(sc) {
 				continue
 			}
 			if o.SceneID != "" && o.SceneID != id {

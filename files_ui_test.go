@@ -15,6 +15,39 @@ import (
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
+func TestResourceFileBudgets(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "图 片.svg")
+	if e := os.WriteFile(file, []byte("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\"><circle cx=\"8\" cy=\"8\" r=\"4\"/></svg>"), 0600); e != nil {
+		t.Fatal(e)
+	}
+	if a, e := replacementAsset(file); e != nil || a["filename"] != filepath.Base(file) {
+		t.Fatal(e)
+	}
+	if e := os.Truncate(file, (16<<20)+1); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := replacementAsset(file); e == nil || store.FileError(e).Code != "LIMIT_EXCEEDED" {
+		t.Fatal("oversized svg read", e)
+	}
+}
+
+func TestSaveDiagnostic(t *testing.T) {
+	h, _ := testEditor(t, store.NewPresentation(), 0)
+	for _, lang := range []string{"en", "zh"} {
+		h.prefs.Language = lang
+		for err, key := range map[error]string{
+			dzs.Fail("CONFLICT", "/file/busy"):        "saveFileBusy",
+			dzs.Fail("WRITE_FAILED", "/output/space"): "saveDiskFull",
+		} {
+			help := h.prefs.T(key)
+			if key == help || !strings.HasPrefix(h.fileError(err), help) {
+				t.Fatal(lang, key, h.fileError(err))
+			}
+		}
+	}
+}
+
 func TestOpenDispatch(t *testing.T) {
 	h, _ := testEditor(t, store.NewPresentation(), 0)
 	dir := t.TempDir()

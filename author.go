@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -126,11 +125,7 @@ func (h *host) dropImages(paths []string) error {
 		if typ == "" {
 			continue
 		}
-		raw, e := os.ReadFile(path)
-		if e != nil {
-			return e
-		}
-		a, e := store.Resource(filepath.Base(path), typ, "", raw)
+		a, e := store.ResourceFile(path, typ)
 		if e != nil {
 			return e
 		}

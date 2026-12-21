@@ -221,20 +221,20 @@ func (p Package) Write(ctx context.Context, w io.Writer, d Object) error {
 			}
 			out, e := z.CreateRaw(&zip.FileHeader{Name: i.name, CRC32: f.CRC32, Method: f.Method, ReaderVersion: 20, CreatorVersion: 20, CompressedSize64: f.CompressedSize64, UncompressedSize64: f.UncompressedSize64, Flags: f.Flags & 6})
 			if e != nil {
-				return writeFailed()
+				return writeFailed(e)
 			}
 			if n, e := io.Copy(out, in); e != nil || uint64(n) != f.CompressedSize64 {
-				return writeFailed()
+				return writeFailed(e)
 			}
 			return nil
 		}
 		h := &zip.FileHeader{Name: i.name, Method: i.method}
 		out, e := z.CreateHeader(h)
 		if e != nil {
-			return writeFailed()
+			return writeFailed(e)
 		}
 		if _, e = io.Copy(out, bytes.NewReader(i.raw)); e != nil {
-			return writeFailed()
+			return writeFailed(e)
 		}
 		return nil
 	}
@@ -247,7 +247,7 @@ func (p Package) Write(ctx context.Context, w io.Writer, d Object) error {
 		}
 	}
 	if e := z.Close(); e != nil {
-		return writeFailed()
+		return writeFailed(e)
 	}
 	return ctx.Err()
 }

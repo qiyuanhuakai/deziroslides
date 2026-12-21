@@ -192,7 +192,11 @@ func (h *host) fileMenu(tab string) {
 func (h *host) fileAction(k, v string) error {
 	switch k {
 	case "files.cancel":
-		h.cancelWrite()
+		if h.files.cancel != nil {
+			h.files.progress = "cancellingWrite"
+			h.cancelWrite()
+			h.refresh()
+		}
 		return nil
 	case "files.ready", "files.abort":
 		if h.files.pending == "" || h.files.pending != v {

@@ -48,8 +48,10 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 			return issue("EXCLUDED_TARGET", "/scenes", id)
 		}
 		local := book.Scenes[id]
-		if err := book.checkPublic(id); err != nil {
-			return err
+		if runtime[id] == nil {
+			if err := book.checkPublic(id); err != nil {
+				return err
+			}
 		}
 		if child && aux[id] == nil {
 			sub, err := local.Playback(notes)
@@ -165,7 +167,7 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 	for _, key := range []string{"links", "variables"} {
 		var public []any
 		for _, v := range List(p.Doc[key]) {
-			if Obj(v)["private"] != true && Obj(v)["x-private"] != true {
+			if !IsPrivate(Obj(v)) {
 				if key == "links" {
 					if data := runtimeLink(Obj(v), runtime); data != nil {
 						public = append(public, data)
@@ -194,20 +196,21 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 	return &out, nil
 }
 
-// A dynamic list can mention data outside the route even when that data
-// wasn't selected for export. Replace only such objects on the wire copy.
+// Only replace objects that have editing annotations or dynamic lists.
+// A list in the source can refer to pages outside the exported route.
 func (p *Plan) filterLists(book *Book, sid string, allowed, cited map[string]bool) {
 	object := func(o O) O {
-		if o["x-kind"] != "reference" {
-			return nil
-		}
+		v, changed := pruneAnnotations(o)
 		data := Obj(o["x-data"])
-		if data["variant"] != "agenda" && data["variant"] != "bibliography" {
-			return nil
+		if o["x-kind"] == "reference" && (data["variant"] == "agenda" || data["variant"] == "bibliography") {
+			out := maps.Clone(Obj(v))
+			out["content"] = book.listText(sid, data, allowed, cited)
+			return out
 		}
-		out := maps.Clone(o)
-		out["content"] = book.listText(sid, data, allowed, cited)
-		return out
+		if changed {
+			return Obj(v)
+		}
+		return nil
 	}
 	filter := func(s State) State {
 		replaced := false
@@ -253,42 +256,82 @@ func (b *Book) checkPublic(sceneID string) error {
 	if IsPrivate(b.Get("scenes", sceneID)) {
 		return issue("PRIVATE_SCENE", "/scenes", sceneID)
 	}
-	for _, element := range b.Scenes[sceneID].Base.Elements {
-		if IsPrivate(element) {
-			return issue("PRIVATE_CONTENT", "/scenes", sceneID, Str(element["id"]))
-		}
+	local := b.Scenes[sceneID]
+	if IsPrivate(Obj(local.Doc["meta"])) {
+		return issue("PRIVATE_CONTENT", "/scenes", sceneID)
 	}
 
 	for _, e := range allObjects(b.Get("scenes", sceneID)) {
 		if e["type"] == "citation" {
 			for _, v := range citationIDs(e) {
-				if b.Get("references", Str(v))["private"] == true {
+				if IsPrivate(b.Get("references", Str(v))) {
 					return issue("PRIVATE_CITATION", "/references", Str(v))
 				}
 			}
 		}
-		if e["private"] == true || e["x-private"] == true {
+		if IsPrivate(e) {
 			return issue("PRIVATE_CONTENT", "/scenes", sceneID, Str(e["id"]))
 		}
 	}
-	for _, obj := range b.Scenes[sceneID].Base.Elements {
-		if Obj(obj["x-dataset"])["private"] == true {
-			return issue("PRIVATE_DATASET", "/datasets", sceneID, Str(obj["id"]))
+	// A chart or table ships its entire dataset, unlike a binding that
+	// projects a single cell. Reject it if even one row or column is private.
+	checked := map[string]bool{}
+	check := func(obj O, id string) error {
+		if IsPrivate(obj) || containsPrivate(obj["x-data"]) {
+			return issue("PRIVATE_CONTENT", "/scenes", sceneID, id)
+		}
+		if table := Obj(obj["x-dataset"]); table != nil {
+			key := Str(table["id"])
+			if !checked[key] {
+				if containsPrivate(table) {
+					return issue("PRIVATE_DATASET", "/datasets", key, sceneID, id)
+				}
+				checked[key] = true
+			}
+		}
+		return nil
+	}
+	for _, id := range local.Base.Order {
+		if err := check(local.Base.Elements[id], id); err != nil {
+			return err
 		}
 	}
-	for _, s := range b.Scenes[sceneID].Steps {
+	for i, s := range local.Steps {
+		if step := Obj(List(local.Doc["steps"])[i]); IsPrivate(step) {
+			return issue("PRIVATE_CONTENT", "/scenes", sceneID, Str(step["id"]))
+		}
 		for _, tr := range s.Tracks {
-			if Obj(tr.Patch["x-dataset"])["private"] == true {
-				return issue("PRIVATE_DATASET", "/datasets", sceneID, tr.ID)
+			if err := check(tr.Patch, tr.ID); err != nil {
+				return err
 			}
 		}
 	}
 	return nil
 }
+func containsPrivate(v any) bool {
+	switch x := v.(type) {
+	case O:
+		if IsPrivate(x) {
+			return true
+		}
+		for k, y := range x {
+			if k != "values" && containsPrivate(y) {
+				return true
+			}
+		}
+	case []any:
+		for _, y := range x {
+			if containsPrivate(y) {
+				return true
+			}
+		}
+	}
+	return false
+}
 func (p *Plan) Supplement(id string) (*Plan, error) {
 	b := p.Book
 	s := b.Get("scenes", id)
-	if s == nil || s["supplement"] != true || s["private"] == true || b.Roots[id] != nil {
+	if s == nil || s["supplement"] != true || IsPrivate(s) || b.Roots[id] != nil {
 		return nil, issue("EXCLUDED_TARGET", "/scenes", id)
 	}
 	if err := b.checkPublic(id); err != nil {
@@ -300,7 +343,7 @@ func (p *Plan) Supplement(id string) (*Plan, error) {
 	}
 	assets := maps.Clone(Obj(Obj(b.Scenes[id].Doc["meta"])["x-assets"]))
 	for key := range assets {
-		if b.Get("assets", key)["private"] == true {
+		if IsPrivate(b.Get("assets", key)) {
 			return nil, issue("PRIVATE_ASSET", "/assets", key, id)
 		}
 	}
@@ -310,5 +353,18 @@ func (p *Plan) Supplement(id string) (*Plan, error) {
 		}
 	}
 	Obj(out.Doc["meta"])["x-assets"] = assets
+	allowed := map[string]bool{}
+	for _, stop := range p.Stops {
+		allowed[stop.SlideID] = true
+	}
+	cited := map[string]bool{}
+	for _, obj := range allObjects(s) {
+		if obj["type"] == "citation" {
+			for _, name := range citationIDs(obj) {
+				cited[Str(name)] = true
+			}
+		}
+	}
+	out.filterLists(b, id, allowed, cited)
 	return out, nil
 }

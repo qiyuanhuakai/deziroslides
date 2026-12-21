@@ -52,6 +52,9 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 	themeID := cmp.Or(Str(slide["themeId"]), Str(global["themeId"]))
 	masterID := cmp.Or(Str(slide["masterId"]), Str(global["masterId"]))
 	theme, master, layout := b.Get("themes", themeID), b.Get("masters", masterID), b.Get("layouts", Str(slide["layoutId"]))
+	if IsPrivate(theme) || IsPrivate(master) || IsPrivate(layout) {
+		meta["x-private"] = true
+	}
 	if key := Str(slide["layoutId"]); key != "" && layout == nil && !slices.Contains(Layouts, key) {
 		return nil, issue("DANGLING_LAYOUT", path, key)
 	}
@@ -261,7 +264,7 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 		b.Warnings = append(b.Warnings, Problem{Code: "UNPLACED_CONTENT", Path: path, IDs: []string{sid}})
 	}
 	for id, a := range b.Collections["assets"] {
-		if strings.HasPrefix(Str(a["mediaType"]), "font/") && a["private"] != true && needsFont(flat, Str(a["family"])) {
+		if strings.HasPrefix(Str(a["mediaType"]), "font/") && !IsPrivate(a) && needsFont(flat, Str(a["family"])) {
 			assets[id] = PublicAsset(a)
 		}
 	}

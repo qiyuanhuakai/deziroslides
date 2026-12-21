@@ -3,12 +3,21 @@
 package dzs
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"golang.org/x/sys/windows"
 )
+
+func noSpace(err error) bool {
+	return errors.Is(err, windows.ERROR_DISK_FULL) || errors.Is(err, windows.ERROR_HANDLE_DISK_FULL) || errors.Is(err, windows.ERROR_DISK_QUOTA_EXCEEDED)
+}
+
+func inUse(err error) bool {
+	return errors.Is(err, windows.ERROR_SHARING_VIOLATION) || errors.Is(err, windows.ERROR_LOCK_VIOLATION)
+}
 
 // Immutable snapshots (including undo history) may still reference the old
 // inode after an atomic save. Never deny delete access to the replacing writer.

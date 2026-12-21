@@ -51,6 +51,9 @@ func (e Edit) Paste(objects []O) ([]string, error) {
 }
 
 func (e Edit) paste(objects []O, source, destination string) ([]string, error) {
+	return e.pasteMapped(objects, source, destination, false)
+}
+func (e Edit) pasteMapped(objects []O, source, destination string, isolated bool) ([]string, error) {
 	names := make(map[string]string, len(objects))
 	for _, o := range objects {
 		id := Str(o["id"])
@@ -67,8 +70,10 @@ func (e Edit) paste(objects []O, source, destination string) ([]string, error) {
 		delete(o, "x-plane")
 		delete(o, "x-planeId")
 		delete(o, "x-styleSources")
-		delete(o, "x-continuityId")
-		delete(o, "continuityId")
+		if !isolated {
+			delete(o, "x-continuityId")
+			delete(o, "continuityId")
+		}
 		id := names[Str(o["id"])]
 		o["id"] = id
 		if key := Obj(o["referenceKey"]); key != nil && Str(key["sceneId"]) == source {

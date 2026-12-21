@@ -105,7 +105,7 @@ func CopyObjects(p *Plan, sid string, index int, ids []string) (O, error) {
 	})
 	for _, v := range List(p.Doc["assets"]) {
 		a := Obj(v)
-		if strings.HasPrefix(Str(a["mediaType"]), "font/") && a["private"] != true && needsFont(sc, Str(a["family"])) {
+		if strings.HasPrefix(Str(a["mediaType"]), "font/") && !IsPrivate(a) && needsFont(sc, Str(a["family"])) {
 			take("assets", Str(a["id"]))
 		}
 	}

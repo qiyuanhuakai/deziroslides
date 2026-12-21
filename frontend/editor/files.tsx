@@ -192,8 +192,10 @@ function Saving({ state, t }: { state: Obj; t: T }) {
   return (
     <div className="saving-file float" role="status">
       <Save size={16} />
-      <span>{t(state.progress || "buildingIndex")}</span>
-      {state.progress && (
+      <span>
+        {t(state.cancelled ? "CANCELLED" : state.progress || "buildingIndex")}
+      </span>
+      {state.progress && state.progress !== "cancellingWrite" && (
         <button onClick={() => send("files.cancel")}>{t("cancel")}</button>
       )}
     </div>
@@ -635,7 +637,7 @@ function Panel({ state, view }: { state: Obj; view: View }) {
       </>
     );
   } else if (mode === "conflict") {
-    body = <p>{t("saveConflictHelp")}</p>;
+    body = <p>{t(data.busy ? "saveFileBusy" : "saveConflictHelp")}</p>;
     actions = (
       <>
         {button("close", "cancel")}
@@ -740,6 +742,7 @@ function Panel({ state, view }: { state: Obj; view: View }) {
             <Saving state={state} t={t} />
           ) : (
             <>
+              {state.cancelled && <span role="status">{t("CANCELLED")}</span>}
               {pending && (
                 <span className="hint" role="status">
                   {t("loadingPreview")}
@@ -765,7 +768,7 @@ export function Files({ view }: { view: View }) {
   const state = view.files;
   if (!state) return null;
   if (state.mode) return <Panel key={state.token} view={view} state={state} />;
-  if (state.progress || state.indexing)
+  if (state.progress || state.indexing || state.cancelled)
     return <Saving state={state} t={translate(view.prefs.language)} />;
   return null;
 }

@@ -172,14 +172,14 @@ func (b *Book) listText(scene string, data O, allowed, cited map[string]bool) st
 	if data["variant"] == "bibliography" {
 		for i, name := range b.numbers.cited {
 			ref := b.Get("references", name)
-			if ref["private"] == true || cited != nil && !cited[name] {
+			if IsPrivate(ref) || cited != nil && !cited[name] {
 				continue
 			}
 			lines = append(lines, fmt.Sprintf("<p>[%d] %s</p>", i+1, html.EscapeString(FormatReference(ref))))
 		}
 	} else {
 		for _, p := range b.Pages {
-			if p.SceneID() == scene || p.Hidden() || p.Slide["private"] == true || p.Slide["x-agenda"] == true || allowed != nil && !allowed[p.ID()] {
+			if p.SceneID() == scene || p.Hidden() || IsPrivate(p.Slide) || IsPrivate(p.Section) || p.Slide["x-agenda"] == true || allowed != nil && !allowed[p.ID()] {
 				continue
 			}
 			lines = append(lines, fmt.Sprintf("<p>%02d　%s</p>", p.Number, html.EscapeString(p.Title())))

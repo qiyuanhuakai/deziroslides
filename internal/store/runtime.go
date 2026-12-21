@@ -1,36 +1,79 @@
 package store
 
+import (
+	"maps"
+	"slices"
+)
+
 // The standalone player only needs the interaction declarations. Do not
 // transport notes, editing extensions or unused table columns with them.
 var runtimeFields = []string{"events", "views", "bindings", "variables", "layers", "stages", "title", "planes", "spatial", "description", "mode", "linked", "arrangement"}
 
 func publicInfo(v any) any {
+	out, _ := pruneAnnotations(v)
+	return out
+}
+
+// Copy only the branches with editing annotations. The plan can share large
+// immutable tables with the editor and with many other objects on the route.
+func pruneAnnotations(v any) (any, bool) {
 	switch value := v.(type) {
 	case O:
-		out := O{}
+		var out O
 		for k, x := range value {
-			if k != "note" && k != "notes" && k != "private" && k != "x-private" {
-				out[k] = publicInfo(x)
+			// These maps have user-defined IDs for keys, not property names.
+			if (k == "values" || k == "itemOpacity" || k == "colors") && Obj(x) != nil {
+				continue
+			}
+			if IsPrivate(Obj(x)) {
+				if out == nil {
+					out = maps.Clone(value)
+				}
+				delete(out, k)
+				continue
+			}
+			switch k {
+			case "note", "notes", "x-note", "x-notes", "private", "x-private", "comment", "comments", "x-comment", "x-comments":
+				if out == nil {
+					out = maps.Clone(value)
+				}
+				delete(out, k)
+				continue
+			}
+			if item, changed := pruneAnnotations(x); changed {
+				if out == nil {
+					out = maps.Clone(value)
+				}
+				out[k] = item
 			}
 		}
-		return out
+		if out != nil {
+			return out, true
+		}
 	case []any:
-		out := []any{}
-		for _, x := range value {
-			if Obj(x)["private"] != true && Obj(x)["x-private"] != true {
-				out = append(out, publicInfo(x))
+		var out []any
+		for i, x := range value {
+			remove := IsPrivate(Obj(x))
+			next, changed := pruneAnnotations(x)
+			if (remove || changed) && out == nil {
+				out = slices.Clone(value[:i:i])
+			}
+			if !remove && out != nil {
+				out = append(out, next)
 			}
 		}
-		return out
+		if out != nil {
+			return out, true
+		}
 	}
-	return v
+	return v, false
 }
 func (b *Book) fieldAccess(v any, scene, tables O, private bool) error {
 	switch value := v.(type) {
 	case O:
 		for _, k := range []string{"var", "variableId"} {
 			if id := Str(value[k]); id != "" && !private {
-				if Find(scene, "variables", id)["private"] == true || b.Get("variables", id)["private"] == true {
+				if IsPrivate(Find(scene, "variables", id)) || IsPrivate(b.Get("variables", id)) {
 					return issue("PRIVATE_VARIABLE", "/variables", id)
 				}
 			}
@@ -39,7 +82,7 @@ func (b *Book) fieldAccess(v any, scene, tables O, private bool) error {
 			table := b.Get("datasets", id)
 			rowID, col := Str(value["rowId"]), Str(value["columnId"])
 			row := Find(table, "rows", rowID)
-			if !private && (table["private"] == true || row["private"] == true || Find(table, "columns", col)["private"] == true) {
+			if !private && (IsPrivate(table) || IsPrivate(row) || IsPrivate(Find(table, "columns", col))) {
 				return issue("PRIVATE_DATASET", "/datasets", id)
 			}
 			data := Ensure(tables, id)
@@ -75,7 +118,7 @@ func runtimeLink(link, runtime O) O {
 		}
 		for _, v := range list {
 			point := Obj(v)
-			if runtime[Str(point["sceneId"])] != nil && point["private"] != true {
+			if runtime[Str(point["sceneId"])] != nil && !IsPrivate(point) {
 				members = append(members, O{"sceneId": point["sceneId"], "elementId": point["elementId"]})
 			}
 		}

@@ -91,7 +91,15 @@ func invalid(path string) error                   { return Fail("INVALID_CONTAIN
 func limit(path string) error                     { return Fail("LIMIT_EXCEEDED", path) }
 func unsafePath() error                           { return Fail("UNSAFE_PATH", "/entries") }
 func badDigest(path string) error                 { return Fail("BAD_DIGEST", path) }
-func writeFailed() error                          { return Fail("WRITE_FAILED", "/output") }
+func writeFailed(err error) error {
+	if noSpace(err) {
+		return Fail("WRITE_FAILED", "/output/space")
+	}
+	if inUse(err) {
+		return Fail("CONFLICT", "/file/busy")
+	}
+	return Fail("WRITE_FAILED", "/output")
+}
 
 // Limits are a host policy. No field in an opened file can raise a limit.
 type Limits struct {

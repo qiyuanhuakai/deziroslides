@@ -14,6 +14,7 @@ import (
 	_ "image/jpeg"
 	_ "image/png"
 	"io"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -22,6 +23,36 @@ import (
 	"github.com/qiyuanhuakai/deziroslides/internal/fontlist"
 	_ "golang.org/x/image/webp"
 )
+
+// Refuse oversized media before allocating a buffer. Check the opened
+// descriptor again so a growing file cannot bypass the import budget.
+func ResourceFile(path, media string) (O, error) {
+	st, err := os.Lstat(path)
+	if err != nil || !st.Mode().IsRegular() {
+		return nil, issue("UNSAFE_PATH", "/assets")
+	}
+	if st.Size() > encodedBudget(media) {
+		return nil, issue("LIMIT_EXCEEDED", "/assets")
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, issue("OPEN_FAILED", "/assets")
+	}
+	defer f.Close()
+	cur, err := f.Stat()
+	if err != nil || !os.SameFile(cur, st) || cur.Size() != st.Size() {
+		return nil, issue("CONFLICT", "/assets")
+	}
+	data := make([]byte, cur.Size())
+	if _, err = io.ReadFull(f, data); err != nil {
+		return nil, issue("OPEN_FAILED", "/assets")
+	}
+	var extra [1]byte
+	if n, err := f.Read(extra[:]); n != 0 || err != io.EOF {
+		return nil, issue("CONFLICT", "/assets")
+	}
+	return Resource(path, media, "", data)
+}
 
 // Resource creates a portable, content-addressed asset. Caller-supplied file
 // paths are never stored. Resolve all external references before import.

@@ -7,8 +7,28 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"syscall"
 	"testing"
 )
+
+type fullDisk struct{}
+
+func (fullDisk) Write([]byte) (int, error) {
+	cause := syscall.ENOSPC
+	if runtime.GOOS == "windows" {
+		cause = syscall.Errno(112) // ERROR_DISK_FULL
+	}
+	return 0, &os.PathError{Op: "write", Path: "private destination", Err: cause}
+}
+
+func TestFullDiskDiagnostic(t *testing.T) {
+	err := New(Presentation).Write(t.Context(), fullDisk{}, sample())
+	var prob *Error
+	if !errors.As(err, &prob) || prob.Code != "WRITE_FAILED" || prob.Path != "/output/space" || err.Error() != "WRITE_FAILED /output/space" {
+		t.Fatal(err)
+	}
+}
 
 func TestInterruptedPublication(t *testing.T) {
 	if destination := os.Getenv("DZS_CRASH_TEST_TARGET"); destination != "" {
@@ -89,6 +109,8 @@ func TestInterruptedPublication(t *testing.T) {
 			}
 			if e := tx.Run(t.Context()); !Is(e, want) {
 				t.Fatal(phase, e)
+			} else if phase == "locked target" && e.Error() != "CONFLICT /file/busy" {
+				t.Fatal("lost busy-file status", e)
 			}
 			verify()
 		})

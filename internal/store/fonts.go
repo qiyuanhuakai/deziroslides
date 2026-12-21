@@ -186,7 +186,7 @@ func (p *Plan) FontReport() []FontUse {
 	}
 	for _, v := range assets {
 		a := Obj(v)
-		if !strings.HasPrefix(Str(a["mediaType"]), "font/") || a["private"] == true {
+		if !strings.HasPrefix(Str(a["mediaType"]), "font/") || IsPrivate(a) {
 			continue
 		}
 		bytes, release, err := dzs.AssetBytes(a)

@@ -47,6 +47,9 @@ func isolateElements(clip O) {
 		bindings := map[string]string{}
 		for _, v := range List(sc["bindings"]) {
 			o := Obj(v)
+			if o["targetId"] == "camera" && o["property"] == "target" {
+				sub(o, "expr", names)
+			}
 			if to := names[Str(o["targetId"])]; to != "" {
 				old := bindingKey(o)
 				m := maps.Clone(o)
@@ -173,6 +176,7 @@ func (s *Store) InsertPackage(rev uint64, preview bool, source *Project, opt Ins
 			}
 		}
 		clip := Copy(source.Doc)
+		isolateData(clip)
 		if opt.TargetTheme {
 			delete(clip, "themes")
 			for _, k := range []string{"slides", "masters", "layouts", "scenes"} {
@@ -189,6 +193,7 @@ func (s *Store) InsertPackage(rev uint64, preview bool, source *Project, opt Ins
 		w, h := Viewport(d)
 		sw, sh := Viewport(clip)
 		if mode == "component" {
+			isolateContinuity(clip)
 			scale := min(1., review.Scale)
 			out.Review.Scale = scale
 			if scale != 1 {
@@ -217,7 +222,7 @@ func (s *Store) InsertPackage(rev uint64, preview bool, source *Project, opt Ins
 			}
 			ed := Edit{Doc: target, Scope: "global"}
 			var e error
-			out.IDs, e = ed.paste(items, src.SceneID(), sid)
+			out.IDs, e = ed.pasteMapped(items, src.SceneID(), sid, true)
 			out.SceneID = sid
 			out.SlideID = page.ID()
 			return e

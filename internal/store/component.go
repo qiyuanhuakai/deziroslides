@@ -104,6 +104,12 @@ func component(p *Plan, sid string, local *Plan, opt Selection) (O, O, []Problem
 			}
 		}
 		if opt.Resolve == "expand" {
+			for _, it := range List(scene["bindings"]) {
+				b := Obj(it)
+				if b["targetId"] == "camera" && b["property"] == "target" {
+					include(dep(b, "expr"), true)
+				}
+			}
 			for id := range containers {
 				if selected[id] {
 					include(id, true)
@@ -172,7 +178,15 @@ func component(p *Plan, sid string, local *Plan, opt Selection) (O, O, []Problem
 		}
 	}
 	filter(base, "elements", func(el O) bool { return selected[Str(el["id"])] })
-	filter(scene, "bindings", func(a O) bool { return selected[Str(a["targetId"])] })
+	filter(scene, "bindings", func(a O) bool {
+		if a["targetId"] == "camera" {
+			if a["property"] == "target" && missing("camera", "bindings", dep(a, "expr")) && detach {
+				return false
+			}
+			return true
+		}
+		return selected[Str(a["targetId"])]
+	})
 	filter(scene, "containers", func(c O) bool {
 		id := Str(c["id"])
 		if !selected[id] {
@@ -224,6 +238,9 @@ func component(p *Plan, sid string, local *Plan, opt Selection) (O, O, []Problem
 	filter(scene, "planes", func(o O) bool { return planes[Str(o["id"])] })
 	filter(scene, "layers", func(o O) bool { return layers[Str(o["id"])] })
 	hasCamera := len(Obj(base["camera"])) > 0
+	for _, binding := range List(scene["bindings"]) {
+		hasCamera = hasCamera || Obj(binding)["targetId"] == "camera"
+	}
 	active := len(List(scene["events"])) > 0 || len(List(scene["views"])) > 0 || len(List(scene["stages"])) > 0
 	for i, raw := range List(scene["steps"]) {
 		step := Obj(raw)

@@ -338,17 +338,6 @@ func thumbnailFile(src, dst string, size int) error {
 }
 
 func replacementAsset(name string) (O, error) {
-	info, e := os.Lstat(name)
-	if e != nil || !info.Mode().IsRegular() {
-		return nil, outputProblem("UNSAFE_PATH")
-	}
-	if info.Size() > dzs.Desktop().Resource {
-		return nil, outputProblem("LIMIT_EXCEEDED")
-	}
-	data, e := os.ReadFile(name)
-	if e != nil {
-		return nil, outputProblem("OPEN_FAILED")
-	}
 	typ := imageType(name)
 	if strings.EqualFold(filepath.Ext(name), ".mp4") {
 		typ = "video/mp4"
@@ -356,5 +345,5 @@ func replacementAsset(name string) (O, error) {
 	if typ == "" {
 		return nil, outputProblem("UNSUPPORTED_MEDIA")
 	}
-	return store.Resource(filepath.Base(name), typ, "", data)
+	return store.ResourceFile(name, typ)
 }

@@ -110,6 +110,19 @@ func stripShared(v any, template bool) any {
 	case O:
 		o := O{}
 		for k, y := range x {
+			if fields := Obj(y); fields != nil && (k == "values" || k == "itemOpacity" || k == "colors") {
+				// Keys are authors' column or item IDs, even when named
+				// "note" or "author". Only filter the values themselves.
+				out := O{}
+				for id, value := range fields {
+					if dzs.LocalPath(Str(value)) || template && IsPrivate(Obj(value)) {
+						continue
+					}
+					out[id] = stripShared(value, template)
+				}
+				o[k] = out
+				continue
+			}
 			key := strings.ToLower(strings.TrimPrefix(k, "x-"))
 			switch key {
 			case "history", "absolutepath", "filepath", "localpath", "recent", "undo", "redo", "sourcepath", "cache", "authorpath", "username", "path", "comments", "comment", "revision":
@@ -243,6 +256,8 @@ func MakeTemplate(p *Plan, examples bool, lang string) (*Bundle, error) {
 			page := p.Book.Roots[sid]
 			if IsPrivate(sc) || page != nil && !slices.Contains(ids, page["id"]) {
 				issues = append(issues, Problem{Code: "PRIVATE_SCENE", Path: "/scenes", IDs: []string{sid}})
+			} else if e := p.Book.checkPublic(sid); e != nil {
+				issues = append(issues, *FileError(e))
 			}
 			for _, evt := range List(sc["events"]) {
 				for _, op := range List(Obj(evt)["actions"]) {

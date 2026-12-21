@@ -36,21 +36,23 @@ type filePanel struct {
 	replacements      map[string]O
 }
 type fileState struct {
-	panel     *filePanel
-	cancel    context.CancelFunc
-	progress  string
-	pending   string
-	saveAs    bool
-	cover     string
-	recent    []string
-	noHistory bool
+	panel          *filePanel
+	cancel         context.CancelFunc
+	progress       string
+	cancelledUntil time.Time
+	pending        string
+	saveAs         bool
+	cover          string
+	recent         []string
+	noHistory      bool
 }
 
 func (h *host) fileView() O {
-	if h.files.panel == nil && h.files.progress == "" && !h.doc.Visible().Origin.Indexing() {
+	cancelled := time.Now().Before(h.files.cancelledUntil)
+	if h.files.panel == nil && h.files.progress == "" && !h.doc.Visible().Origin.Indexing() && !cancelled {
 		return nil
 	}
-	v := O{"progress": h.files.progress, "indexing": h.doc.Visible().Origin.Indexing()}
+	v := O{"progress": h.files.progress, "indexing": h.doc.Visible().Origin.Indexing(), "cancelled": cancelled}
 	if dialog := h.files.panel; dialog != nil {
 		v["mode"] = dialog.mode
 		v["token"] = dialog.token
@@ -181,6 +183,7 @@ func (h *host) openEditor(p *store.Project, starter bool) bool {
 	h.index = 0
 	h.scope = "global"
 	h.files.panel = nil
+	h.files.cancelledUntil = time.Time{}
 	h.files.pending = ""
 	h.lastPrefetch = ""
 	h.mediaFailure = ""
@@ -361,6 +364,7 @@ func (h *host) startWrite(label string, write func(context.Context) error, succe
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	h.files.cancel = cancel
+	h.files.cancelledUntil = time.Time{}
 	h.files.progress = label
 	h.refresh()
 	go func() {
@@ -374,10 +378,22 @@ func (h *host) startWrite(label string, write func(context.Context) error, succe
 			h.files.cancel = nil
 			if err == nil {
 				success()
-			} else if !errors.Is(err, context.Canceled) {
+			} else if errors.Is(err, context.Canceled) {
+				until := time.Now().Add(3 * time.Second)
+				h.files.cancelledUntil = until
+				time.AfterFunc(time.Until(until), func() {
+					mygo.RunOnMain(func() {
+						if !h.win.IsDestroyed() && h.files.cancelledUntil == until {
+							h.files.cancelledUntil = time.Time{}
+							h.refresh()
+						}
+					})
+				})
+			} else {
 				prob := store.FileError(err)
 				if prob.Code == "CONFLICT" && label == "savingFile" {
-					h.panelForFile("conflict", "", nil, O{"reload": h.doc.Read().Path != ""})
+					busy := prob.Path == "/file/busy"
+					h.panelForFile("conflict", "", nil, O{"reload": !busy && h.doc.Read().Path != "", "busy": busy})
 				} else {
 					h.report(prob)
 				}
@@ -436,6 +452,11 @@ func (h *host) fileError(err error) string {
 	}
 	fault := store.FileError(err)
 	message := t(fault.Code)
+	if fault.Code == "WRITE_FAILED" && fault.Path == "/output/space" {
+		message = t("saveDiskFull")
+	} else if fault.Code == "CONFLICT" && fault.Path == "/file/busy" {
+		message = t("saveFileBusy")
+	}
 	if key := "fileError." + fault.Code; t(key) != key {
 		message = t(key)
 	}

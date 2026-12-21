@@ -48,7 +48,7 @@ func checkTreePath(r *os.Root, name string, create bool) error {
 		dir = filepath.Join(dir, piece)
 		if create {
 			if err := r.Mkdir(dir, 0700); err != nil && !os.IsExist(err) {
-				return writeFailed()
+				return writeFailed(err)
 			}
 		}
 		info, e := r.Lstat(dir)
@@ -79,7 +79,7 @@ func (a *Archive) Unpack(ctx context.Context, dir string) error {
 		return e
 	}
 	if e := os.MkdirAll(dir, 0700); e != nil {
-		return writeFailed()
+		return writeFailed(e)
 	}
 	root, e := treeRoot(dir)
 	if e != nil {
@@ -96,14 +96,14 @@ func (a *Archive) Unpack(ctx context.Context, dir string) error {
 		}
 		f, e := root.OpenFile(filepath.FromSlash(n), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 		if e != nil {
-			return writeFailed()
+			return writeFailed(e)
 		}
 		e = write(stream{ctx, f})
 		if err := f.Close(); err != nil && e == nil {
 			e = err
 		}
 		if e != nil {
-			return writeFailed()
+			return writeFailed(e)
 		}
 		return nil
 	}
