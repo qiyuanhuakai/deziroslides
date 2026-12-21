@@ -5,19 +5,33 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const hashes = {
-  "windows-amd64-setup.exe":
-    "29141eaee3644fa792c84cbad7431f8984340406398c0375f5ca181aee1650ce",
-  "windows-arm64-setup.exe":
-    "089b4cada612209e1fc07ceda1d6c3a927f61965b2bb7f4f6daad142c5fd7d31",
-  "linux-amd64.deb":
-    "04366dcc82d9379f80359662ae8530c889e9f8d5df8f361b55d0c38503f36826",
-  "linux-arm64.deb":
-    "203010ff71cfc34e2c923454259fe30c5ec40da47bbdb2e290c1c259956773dd",
+const baselines = {
+  "0.1.0": {
+    "windows-amd64-setup.exe":
+      "ce16d3773dab00538034c8c4a54006ad2d52408fb09c3f4e8d9396de4f44908e",
+    "windows-arm64-setup.exe":
+      "52c9866e5802b87b4123dcaa90495df36a260ba8c90c5468c99ed7a64e251979",
+    "linux-amd64.deb":
+      "f5e0c33f781c3c18151dc62a492b2f05ca96b38ee5419d5615209f4928f9d54c",
+    "linux-arm64.deb":
+      "b0efbb88c46c9993a98afa97c9abe200f5908d2bd1d351a21489be60e239f2c5",
+  },
+  "0.0.2": {
+    "windows-amd64-setup.exe":
+      "29141eaee3644fa792c84cbad7431f8984340406398c0375f5ca181aee1650ce",
+    "windows-arm64-setup.exe":
+      "089b4cada612209e1fc07ceda1d6c3a927f61965b2bb7f4f6daad142c5fd7d31",
+    "linux-amd64.deb":
+      "04366dcc82d9379f80359662ae8530c889e9f8d5df8f361b55d0c38503f36826",
+    "linux-arm64.deb":
+      "203010ff71cfc34e2c923454259fe30c5ec40da47bbdb2e290c1c259956773dd",
+  },
 };
-const target = process.argv[2];
+const [target, version = "0.0.2"] = process.argv.slice(2);
+if (!Object.hasOwn(baselines, version)) throw Error("Unknown upgrade version");
+const hashes = baselines[version];
 if (!Object.hasOwn(hashes, target)) throw Error("Unknown upgrade baseline");
-const name = "DeziroSlides-0.0.2-" + target;
+const name = "DeziroSlides-" + version + "-" + target;
 const path = join(".tmp", "upgrade", name);
 mkdirSync(".tmp/upgrade", { recursive: true });
 if (!existsSync(path))
@@ -34,7 +48,9 @@ if (!existsSync(path))
       "120",
       "--output",
       path,
-      "https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.0.2/" +
+      "https://github.com/qiyuanhuakai/deziroslides/releases/download/v" +
+        version +
+        "/" +
         name,
     ],
     { stdio: "inherit", windowsHide: true },

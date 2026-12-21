@@ -98,8 +98,17 @@ Copy-Item examples/traversal.deziro.json $project
 if ($LASTEXITCODE -ne 0) { throw 'v0.0.2 could not open its example' }
 node packaging/test-update-start.mjs "build/windows-$Arch/DeziroSlides.exe" $app
 if ($LASTEXITCODE -ne 0) { throw 'First-launch or rollback check failed' }
+node packaging/baseline.mjs "windows-$Arch-setup.exe" 0.1.0
+if ($LASTEXITCODE -ne 0) { throw 'v0.1.0 download failed' }
+$previous = (Resolve-Path ".tmp/upgrade/DeziroSlides-0.1.0-windows-$Arch-setup.exe").Path
+Invoke-Installer $previous '/S'
+if ((& $app --version | Out-String).Trim() -ne 'DeziroSlides v0.1.0') { throw 'v0.1.0 upgrade failed' }
+node packaging/test-update-start.mjs "build/windows-$Arch/DeziroSlides.exe" $app 0.1.0
+if ($LASTEXITCODE -ne 0) { throw 'v0.1.0 update check failed' }
 Invoke-Installer $setup '/S'
 Assert-Installed
+node packaging/test-open.mjs $app
+if ($LASTEXITCODE -ne 0) { throw 'Installed shortcut file arguments failed' }
 if ((Get-FileHash "$dir/DeziroSlides-NOTICES.txt").Hash -ne (Get-FileHash THIRD_PARTY_NOTICES.txt).Hash) {
     throw 'The upgrade did not refresh app notices'
 }
@@ -151,4 +160,4 @@ foreach ($type in $types) {
     }
 }
 if ((Test-Path $key) -or (Test-Path $shortcut) -or (Test-Path $app)) { throw 'Fresh removal failed' }
-Write-Output "Windows $Arch setup, v0.0.2 upgrade, migration, export and removal passed"
+Write-Output "Windows $Arch setup, v0.0.2 and v0.1.0 upgrades, migration, export and removal passed"

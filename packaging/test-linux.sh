@@ -18,6 +18,10 @@ deziroslides validate "$runtime/user.deziro.json"
 # Same embedded test document as the desktop smoke test, in an isolated
 # profile on each hosted runner. Never enable this for an external file.
 timeout 150s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node packaging/test-update-start.mjs "build/linux-$arch/DeziroSlides" "$runtime/DeziroSlides"
+node packaging/baseline.mjs "linux-$arch.deb" 0.1.0
+sudo dpkg -i "./.tmp/upgrade/DeziroSlides-0.1.0-linux-$arch.deb"
+test "$(deziroslides --version)" = "DeziroSlides v0.1.0"
+timeout 150s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node packaging/test-update-start.mjs "build/linux-$arch/DeziroSlides" "$runtime/DeziroSlides" 0.1.0
 export XDG_CONFIG_HOME="$RUNNER_TEMP/test-configuration"
 mkdir -p "$XDG_CONFIG_HOME"
 printf '[Default Applications]\napplication/x-deziroslides-template=other.desktop;\n' > "$XDG_CONFIG_HOME/mimeapps.list"
@@ -47,6 +51,8 @@ check_types() {
   done
 }
 check_types
+grep -Fx 'Exec=deziroslides %f' /usr/share/applications/deziroslides.desktop
+timeout 120s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node packaging/test-open.mjs /usr/bin/deziroslides
 deziroslides migrate "$runtime/user.deziro.json" "$runtime/user-v2.deziro.json"
 node -e 'if (require(process.argv[1]).schemaVersion !== "2.0.0") process.exit(1)' "$runtime/user-v2.deziro.json"
 deziroslides validate "$runtime/user-v2.deziro.json"
@@ -79,4 +85,4 @@ sudo dpkg -i "$deb"
 test "$(XDG_DATA_HOME="$RUNNER_TEMP/fresh" deziroslides --version)" = "DeziroSlides v$version"
 sudo dpkg --purge deziroslides
 test ! -e /usr/bin/deziroslides
-echo "Linux $arch setup, v0.0.2 upgrade, migration, export and removal passed"
+echo "Linux $arch setup, v0.0.2 and v0.1.0 upgrades, migration, export and removal passed"

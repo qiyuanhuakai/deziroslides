@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 
-const [installed, baseline] = process.argv.slice(2);
+const [installed, baseline, from = "0.0.2"] = process.argv.slice(2);
 if (!installed || !baseline)
   throw Error("usage: test-update-start.mjs CANDIDATE PREVIOUS");
 const version = JSON.parse(
@@ -53,7 +53,7 @@ function setup(interrupted) {
   chmodSync(old, 0o755);
   writeFileSync(
     join(prev, "update"),
-    version + "\nfrom 0.0.2\n" + (interrupted ? "started\n" : ""),
+    version + "\nfrom " + from + "\n" + (interrupted ? "started\n" : ""),
   );
   const options = {
     windowsHide: true,
@@ -75,7 +75,7 @@ function setup(interrupted) {
       timeout: 15000,
     }).trim();
   assert.equal(identify(file), "DeziroSlides v" + version);
-  assert.equal(identify(old), "DeziroSlides v0.0.2");
+  assert.equal(identify(old), "DeziroSlides v" + from);
   return { options, file, doc, prev, identify };
 }
 
@@ -144,11 +144,13 @@ for (const interrupted of [false, true]) {
     assert.equal(hash(doc), hash(sample));
     assert.equal(
       identify(file),
-      "DeziroSlides v" + (interrupted ? "0.0.2" : version),
+      "DeziroSlides v" + (interrupted ? from : version),
     );
     console.log(
       interrupted
-        ? "Interrupted update restored v0.0.2 without changing the project"
+        ? "Interrupted update restored v" +
+            from +
+            " without changing the project"
         : "Production editor confirmed the update and opened v1 without changing the project",
     );
   } finally {

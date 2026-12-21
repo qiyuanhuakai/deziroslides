@@ -5,6 +5,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"math"
 	"os"
 	"path/filepath"
 	"time"
@@ -16,7 +17,7 @@ import (
 
 // Exercise the native WebView's resource transport, input flush, renderer,
 // asynchronous commit, and the exact bytes that a second process will open.
-func testNativeFile(h *host, dir string, wait func(string), snapshot func(string)) {
+func testNativeFile(h *host, dir string, wait, eval, snapshot func(string)) {
 	check := func(e error) {
 		if e != nil {
 			log.Fatal(e)
@@ -51,11 +52,48 @@ func testNativeFile(h *host, dir string, wait func(string), snapshot func(string
 	})
 	photo := `(()=>{const p=document.querySelector(".paper [data-id=badge] img");return !!p&&p.src.includes("/__dzs/")&&p.complete&&p.naturalWidth>0})()`
 	wait(photo)
-	mygo.RunOnMain(func() {
-		h.selection = []string{"headline", "badge"}
-		check(h.act("patch", fmt.Sprintf(`{"revision":%d,"patches":{"headline":{"w":478,"h":156},"badge":{"w":309,"h":268}},"lock":true}`, h.doc.Read().Revision)))
-	})
-	wait(`document.querySelector(".paper [data-id=badge]")?.style.width==="309px" && document.querySelector(".paper [data-id=headline]")?.style.height==="156px"`)
+	// Exercise the same Moveable handles and WebView → Go bridge as a drag.
+	// Native display scale and snap points differ across the runners.
+	for _, id := range []string{"headline", "badge"} {
+		before := h.doc.Read()
+		mygo.RunOnMain(func() { h.selection = []string{id}; h.refresh() })
+		wait(fmt.Sprintf(`!!document.querySelector(".hit[data-target='%s']") && !!document.querySelector(".moveable-control[data-direction=se]")`, id))
+		wait(fmt.Sprintf(`(()=>{
+			const grip = document.querySelector(".moveable-control[data-direction=se]").getBoundingClientRect()
+			const rect = document.querySelector(".paper [data-id='%s']").getBoundingClientRect()
+			return Math.abs(grip.left+grip.width/2-rect.right)<4 && Math.abs(grip.top+grip.height/2-rect.bottom)<4
+		})()`, id))
+		eval(`(()=>{
+			const grip = document.querySelector(".moveable-control[data-direction=se]")
+			const r = grip.getBoundingClientRect()
+			const fire = (el, type, f)=>el.dispatchEvent(new MouseEvent(type,{
+				view:window,bubbles:true,cancelable:true,button:0,buttons:type==="mouseup"?0:1,
+				clientX:r.x+r.width/2+72*f,clientY:r.y+r.height/2+46*f
+			}))
+			fire(grip,"mousedown",0)
+			for (let i=1;i<=8;i++) fire(document,"mousemove",i/8)
+			fire(document,"mouseup",1)
+		})()`)
+		wait(fmt.Sprintf(`(()=>{
+			const item = document.querySelector(".paper [data-id='%s']")
+			return parseFloat(item.style.width)>%f && parseFloat(item.style.height)>%f
+		})()`, id, store.Num(before.Base.Elements[id]["w"], 0)+10, store.Num(before.Base.Elements[id]["h"], 0)+10))
+		for range 200 {
+			if h.doc.Read().Revision != before.Revision {
+				break
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		after := h.doc.Read()
+		old, cur := before.Base.Elements[id], after.Base.Elements[id]
+		n := func(o O, key string) float64 { return store.Num(o[key], 0) }
+		if after.Revision != before.Revision+1 || n(cur, "w") <= n(old, "w")+10 || n(cur, "h") <= n(old, "h")+10 ||
+			math.Abs(n(cur, "x")-n(old, "x")) > 2 || math.Abs(n(cur, "y")-n(old, "y")) > 2 {
+			log.Fatalf("native resize gesture for %s did not preserve the opposite corner or commit one size change", id)
+		}
+		log.Printf("Native %s resized from %.1f x %.1f to %.1f x %.1f", id, n(old, "w"), n(old, "h"), n(cur, "w"), n(cur, "h"))
+	}
+	resized := h.doc.Read()
 	wait(photo)
 	snapshot("resize-dzs.png")
 	mygo.RunOnMain(func() { check(h.requestSave(false)) })
@@ -73,8 +111,15 @@ func testNativeFile(h *host, dir string, wait func(string), snapshot func(string
 	next, err := store.OpenProject(file, true)
 	check(err)
 	a := next.Origin.Container.Archive
-	if len(a.Cover()) == 0 || len(a.Preview(dzs.ThumbPath("slides/00000001.msgpack"))) == 0 || next.Base.Elements["badge"]["w"] != float64(309) || next.Base.Elements["headline"]["h"] != float64(156) {
-		log.Fatal("DZS saved incorrect sizes or previews")
+	if len(a.Cover()) == 0 || len(a.Preview(dzs.ThumbPath("slides/00000001.msgpack"))) == 0 {
+		log.Fatal("DZS preview missing")
+	}
+	for _, id := range []string{"headline", "badge"} {
+		for _, key := range []string{"x", "y", "w", "h"} {
+			if next.Base.Elements[id][key] != resized.Base.Elements[id][key] {
+				log.Fatal("size or position lost after saving", id, key)
+			}
+		}
 	}
 	mygo.RunOnMain(func() {
 		if !h.openEditor(next, false) {

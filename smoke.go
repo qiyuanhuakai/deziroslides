@@ -567,7 +567,7 @@ func init() {
 				log.Fatal("rehearsal undo")
 			}
 			log.Print("Native rehearse, review, apply, manual holds and undo passed")
-			testNativeFile(h, dir, wait, snapshot)
+			testNativeFile(h, dir, wait, eval, snapshot)
 			log.Print("smoke complete")
 		}()
 	})
