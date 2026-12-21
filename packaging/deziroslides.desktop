@@ -5,6 +5,7 @@ Comment=Edit and present step-by-step animations
 Comment[zh_CN]=编辑和放映分步动画
 Exec=deziroslides %f
 Icon=deziroslides
+MimeType=application/x-deziroslides;application/x-deziroslides-template;application/x-deziroslides-scene;
 Terminal=false
 Categories=Office;Presentation;
 StartupNotify=true

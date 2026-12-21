@@ -5,6 +5,7 @@ version=${1:?usage: bash packaging/build.sh VERSION ARCH}
 arch=${2:?missing architecture}
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$arch" =~ ^(amd64|arm64)$ ]]
 mkdir -p dist
+bash packaging/thumbnail.sh "$arch"
 makensis -WX -V2 -NOCD -DVERSION="$version" -DARCH="$arch" packaging/windows.nsi
 
 root=$(mktemp -d)
@@ -17,6 +18,11 @@ install -Dm644 THIRD_PARTY_NOTICES.txt "$app/DeziroSlides-NOTICES.txt"
 printf '%s\n' "$version" > "$app/version"
 install -Dm755 packaging/launcher.sh "$root/usr/bin/deziroslides"
 install -Dm644 docs/icon.png "$root/usr/share/icons/hicolor/256x256/apps/deziroslides.png"
+install -Dm644 packaging/deziroslides.xml "$root/usr/share/mime/packages/deziroslides.xml"
+install -Dm644 packaging/deziroslides.thumbnailer "$root/usr/share/thumbnailers/deziroslides.thumbnailer"
+for entry in "dzs:deziroslides" "dzst:deziroslides-template" "dzss:deziroslides-scene"; do
+  install -Dm644 "build/${entry%:*}.png" "$root/usr/share/icons/hicolor/256x256/mimetypes/application-x-${entry#*:}.png"
+done
 desktop-file-validate packaging/deziroslides.desktop
 install -Dm644 packaging/deziroslides.desktop "$root/usr/share/applications/deziroslides.desktop"
 mkdir -p "$doc" "$root/DEBIAN"
@@ -30,7 +36,7 @@ Section: graphics
 Priority: optional
 Homepage: https://github.com/qiyuanhuakai/deziroslides
 Installed-Size: $(du -sk "$root/usr" | cut -f1)
-Depends: libgtk-4-1, libwebkitgtk-6.0-4, libvulkan1, util-linux
+Depends: libgtk-4-1, libwebkitgtk-6.0-4, libvulkan1, util-linux, shared-mime-info
 Recommends: mesa-vulkan-drivers, fonts-noto-cjk
 Description: Desktop editor for step-by-step presentations
  Create animated slides with a visual timeline, speaker notes and offline

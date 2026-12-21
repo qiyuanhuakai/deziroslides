@@ -9,7 +9,7 @@ deb="./dist/DeziroSlides-$version-linux-$arch.deb"
 [[ "$(dpkg-deb -f "$deb" Version)" == "$version" ]]
 node packaging/baseline.mjs "linux-$arch.deb"
 sudo apt-get update -qq
-sudo apt-get install -y --no-install-recommends "./.tmp/upgrade/DeziroSlides-0.0.2-linux-$arch.deb" desktop-file-utils xvfb xauth dbus-x11 libvulkan1 mesa-vulkan-drivers fonts-noto-cjk
+sudo apt-get install -y --no-install-recommends "./.tmp/upgrade/DeziroSlides-0.0.2-linux-$arch.deb" desktop-file-utils libglib2.0-bin xvfb xauth dbus-x11 libvulkan1 mesa-vulkan-drivers fonts-noto-cjk
 export XDG_DATA_HOME="$RUNNER_TEMP/用户 数据"
 runtime="$XDG_DATA_HOME/deziroslides/runtime"
 test "$(deziroslides --version)" = "DeziroSlides v0.0.2"
@@ -18,12 +18,35 @@ deziroslides validate "$runtime/user.deziro.json"
 # Same embedded test document as the desktop smoke test, in an isolated
 # profile on each hosted runner. Never enable this for an external file.
 timeout 150s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node packaging/test-update-start.mjs "build/linux-$arch/DeziroSlides" "$runtime/DeziroSlides"
+export XDG_CONFIG_HOME="$RUNNER_TEMP/test-configuration"
+mkdir -p "$XDG_CONFIG_HOME"
+printf '[Default Applications]\napplication/x-deziroslides-template=other.desktop;\n' > "$XDG_CONFIG_HOME/mimeapps.list"
+sha256sum "$XDG_CONFIG_HOME/mimeapps.list" > "$RUNNER_TEMP/default.sha256"
 sudo dpkg -i "$deb"
 desktop-file-validate /usr/share/applications/deziroslides.desktop
 test -f /usr/share/icons/hicolor/256x256/apps/deziroslides.png
 test "$(deziroslides --version)" = "DeziroSlides v$version"
 cmp "$runtime/DeziroSlides" "build/linux-$arch/DeziroSlides"
 cmp "$runtime/DeziroSlides-NOTICES.txt" THIRD_PARTY_NOTICES.txt
+check_types() {
+  sha256sum -c "$RUNNER_TEMP/default.sha256"
+  for item in dzs:deziroslides dzst:deziroslides-template dzss:deziroslides-scene; do
+    ext=${item%:*}
+    mime=application/x-${item#*:}
+    file="$runtime/我的 演示.$ext"
+    if [[ ! -e "$file" ]]; then cp "examples/dzs/minimal.$ext" "$file"; fi
+    cmp "$file" "examples/dzs/minimal.$ext"
+    test -f "/usr/share/icons/hicolor/256x256/mimetypes/application-x-${item#*:}.png"
+    grep -q "$mime;" /usr/share/applications/deziroslides.desktop
+    grep -q "$mime;" /usr/share/thumbnailers/deziroslides.thumbnailer
+    LC_ALL=C gio info -a standard::content-type "$file" | grep -F "standard::content-type: $mime"
+    /usr/lib/deziroslides/DeziroSlides validate "$file" --full
+    : > "$file.png"
+    /usr/lib/deziroslides/DeziroSlides thumbnail "$file" "$file.png" --size 192
+    test -s "$file.png"
+  done
+}
+check_types
 deziroslides migrate "$runtime/user.deziro.json" "$runtime/user-v2.deziro.json"
 node -e 'if (require(process.argv[1]).schemaVersion !== "2.0.0") process.exit(1)' "$runtime/user-v2.deziro.json"
 deziroslides validate "$runtime/user-v2.deziro.json"
@@ -39,12 +62,17 @@ cmp "$runtime/DeziroSlides" "build/linux-$arch/DeziroSlides"
 printf '0.0.1\n' > "$runtime/.package-version"
 printf '#!/bin/sh\necho "DeziroSlides v99.0.0"\n' > "$runtime/DeziroSlides"
 sudo dpkg -i "$deb"
+check_types
 test "$(deziroslides --version)" = "DeziroSlides v99.0.0"
 test "$(XDG_DATA_HOME=/proc/read-only deziroslides --version)" = "DeziroSlides v$version"
 sudo dpkg --purge deziroslides
 test ! -e /usr/bin/deziroslides
 test ! -e /usr/lib/deziroslides/DeziroSlides
 test ! -e /usr/share/applications/deziroslides.desktop
+test ! -e /usr/share/mime/packages/deziroslides.xml
+test ! -e /usr/share/thumbnailers/deziroslides.thumbnailer
+sha256sum -c "$RUNNER_TEMP/default.sha256"
+for ext in dzs dzst dzss; do cmp "examples/dzs/minimal.$ext" "$runtime/我的 演示.$ext"; done
 cmp "$runtime/user.deziro.json" examples/traversal.deziro.json
 sha256sum -c "$RUNNER_TEMP/copy.sha256"
 sudo dpkg -i "$deb"

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-deziroslides">
+    <comment>DeziroSlides presentation</comment>
+    <comment xml:lang="zh_CN">DeziroSlides 文稿</comment>
+    <sub-class-of type="application/zip"/>
+    <glob pattern="*.dzs"/>
+  </mime-type>
+  <mime-type type="application/x-deziroslides-template">
+    <comment>DeziroSlides template</comment>
+    <comment xml:lang="zh_CN">DeziroSlides 模板</comment>
+    <sub-class-of type="application/zip"/>
+    <glob pattern="*.dzst"/>
+  </mime-type>
+  <mime-type type="application/x-deziroslides-scene">
+    <comment>DeziroSlides scene</comment>
+    <comment xml:lang="zh_CN">DeziroSlides 场景</comment>
+    <sub-class-of type="application/zip"/>
+    <glob pattern="*.dzss"/>
+  </mime-type>
+</mime-info>

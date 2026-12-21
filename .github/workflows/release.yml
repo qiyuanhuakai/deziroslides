@@ -54,8 +54,12 @@ jobs:
             cp "examples/$sample.deziro.json" dist/
             build/linux-amd64/DeziroSlides validate "dist/$sample.deziro.json"
           done
-          build/linux-amd64/DeziroSlides export dist/explore.deziro.json dist/DeziroSlides-demo.html
-          build/linux-amd64/DeziroSlides export dist/geometry.deziro.json dist/DeziroSlides-report.html
+          for sample in traversal.dzs route.dzs geometry.dzs explore.dzs minimal.dzs minimal.dzst minimal.dzss; do
+            cp "examples/dzs/$sample" dist/
+            build/linux-amd64/DeziroSlides validate "dist/$sample" --full
+          done
+          build/linux-amd64/DeziroSlides export dist/explore.dzs dist/DeziroSlides-demo.html
+          build/linux-amd64/DeziroSlides export dist/geometry.dzs dist/DeziroSlides-report.html
           node packaging/release.mjs seal "$VERSION" dist
       - name: Publish from a draft
         env:

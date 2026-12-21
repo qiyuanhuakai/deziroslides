@@ -36,7 +36,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libgtk-4-1 libwebkitgtk-6.0-4 xvfb xauth dbus-x11 libvulkan1 mesa-vulkan-drivers fonts-noto-cjk poppler-utils
+          sudo apt-get install -y --no-install-recommends libgtk-4-1 libwebkitgtk-6.0-4 xvfb xauth dbus-x11 libvulkan1 mesa-vulkan-drivers fonts-noto-cjk poppler-utils python3-msgpack
       - run: npm ci --prefix frontend --no-fund --no-audit
       - name: Check bundled dependency licenses
         run: |
@@ -62,12 +62,15 @@ jobs:
             timeout 120s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node scripts/mcp-book.mjs .tmp/dev
             timeout 120s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node scripts/mcp-guide.mjs .tmp/dev
             timeout 120s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node scripts/mcp-explore.mjs .tmp/dev
+            timeout 180s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node scripts/mcp-dzs.mjs .tmp/dev
+            /usr/bin/python3 scripts/dzs-interop.py .tmp/dev
           else
             SLIDES_SMOKE=.tmp .tmp/dev.exe
             node scripts/mcp-smoke.mjs .tmp/dev.exe
             node scripts/mcp-book.mjs .tmp/dev.exe
             node scripts/mcp-guide.mjs .tmp/dev.exe
             node scripts/mcp-explore.mjs .tmp/dev.exe
+            node scripts/mcp-dzs.mjs .tmp/dev.exe
           fi
       - name: Verify static delivery, vector text and uncropped PNG edges
         run: |
@@ -102,6 +105,7 @@ jobs:
             .tmp/matrix.png
             .tmp/timeline.png
             .tmp/inspection.png
+            .tmp/resize-dzs.png
             frontend/test-results/**/trace.zip
           include-hidden-files: true
 
@@ -124,6 +128,11 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends nsis desktop-file-utils
+          curl -fsSL --retry 3 --max-time 180 https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64.tar.xz -o "$RUNNER_TEMP/llvm-mingw.tar.xz"
+          echo "7f4e94c4c3a22644d55d161c15c3c0cb4aae2373a83af87e460bb8c0af7058be  $RUNNER_TEMP/llvm-mingw.tar.xz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/llvm-mingw"
+          tar -xf "$RUNNER_TEMP/llvm-mingw.tar.xz" -C "$RUNNER_TEMP/llvm-mingw" --strip-components=1
+          echo "$RUNNER_TEMP/llvm-mingw/bin" >> "$GITHUB_PATH"
       - run: npm ci --prefix frontend --no-audit --no-fund && npm run build --prefix frontend
       - name: Build Windows setup and Debian packages
         run: |
@@ -144,6 +153,8 @@ jobs:
             dist/*-setup.exe
             dist/*.deb
             build/windows-*/DeziroSlides.exe
+            build/windows-*/check-thumbnail.exe
+            build/windows-*/DeziroSlides-Thumbnail.dll
             build/linux-*/DeziroSlides
 
   verify-install:

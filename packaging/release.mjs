@@ -27,6 +27,13 @@ const names = [
   "route.deziro.json",
   "explore.deziro.json",
   "geometry.deziro.json",
+  "traversal.dzs",
+  "route.dzs",
+  "geometry.dzs",
+  "explore.dzs",
+  "minimal.dzs",
+  "minimal.dzst",
+  "minimal.dzss",
   "DeziroSlides-demo.html",
   "DeziroSlides-report.html",
 ];

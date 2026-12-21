@@ -14,12 +14,61 @@ $uninstall = Join-Path $dir 'Uninstall.exe'
 $project = Join-Path $dir 'user.deziro.json'
 $copy = Join-Path $dir 'user-v2.deziro.json'
 
+$types = @(@('dzs', 'Presentation', 2), @('dzst', 'Template', 3), @('dzss', 'Scene', 4))
+$classes = 'HKCU:\Software\Classes'
+$thumb = '{852C1E8D-66B2-48D3-9499-F0FFF11395F8}'
+$shell = 'ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}'
+$foreign = 'Example.Foreign.Reader'
+if (Test-Path "$classes\.dzst") { throw 'Use an unregistered test type' }
+New-Item "$classes\.dzst" -Value $foreign | Out-Null
+New-Item "$classes\.dzst\OpenWithProgids" | Out-Null
+New-ItemProperty "$classes\.dzst\OpenWithProgids" -Name $foreign -Value '' | Out-Null
+
+function Assert-Associations([bool]$Installed) {
+    if ((Get-Item "$classes\.dzst").GetValue('') -ne $foreign -or
+        $foreign -notin (Get-Item "$classes\.dzst\OpenWithProgids").GetValueNames()) {
+        throw 'An existing association was changed'
+    }
+    foreach ($type in $types) {
+        $ext, $kind, $icon = $type
+        $id = "DeziroSlides.$kind.1"
+        $choices = Get-Item "$classes\.$ext\OpenWithProgids" -ErrorAction SilentlyContinue
+        if ((Test-Path "$classes\$id") -ne $Installed -or
+            [bool]($choices -and $id -in $choices.GetValueNames()) -ne $Installed) {
+            throw "Incorrect $id registration"
+        }
+        if (!$Installed) { continue }
+        $command = (Get-Item "$classes\$id\shell\open\command").GetValue('')
+        if ($command -ne ('"' + $app + '" "%1"') -or
+            (Get-Item "$classes\$id\DefaultIcon").GetValue('') -ne ('"' + $app + '",-' + $icon) -or
+            (Get-Item "$classes\$id\$shell").GetValue('') -ne $thumb -or
+            (Get-Item 'HKCU:\Software\DeziroSlides\Capabilities\FileAssociations').GetValue(".$ext") -ne $id) {
+            throw "Incorrect $id command, icon or provider"
+        }
+        $example = Join-Path $dir "我的 演示.$ext"
+        if (!(Test-Path -LiteralPath $example)) { Copy-Item "examples/dzs/minimal.$ext" $example }
+        & $app validate $example --full | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "Invalid $kind" }
+        $dll = Join-Path $dir 'DeziroSlides-Thumbnail.dll'
+        if ((Get-Item "$classes\CLSID\$thumb\InprocServer32").GetValue('') -ne $dll -or
+            (Get-FileHash $dll).Hash -ne (Get-FileHash "build/windows-$Arch/DeziroSlides-Thumbnail.dll").Hash) {
+            throw 'Wrong thumbnail provider'
+        }
+        & "build/windows-$Arch/check-thumbnail.exe" $dll $example | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "Cannot render $kind cover" }
+    }
+    if (!$Installed -and ((Test-Path "$classes\CLSID\$thumb") -or (Test-Path "$dir\DeziroSlides-Thumbnail.dll"))) {
+        throw 'Thumbnail provider left behind'
+    }
+}
+
 function Invoke-Installer([string]$File, [string]$Options) {
     $process = Start-Process -FilePath $File -ArgumentList $Options -Wait -WindowStyle Hidden -PassThru
     if ($process.ExitCode -ne 0) { throw "$File failed with code $($process.ExitCode)" }
 }
 
 function Assert-Installed {
+    Assert-Associations $true
     $entry = Get-ItemProperty -LiteralPath $key
     if ($entry.InstallLocation -ne $dir -or $entry.DisplayVersion -ne $version -or
         $entry.UninstallString -ne ('"' + $uninstall + '"') -or
@@ -59,6 +108,13 @@ $output = Join-Path $env:RUNNER_TEMP 'installed demo.html'
 if ($LASTEXITCODE -ne 0 -or (Get-Content -LiteralPath $copy -Raw | ConvertFrom-Json).schemaVersion -ne '2.0.0') {
     throw 'Save a copy from v0.0.2 failed'
 }
+$nested = Join-Path $env:RUNNER_TEMP (('中文 目录\' * 46) + '工程')
+[void][IO.Directory]::CreateDirectory($nested)
+$longPath = Join-Path $nested '动画 演示.dzs'
+& $app convert $copy $longPath --no-previews | Out-Host
+if ($LASTEXITCODE -ne 0) { throw 'Long-path write failed' }
+& $app validate $longPath --full | Out-Host
+if ($LASTEXITCODE -ne 0) { throw 'Long-path open failed' }
 $saved = (Get-FileHash -LiteralPath $copy).Hash
 & $app validate $copy | Out-Host
 if ($LASTEXITCODE -ne 0) { throw 'Cannot reopen the migrated copy' }
@@ -67,6 +123,13 @@ if ($LASTEXITCODE -ne 0 -or (Get-Item $output).Length -lt 100000) { throw 'Offli
 Invoke-Installer $setup '/S'
 Assert-Installed
 Invoke-Installer $uninstall '/S'
+Assert-Associations $false
+foreach ($type in $types) {
+    $ext = $type[0]
+    if ((Get-FileHash "$dir\我的 演示.$ext").Hash -ne (Get-FileHash "examples/dzs/minimal.$ext").Hash) {
+        throw 'The user document was altered'
+    }
+}
 if ((Test-Path $key) -or (Test-Path $shortcut) -or (Test-Path $app) -or (Test-Path $uninstall)) {
     throw 'Incomplete uninstall'
 }
@@ -80,5 +143,12 @@ $uninstall = Join-Path $dir 'Uninstall.exe'
 Invoke-Installer $setup "/S /D=$dir"
 Assert-Installed
 Invoke-Installer $uninstall '/S'
+Assert-Associations $false
+foreach ($type in $types) {
+    $ext = $type[0]
+    if ((Get-FileHash "$dir\我的 演示.$ext").Hash -ne (Get-FileHash "examples/dzs/minimal.$ext").Hash) {
+        throw 'The user document was altered'
+    }
+}
 if ((Test-Path $key) -or (Test-Path $shortcut) -or (Test-Path $app)) { throw 'Fresh removal failed' }
 Write-Output "Windows $Arch setup, v0.0.2 upgrade, migration, export and removal passed"

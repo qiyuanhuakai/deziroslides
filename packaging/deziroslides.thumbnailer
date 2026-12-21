@@ -1,0 +1,4 @@
+[Thumbnailer Entry]
+TryExec=/usr/lib/deziroslides/DeziroSlides
+Exec=/usr/lib/deziroslides/DeziroSlides thumbnail %i %o --size %s
+MimeType=application/x-deziroslides;application/x-deziroslides-template;application/x-deziroslides-scene;
