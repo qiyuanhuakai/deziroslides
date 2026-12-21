@@ -36,17 +36,17 @@ export function IconButton({
 
 export function colorHex(value: unknown) {
   if (typeof value !== "string") return "#182338";
-  if (/^#[a-f0-9]{3}$/i.test(value))
+  if (/^#[a-f0-9]{3,4}$/i.test(value))
     return (
       "#" +
       value
-        .slice(1)
+        .slice(1, 4)
         .split("")
         .map((c) => c + c)
         .join("")
     );
   if (/^#[a-f0-9]{6}([a-f0-9]{2})?$/i.test(value)) return value.slice(0, 7);
-  const rgb = value.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);
+  const rgb = value.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*[\d.]+)?\)$/i);
   if (rgb)
     return (
       "#" +
@@ -56,4 +56,27 @@ export function colorHex(value: unknown) {
         .join("")
     );
   return "#182338";
+}
+
+export function TextColor({
+  color,
+  t,
+  change,
+}: {
+  color: string | null;
+  t: (key: string) => string;
+  change: (color: string) => void;
+}) {
+  const mixed = color === null;
+  return (
+    <input
+      type="color"
+      aria-label={t("color")}
+      aria-description={mixed ? t("mixed") : undefined}
+      title={mixed ? t("color") + " · " + t("mixed") : t("color")}
+      className={mixed ? "mixed-color" : undefined}
+      value={colorHex(color)}
+      onChange={(e) => change(e.target.value)}
+    />
+  );
 }

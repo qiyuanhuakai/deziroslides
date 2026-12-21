@@ -35,7 +35,13 @@ type filePanel struct {
 	data              O
 	replacements      map[string]O
 }
+type queuedSave struct {
+	snapshot store.Snapshot
+	as       bool
+}
+
 type fileState struct {
+	queued         *queuedSave
 	panel          *filePanel
 	cancel         context.CancelFunc
 	progress       string
@@ -174,7 +180,7 @@ func (h *host) load(kind, path string) error {
 	return nil
 }
 func (h *host) openEditor(p *store.Project, starter bool) bool {
-	if !h.discard() {
+	if h.files.cancel != nil || !h.discard() {
 		return false
 	}
 	h.doc.Adopt(p)
@@ -223,7 +229,7 @@ func (h *host) requestSave(as bool) error {
 	if h.win == nil {
 		return h.save(as)
 	}
-	if h.files.cancel != nil || h.files.pending != "" {
+	if h.files.pending != "" || h.files.cancel != nil && h.files.progress != "savingFile" {
 		return nil
 	}
 	// Ask the focused WebView to finish composition and await its last patch.
@@ -287,10 +293,18 @@ func (h *host) save(as bool) error {
 	if h.readonly {
 		return errors.New(h.prefs.T("readonly"))
 	}
+	r := h.doc.Read()
 	if h.files.cancel != nil {
+		if h.files.progress == "savingFile" {
+			// Coalesce repeated saves, keeping the last *requested* state.
+			h.files.queued = &queuedSave{snapshot: r, as: as}
+		}
 		return nil
 	}
-	r := h.doc.Read()
+	return h.saveSnapshot(r, as)
+}
+
+func (h *host) saveSnapshot(r store.Snapshot, as bool) error {
 	path := r.Path
 	// Older embedders may construct an in-memory v1 Store directly with an
 	// explicit JSON path. UI imports always have an empty working path.
@@ -320,7 +334,7 @@ func (h *host) save(as bool) error {
 	}
 	win := h.win
 	write := func(ctx context.Context) error {
-		opt := store.SaveOptions{Revision: r.Revision, Overwrite: r.Path != "" || !r.Origin.Legacy, Copy: as, CoverSlide: &cover}
+		opt := store.SaveOptions{Overwrite: r.Path != "" || !r.Origin.Legacy, Copy: as, CoverSlide: &cover}
 		if !dzs.SamePath(r.Path, path) {
 			b, err := dzs.Baseline(path)
 			if err != nil {
@@ -335,17 +349,39 @@ func (h *host) save(as bool) error {
 			}
 			opt.Previews = images
 		}
-		return h.doc.SaveProject(ctx, path, opt)
+		return h.doc.SaveSnapshot(ctx, path, r, opt)
 	}
 	return h.startWrite("savingFile", write, func() {
-		h.clearRecovered()
+		if !h.doc.Read().Dirty {
+			h.clearRecovered()
+		}
 		h.rememberFile(path)
 		h.suggest = ""
 		h.files.cover = cover
+		if err := h.resumeSave(r); err != nil {
+			h.report(err)
+		}
 	})
 }
 
+func (h *host) resumeSave(written store.Snapshot) error {
+	q := h.files.queued
+	h.files.queued = nil
+	if q == nil || q.snapshot.Plan == written.Plan && !q.as {
+		return nil
+	}
+	// The preceding write may have assigned a new name and fingerprint.
+	// Preserve the queued content even if typing has continued in the meantime.
+	saved := h.doc.Read()
+	if q.snapshot.Origin != written.Origin && q.snapshot.Origin != saved.Origin {
+		return dzs.Fail("CONFLICT", "/source")
+	}
+	q.snapshot.Origin, q.snapshot.Path = saved.Origin, saved.Path
+	return h.saveSnapshot(q.snapshot, q.as)
+}
+
 func (h *host) cancelWrite() {
+	h.files.queued = nil
 	if h.files.cancel != nil {
 		h.files.cancel()
 	}
@@ -376,6 +412,9 @@ func (h *host) startWrite(label string, write func(context.Context) error, succe
 			}
 			h.files.progress = ""
 			h.files.cancel = nil
+			if err != nil {
+				h.files.queued = nil
+			}
 			if err == nil {
 				success()
 			} else if errors.Is(err, context.Canceled) {

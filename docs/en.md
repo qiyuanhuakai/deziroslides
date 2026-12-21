@@ -1,22 +1,28 @@
 # DeziroSlides
 
-[中文](../README.md) · [Download v0.1.1](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.1.1) · [MCP guide](mcp.md) · [Test report](acceptance-v0.1.1.md) · [DZS 1.0](dzs.md)
+[中文](../README.md) · [Download v0.2.0](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.2.0) · [MCP guide](mcp.md) · [Test report](acceptance-v0.2.0.md) · [DZS 1.0](dzs.md)
 
 Start with a blank slide. Add a chart, a figure and an equation. When you need to explain a change, add a step on that slide. During a talk you can open a detail, compare views and return to the frame you left. Your audience can open the exported HTML offline.
 
 ![The English editor with the first animation step selected. The sample content is in Chinese.](liquid-glass.png)
 
-The **v0.2 development branch** adds [motion and spatial navigation](motion.md#english). Use **Animation → Motion library** to try eight offline examples. The downloads below are the last public release. Use a compatible editor for a project that requires new motion features. Share its offline HTML with viewers.
+**v0.2.0** adds [motion and spatial navigation](motion.md#english). Use **Animation → Motion library** to try eight offline examples. Use a compatible editor for a project that requires new motion features. Share its offline HTML with viewers.
 
 ## Install or just watch
 
 | Platform | Downloads | Getting started |
 | --- | --- | --- |
-| Windows | [x64 setup](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/DeziroSlides-0.1.1-windows-amd64-setup.exe) · [ARM64 setup](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/DeziroSlides-0.1.1-windows-arm64-setup.exe) | Run the per-user installer and launch from Start. WebView2 Runtime is required. |
-| Ubuntu 24.04 | [x64 Debian package](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/DeziroSlides-0.1.1-linux-amd64.deb) · [ARM64 Debian package](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/DeziroSlides-0.1.1-linux-arm64.deb) | Open the package in the software installer or run `sudo apt install ./DeziroSlides-0.1.1-linux-amd64.deb` in your download folder. Use `arm64` in the filename for ARM devices. Launch from Applications or run `deziroslides`. |
-| Browser | [Five-slide report](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/DeziroSlides-report.html) · [Interactive comparison](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/DeziroSlides-demo.html) | Download the HTML and open it in Edge, Chromium or Firefox. |
+| Windows | [x64 setup](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.0/DeziroSlides-0.2.0-windows-amd64-setup.exe) · [ARM64 setup](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.0/DeziroSlides-0.2.0-windows-arm64-setup.exe) | Run the per-user installer and launch from Start. WebView2 Runtime is required. |
+| Ubuntu 24.04 | [x64 Debian package](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.0/DeziroSlides-0.2.0-linux-amd64.deb) · [ARM64 Debian package](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.0/DeziroSlides-0.2.0-linux-arm64.deb) | Open the package in the software installer or run `sudo apt install ./DeziroSlides-0.2.0-linux-amd64.deb` in your download folder. Use `arm64` in the filename for ARM devices. Launch from Applications or run `deziroslides`. |
+| Browser | [Five-slide report](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.0/DeziroSlides-report.html) · [Interactive comparison](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.0/DeziroSlides-demo.html) | Download the HTML and open it in Edge, Chromium or Firefox. |
 
-The Windows installer has no Authenticode signature. [SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/SHA256SUMS) covers the release assets. Uninstall through Windows Settings or your Linux package manager. Your presentations stay in place.
+Verify all four installers using [GitHub build provenance](releasing.md#核对构建来源). The Windows installer has no Authenticode signature. [SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.0/SHA256SUMS) covers the release assets. Uninstall through Windows Settings or your Linux package manager. Your presentations stay in place.
+
+## Format mixed text and save while editing
+
+Select a text box to set its size or color throughout. Double-click and select characters to format just those characters. **Mixed** and the split swatch indicate multiple sizes and colors independently. Changing one keeps the other. Enter accepts fractional sizes.
+
+**Ctrl+S** saves the requested state. Subsequent edits stay unsaved until you save again. The editor still checks for a changed file on disk.
 
 ## Resize text boxes and images
 

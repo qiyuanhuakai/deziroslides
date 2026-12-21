@@ -39,7 +39,7 @@ func (b *Bridge) RecoverDraft(id string, discard bool) (bool, error) {
 	}
 	ok := false
 	mygo.RunOnMain(func() {
-		if !h.discard() {
+		if h.files.cancel != nil || !h.discard() {
 			return
 		}
 		h.recovered = id

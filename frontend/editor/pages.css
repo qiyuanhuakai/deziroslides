@@ -25,6 +25,8 @@
 }
 .slide-list .nav-actions .tool {
   min-width: 0;
+  height: auto;
+  aspect-ratio: 1;
   flex: 0 1 var(--tool-size, 32px);
 }
 .slide-list .nav-actions {
@@ -84,9 +86,9 @@
   padding: 5px;
   font-weight: 600;
 }
-.section-name .disclosure .tool {
-  width: 26px;
-  height: 26px;
+.section-name .disclosure {
+  --tool-size: 26px;
+  flex: none;
 }
 .section-name .disclosure .tool svg {
   width: 16px;

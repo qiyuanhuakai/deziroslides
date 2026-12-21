@@ -25,6 +25,7 @@ import (
 // even when the author never stops typing.
 type Drafts struct {
 	dir, current, session, documentID, sourceKey string
+	previous                                     string
 	origin                                       *Origin
 	waiting                                      time.Time
 	next                                         uint64
@@ -65,7 +66,8 @@ func pathDigest(path string) string {
 func NewDrafts(dir string, alert func(error)) *Drafts {
 	return &Drafts{dir: dir, session: uuid.NewString(), alert: alert}
 }
-func (d *Drafts) cancel() {
+func (d *Drafts) reset() {
+	d.published = 0
 	d.generation++
 	d.next++
 	if d.timer != nil {
@@ -74,6 +76,13 @@ func (d *Drafts) cancel() {
 	}
 	d.pending = Snapshot{}
 	d.waiting = time.Time{}
+}
+func (d *Drafts) cancel() {
+	d.reset()
+	if d.previous != "" {
+		_ = os.Remove(d.previous)
+		d.previous = ""
+	}
 	if d.current != "" {
 		_ = os.Remove(d.current)
 	}
@@ -90,7 +99,17 @@ func (d *Drafts) Schedule(r Snapshot) {
 	d.dirty = r.Dirty
 	d.last = r.Revision
 	if r.Origin != d.origin {
-		d.cancel()
+		if r.Dirty && r.Path != "" {
+			// A background save changed the disk baseline while the author
+			// kept editing. Keep the last checkpoint until its replacement
+			// is durable, including when Save As changed the draft name.
+			if d.published != 0 {
+				d.previous = d.current
+			}
+			d.reset()
+		} else {
+			d.cancel()
+		}
 		d.origin = r.Origin
 		d.documentID = r.Origin.ID()
 		if d.documentID == "" {
@@ -171,6 +190,10 @@ func (d *Drafts) flush(tick uint64) {
 			_, e := swap()
 			if e == nil {
 				d.published = r.Revision
+				if d.previous != "" && d.previous != dest {
+					_ = os.Remove(d.previous)
+				}
+				d.previous = ""
 			}
 			return e
 		}}).Run(ctx)

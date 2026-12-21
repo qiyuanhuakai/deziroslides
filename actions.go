@@ -390,7 +390,7 @@ func (h *host) act(k, v string) error {
 				var val any = v
 				if store.Geometric(key) || key == "opacity" || key == "fontSize" || key == "fontWeight" || a == "camera" || a == "viewport" || key == "curve" {
 					f, e := strconv.ParseFloat(v, 64)
-					if e != nil || math.IsNaN(f) || math.IsInf(f, 0) {
+					if e != nil || math.IsNaN(f) || math.IsInf(f, 0) || key == "fontSize" && f <= 0 {
 						return errors.New(t("invalid"))
 					}
 					val = f
@@ -417,6 +417,7 @@ func (h *host) act(k, v string) error {
 							patch[key] = nil
 						}
 						patch = O{"style": patch}
+						ed.FormatText(id, key, patch)
 					}
 					if e := ed.Patch(id, patch, store.Geometric(key)); e != nil {
 						return e

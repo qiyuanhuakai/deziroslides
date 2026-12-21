@@ -1,24 +1,28 @@
 # DeziroSlides
 
-[![CI](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml/badge.svg)](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml) · [下载 v0.1.1](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.1.1) · [发行说明](docs/releases/v0.1.1.md) · [旧稿迁移](docs/migration.md) · [English](docs/en.md)
+[![CI](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml/badge.svg)](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml) · [下载 v0.2.0](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.2.0) · [发行说明](docs/releases/v0.2.0.md) · [旧稿迁移](docs/migration.md) · [English](docs/en.md)
 
 用 DeziroSlides 制作一场汇报。普通页放标题、配图、表格和公式，讲到重点时在同一页逐步展开。听众提问时，打开细节或并排比较几种情况，返回后从刚才的画面继续。收件人用浏览器就能断网放映。
 
 ![普通汇报示例第 4 页。表格与柱状图读取同一份数据，显示从 15 段到 16 段时误差降到 1 像素以内。](docs/report.png)
 
-**v0.2 开发版**已加入普通页动画、对象形变、空间地图和动态比较。先看[从普通页到分步演示](docs/motion.md)，再试「动画 → 动画场景库」。下表仍指向已发布的 v0.1.1。使用新动作的工作稿请留在支持对应能力的版本里编辑，给观众发送离线 HTML。
+**v0.2.0** 加入普通页动画、对象形变、空间地图和动态比较。先看[从普通页到分步演示](docs/motion.md)，再试「动画 → 动画场景库」。使用新动作的工作稿请留在支持对应能力的版本里编辑，给观众发送离线 HTML。
 
 ## 安装与试用
 
 | 平台 | 下载 | 打开方式 |
 | --- | --- | --- |
-| Windows | [x64 安装程序](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/DeziroSlides-0.1.1-windows-amd64-setup.exe) · [ARM64 安装程序](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/DeziroSlides-0.1.1-windows-arm64-setup.exe) | 运行向导，随后从开始菜单启动。需要 WebView2 Runtime。 |
-| Ubuntu 24.04 | [x64 Debian 包](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/DeziroSlides-0.1.1-linux-amd64.deb) · [ARM64 Debian 包](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/DeziroSlides-0.1.1-linux-arm64.deb) | 在下载目录执行 `sudo apt install ./DeziroSlides-0.1.1-linux-amd64.deb`。ARM64 设备把文件名中的 `amd64` 改成 `arm64`。 |
-| 只看演示 | [五页普通汇报](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/DeziroSlides-report.html) · [互动与四栏对比](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/DeziroSlides-demo.html) | 下载 HTML，用 Edge、Chromium 或 Firefox 打开。 |
+| Windows | [x64 安装程序](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.0/DeziroSlides-0.2.0-windows-amd64-setup.exe) · [ARM64 安装程序](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.0/DeziroSlides-0.2.0-windows-arm64-setup.exe) | 运行向导，随后从开始菜单启动。需要 WebView2 Runtime。 |
+| Ubuntu 24.04 | [x64 Debian 包](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.0/DeziroSlides-0.2.0-linux-amd64.deb) · [ARM64 Debian 包](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.0/DeziroSlides-0.2.0-linux-arm64.deb) | 在下载目录执行 `sudo apt install ./DeziroSlides-0.2.0-linux-amd64.deb`。ARM64 设备把文件名中的 `amd64` 改成 `arm64`。 |
+| 只看演示 | [五页普通汇报](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.0/DeziroSlides-report.html) · [互动与四栏对比](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.0/DeziroSlides-demo.html) | 下载 HTML，用 Edge、Chromium 或 Firefox 打开。 |
 
-Windows 安装到当前用户目录 `%LOCALAPPDATA%\Programs\DeziroSlides`，可在系统「设置 → 应用」卸载。安装程序未加 Authenticode 签名，发布页提供 [SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.1.1/SHA256SUMS)。Ubuntu 可在应用菜单启动，或运行 `deziroslides`，卸载用 `sudo apt remove deziroslides`。卸载保留用户文稿。
+Windows 安装到当前用户目录 `%LOCALAPPDATA%\Programs\DeziroSlides`，可在系统「设置 → 应用」卸载。Windows 安装程序没有 Authenticode 签名。发布页提供 [SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.0/SHA256SUMS)。Ubuntu 可在应用菜单启动，或运行 `deziroslides`，卸载用 `sudo apt remove deziroslides`。卸载保留用户文稿。
 
-从开发分支下载的安装包可用 [GitHub 构建来源证明](docs/releasing.md#核对构建来源)核对源码提交和文件摘要。
+四个安装包均可用 [GitHub 构建来源证明](docs/releasing.md#核对构建来源)核对源码提交和文件摘要。
+
+**混排文字**选中整个文本框时，属性栏显示全框的字号和颜色。双击后选中部分文字，可只改选区。字号不同会显示“多种值”，颜色不同会显示混合标记。改字号保留各段颜色，改颜色保留各段字号。支持小数字号。
+
+**保存时可以继续编辑**。Ctrl+S 保存按下时的内容。随后输入的文字保留为未保存状态，再按 Ctrl+S 即可保存。若磁盘文件被其他程序改写，仍会提示冲突。
 
 **已有旧稿**可以直接打开。按 **Ctrl+S** 时，`报告.deziro.json` 会建议另存为 `报告.dzs`，原稿保留。给 v0.1.0 用户发可编辑副本时，选「文件 → 另存与分享 → 可编辑 JSON」。[旧稿迁移与恢复](docs/migration.md)介绍了同名文件、恢复副本和版本兼容性。
 
@@ -115,7 +119,7 @@ npm run build --prefix frontend
 go run .
 ```
 
-[DZS 1.0 文件格式与 Git 工作流](docs/dzs.md) · [v0.1.1 验收](docs/acceptance-v0.1.1.md) · [项目格式 v2](schema/deziro-v2.schema.json) · [旧格式](schema/deziro.schema.json) · [v0.1.0 验收与性能记录](docs/verification.md) · [原始规格](spec.md)
+[DZS 1.0 文件格式与 Git 工作流](docs/dzs.md) · [v0.2.0 验收](docs/acceptance-v0.2.0.md) · [v0.1.1 验收](docs/acceptance-v0.1.1.md) · [项目格式 v2](schema/deziro-v2.schema.json) · [旧格式](schema/deziro.schema.json) · [v0.1.0 验收与性能记录](docs/verification.md) · [原始规格](spec.md)
 
 ## 许可
 

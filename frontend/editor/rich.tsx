@@ -1,5 +1,7 @@
 import { useEditor, useEditorState, EditorContent } from "@tiptap/react";
 import { Extension } from "@tiptap/core";
+import { Selection, TextSelection } from "@tiptap/pm/state";
+import type { EditorView } from "@tiptap/pm/view";
 import StarterKit from "@tiptap/starter-kit";
 import { TextStyleKit } from "@tiptap/extension-text-style";
 import Subscript from "@tiptap/extension-subscript";
@@ -22,7 +24,8 @@ import { fontStack } from "../engine/scene";
 import { Obj } from "../engine/plan";
 import { useEffect, useRef, useState } from "react";
 import { send } from "../bridge";
-import { IconButton, colorHex } from "./toolbar";
+import { IconButton, TextColor } from "./toolbar";
+import { selectionFormat } from "./textFormat";
 
 // Block formatting stays with the paragraph when authors edit spans or
 // paste new text. Limit the attributes to the same properties as rich().
@@ -57,6 +60,28 @@ const ParagraphFormat = Extension.create({
     return [{ types: ["paragraph"], attributes }];
   },
 });
+
+// Browser selectionchange is asynchronous. A fast Shift+Arrow followed by
+// a toolbar click can otherwise format the previous range. Read both ends
+// before focus leaves the document, including a backward selection.
+function syncRange(view: EditorView) {
+  if (view.composing || view.isDestroyed) return;
+  const sel = view.dom.ownerDocument.getSelection();
+  if (
+    !sel?.anchorNode ||
+    !sel.focusNode ||
+    !view.dom.contains(sel.anchorNode) ||
+    !view.dom.contains(sel.focusNode)
+  )
+    return;
+  const a = view.posAtDOM(sel.anchorNode, sel.anchorOffset);
+  const b = view.posAtDOM(sel.focusNode, sel.focusOffset);
+  const { selection, doc, tr } = view.state;
+  if (a < 0 || b < 0 || (a === selection.anchor && b === selection.head))
+    return;
+  const next = TextSelection.between(doc.resolve(a), doc.resolve(b));
+  if (!selection.eq(next)) view.dispatch(tr.setSelection(next));
+}
 
 let activeCommit: (() => Promise<void>) | undefined;
 let writing: Promise<void> | undefined;
@@ -101,6 +126,42 @@ export function Inline({
     autofocus: "all",
     editorProps: {
       transformPastedHTML: (html) => sanitize(html),
+      handleDOMEvents: {
+        keyup(view, event) {
+          if (!event.isComposing && /^(Arrow|Home|End)/.test(event.key))
+            syncRange(view);
+          return false;
+        },
+        blur(view, event) {
+          if (
+            event.relatedTarget instanceof Element &&
+            event.relatedTarget.closest(".format")
+          )
+            syncRange(view);
+          return false;
+        },
+      },
+      handleKeyDown(view, event) {
+        // Immediately after focus ProseMirror treats a collapsed DOM range at
+        // the start as a browser reset. Honor explicit keyboard navigation.
+        if (event.isComposing || event.shiftKey || event.altKey) return false;
+        const { selection, doc, tr } = view.state;
+        const mod = event.ctrlKey || event.metaKey;
+        const all = selection.from === 0 && selection.to === doc.content.size;
+        const start = mod
+          ? event.key === "Home"
+          : all && event.key === "ArrowLeft";
+        const end = mod
+          ? event.key === "End"
+          : all && event.key === "ArrowRight";
+        if (!start && !end) return false;
+        view.dispatch(
+          tr
+            .setSelection(start ? Selection.atStart(doc) : Selection.atEnd(doc))
+            .scrollIntoView(),
+        );
+        return true;
+      },
       handlePaste: (_view, event): boolean => {
         const raw = event.clipboardData?.getData("text/plain");
         if (
@@ -125,12 +186,7 @@ export function Inline({
     selector: ({ editor }) => ({
       bold: editor?.isActive("bold"),
       italic: editor?.isActive("italic"),
-      size:
-        editor?.getAttributes("textStyle").fontSize ??
-        editor?.getAttributes("paragraph")["block-font-size"],
-      color:
-        editor?.getAttributes("textStyle").color ??
-        editor?.getAttributes("paragraph")["block-color"],
+      ...selectionFormat(editor, obj.style),
       sup: editor?.isActive("superscript"),
       sub: editor?.isActive("subscript"),
       bullets: editor?.isActive("bulletList"),
@@ -147,8 +203,30 @@ export function Inline({
         ) || 0,
     }),
   });
+  const baseSize = obj.style?.fontSize ?? 26;
+  const size = marks?.size === null ? "" : String(marks?.size ?? baseSize);
+  const sizeInput = useRef<HTMLInputElement>(null);
+  const sizeDirty = useRef(false);
+  useEffect(() => {
+    if (sizeInput.current && !sizeDirty.current) sizeInput.current.value = size;
+  }, [size]);
+  // Enter, blur, toolbar buttons and native save all flush the same draft.
+  // Typing a multi-digit value should create just one formatting change.
+  function applySize(cancel = false) {
+    const input = sizeInput.current;
+    if (!input || !sizeDirty.current || !editor || editor.isDestroyed) return;
+    sizeDirty.current = false;
+    if (!cancel && input.value && input.validity.valid) {
+      const value = input.valueAsNumber;
+      editor.commands.setFontSize(value + "px");
+      input.value = String(value);
+    } else {
+      input.value = String(selectionFormat(editor, obj.style).size ?? "");
+    }
+  }
   async function commit(cancel = false, after?: string) {
     if (done.current) return;
+    applySize(cancel);
     done.current = true;
     const current = finish(
       !cancel && editor?.can().undo() ? sanitize(editor.getHTML()) : undefined,
@@ -191,13 +269,6 @@ export function Inline({
       window.removeEventListener("blur", blur);
     };
   }, [editor]);
-  const baseSize = obj.style?.fontSize ?? 26;
-  const size = parseFloat(marks?.size) || baseSize;
-  const sizeInput = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    const input = sizeInput.current;
-    if (input && input !== document.activeElement) input.value = String(size);
-  }, [size]);
   const scale = Math.max(w / obj.w, 0.12);
   return (
     <div
@@ -236,6 +307,13 @@ export function Inline({
       }}
       onKeyDownCapture={(e) => {
         if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+        if (e.key === "Escape" && e.target === sizeInput.current) {
+          e.preventDefault();
+          e.stopPropagation();
+          applySize(true);
+          editor?.commands.focus();
+          return;
+        }
         const ctrl = e.ctrlKey || e.metaKey;
         const save = ctrl && e.key.toLowerCase() === "s";
         if (e.key === "Escape" || (ctrl && e.key === "Enter") || save) {
@@ -264,7 +342,11 @@ export function Inline({
           ),
         }}
         onMouseDown={(e) => {
-          if ((e.target as Element).closest("button")) e.preventDefault();
+          if (editor?.isFocused) syncRange(editor.view);
+          if ((e.target as Element).closest("button")) {
+            e.preventDefault();
+            applySize();
+          }
         }}
       >
         <IconButton
@@ -283,39 +365,34 @@ export function Inline({
         >
           <Italic />
         </IconButton>
-        <input
-          type="color"
-          aria-label={t("color")}
-          title={t("color")}
-          value={colorHex(marks?.color ?? obj.style?.color)}
-          onChange={(e) =>
-            editor?.chain().focus().setColor(e.target.value).run()
-          }
+        <TextColor
+          color={marks ? marks.color : (obj.style?.color ?? "#17223b")}
+          t={t}
+          change={(color) => editor?.chain().focus().setColor(color).run()}
         />
         <input
           type="number"
           ref={sizeInput}
+          className="font-size"
+          placeholder={size === "" ? t("mixed") : undefined}
+          aria-description={size === "" ? t("mixed") : undefined}
+          step="any"
           min={5}
           max={512}
           defaultValue={size}
           title={t("fontSize")}
           aria-label={t("fontSize")}
           onFocus={(e) => e.currentTarget.select()}
-          onBlur={(e) => {
-            e.currentTarget.value = String(size);
-          }}
+          onBlur={() => applySize()}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.nativeEvent.isComposing) {
               e.preventDefault();
+              applySize();
               editor?.commands.focus();
             }
           }}
-          onChange={(e) => {
-            if (e.target.value && e.target.validity.valid)
-              editor
-                ?.chain()
-                .setFontSize(e.target.value + "px")
-                .run();
+          onChange={() => {
+            sizeDirty.current = true;
           }}
         />
         <span className="divider" />

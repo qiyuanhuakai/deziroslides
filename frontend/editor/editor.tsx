@@ -41,7 +41,8 @@ import { tool } from "./authoring";
 import { containerCommand } from "./arrange";
 import { Guides, useGuides } from "./guides";
 import { label as effectLabel } from "./motion/model";
-import { IconButton, colorHex } from "./toolbar";
+import { IconButton, TextColor } from "./toolbar";
+import { objectColor } from "./textFormat";
 import { suggest } from "./layout";
 import "./editor.css";
 const snap = (v: number) => Math.round(v * 1000) / 1000;
@@ -275,6 +276,7 @@ function Workspace({ view: v }: { view: View }) {
     return () => display.destroy();
   }, [deck, index, ortho, v.prefs.language, prefs.backend]);
   const selected = ids.map((id) => s.elements[id]);
+  const selectedColor = useMemo(() => objectColor(selected), [s, selection]);
   const first = selected[0];
   const picture = (o: Obj) => ["image", "svg", "figure"].includes(o["x-kind"]);
   const canEdit =
@@ -1037,12 +1039,10 @@ function Workspace({ view: v }: { view: View }) {
               </IconButton>
             )}
             {selected.every((o) => o.type !== "group" && !picture(o)) && (
-              <input
-                aria-label={t("color")}
-                title={t("color")}
-                type="color"
-                value={colorHex(first.style?.color)}
-                onChange={(e) => send("style.color", e.target.value)}
+              <TextColor
+                color={selectedColor}
+                t={t}
+                change={(color) => send("style.color", color)}
               />
             )}
             {canGroup && (

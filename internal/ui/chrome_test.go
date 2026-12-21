@@ -194,3 +194,47 @@ func TestSwitchUpdatesNotesTitleAndTools(t *testing.T) {
 		t.Fatal(test.Texts())
 	}
 }
+
+func TestMixedTypographyInspector(t *testing.T) {
+	for _, lang := range []string{"zh", "en"} {
+		item := Object{"id": "title", "type": "text", "x": 24, "y": 16, "w": 380, "h": 145, "content": "<p>Title <span style=\"color:#f01;font-size:36px\">2</span></p>"}
+		m := &Model{Prefs: Prefs{Language: lang, Material: "flat"}, Scope: "global", Cards: []Card{{}}, Objects: []Object{item}, Selected: []string{"title"}}
+		var action, value string
+		w := New(m, func(k, v string) { action, value = k, v })
+		a := ui.NewTester(w.View, 1280, 800)
+		defer a.Close()
+		a.Frame()
+		label := func(key string) string { return m.T(key) + " · " + m.T("mixed") }
+		if !a.HasText(label("fontSize")) || !a.HasText(label("color")) {
+			t.Fatal("missing mixed labels", a.Texts())
+		}
+		if dir := os.Getenv("SLIDES_SHOTS"); dir != "" {
+			f, e := os.Create(dir + "/mixed-" + lang + ".png")
+			if e != nil {
+				t.Fatal(e)
+			}
+			if e = png.Encode(f, a.Image()); e != nil {
+				t.Fatal(e)
+			}
+			f.Close()
+		}
+		if err := a.Click(label("fontSize")); err != nil {
+			t.Fatal(err)
+		}
+		a.Frame()
+		a.Type("28.5")
+		a.KeyPress(0, ui.KeyEnter)
+		if action != "style.fontSize" || value != "28.5" {
+			t.Fatal("size", action, value)
+		}
+		if err := a.Click(label("color")); err != nil {
+			t.Fatal(err)
+		}
+		a.Frame()
+		a.Type("#09876a")
+		a.KeyPress(0, ui.KeyEnter)
+		if action != "style.color" || value != "#09876a" {
+			t.Fatal("color", action, value)
+		}
+	}
+}

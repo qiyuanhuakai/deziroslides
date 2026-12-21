@@ -125,6 +125,21 @@ input {
   border-radius: 4px;
   border: 1px solid var(--border);
 }
+.float input.mixed-color {
+  background-image: linear-gradient(
+    135deg,
+    var(--ink) 46%,
+    var(--panel) 47% 53%,
+    var(--accent) 54%
+  );
+  background-clip: content-box;
+}
+.float input.mixed-color::-webkit-color-swatch {
+  opacity: 0;
+}
+.float input.mixed-color::-moz-color-swatch {
+  opacity: 0;
+}
 .float input[type="number"] {
   width: 64px;
   font-variant-numeric: tabular-nums;
@@ -231,6 +246,13 @@ input {
 }
 .tiptap p {
   margin: 0;
+}
+.float.format input.font-size {
+  width: 78px;
+}
+.float.format input.font-size::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 .float.advanced-format {
   left: 0;

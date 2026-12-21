@@ -15,6 +15,52 @@ import (
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
+func TestRepeatedSaveWhileTyping(t *testing.T) {
+	h, _ := testEditor(t, store.NewPresentation(), 0)
+	path := filepath.Join(t.TempDir(), "typing.dzs")
+	if err := h.doc.Save(path); err != nil {
+		t.Fatal(err)
+	}
+	edit := func(title string) {
+		_, err := h.doc.Change(h.doc.Read().Revision, false, func(d O, _ *store.Plan) error { store.Obj(d["meta"])["title"] = title; return nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	edit("first")
+	first := h.doc.Read()
+	h.files.progress = "savingFile"
+	h.files.cancel = func() {}
+	for _, title := range []string{"second", "third"} {
+		edit(title)
+		if err := h.requestSave(false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	edit("still typing")
+	if err := h.doc.SaveSnapshot(t.Context(), path, first, store.SaveOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	h.files.cancel = nil
+	h.files.progress = ""
+	if err := h.resumeSave(first); err != nil {
+		t.Fatal(err)
+	}
+	p, err := store.OpenProject(path, false)
+	if err != nil || store.Obj(p.Doc["meta"])["title"] != "third" || !h.doc.Read().Dirty || store.Obj(h.doc.Read().Doc["meta"])["title"] != "still typing" {
+		t.Fatal("queued save dropped or included subsequent edits", err)
+	}
+	h.files.progress = "savingFile"
+	h.files.cancel = func() {}
+	if err = h.requestSave(false); err != nil || h.files.queued == nil {
+		t.Fatal("missing queued save", err)
+	}
+	h.cancelWrite()
+	if h.files.queued != nil {
+		t.Fatal("cancelled write restarted itself")
+	}
+}
+
 func TestResourceFileBudgets(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "图 片.svg")

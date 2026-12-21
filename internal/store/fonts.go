@@ -2,12 +2,10 @@ package store
 
 import (
 	"cmp"
-	"slices"
 	"strings"
 
 	"github.com/qiyuanhuakai/deziroslides/internal/dzs"
 	"github.com/qiyuanhuakai/deziroslides/internal/fontlist"
-	"golang.org/x/net/html"
 )
 
 type FontUse struct {
@@ -23,70 +21,22 @@ type FontUse struct {
 func faceName(v string) string  { return strings.Trim(strings.TrimSpace(v), "'\"") }
 func firstFont(v string) string { name, _, _ := strings.Cut(v, ","); return faceName(name) }
 
-// Visit the family on each rich-text run. Editors keep the original markup,
-// so replacement only serializes tags whose font declarations changed.
 func inlineFamilies(raw, base string, use func(string, string), rewrite func(string) string) string {
-	if !strings.ContainsAny(raw, "<&") {
-		if use != nil {
-			use(base, raw)
-		}
-		return raw
-	}
-	stack := []string{base}
-	var result strings.Builder
-	tokenizer := html.NewTokenizer(strings.NewReader(raw))
-	for {
-		typ := tokenizer.Next()
-		if typ == html.ErrorToken {
-			break
-		}
-		chunk := string(tokenizer.Raw())
-		switch typ {
-		case html.StartTagToken, html.SelfClosingTagToken:
-			token := tokenizer.Token()
-			family := stack[len(stack)-1]
-			changed := false
-			for i, a := range token.Attr {
-				if a.Key == "style" {
-					declarations := strings.Split(a.Val, ";")
-					for j, decl := range declarations {
-						key, v, ok := strings.Cut(decl, ":")
-						if ok && strings.EqualFold(strings.TrimSpace(key), "font-family") {
-							family = firstFont(v)
-							if rewrite != nil {
-								if next := rewrite(v); next != v {
-									changed = true
-									declarations[j] = key + ":" + next
-								}
-							}
-						}
-					}
-					token.Attr[i].Val = strings.Join(declarations, ";")
-				}
-			}
-			if changed {
-				chunk = token.String()
-			}
-			if typ == html.StartTagToken && !slices.Contains([]string{"br", "img", "hr", "wbr", "input"}, token.Data) {
-				stack = append(stack, family)
-			}
-		case html.EndTagToken:
-			if len(stack) > 1 {
-				stack = stack[:len(stack)-1]
-			}
-		case html.TextToken:
-			if use != nil {
-				use(stack[len(stack)-1], string(tokenizer.Text()))
-			}
-		}
-		if rewrite != nil {
-			result.WriteString(chunk)
-		}
-	}
+	var change func(string, string) string
 	if rewrite != nil {
-		return result.String()
+		change = func(k, v string) string {
+			if k == "font-family" {
+				return rewrite(v)
+			}
+			return v
+		}
 	}
-	return raw
+	return walkRich(raw, base, func(family, k, v string) string {
+		if k == "font-family" {
+			return firstFont(v)
+		}
+		return family
+	}, use, change)
 }
 
 func visitFonts(o O, use func(family, text string)) {

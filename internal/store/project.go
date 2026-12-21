@@ -376,7 +376,18 @@ type SaveOptions struct {
 
 func (s *Store) SaveProject(ctx context.Context, path string, opt SaveOptions) error {
 	r := s.Read()
-	if opt.Revision != 0 && r.Revision != opt.Revision {
+	if opt.Revision == 0 {
+		opt.Revision = r.Revision
+	}
+	return s.SaveSnapshot(ctx, path, r, opt)
+}
+
+// SaveSnapshot writes the immutable editor state captured before preview
+// rendering. Local edits and undo preserve Origin. Opening a new document or
+// committing another save replaces Origin, even when the path is unchanged.
+// Callers that specify Revision additionally require an exact live revision.
+func (s *Store) SaveSnapshot(ctx context.Context, path string, r Snapshot, opt SaveOptions) error {
+	if r.Plan == nil || r.Origin == nil || r.Origin.Indexing() || opt.Revision != 0 && r.Revision != opt.Revision {
 		return issue("CONFLICT", "/expected_revision")
 	}
 	if r.Origin.ReadOnly {
@@ -421,7 +432,7 @@ func (s *Store) SaveProject(ctx context.Context, path string, opt SaveOptions) e
 		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		if s.revision != r.Revision || s.path != r.Path || s.current != r.Plan || s.origin != r.Origin {
+		if s.origin != r.Origin || s.path != r.Path || opt.Revision != 0 && (s.revision != r.Revision || s.current != r.Plan) {
 			return issue("CONFLICT", "/expected_revision")
 		}
 		stamp, e := swap()

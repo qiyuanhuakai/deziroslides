@@ -323,6 +323,13 @@ func (p panel) object(o Object) {
 }
 
 func (p panel) typography(o, style Object) {
+	var selected []Object
+	for _, obj := range p.Objects {
+		if slices.Contains(p.Selected, str(obj["id"])) {
+			selected = append(selected, obj)
+		}
+	}
+	format := store.TextFormatting(selected)
 	ui.Row().Style(row).Children(func() {
 		p.caption("fontFamily")
 		font := cmp.Or(str(style["fontFamily"]), "Segoe UI")
@@ -336,7 +343,7 @@ func (p panel) typography(o, style Object) {
 	})
 	ui.Row().Style(row, s.Gap(5)).Children(func() {
 		p.caption("fontSize")
-		p.field("fontSize", store.Num(style["fontSize"], 26), "style.fontSize")
+		p.valueField("fontSize", format.Size, "style.fontSize", format.MixedSize)
 		bold := store.Num(style["fontWeight"], 400) >= 600 || style["fontWeight"] == "bold"
 		p.iconButton("bold", bold, p.ReadOnly, func() {
 			weight := "700"
@@ -356,11 +363,14 @@ func (p panel) typography(o, style Object) {
 			p.iconButton(option.key, align == option.value, p.ReadOnly, func() { p.Do("style.textAlign", option.value) })
 		}
 	})
-	p.colorField("color", "color", style)
+	p.colorValue("color", "color", format.Color, format.MixedColor)
 }
 
 func (p panel) colorField(key, label string, style Object) {
-	val := str(style[key])
+	p.colorValue(key, label, str(style[key]), false)
+}
+
+func (p panel) colorValue(key, label, val string, mixed bool) {
 	c, err := s.ParseHex(val)
 	if err != nil {
 		c = s.Hex(p.palette.Background)
@@ -370,6 +380,10 @@ func (p panel) colorField(key, label string, style Object) {
 		chip := ui.ButtonBase().Label(p.T("editColors")+" · "+p.T(label)).Tooltip(p.T("editColors")).Disabled(p.ReadOnly).FocusRing(true).
 			Style(s.Width(26), s.Height(26), s.NoShrink(true), s.Radius(7), s.Background(c), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Cursor(s.CursorPointer)).
 			OnClick(func() { open.Set(true) })
+		if mixed {
+			chip.Tooltip(p.T("mixed")).Style(s.Background(s.Hex(p.palette.Background)), s.Align(s.Center), s.Justify(s.Center))
+			chip.Children(func() { ui.Text("—").Style(s.FontWeight(s.Bold), s.FontSize(14)) })
+		}
 		ui.Popover(chip, open, func(panel ui.Element) {
 			picked := ui.NewSignal(c)
 			panel.Style(s.Padding(10), s.Gap(8))
@@ -384,14 +398,14 @@ func (p panel) colorField(key, label string, style Object) {
 					if next.A != 255 {
 						hex += fmt.Sprintf("%02x", next.A)
 					}
-					if next != c || val == "" {
+					if mixed || next != c || val == "" {
 						p.Do("style."+key, hex)
 					}
 				})
 			})
 		})
 		ui.Text(p.T(label)).Style(s.Width(62), s.FontSize(12), s.TextColor(s.Palette.TextMuted))
-		p.field(label, val, "style."+key)
+		p.valueField(label, val, "style."+key, mixed)
 	})
 }
 

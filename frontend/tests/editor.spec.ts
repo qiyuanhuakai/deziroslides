@@ -557,3 +557,172 @@ test("package dialogs keep the canvas intact, explain dependencies and respect a
   expect(await page.evaluate(() => (window as any).inputs)).toHaveLength(0);
   expect(errors).toEqual([]);
 });
+
+test("section disclosure stays square when expanded or collapsed", async ({
+  page,
+}) => {
+  const { errors } = await openEditor(page);
+  for (const collapsed of [false, true]) {
+    await page.evaluate(
+      (collapsed) =>
+        (window as any).setView({
+          navigator: {
+            workspace: "nav",
+            current: "",
+            scene: "",
+            trail: [],
+            sections: [
+              { id: "section", title: "Standard · 标准", collapsed, pages: [] },
+            ],
+          },
+        }),
+      collapsed,
+    );
+    await page.setViewportSize({ width: collapsed ? 920 : 1280, height: 720 });
+    const actions = await page
+      .locator(".nav-actions button")
+      .evaluateAll((nodes) =>
+        nodes.map((node) => node.getBoundingClientRect()),
+      );
+    expect(actions.length).toBeGreaterThan(0);
+    for (const box of actions)
+      expect(Math.abs(box.width - box.height)).toBeLessThan(1);
+    const btn = page.locator(".section-heading .disclosure button");
+    await expect(btn).toHaveAttribute("aria-expanded", String(!collapsed));
+    await expect(btn).toHaveCSS("width", "26px");
+    await expect(btn).toHaveCSS("height", "26px");
+    await expect(btn).toHaveCSS("border-top-width", "2px");
+    await btn.click();
+    expect(await page.evaluate(() => (window as any).actions.at(-1))).toBe(
+      "page.sectionEdit",
+    );
+  }
+  expect(errors).toEqual([]);
+});
+
+test("mixed text shows each property independently and preserves other runs", async ({
+  page,
+}) => {
+  const { errors } = await openEditor(page, (p) => {
+    const title = p.base.elements.title;
+    Object.assign(title.style, { fontSize: 24, color: "#132435" });
+    title.content =
+      '<p style="font-size: 18pt;color: #123456">甲乙<span style="font-size:36px;color:#b32837"><strong>AB</strong></span><span style="color:rgb(18,52,86)">42</span></p>';
+  });
+  const title = page.locator(".atom[data-id=title]");
+  await title.click();
+  await expect(page.locator(".selection-tools .mixed-color")).toBeVisible();
+  await title.dblclick();
+  const edit = page.locator(".tiptap"),
+    size = page.locator(".format .font-size"),
+    color = page.locator(".format input[type=color]");
+  await expect(edit).toBeFocused();
+  await edit.press("Control+a");
+  await expect(size).toHaveValue("");
+  await expect(size).toHaveAttribute("placeholder", "Mixed");
+  await expect(color).toHaveClass(/mixed-color/);
+  await edit.press("ArrowLeft");
+  await expect(size).toHaveValue("24");
+  await expect(color).toHaveValue("#123456");
+  for (let i = 0; i < 3; i++) await edit.press("ArrowRight");
+  await expect(size).toHaveValue("36");
+  await expect(color).toHaveValue("#b32837");
+  await edit.press("Control+Home");
+  for (let i = 0; i < 4; i++) await edit.press("Shift+ArrowRight");
+  await expect
+    .poll(() => page.evaluate(() => window.getSelection()?.toString()))
+    .toBe("甲乙AB");
+  await expect(size).toHaveValue("");
+  await size.fill("19.5");
+  await size.press("Enter");
+  await expect(edit).toBeFocused();
+  await expect(size).toHaveValue("19.5");
+  await expect(color).toHaveClass(/mixed-color/);
+  await expect(edit.locator("strong")).toHaveText("AB");
+  const styles = () =>
+    edit.evaluate((el) => {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const result = [];
+      while (walker.nextNode()) {
+        const text = walker.currentNode.textContent;
+        const style = getComputedStyle(walker.currentNode.parentElement!);
+        result.push([text, style.fontSize, style.color]);
+      }
+      return result;
+    });
+  expect(await styles()).toEqual([
+    ["甲乙", "19.5px", "rgb(18, 52, 86)"],
+    ["AB", "19.5px", "rgb(179, 40, 55)"],
+    ["42", "24px", "rgb(18, 52, 86)"],
+  ]);
+  await color.fill("#088467");
+  await expect(edit).toBeFocused();
+  await expect(color).toHaveValue("#088467");
+  expect(await styles()).toEqual([
+    ["甲乙", "19.5px", "rgb(8, 132, 103)"],
+    ["AB", "19.5px", "rgb(8, 132, 103)"],
+    ["42", "24px", "rgb(18, 52, 86)"],
+  ]);
+  await edit.press("Control+a");
+  await expect(size).toHaveValue("");
+  await color.fill("#09416e");
+  await expect(edit).toBeFocused();
+  await expect(size).toHaveValue("");
+  await expect(color).toHaveValue("#09416e");
+  await edit.press("Control+Enter");
+  await expect(title).toHaveText("甲乙AB42");
+  await expect(title.locator("strong")).toHaveText("AB");
+  await expect(page.locator(".selection-tools input[type=color]")).toHaveValue(
+    "#09416e",
+  );
+  expect(errors).toEqual([]);
+});
+
+test("mixed sizes, equal colors, caret entry and native save preserve pending size", async ({
+  page,
+}) => {
+  const { errors } = await openEditor(page, (p) => {
+    const title = p.base.elements.title;
+    Object.assign(title.style, { fontSize: 24, color: "#aabbcc" });
+    title.content =
+      '<p>第<span style="font-size:32px;color:rgb(170,187,204)">1</span>页</p><p style="color:#abc">A</p>';
+  });
+  const title = page.locator(".atom[data-id=title]");
+  await title.dblclick();
+  const edit = page.locator(".tiptap"),
+    size = page.locator(".format .font-size"),
+    color = page.locator(".format input[type=color]");
+  await expect(edit).toBeFocused();
+  await edit.press("Control+a");
+  await expect(color).toHaveValue("#aabbcc");
+  await expect(size).toHaveValue("");
+  await edit.press("Control+End");
+  await expect(size).toHaveValue("24");
+  await size.fill("52");
+  await size.press("Escape");
+  await expect(edit).toBeFocused();
+  await expect(size).toHaveValue("24");
+  await size.fill("28.5");
+  await size.press("Enter");
+  await expect(edit).toBeFocused();
+  await page.keyboard.insertText("盐");
+  await expect(edit.getByText("盐", { exact: true })).toHaveCSS(
+    "font-size",
+    "28.5px",
+  );
+  await edit.press("Control+a");
+  await size.fill("38");
+  await page.evaluate(() =>
+    (window as any).emitFileEvent("commitInput", "native-save"),
+  );
+  await expect
+    .poll(() => page.evaluate(() => (window as any).actions.slice(-2)))
+    .toEqual(["patch", "files.ready"]);
+  await expect(title.locator("p").nth(0)).toHaveText("第1页");
+  await expect(title.locator("p").nth(1)).toHaveText("A盐");
+  const sizes = await title
+    .locator("span")
+    .evaluateAll((nodes) => nodes.map((n) => getComputedStyle(n).fontSize));
+  expect(new Set(sizes)).toEqual(new Set(["38px"]));
+  expect(errors).toEqual([]);
+});

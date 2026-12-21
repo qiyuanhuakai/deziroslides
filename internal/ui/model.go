@@ -213,7 +213,14 @@ func str(v any) string {
 	return fmt.Sprint(v)
 }
 func (p panel) field(label string, initial any, key string) {
+	p.valueField(label, initial, key, false)
+}
+
+func (p panel) valueField(label string, initial any, key string, mixed bool) {
 	val := str(initial)
+	if mixed {
+		val = ""
+	}
 	signal := ui.NewSignal(val)
 	c, inputs := ui.Current(), p.appearance().inputs
 	field := inputs.TextField
@@ -221,7 +228,11 @@ func (p panel) field(label string, initial any, key string) {
 	case int, float64:
 		field = inputs.NumberField
 	}
-	controls.BindFieldCommit(c, field(c, signal, p.T(label)).ReadOnly(p.ReadOnly), signal, nil, func(next string) {
+	input := field(c, signal, p.T(label))
+	if mixed {
+		input.Placeholder(p.T("mixed")).Label(p.T(label) + " · " + p.T("mixed"))
+	}
+	controls.BindFieldCommit(c, input, signal, func() bool { return p.ReadOnly }, func(next string) {
 		if next != val {
 			p.Do(key, next)
 		}

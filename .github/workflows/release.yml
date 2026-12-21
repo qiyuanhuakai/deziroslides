@@ -35,8 +35,11 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           name: installer-candidates
-      - name: Check version
+      - name: Check release version and commit signature
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq .commit.verification.verified)" = true
           version=$(node -p 'require("./frontend/package.json").version')
           test "v$version" = "$GITHUB_REF_NAME"
           test -f "docs/releases/$GITHUB_REF_NAME.md"
@@ -102,19 +105,26 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           # A rerun of a historic release must not roll back the fallback feed.
-          test "$(gh release view --json tagName --jq .tagName)" = "$GITHUB_REF_NAME" || exit 0
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          if git ls-remote --exit-code --heads origin updates; then
-            git fetch origin updates
-            git worktree add -B updates ../feed FETCH_HEAD
-          else
-            git worktree add --orphan -b updates ../feed
+          latest=$(gh release view --json tagName --jq .tagName)
+          test "$latest" = "$GITHUB_REF_NAME" || exit 0
+          if ! git ls-remote --exit-code --heads origin updates; then
+            # Bootstrap an empty orphan ref on a new repository only.
+            tree=$(git mktree </dev/null)
+            root=$(git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit-tree "$tree" -m "Initialize updates branch")
+            git push origin "$root:refs/heads/updates"
           fi
-          cp "$RUNNER_TEMP/published"/update-*.json ../feed/
-          cd ../feed
-          git add update-*.json
-          if ! git diff --cached --quiet; then
-            git commit -m "Publish $GITHUB_REF_NAME update manifests"
-            git push origin HEAD:updates
+          git fetch --depth=1 origin refs/heads/updates
+          head=$(git rev-parse FETCH_HEAD)
+          feed="$RUNNER_TEMP/published"
+          matches() {
+            for file in "$feed"/update-*.json; do
+              git show "$1:${file##*/}" | cmp - "$file" || return 1
+            done
+          }
+          if ! matches "$head"; then
+            signed=$(node packaging/mirror.mjs "$feed" "$head")
+            git fetch --depth=1 origin refs/heads/updates
+            test "$(git rev-parse FETCH_HEAD)" = "$signed"
+            matches "$signed"
+            echo "Verified signed feed commit $signed"
           fi
