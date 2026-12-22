@@ -136,7 +136,7 @@ func dimensions(doc store.O, o Options) (int, int, error) {
 func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error) {
 	format := strings.ToLower(strings.TrimPrefix(extension, "."))
 	switch format {
-	case "html", "pdf", "png":
+	case "html", "pdf", "png", "pptx":
 	default:
 		return nil, fail("UNSUPPORTED_FORMAT", "filename")
 	}
@@ -172,6 +172,11 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 	d.Width, d.Height, err = dimensions(p.Doc, o)
 	if err != nil {
 		return nil, err
+	}
+	if format == "pptx" {
+		if _, _, e := slideExtent(d.Width, d.Height); e != nil {
+			return nil, e
+		}
 	}
 	if o.Progress != nil && (math.IsNaN(*o.Progress) || *o.Progress < 0 || *o.Progress > 1) {
 		return nil, fail("INVALID_PROGRESS", "progress")

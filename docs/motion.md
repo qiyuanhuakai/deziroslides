@@ -41,9 +41,9 @@
 保留一份可编辑的 .dzs。要复用片段，可以将当前页另存为 .dzss，插入另一份文稿后核对外部绑定。模板 .dzst 会生成独立文稿。发送观众版本时选择离线 HTML，保持备注选项关闭。打开 HTML 后点「全屏放映」或按 F，在窗口和全屏之间切换时会保留当前步骤。PDF 可导出初态、终态和停驻点，自动进页的原始过渡帧不会单独占一张讲义。PNG 可指定步内时间、视图组合或命名视角。
 
 ```sh
-DeziroSlides export talk.dzs handout.pdf --states all
-DeziroSlides export talk.dzs detail.png --pages 1 --states 1.1 --position-ms 400
-DeziroSlides export talk.dzs view.png --pages 1 --named-view detail
+dzs export talk.dzs handout.pdf --states all
+dzs export talk.dzs detail.png --pages 1 --states 1.1 --position-ms 400
+dzs export talk.dzs view.png --pages 1 --named-view detail
 ```
 
 命令中的页码、步号和视角 ID 需要在当前文稿存在。使用 `--preflight` 检查选区和提示。输出前先选新文件名。

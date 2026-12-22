@@ -39,6 +39,16 @@ func TestLeader(t *testing.T) {
 	if state.Step != nil || len(state.Strokes[0].Points) != 2 || state.View.Zoom != 2 || state.Timer.Value != 1500 {
 		t.Fatal(state)
 	}
+	send("second", "stroke", 1550)
+	l.Dispatch(Input{ID: "eraseOff", Type: "erase", StrokeID: "h"}, 1560)
+	if len(l.Strokes) != 2 {
+		t.Fatal("erased without selecting eraser")
+	}
+	l.Dispatch(Input{ID: "rubber", Type: "tool", Tool: "eraser"}, 1570)
+	l.Dispatch(Input{ID: "eraseOn", Type: "erase", StrokeID: "h"}, 1580)
+	if len(l.Strokes) != 1 || l.Strokes[0].ID != "second" {
+		t.Fatal(l.Strokes)
+	}
 	send("k", "timer", 1600)
 	if l.Snapshot(3000).Timer.Value != 1600 {
 		t.Fatal(l.Timer)

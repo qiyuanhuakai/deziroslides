@@ -1,6 +1,6 @@
 # DeziroSlides
 
-[![CI](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml/badge.svg)](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml) · [下载 v0.2.3](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.2.3) · [发行说明](docs/releases/v0.2.3.md) · [旧稿迁移](docs/migration.md) · [English](docs/en.md)
+[![CI](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml/badge.svg)](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml) · [下载 v0.2.4](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.2.4) · [发行说明](docs/releases/v0.2.4.md) · [旧稿迁移](docs/migration.md) · [English](docs/en.md)
 
 ## 我们的愿景
 
@@ -23,17 +23,17 @@
 
 ![普通汇报示例第 4 页。表格与柱状图读取同一份数据，显示从 15 段到 16 段时误差降到 1 像素以内。](docs/report.png)
 
-**v0.2.3** 收起左栏后仍可点选页面缩略图。拖动右栏左侧边缘调整宽度，双击复位。点第二行最右侧按钮收起或展开右栏。放映中右键打开操作菜单，按 N 在当前屏幕显示备注。
+**v0.2.4** 新增独立命令行程序 `dzs`、悬停展开的右键菜单、逐笔橡皮擦和实验性 PPTX 导出。已有用户请运行新版安装包获取 `dzs`。应用内更新只升级桌面程序。
 
 制作动画可以先看[从普通页到分步演示](docs/motion.md)，再试「动画 → 动画场景库」。使用新动作的工作稿请留在支持对应能力的版本里编辑，给观众发送离线 HTML。
 
 | 平台 | 下载 | 打开方式 |
 | --- | --- | --- |
-| Windows | [x64 安装程序](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.3/DeziroSlides-0.2.3-windows-amd64-setup.exe) · [ARM64 安装程序](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.3/DeziroSlides-0.2.3-windows-arm64-setup.exe) | 运行向导，随后从开始菜单启动。需要 WebView2 Runtime。 |
-| Ubuntu 24.04 | [x64 Debian 包](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.3/DeziroSlides-0.2.3-linux-amd64.deb) · [ARM64 Debian 包](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.3/DeziroSlides-0.2.3-linux-arm64.deb) | 在下载目录执行 `sudo apt install ./DeziroSlides-0.2.3-linux-amd64.deb`。ARM64 设备把文件名中的 `amd64` 改成 `arm64`。 |
-| 只看演示 | [五页普通汇报](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.3/DeziroSlides-report.html) · [互动与四栏对比](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.3/DeziroSlides-demo.html) | 下载 HTML，用 Edge、Chromium 或 Firefox 打开。 |
+| Windows | [x64 安装程序](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.4/DeziroSlides-0.2.4-windows-amd64-setup.exe) · [ARM64 安装程序](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.4/DeziroSlides-0.2.4-windows-arm64-setup.exe) | 运行向导，随后从开始菜单启动。需要 WebView2 Runtime。 |
+| Ubuntu 24.04 | [x64 Debian 包](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.4/DeziroSlides-0.2.4-linux-amd64.deb) · [ARM64 Debian 包](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.4/DeziroSlides-0.2.4-linux-arm64.deb) | 在下载目录执行 `sudo apt install ./DeziroSlides-0.2.4-linux-amd64.deb`。ARM64 设备把文件名中的 `amd64` 改成 `arm64`。 |
+| 只看演示 | [五页普通汇报](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.4/DeziroSlides-report.html) · [互动与四栏对比](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.4/DeziroSlides-demo.html) | 下载 HTML，用 Edge、Chromium 或 Firefox 打开。 |
 
-Windows 安装到当前用户目录 `%LOCALAPPDATA%\Programs\DeziroSlides`，可在系统「设置 → 应用」卸载。Windows 安装程序没有 Authenticode 签名。发布页提供 [SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.3/SHA256SUMS)。Ubuntu 可在应用菜单启动，或运行 `deziroslides`，卸载用 `sudo apt remove deziroslides`。卸载保留用户文稿。
+Windows 安装到当前用户目录 `%LOCALAPPDATA%\Programs\DeziroSlides`，可在系统「设置 → 应用」卸载。Windows 安装程序没有 Authenticode 签名。发布页提供 [SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.4/SHA256SUMS)。Ubuntu 可在应用菜单启动，或运行 `deziroslides`，卸载用 `sudo apt remove deziroslides`。卸载保留用户文稿。
 
 四个安装包均可用 [GitHub 构建来源证明](docs/releasing.md#核对构建来源)核对源码提交和文件摘要。
 
@@ -99,7 +99,7 @@ Windows 安装程序会为当前用户登记三种文件类型。旧版通过应
 | 分离或合拢空间层 / 环绕 / 视角复位 | X / Alt+方向键 / R |
 | 锁定或释放关联高亮 / 撤回现场操作 | T / Ctrl+Z |
 | 演讲者窗口 / 浮动备注 | S / N |
-| 激光笔、画笔、荧光笔、清除 | L 或 Ctrl+左键、P、H、E |
+| 激光笔、画笔、荧光笔、橡皮擦、清屏 | L 或 Ctrl+左键、P、H、Shift+E、E |
 | 黑屏 / 白屏 / 退出 | B / W / Esc |
 
 桌面版有两块屏幕时会尝试把观众窗口送到第二块屏幕。演讲者窗口有下一步预览、备注和计时器。本次放映使用启动时的快照。已导出的 HTML 自带播放器。需要新控件时，请用 v0.2.1 或更新版本重新导出。打开方式受限时可用浏览器菜单进入全屏。打开演讲者窗口需要允许弹窗，防休眠能力取决于浏览器。用「文件 → 排练计时」记录停留时长，复查并应用后，放映时按 **A** 切换自动推进。需要由讲者决定的停驻点可以保持手动。
@@ -110,25 +110,28 @@ Windows 安装程序会为当前用户登记三种文件类型。旧版通过应
 - 分享讲义，选择 PDF。可输出每页初态、终态或全部步骤。PNG 适合指定页、步骤、比较阶段或放大后的局部。批量 PNG 使用不同文件名，先预检页数、尺寸及告警。
 - 分享可编辑源文件前，检查私有页、备注和媒体。字体可用性会影响排版，先检查缺字和替换预览，确认有权随稿分发后再嵌入字体。
 
-Windows 安装程序把独立控制台入口所在的 `bin` 目录加入当前用户的 PATH。安装后重新打开终端，Windows 和 Linux 均可运行 `deziroslides`。旧版 Windows 用户首次启用控制台入口时请运行新版安装程序。应用内更新会保留已有入口。卸载只移除安装程序添加的 PATH 项。
+桌面应用名为 DeziroSlides，命令行程序名为 `dzs`。双击文稿打开编辑器，终端直接运行 `dzs` 查看帮助。Windows 用户需运行一次新版安装程序，再打开新终端。安装程序将 `bin` 目录加入用户 PATH，升级时移除旧的命令行启动器。Linux 软件包将命令行安装到 `/usr/bin/dzs`。请使用安装包升级命令行程序。
 
-`deziroslides --help` 显示命令用法、MCP 客户端配置和 Codex 配置示例。运行 `deziroslides --skill-path` 可获取随程序分发的 `SKILL.md` 绝对路径，首次调用时会将技能与示例解压到当前用户的缓存目录。程序不会自动更改 MCP 客户端配置。
+`dzs --help` 显示命令用法、MCP 客户端配置和 Codex 配置示例。运行 `dzs --skill-path` 可获取随程序分发的 `SKILL.md` 绝对路径，首次调用时会将技能与示例解压到当前用户的缓存目录。程序不会自动更改 MCP 客户端配置。
 
 字号旁的单位按钮和设置中的「字号单位」可在 px 与 pt 之间切换，12 pt 对应 16 px。切换单位只改变编辑器显示与输入，不改变文稿排版。
 
 放映时右键打开操作菜单，可以定位步骤、比较视图、调整空间层、使用批注或结束放映。地图中右键可选择「前往」或「临时前往」。已导出的离线 HTML 需重新导出才能使用新版菜单。
 
+实验性 PPTX 导出会将每页最终画面保存为一张整页图片。选择「全部步骤」或传入 `--states all` 可按顺序展开步骤。PowerPoint 中无法单独编辑图片里的文字和图形，文件不含原生动画、交互或备注。
+
 默认保护已有目标文件，显式覆盖单个导出文件可用 `--overwrite`。
 
 ```sh
-deziroslides inspect geometry.dzs --json
-deziroslides validate geometry.dzs --full
-deziroslides export geometry.dzs short.html --route short
-deziroslides export geometry.dzs handout.pdf --preflight
-deziroslides export geometry.dzs handout.pdf
-deziroslides export explore.dzs comparison.png --pages 2 --stage motion --mode four --scale 2
+dzs inspect geometry.dzs --json
+dzs validate geometry.dzs --full
+dzs export geometry.dzs short.html --route short
+dzs export geometry.dzs handout.pdf --preflight
+dzs export geometry.dzs handout.pdf
+dzs export geometry.dzs talk.pptx --states all
+dzs export explore.dzs comparison.png --pages 2 --stage motion --mode four --scale 2
 mkdir output
-deziroslides --mcp geometry.dzs --output-dir output
+dzs --mcp geometry.dzs --output-dir output
 ```
 
 [命令行、MCP 与独立预览](docs/mcp.md) · [演示编排指南](skills/deziro-assembly-animator/SKILL.md)

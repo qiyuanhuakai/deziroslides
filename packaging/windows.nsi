@@ -145,7 +145,9 @@ Section "DeziroSlides"
   SetOverwrite on
   File "build/windows-${ARCH}/DeziroSlides.exe"
   SetOutPath "$INSTDIR\bin"
-  File "build/windows-${ARCH}/bin/deziroslides.exe"
+  ; Retire the v0.2.3 console forwarder when upgrading.
+  Delete "$INSTDIR\bin\deziroslides.exe"
+  File "build/windows-${ARCH}/bin/dzs.exe"
   SetOutPath "$INSTDIR"
   SetOverwrite ifdiff
   File "build/windows-${ARCH}/DeziroSlides-Thumbnail.dll"
@@ -224,7 +226,7 @@ Section "Uninstall"
       Abort
     ${EndIf}
   ${EndIf}
-  Delete "$INSTDIR\bin\deziroslides.exe"
+  Delete "$INSTDIR\bin\dzs.exe"
   RMDir "$INSTDIR\bin"
   !insertmacro RemoveType dzs Presentation
   !insertmacro RemoveType dzst Template

@@ -45,6 +45,7 @@ import { IconButton, TextColor } from "./toolbar";
 import { objectColor } from "./textFormat";
 import { suggest } from "./layout";
 import "./editor.css";
+import { openMenu, type Item } from "../overlay/menu";
 const snap = (v: number) => Math.round(v * 1000) / 1000;
 const dim = (b: Box) => ({ left: b[0], top: b[1], width: b[2], height: b[3] });
 const act = (name: string) => () => send(name);
@@ -298,15 +299,16 @@ function Workspace({ view: v }: { view: View }) {
     !first["x-locked"] &&
     (first.type === "text" || first.type === "shape");
   const canCreate = !readOnly && v.scope !== "step-only";
-  const canGroup =
-    selected.length > 0 &&
-    selected.every(
+  const groupable = (items: Obj[]) =>
+    items.length > 0 &&
+    items.every(
       (o) =>
         o.type !== "edge" &&
         !o["x-plane"] &&
         !o["x-locked"] &&
         !o["x-containerId"],
     );
+  const canGroup = groupable(selected);
   // When both a group and its child are selected the group already moves the child.
   function movable(id: string) {
     const o = s.elements[id];
@@ -622,6 +624,105 @@ function Workspace({ view: v }: { view: View }) {
     }
     commit(patches, !moves.some((k) => s.elements[k]["x-containerId"]));
   }
+  const menuClose = useRef<(() => void) | undefined>(undefined);
+  useEffect(
+    () => () => {
+      menuClose.current?.();
+      menuClose.current = undefined;
+    },
+    [revision, index, sceneId],
+  );
+  function context(e: React.MouseEvent<HTMLElement>) {
+    const target = e.target as Element;
+    if (target.closest("input,textarea,select,[contenteditable=true],.dz-menu"))
+      return;
+    e.preventDefault();
+    if (editing || playing) return;
+    const hit = comparison
+      ? undefined
+      : containing(target.closest<HTMLElement>("[data-id]")?.dataset.id);
+    const targets =
+      hit && !s.elements[hit]["x-master"]
+        ? ids.includes(hit)
+          ? ids
+          : [hit]
+        : target.closest(".moveable-control-box,.selection-tools")
+          ? ids
+          : [];
+    choose(targets);
+    const objects = targets.map((id) => s.elements[id]);
+    const one = targets.length === 1 ? objects[0] : undefined;
+    const locked = objects.some((o) => o["x-locked"]);
+    const rows: Item[] = [];
+    const cmd = (
+      id: string,
+      hint = "",
+      run: () => void = act(id),
+      disabled = false,
+    ): Item => ({ id, label: t(id), run, hint, disabled });
+    if (objects.length) {
+      if (!readOnly && one && !locked && ["text", "shape"].includes(one.type))
+        rows.push(cmd("editContent", "F2", () => editObject(one.id)));
+      if (!readOnly) rows.push(cmd("cut", "Ctrl+X", act("cut"), locked));
+      rows.push(cmd("copy", "Ctrl+C"));
+      if (!readOnly)
+        rows.push(
+          cmd("duplicate", "Ctrl+D", act("duplicate"), !canCreate || locked),
+        );
+    } else if (!readOnly) {
+      rows.push(cmd("undo", "Ctrl+Z"), cmd("redo", "Ctrl+Y"));
+    }
+    if (!readOnly) rows.push(cmd("paste", "Ctrl+V", act("paste"), !canCreate));
+    if (!objects.length && !readOnly && !comparison && canCreate) {
+      const add = [cmd("text"), cmd("shape")];
+      if (v.navigator)
+        for (const id of ["image", "table", "chart", "equation"])
+          add.push(cmd(id, "", () => tool(id)));
+      rows.push({
+        id: "insertMenu",
+        label: t("insertMenu"),
+        group: true,
+        children: add,
+      });
+    }
+    if (objects.length && !readOnly) {
+      const arrange: Item[] = [];
+      if (v.navigator)
+        for (const id of ["alignObjects", "frameOrder"])
+          arrange.push(cmd(id, "", () => tool(id)));
+      if (one?.type === "group")
+        arrange.push(cmd("ungroup", "", act("ungroup"), !canCreate || locked));
+      if (objects.length > 1)
+        arrange.push(
+          cmd(
+            "group",
+            "Ctrl+G",
+            act("group"),
+            !canCreate || !groupable(objects),
+          ),
+        );
+      arrange.push(cmd("lockObject"));
+      rows.push({
+        id: "arrangeMenu",
+        label: t("arrangeMenu"),
+        group: true,
+        children: arrange,
+      });
+      rows.push(cmd("delete", "Del", act("delete"), locked));
+    }
+    rows.push(
+      { ...cmd("fit", "Ctrl+0", () => setPan([0, 0, 1])), group: true },
+      { ...cmd("ortho"), checked: ortho },
+      { ...cmd("playStart", "F5", act("play")), group: true },
+      cmd("current", "Shift+F5"),
+    );
+    menuClose.current = openMenu(
+      e.nativeEvent,
+      rows,
+      t("canvasMenu"),
+      e.currentTarget.closest<HTMLElement>(".editor")!,
+    );
+  }
   function pointer(e: React.MouseEvent) {
     if (comparison && (e.target as Element).closest(".compare-cell")) return;
     if (
@@ -805,6 +906,7 @@ function Workspace({ view: v }: { view: View }) {
         (guides.show ? " ruling" : "")
       }
       style={theme(v.theme) as React.CSSProperties}
+      onContextMenu={context}
       onMouseDown={pointer}
       onDoubleClick={(e) => {
         if (readOnly || playing || editing) return;

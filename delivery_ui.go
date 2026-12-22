@@ -21,7 +21,7 @@ func (b *Bridge) Delivery(rev uint64, format, raw string, choose bool) (O, error
 	if err := json.Unmarshal([]byte(raw), &opt); err != nil {
 		return nil, err
 	}
-	if format != "png" && format != "pdf" && format != "html" {
+	if format != "png" && format != "pdf" && format != "html" && format != "pptx" {
 		return nil, outputProblem("UNSUPPORTED_FORMAT")
 	}
 	delivery, err := exporter.PlanDelivery(r.Plan, format, opt)

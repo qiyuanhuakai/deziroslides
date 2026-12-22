@@ -117,10 +117,16 @@ export class Surface {
       }
       this.lastLight = light;
     }
+    this.frame.dataset.tool = s.tool;
     const last = s.strokes.at(-1),
-      token = (last?.id ?? "") + ":" + (last?.points.length ?? 0);
+      token =
+        s.strokes.length +
+        ":" +
+        (last?.id ?? "") +
+        ":" +
+        (last?.points.length ?? 0);
     if (this.last === token) return;
-    if (!last && this.svg.childElementCount) {
+    if (!last && s.tool !== "eraser" && this.svg.childElementCount) {
       const old = this.svg.cloneNode(true) as SVGElement;
       old.style.animation = "vanish .24s forwards";
       this.frame.append(old);
@@ -133,7 +139,7 @@ export class Surface {
         pen = st.tool === "pen";
       el.setAttribute(
         "points",
-        st.points
+        (st.points.length === 1 ? [st.points[0], st.points[0]] : st.points)
           .map((p) => p[0] * this.deck.width + "," + p[1] * this.deck.height)
           .join(" "),
       );
@@ -153,6 +159,7 @@ const toolbar = [
   "laser",
   "pen",
   "highlighter",
+  "eraser",
   "clear",
   "black",
   "white",
@@ -701,7 +708,7 @@ export class Show {
       $("notes").style.fontSize = this.font + "px";
       return;
     }
-    if (["pen", "highlighter", "laser"].includes(k)) {
+    if (["pen", "highlighter", "eraser", "laser"].includes(k)) {
       this.go(
         "tool",
         undefined,
@@ -808,7 +815,7 @@ export class Show {
         this.toggleFullscreen,
       );
     const root: Item[] = [];
-    const showMenu = () => openMenu(e, root, t("playbackMenu"), t("menuBack"));
+    const showMenu = () => openMenu(e, root, t("playbackMenu"));
     if (
       this.toggleFullscreen &&
       document.querySelector("body > .bar:not([hidden])")
@@ -903,6 +910,7 @@ export class Show {
       ["laser", "L"],
       ["pen", "P"],
       ["highlighter", "H"],
+      ["eraser", "Shift+E"],
     ])
       tools.push({ ...item(id, hint), checked: s.tool === id });
     tools.push({
@@ -1048,7 +1056,7 @@ export class Show {
       l: "laser",
       p: "pen",
       h: "highlighter",
-      e: "clear",
+      e: e.shiftKey ? "eraser" : "clear",
       n: "notes",
       escape: "exit",
       s: "speaker",
@@ -1198,6 +1206,32 @@ export class Show {
         y = (e.clientY - b.top) / b.height;
       if (x >= 0 && x <= 1 && y >= 0 && y <= 1) return [x, y];
     };
+    let previous: number[] | undefined;
+    // Test the swept eraser against the ink in frame coordinates, not the zoomed scene.
+    const erase = (xy: number[]) => {
+      const { width: w, height: h } = f.getBoundingClientRect();
+      const px = (v: number[]) => [v[0] * w, v[1] * h];
+      const start = px(previous ?? xy),
+        end = px(xy);
+      previous = xy;
+      for (const stroke of this.snapshot!.strokes) {
+        const radius =
+          9 + ((stroke.tool === "pen" ? 2 : 10) * w) / this.deck.width;
+        let a = px(stroke.points[0]);
+        for (const pt of stroke.points) {
+          const b = px(pt);
+          if (intersectsInk(start, end, a, b, radius)) {
+            this.dispatch({
+              type: "erase",
+              strokeId: stroke.id,
+              inputId: uid(),
+            });
+            break;
+          }
+          a = b;
+        }
+      }
+    };
     f.onpointerdown = (e) => {
       const xy = point(e);
       if (!xy || !this.snapshot || e.button !== 0) return;
@@ -1207,7 +1241,10 @@ export class Show {
         this.go("laser", undefined, xy);
       else if (this.snapshot.tool !== "pointer") {
         this.stroke = true;
-        this.go("stroke", undefined, xy);
+        if (this.snapshot.tool === "eraser") {
+          previous = undefined;
+          erase(xy);
+        } else this.go("stroke", undefined, xy);
       } else {
         const a = this.movie.choose(e.target);
         if (a) this.dispatch({ ...a, inputId: uid() });
@@ -1220,10 +1257,21 @@ export class Show {
       if (!xy) return;
       if (this.ctrlLaser || this.snapshot?.tool === "laser")
         this.go("laser", undefined, xy);
+      else if (this.stroke && this.snapshot?.tool === "eraser") erase(xy);
       else if (this.stroke) this.go("point", undefined, xy);
       else if (this.snapshot?.tool === "pointer") this.controls.move(e, xy);
     };
     f.onpointerup = f.onpointercancel = (e: PointerEvent) => {
+      if (
+        previous &&
+        this.stroke &&
+        this.snapshot?.tool === "eraser" &&
+        e.type === "pointerup"
+      ) {
+        const xy = point(e);
+        if (xy) erase(xy);
+      }
+      previous = undefined;
       if (this.controls.end(e) === "next") this.go("next");
       if (this.ctrlLaser) this.go("off");
       this.ctrlLaser = this.stroke = false;
@@ -1270,4 +1318,34 @@ export class Show {
       { passive: false },
     );
   }
+}
+
+function intersectsInk(
+  a: number[],
+  b: number[],
+  c: number[],
+  d: number[],
+  r: number,
+) {
+  const near = (p: number[], q: number[], x: number[]) => {
+    const dx = q[0] - p[0],
+      dy = q[1] - p[1];
+    const u = Math.max(
+      0,
+      Math.min(
+        1,
+        ((x[0] - p[0]) * dx + (x[1] - p[1]) * dy) / (dx * dx + dy * dy || 1),
+      ),
+    );
+    return (p[0] + u * dx - x[0]) ** 2 + (p[1] + u * dy - x[1]) ** 2 <= r * r;
+  };
+  const side = (p: number[], q: number[], x: number[]) =>
+    (q[0] - p[0]) * (x[1] - p[1]) - (q[1] - p[1]) * (x[0] - p[0]);
+  return (
+    (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) ||
+    near(a, b, c) ||
+    near(a, b, d) ||
+    near(c, d, a) ||
+    near(c, d, b)
+  );
 }

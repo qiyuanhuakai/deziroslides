@@ -678,6 +678,30 @@ test("editor wheel pans zoomed pages first, continues at the opposite edge and r
   expect(errors).toEqual([]);
 });
 
+test("canvas context menu uses the editor theme and opens insert on hover", async ({
+  page,
+}) => {
+  const { a, errors } = await openEditor(page);
+  await page
+    .locator(".workspace")
+    .click({ button: "right", position: { x: 12, y: 180 } });
+  const root = page.getByRole("menu", { name: "Canvas menu" });
+  const insert = root.locator("[data-op=insertMenu]");
+  await insert.hover();
+  await expect(insert).toHaveAttribute("aria-expanded", "true");
+  const shape = page.locator(".submenu [data-op=shape]");
+  await expect(shape).toBeVisible();
+  await expect(insert).toBeVisible();
+  await expect(shape).toHaveCSS("color", "rgb(18, 18, 18)");
+  await shape.click();
+  await expect(root).toBeHidden();
+  expect(await page.evaluate(() => (window as any).actions)).toContain("shape");
+  await a.click({ button: "right" });
+  await root.locator("[data-op=copy]").click();
+  expect(await page.evaluate(() => (window as any).actions)).toContain("copy");
+  expect(errors).toEqual([]);
+});
+
 test("slide and section menus keep themed ink for pointer and keyboard", async ({
   page,
 }) => {

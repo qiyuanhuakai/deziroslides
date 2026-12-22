@@ -214,11 +214,10 @@ func (h *host) discard() bool {
 var ready []func(*host)
 var cli []func([]string) bool
 
-func main() {
-	args := os.Args[1:]
+func handleCommand(args []string) bool {
 	if len(args) > 0 && (args[0] == "--help" || args[0] == "-h" || args[0] == "--mcp" && len(args) == 2 && args[1] == "--help") {
 		fmt.Print(commandHelp())
-		return
+		return true
 	}
 	if len(args) == 1 && args[0] == "--skill-path" {
 		path, err := skillPath()
@@ -227,13 +226,17 @@ func main() {
 			os.Exit(1)
 		}
 		fmt.Println(path)
-		return
+		return true
 	}
 	for _, f := range cli {
 		if f(args) {
-			return
+			return true
 		}
 	}
+	return false
+}
+
+func runEditor(args []string) {
 	doc, err := store.New(store.NewPresentation(), "")
 	if err != nil {
 		log.Fatal(err)

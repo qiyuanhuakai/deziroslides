@@ -69,6 +69,7 @@ export interface FontUse {
 
 export interface Input {
   inputId: string;
+  strokeId?: string;
   type: string;
   value?: number;
   point?: Point;

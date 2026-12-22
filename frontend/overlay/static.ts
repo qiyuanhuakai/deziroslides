@@ -13,7 +13,7 @@ type Stop = {
   subplan?: boolean;
 };
 type Job = {
-  format: "pdf" | "png";
+  format: "pdf" | "png" | "pptx";
   width: number;
   height: number;
   states: Stop[];

@@ -25,6 +25,7 @@ import { Obj } from "../engine/plan";
 import { useEffect, useRef, useState } from "react";
 import { send } from "../bridge";
 import { IconButton, TextColor } from "./toolbar";
+import { openMenu } from "../overlay/menu";
 import { fontUnits } from "./fontUnits";
 import { selectionFormat } from "./textFormat";
 
@@ -260,7 +261,11 @@ export function Inline({
     };
     activeCommit = flush;
     const outside = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) commit();
+      if (
+        !(e.target as Element).closest(".dz-menu") &&
+        !ref.current?.contains(e.target as Node)
+      )
+        commit();
     };
     // A system color dialog temporarily deactivates the WebView.
     const blur = () => {
@@ -280,6 +285,67 @@ export function Inline({
     <div
       ref={ref}
       className="inline"
+      onContextMenu={(e) => {
+        if (!editor || (e.target as Element).closest("input,textarea")) return;
+        e.preventDefault();
+        e.stopPropagation();
+        syncRange(editor.view);
+        const selected = !editor.state.selection.empty;
+        const clipboard = (id: string, hint: string) => ({
+          id,
+          label: t(id),
+          hint,
+          disabled: !selected,
+          run: () => {
+            editor.commands.focus();
+            document.execCommand(id);
+          },
+        });
+        openMenu(
+          e.nativeEvent,
+          [
+            clipboard("cut", "Ctrl+X"),
+            clipboard("copy", "Ctrl+C"),
+            {
+              id: "paste",
+              label: t("paste"),
+              hint: "Ctrl+V",
+              run: async () => {
+                editor.commands.focus();
+                if (!document.execCommand("paste")) {
+                  try {
+                    const text = await navigator.clipboard.readText();
+                    if (!editor.isDestroyed) editor.view.pasteText(text);
+                  } catch {
+                    editor.commands.focus();
+                  }
+                }
+              },
+            },
+            {
+              id: "selectAll",
+              label: t("selectAll"),
+              hint: "Ctrl+A",
+              run: () => editor.chain().focus().selectAll().run(),
+            },
+            {
+              id: "bold",
+              label: t("bold"),
+              group: true,
+              checked: editor.isActive("bold"),
+              run: () => editor.chain().focus().toggleBold().run(),
+            },
+            {
+              id: "italic",
+              label: t("italic"),
+              checked: editor.isActive("italic"),
+              run: () => editor.chain().focus().toggleItalic().run(),
+            },
+          ],
+          t("canvasMenu"),
+          e.currentTarget.closest<HTMLElement>(".editor")!,
+        );
+      }}
       style={{
         left: x,
         top: y,

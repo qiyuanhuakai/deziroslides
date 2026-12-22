@@ -13,7 +13,7 @@ export const normal = () => ({
   zoom: 1,
   center: [0.5, 0.5] as [number, number],
 });
-const tools = ["pointer", "laser", "pen", "highlighter"];
+const tools = ["pointer", "laser", "pen", "highlighter", "eraser"];
 const num = (v: unknown) => typeof v === "number" && Number.isFinite(v);
 const point = (p: unknown) =>
   Array.isArray(p) &&
@@ -31,6 +31,7 @@ export function validInput(a: Obj): boolean {
       "black",
       "white",
       "tool",
+      "erase",
       "clear",
       "reset",
       "timer",
@@ -50,6 +51,8 @@ export function validInput(a: Obj): boolean {
     ].includes(a.type) &&
     (!["jump", "zoom", "down"].includes(a.type) ||
       (num(a.value) && a.value >= 0 && a.value <= 86400000)) &&
+    (a.type !== "erase" ||
+      (typeof a.strokeId === "string" && a.strokeId.length === 32)) &&
     (a.type !== "tool" || tools.includes(a.tool)) &&
     (a.type !== "event" ||
       (!!a.event &&
@@ -323,6 +326,10 @@ export class Leader {
         s.tool = a.tool!;
         s.laser.active = false;
         break;
+      case "erase":
+        if (s.tool === "eraser")
+          s.strokes = s.strokes.filter((st) => st.id !== a.strokeId);
+        break;
       case "clear":
         s.strokes = [];
         break;
@@ -350,7 +357,8 @@ export class Leader {
           s.strokes.push({ id: a.inputId, tool: s.tool, points: [a.point!] });
         break;
       case "point":
-        s.strokes.at(-1)?.points.push(a.point!);
+        if (s.strokes.at(-1)?.tool === s.tool)
+          s.strokes.at(-1)?.points.push(a.point!);
         break;
       case "timer":
         s.timer.running = !s.timer.running;

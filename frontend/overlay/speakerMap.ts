@@ -150,7 +150,6 @@ export function openPresenterMap(opt: MapOptions) {
         },
       ],
       t("spaceMap"),
-      t("menuBack"),
       dlg,
     );
   };

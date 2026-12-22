@@ -10,52 +10,52 @@ export type Item = {
   group?: boolean;
 };
 
-// One bounded menu surface, including submenus, even in a small speaker window.
+// Adjacent popups share one lifetime and one keyboard focus chain.
 export function openMenu(
   event: MouseEvent,
   items: Item[],
   title: string,
-  back: string,
   host: HTMLElement = document.body,
 ) {
   event.preventDefault();
   event.stopPropagation();
   const old = document.activeElement;
-  const menu = document.createElement("div");
-  menu.className = "dz-menu playback-menu";
-  menu.setAttribute("role", "menu");
-  menu.setAttribute("aria-label", title);
-  host.append(menu);
   const listeners = new AbortController();
   const opts = { capture: true, signal: listeners.signal };
-  const stack: { rows: Item[]; label: string; selected?: string }[] = [
-    { rows: items, label: title },
-  ];
-  const { clientX: x, clientY: y } = event;
+  const panels: { menu: HTMLElement; trigger?: HTMLButtonElement }[] = [];
+  let timer = 0;
+  const inside = (target: EventTarget | null) =>
+    panels.some((p) => p.menu.contains(target as Node));
+  const buttons = (index: number) =>
+    Array.from(
+      panels[index].menu.querySelectorAll<HTMLButtonElement>("button:enabled"),
+    );
+  function trim(n: number) {
+    clearTimeout(timer);
+    for (const p of panels.splice(n)) {
+      p.trigger?.setAttribute("aria-expanded", "false");
+      p.menu.remove();
+    }
+  }
   function close() {
+    if (listeners.signal.aborted) return;
     listeners.abort();
-    menu.remove();
+    trim(0);
     if (old instanceof HTMLElement && old.isConnected)
       old.focus({ preventScroll: true });
   }
-  function pop() {
-    if (stack.length === 1) {
-      close();
-      return;
-    }
-    stack.pop();
-    paint();
-  }
-  function paint() {
-    const top = stack.at(-1)!;
-    menu.replaceChildren();
-    const rows =
-      stack.length === 1
-        ? top.rows
-        : [
-            { id: "menuBack", label: "‹  " + top.label, hint: back, run: pop },
-            ...top.rows,
-          ];
+  function paint(rows: Item[], label: string, trigger?: HTMLButtonElement) {
+    const depth = panels.length;
+    const menu = document.createElement("div");
+    menu.className = "dz-menu playback-menu" + (depth ? " submenu" : "");
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", label);
+    menu.style.zIndex = String(10000000 + depth);
+    panels.push({ menu, trigger });
+    trigger?.setAttribute("aria-expanded", "true");
+    host.append(menu);
+    menu.onpointerenter = () => clearTimeout(timer);
+    menu.onscroll = () => trim(depth + 1);
     for (const item of rows) {
       const b = document.createElement("button");
       b.type = "button";
@@ -81,12 +81,25 @@ export function openMenu(
         key.textContent = item.children ? "›" : item.hint!;
         b.append(key);
       }
+      if (item.children) b.setAttribute("aria-expanded", "false");
+      function reveal(focus: boolean) {
+        clearTimeout(timer);
+        if (!b.isConnected || b.disabled) return;
+        if (panels[depth + 1]?.trigger !== b) {
+          trim(depth + 1);
+          if (item.children) paint(item.children, item.label, b);
+        }
+        if (focus && item.children)
+          buttons(depth + 1)[0]?.focus({ preventScroll: true });
+      }
+      b.onpointerenter = (e) => {
+        clearTimeout(timer);
+        if (e.pointerType === "touch" || b.disabled) return;
+        timer = window.setTimeout(() => reveal(false), 130);
+      };
+      b.onpointerleave = () => clearTimeout(timer);
       b.onclick = () => {
-        if (item.children) {
-          top.selected = item.id;
-          stack.push({ rows: item.children, label: item.label });
-          paint();
-        } else if (item.id === "menuBack") pop();
+        if (item.children) reveal(true);
         else {
           close();
           item.run?.();
@@ -94,24 +107,34 @@ export function openMenu(
       };
       menu.append(b);
     }
-    menu.style.left =
-      Math.max(5, Math.min(x, innerWidth - menu.offsetWidth - 6)) + "px";
-    menu.style.top =
-      Math.max(5, Math.min(y, innerHeight - menu.offsetHeight - 6)) + "px";
-    menu.scrollTop = 0;
-    const btns = buttons();
-    (btns.find((b) => b.dataset.op === top.selected) ?? btns[0])?.focus({
-      preventScroll: true,
-    });
+    const parent = trigger?.getBoundingClientRect();
+    let left = event.clientX,
+      top = event.clientY;
+    if (parent) {
+      const rect = trigger!.parentElement!.getBoundingClientRect();
+      left =
+        rect.right + menu.offsetWidth < innerWidth - 5 ||
+        innerWidth - rect.right > rect.left
+          ? rect.right - 1
+          : rect.left - menu.offsetWidth + 1;
+      top = parent.top - 6;
+    }
+    const fit = (value: number, max: number) =>
+      Math.max(5, Math.min(value, max - 6));
+    menu.style.left = fit(left, innerWidth - menu.offsetWidth) + "px";
+    menu.style.top = fit(top, innerHeight - menu.offsetHeight) + "px";
   }
-  const buttons = () =>
-    Array.from(menu.querySelectorAll<HTMLButtonElement>("button:enabled"));
   document.addEventListener(
     "keydown",
     (e) => {
       e.stopImmediatePropagation();
       if (e.isComposing) return;
-      const a = buttons(),
+      clearTimeout(timer);
+      const index = Math.max(
+        0,
+        panels.findIndex((p) => p.menu.contains(document.activeElement)),
+      );
+      const a = buttons(index),
         i = a.indexOf(document.activeElement as HTMLButtonElement);
       e.preventDefault();
       switch (e.key) {
@@ -120,7 +143,10 @@ export function openMenu(
           close();
           break;
         case "ArrowLeft":
-          pop();
+          if (index > 0) {
+            panels[index].trigger?.focus({ preventScroll: true });
+            trim(index);
+          } else close();
           break;
         case "ArrowRight":
           if (a[i]?.hasAttribute("aria-haspopup")) a[i].click();
@@ -137,6 +163,7 @@ export function openMenu(
           break;
         case "ArrowUp":
         case "ArrowDown":
+          trim(index + 1);
           a[
             (i + (e.key === "ArrowUp" ? -1 : 1) + a.length) % a.length
           ]?.focus();
@@ -148,7 +175,7 @@ export function openMenu(
   document.addEventListener(
     "pointerdown",
     (e) => {
-      if (menu.contains(e.target as Node)) return;
+      if (inside(e.target)) return;
       close();
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -167,7 +194,7 @@ export function openMenu(
   document.addEventListener(
     "wheel",
     (e) => {
-      if (!menu.contains(e.target as Node)) {
+      if (!inside(e.target)) {
         e.preventDefault();
         e.stopImmediatePropagation();
       }
@@ -177,5 +204,7 @@ export function openMenu(
   window.addEventListener("blur", close, { signal: listeners.signal });
   window.addEventListener("resize", close, { signal: listeners.signal });
   host.addEventListener("close", close, { signal: listeners.signal });
-  paint();
+  paint(items, title);
+  buttons(0)[0]?.focus({ preventScroll: true });
+  return close;
 }

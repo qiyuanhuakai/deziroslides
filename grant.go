@@ -78,7 +78,7 @@ func deliver(ctx context.Context, dir, name string, plan *store.Plan, opt export
 		}
 	}()
 	bytes := 0
-	write := func(i int, raw []byte) error {
+	stage := func(i int, produce func(*os.File) error) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -88,14 +88,23 @@ func deliver(ctx context.Context, dir, name string, plan *store.Plan, opt export
 			return outputProblem("OUTPUT_FAILED")
 		}
 		files[i] = tmp
-		if _, e = f.Write(raw); e == nil {
+		if e = produce(f); e == nil {
 			e = f.Sync()
+		}
+		if e == nil {
+			var info os.FileInfo
+			info, e = f.Stat()
+			if e == nil {
+				bytes += int(info.Size())
+			}
 		}
 		if closeErr := f.Close(); e == nil {
 			e = closeErr
 		}
-		bytes += len(raw)
 		return e
+	}
+	write := func(i int, raw []byte) error {
+		return stage(i, func(f *os.File) error { _, err := f.Write(raw); return err })
 	}
 	var warnings []any
 	count := 1
@@ -114,7 +123,21 @@ func deliver(ctx context.Context, dir, name string, plan *store.Plan, opt export
 		count = len(d.States)
 		timed, cancel := context.WithTimeout(ctx, max(3*time.Minute, time.Duration(count)*15*time.Second))
 		defer cancel()
-		warnings, err = printer.render(timed, d, write)
+		if d.Format == "pptx" {
+			err = stage(0, func(f *os.File) error {
+				ppt, err := exporter.NewPowerPoint(f, d.Width, d.Height)
+				if err != nil {
+					return err
+				}
+				warnings, err = printer.render(timed, d, ppt.Append)
+				if err != nil {
+					return err
+				}
+				return ppt.Close()
+			})
+		} else {
+			warnings, err = printer.render(timed, d, write)
+		}
 	}
 	if err != nil {
 		return nil, err

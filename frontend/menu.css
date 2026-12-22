@@ -112,6 +112,7 @@
   white-space: nowrap;
   margin-left: auto;
 }
+.dz-menu button[aria-expanded="true"],
 .dz-menu button:enabled:hover,
 .dz-menu:not(:has(button:enabled:hover)) button:enabled:focus-visible {
   background: var(--menu-active-fill, var(--selected));
@@ -127,4 +128,20 @@
 .dz-menu button:disabled {
   opacity: 0.4;
   cursor: default;
+}
+
+.dz-menu.submenu {
+  width: min(256px, calc(100vw - 12px));
+}
+@media (max-width: 600px) {
+  .dz-menu.playback-menu {
+    width: min(48vw, 254px);
+  }
+  .dz-menu.playback-menu button {
+    gap: 4px;
+    padding-inline: 6px;
+  }
+  .dz-menu.playback-menu .menu-check:empty {
+    display: none;
+  }
 }

@@ -1,6 +1,6 @@
 # DeziroSlides
 
-[中文](../README.md) · [Download v0.2.3](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.2.3) · [MCP guide](mcp.md) · [Release notes](releases/v0.2.3.md) · [v0.2.0 test report](acceptance-v0.2.0.md) · [DZS 1.0](dzs.md)
+[中文](../README.md) · [Download v0.2.4](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.2.4) · [MCP guide](mcp.md) · [Release notes](releases/v0.2.4.md) · [v0.2.0 test report](acceptance-v0.2.0.md) · [DZS 1.0](dzs.md)
 
 ## Our vision
 
@@ -23,19 +23,19 @@ Start with a blank slide. Add a chart, a figure and an equation. When you need t
 
 ![The English editor with the first animation step selected. The sample content is in Chinese.](liquid-glass.png)
 
-**v0.2.3** keeps slide thumbnails visible when the left pane is collapsed. Drag the inspector edge to resize it, double-click to reset, or toggle it from the second toolbar. Right-click during playback for presentation controls. N displays notes on the current screen.
+**v0.2.4** introduces the standalone `dzs` command, hover menus, a stroke eraser and experimental PPTX export. Use the new installer to get the CLI. In-app updates upgrade the desktop program only.
 
-Run the Windows installer once to add the CLI to your user PATH. Open a new terminal and run `deziroslides --help` for MCP configuration or `deziroslides --skill-path` to locate the bundled skill. Toggle px and pt in the editor without changing the document layout.
+Use DeziroSlides for the desktop editor and `dzs` for the command line. Run the Windows installer once to add the CLI to your user PATH. Open a new terminal and run `dzs --help` for MCP configuration or `dzs --skill-path` to locate the bundled skill. Toggle px and pt in the editor without changing the document layout.
 
 For [motion and spatial navigation](motion.md#english), use **Animation → Motion library** to try eight offline examples. Use a compatible editor for a project that requires new motion features. Share its offline HTML with viewers.
 
 | Platform | Downloads | Getting started |
 | --- | --- | --- |
-| Windows | [x64 setup](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.3/DeziroSlides-0.2.3-windows-amd64-setup.exe) · [ARM64 setup](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.3/DeziroSlides-0.2.3-windows-arm64-setup.exe) | Run the per-user installer and launch from Start. WebView2 Runtime is required. |
-| Ubuntu 24.04 | [x64 Debian package](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.3/DeziroSlides-0.2.3-linux-amd64.deb) · [ARM64 Debian package](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.3/DeziroSlides-0.2.3-linux-arm64.deb) | Open the package in the software installer or run `sudo apt install ./DeziroSlides-0.2.3-linux-amd64.deb` in your download folder. Use `arm64` in the filename for ARM devices. Launch from Applications or run `deziroslides`. |
-| Browser | [Five-slide report](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.3/DeziroSlides-report.html) · [Interactive comparison](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.3/DeziroSlides-demo.html) | Download the HTML and open it in Edge, Chromium or Firefox. |
+| Windows | [x64 setup](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.4/DeziroSlides-0.2.4-windows-amd64-setup.exe) · [ARM64 setup](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.4/DeziroSlides-0.2.4-windows-arm64-setup.exe) | Run the per-user installer and launch from Start. WebView2 Runtime is required. |
+| Ubuntu 24.04 | [x64 Debian package](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.4/DeziroSlides-0.2.4-linux-amd64.deb) · [ARM64 Debian package](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.4/DeziroSlides-0.2.4-linux-arm64.deb) | Open the package in the software installer or run `sudo apt install ./DeziroSlides-0.2.4-linux-amd64.deb` in your download folder. Use `arm64` in the filename for ARM devices. Launch from Applications or run `deziroslides`. |
+| Browser | [Five-slide report](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.4/DeziroSlides-report.html) · [Interactive comparison](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.4/DeziroSlides-demo.html) | Download the HTML and open it in Edge, Chromium or Firefox. |
 
-Verify all four installers using [GitHub build provenance](releasing.md#核对构建来源). The Windows installer has no Authenticode signature. [SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.3/SHA256SUMS) covers the release assets. Uninstall through Windows Settings or your Linux package manager. Your presentations stay in place.
+Verify all four installers using [GitHub build provenance](releasing.md#核对构建来源). The Windows installer has no Authenticode signature. [SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.4/SHA256SUMS) covers the release assets. Uninstall through Windows Settings or your Linux package manager. Your presentations stay in place.
 
 ## Format mixed text and save while editing
 
@@ -64,10 +64,11 @@ Use **File → Recent files & templates** for recently used files. On Windows, D
 Open a single-canvas v1 file or a multi-slide v2 JSON project. **Ctrl+S** suggests `talk.dzs` for `talk.deziro.json`, adding a number when necessary. The original stays intact. To share with someone using v0.1.0, choose **File → Save a copy & share → Editable JSON**. The resulting self-contained v2 presentation omits container-specific metadata and entry behavior. Keep your original template or scene. Earlier builds cannot open DZS files.
 
 ```sh
-DeziroSlides convert talk.deziro.json talk.dzs
-DeziroSlides inspect talk.dzs --json
-DeziroSlides validate talk.dzs --full
-DeziroSlides convert talk.dzs collaboration.deziro.json
+dzs convert talk.deziro.json talk.dzs
+dzs inspect talk.dzs --json
+dzs export talk.dzs talk.pptx --states all  # Experimental, one full-slide image per step
+dzs validate talk.dzs --full
+dzs convert talk.dzs collaboration.deziro.json
 ```
 
 Use a new name when a save reports a conflict. Recovery opens a separate copy. For damaged content, review affected slides and locate missing media before saving the recoverable slides to a new file.
@@ -106,7 +107,7 @@ If a legacy font such as Segoe UI lacks some of the Chinese characters, prefligh
 | Separate or reassemble layers / orbit / reset view | X / Alt+arrows / R |
 | Lock highlights / undo a live change | T / Ctrl+Z |
 | Presenter window / floating notes | S / N |
-| Laser, pen, highlighter, clear | L or Ctrl+click, P, H, E |
+| Laser, pen, highlighter, stroke eraser, clear | L or Ctrl+click, P, H, Shift+E, E |
 | Black screen / white screen / exit | B / W / Esc |
 
 The audience window uses the second display when available. The presenter sees a preview, notes and a timer. Each show uses a snapshot. Allow pop-ups for a second window in a browser. Wake lock availability depends on the browser. Run **File → Rehearse**, review timings and choose which stops to advance automatically. Press **A** to toggle timed playback.
@@ -115,17 +116,17 @@ The audience window uses the second display when available. The presenter sees a
 
 Use **File → Export**. HTML keeps interactions in one offline file. Export again to include player fixes in an older HTML file. If the browser blocks fullscreen, use its fullscreen menu or choose **Present in window**. **Speaker notes are removed by default.** Anyone receiving a file exported with notes can read them. Project copies retain editable data and notes. Review fonts and missing resources before sharing and only embed assets you can redistribute.
 
-PDF defaults to each page's final picture. PNG can capture a specific stop or comparison stage. Use `--preflight` to check output names, warnings and size without writing files. Static output needs a working desktop web engine. Use fresh names, or explicitly pass `--overwrite` for a single output.
+Experimental PPTX export uses one full-slide image per page or step. Choose all steps to advance through them in PowerPoint. Text and shapes are flattened, and animations, interactions and notes are omitted. PDF defaults to each page's final picture. PNG can capture a specific stop or comparison stage. Use `--preflight` to check output names, warnings and size without writing files. Static output needs a working desktop web engine. Use fresh names, or explicitly pass `--overwrite` for a single output.
 
 ```sh
-DeziroSlides validate geometry.dzs --full
-DeziroSlides export geometry.dzs short.html --route short
-DeziroSlides export geometry.dzs handout.pdf --preflight
-DeziroSlides export geometry.dzs handout.pdf
-DeziroSlides export explore.dzs comparison.png --pages 2 --stage motion --mode four --scale 2
+dzs validate geometry.dzs --full
+dzs export geometry.dzs short.html --route short
+dzs export geometry.dzs handout.pdf --preflight
+dzs export geometry.dzs handout.pdf
+dzs export explore.dzs comparison.png --pages 2 --stage motion --mode four --scale 2
 ```
 
-On Ubuntu use `deziroslides`. A trusted local [MCP client](mcp.md) can also edit, preview, undo and export projects.
+On Windows and Linux use `dzs`. A trusted local [MCP client](mcp.md) can also edit, preview, undo and export projects.
 
 ## Updates and licensing
 

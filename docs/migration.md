@@ -13,15 +13,15 @@ v0.1.1 默认使用 DZS 1.0 保存文稿。容器保存的逻辑文档仍符合[
 
 ## 在命令行中迁移
 
-把[单画布示例](../examples/traversal.deziro.json)放入工作目录。Windows 在安装目录运行 `DeziroSlides.exe`，Linux 使用 `deziroslides`。
+把[单画布示例](../examples/traversal.deziro.json)放入工作目录。Windows 和 Linux 均在终端运行 `dzs`。
 
 ```sh
-DeziroSlides convert traversal.deziro.json traversal.dzs
-DeziroSlides inspect traversal.dzs --json
-DeziroSlides validate traversal.dzs --full
-DeziroSlides convert traversal.dzs traversal-v2.deziro.json
-DeziroSlides export traversal.dzs traversal.html
-DeziroSlides export traversal.dzs steps.pdf --states all --preflight
+dzs convert traversal.deziro.json traversal.dzs
+dzs inspect traversal.dzs --json
+dzs validate traversal.dzs --full
+dzs convert traversal.dzs traversal-v2.deziro.json
+dzs export traversal.dzs traversal.html
+dzs export traversal.dzs steps.pdf --states all --preflight
 ```
 
 `inspect` 只检查清单与封面。请用 `validate` 检查整个文稿。旧命令 `migrate traversal.deziro.json traversal-v2.deziro.json` 仍可直接生成 v2 JSON。默认保护同名目标，命令行不会自动选新名称。静态渲染需要系统 WebView 和图形会话。

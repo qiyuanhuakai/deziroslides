@@ -1,6 +1,7 @@
 package exporter
 
 import (
+	"archive/zip"
 	"bytes"
 	"encoding/json"
 	"fmt"
@@ -147,6 +148,14 @@ func TestNativeDelivery(t *testing.T) {
 		}
 	}
 	run("s.png", true, "--scale", "1.25")
+	run("slides.pptx", false, "--states", "all")
+	run("slides.pptx", true, "--states", "all")
+	z, err := zip.OpenReader(filepath.Join(dir, "slides.pptx"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer z.Close()
+	checkPPTX(t, &z.Reader, 5)
 	run("slides.pdf", false, "--states", "all")
 	path := filepath.Join(dir, "slides.pdf")
 	raw, e := os.ReadFile(path)

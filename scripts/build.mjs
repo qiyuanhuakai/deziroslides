@@ -35,46 +35,34 @@ const flags = [
     ([k, v]) => "-X github.com/egoist/mygo." + k + "=" + v,
   ),
 ];
-if (os === "windows") flags.push("-H windowsgui");
 mkdirSync("build/" + target, { recursive: true });
 if (os === "windows")
   execFileSync("go", ["run", "./cmd/resources", arch, version], {
     stdio: "inherit",
   });
-execFileSync(
-  "go",
-  [
-    "build",
-    "-trimpath",
-    "-tags",
-    "mygo_noinspector,mygo_updates",
-    "-ldflags",
-    flags.join(" "),
-    "-o",
-    output,
-    ".",
-  ],
-  {
-    stdio: "inherit",
-    env: { ...process.env, GOOS: os, GOARCH: arch, CGO_ENABLED: "0" },
-  },
-);
-if (os === "windows") {
+for (const cli of [false, true]) {
+  const binary = cli
+    ? "build/" + target + "/bin/dzs" + (os === "windows" ? ".exe" : "")
+    : output;
+  const ldflags = [...flags];
+  if (!cli && os === "windows") ldflags.push("-H windowsgui");
   execFileSync(
     "go",
     [
       "build",
       "-trimpath",
+      "-tags",
+      cli ? "mygo_noinspector,dzscli" : "mygo_noinspector,mygo_updates",
       "-ldflags",
-      "-s -w",
+      ldflags.join(" "),
       "-o",
-      "build/" + target + "/bin/deziroslides.exe",
-      "./cmd/console",
+      binary,
+      ".",
     ],
     {
       stdio: "inherit",
       env: { ...process.env, GOOS: os, GOARCH: arch, CGO_ENABLED: "0" },
     },
   );
+  console.log(binary);
 }
-console.log(output);

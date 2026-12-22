@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import {
   FileText,
+  Presentation,
   FileImage,
   Globe,
   Download,
@@ -51,7 +52,7 @@ export function Deliver({ view, doc, t, request, close }: ToolProps) {
   const payload = JSON.stringify({
     ...options,
     notes: html && options.notes,
-    scale: png ? options.scale : 1,
+    scale: png || format === "pptx" ? options.scale : 1,
     states: precise
       ? String(step)
       : html
@@ -193,8 +194,8 @@ export function Deliver({ view, doc, t, request, close }: ToolProps) {
       ) : (
         <fieldset disabled={busy} className="fields">
           <div className="float file-types">
-            {["html", "pdf", "png"].map((x, i) => {
-              const Icon = [Globe, FileText, FileImage][i];
+            {["html", "pdf", "png", "pptx"].map((x, i) => {
+              const Icon = [Globe, FileText, FileImage, Presentation][i];
               return (
                 <button
                   key={x}
@@ -206,6 +207,7 @@ export function Deliver({ view, doc, t, request, close }: ToolProps) {
               );
             })}
           </div>
+          {format === "pptx" && <strong>{t("experimentalPptx")}</strong>}
           {png && target && (
             <Check label={t("exactFrame")} value={exact} change={setExact} />
           )}
@@ -377,7 +379,7 @@ export function Deliver({ view, doc, t, request, close }: ToolProps) {
                   </select>
                 </label>
               )}
-              {png && (
+              {(png || format === "pptx") && (
                 <label>
                   {t("scaleOutput")}
                   <input
@@ -480,7 +482,8 @@ export function Deliver({ view, doc, t, request, close }: ToolProps) {
           )}
           {!html && (
             <p className="hint">
-              {t("staticNotes")} {png && t("routeHint")}
+              {t(format === "pptx" ? "pptxInfo" : "staticNotes")}{" "}
+              {png && t("routeHint")}
             </p>
           )}
           {head && (

@@ -36,7 +36,9 @@ func init() {
 		}
 		return true
 	})
-	ready = append(ready, setupUpdates)
+	if !consoleEntry {
+		ready = append(ready, setupUpdates)
+	}
 }
 
 // The app and all update UI state live on the MyGo main thread.

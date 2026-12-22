@@ -70,7 +70,9 @@ for (const lang of ["en", "zh"]) {
       await page.locator(".locate-dialog button").first().click();
       await expect(frame).toHaveAttribute("data-step-index", "0");
       await open();
-      await choose("menuTools");
+      await menu.locator("[data-op=menuTools]").hover();
+      await expect(menu.locator("[data-op=pen]")).toBeVisible();
+      await expect(menu.locator("[data-op=menuTools]")).toBeVisible();
       await choose("pen");
       await open();
       await choose("menuTools");
@@ -228,6 +230,27 @@ test("offline dual display, speaker controls, reverse, seek and annotations", as
   await page.mouse.move(450, 330, { steps: 8 });
   await page.mouse.up();
   await expect(partner.locator("#main polyline")).toHaveCount(1);
+  const frame = page.locator("#screen .frame");
+  await expect(frame).toHaveAttribute("data-tool", "pen");
+  const cursor = () => frame.evaluate((el) => getComputedStyle(el).cursor);
+  const nib = await cursor();
+  expect(nib).toContain("url(");
+  await partner.keyboard.press("h");
+  await expect(frame).toHaveAttribute("data-tool", "highlighter");
+  expect(await cursor()).not.toEqual(nib);
+  await page.mouse.move(220, 430);
+  await page.mouse.down();
+  await page.mouse.move(410, 430, { steps: 4 });
+  await page.mouse.up();
+  await expect(partner.locator("#main polyline")).toHaveCount(2);
+  await partner.keyboard.press("Shift+e");
+  await expect(frame).toHaveAttribute("data-tool", "eraser");
+  await page.mouse.click(215, 150);
+  await expect(partner.locator("#main polyline")).toHaveCount(1);
+  await expect(page.locator("#screen polyline")).toHaveAttribute(
+    "stroke",
+    "#ffe234",
+  );
   await partner.keyboard.press("e");
   await expect(page.locator("polyline")).toHaveCount(0);
   await partner.close();

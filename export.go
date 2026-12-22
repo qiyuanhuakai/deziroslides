@@ -52,7 +52,7 @@ func parseExport(args []string) (exporter.Options, bool, bool, error) {
 	f.BoolVar(&o.IncludeHidden, "include-hidden", false, "include hidden pages in reading order")
 	f.BoolVar(&o.Supplements, "supplements", false, "append public supplementary scenes")
 	f.BoolVar(&o.Notes, "notes", false, "include notes in HTML")
-	f.Float64Var(&o.Scale, "scale", 1, "PNG pixel scale")
+	f.Float64Var(&o.Scale, "scale", 1, "PNG or PPTX pixel scale")
 	f.IntVar(&o.Width, "width", 0, "PNG width")
 	f.IntVar(&o.Height, "height", 0, "PNG height")
 	f.Func("camera", "JSON camera override", func(s string) error { return json.Unmarshal([]byte(s), &o.Camera) })
@@ -114,7 +114,7 @@ func exportCLI(args []string) error {
 		return err
 	}
 	extension := strings.ToLower(filepath.Ext(path))
-	if extension != ".html" && extension != ".png" && extension != ".pdf" {
+	if extension != ".html" && extension != ".png" && extension != ".pdf" && extension != ".pptx" {
 		return outputProblem("UNSUPPORTED_FORMAT")
 	}
 	opt, overwrite, preview, err := parseExport(args[3:])

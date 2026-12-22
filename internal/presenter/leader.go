@@ -53,13 +53,14 @@ type State struct {
 	Remaining   float64  `json:"remainingMs,omitempty"`
 }
 type Input struct {
-	ID     string  `json:"inputId"`
-	Type   string  `json:"type"`
-	Value  float64 `json:"value,omitempty"`
-	Point  Point   `json:"point,omitempty"`
-	Tool   string  `json:"tool,omitempty"`
-	ClipID string  `json:"clipId,omitempty"`
-	Event  store.O `json:"event,omitempty"`
+	ID       string  `json:"inputId"`
+	StrokeID string  `json:"strokeId,omitempty"`
+	Type     string  `json:"type"`
+	Value    float64 `json:"value,omitempty"`
+	Point    Point   `json:"point,omitempty"`
+	Tool     string  `json:"tool,omitempty"`
+	ClipID   string  `json:"clipId,omitempty"`
+	Event    store.O `json:"event,omitempty"`
 }
 type Leader struct {
 	State
@@ -237,9 +238,13 @@ func (l *Leader) Dispatch(in Input, ms float64) (exit bool) {
 			l.Blackout = in.Type
 		}
 	case "tool":
-		if slices.Contains([]string{"laser", "pen", "highlighter", "pointer"}, in.Tool) {
+		if slices.Contains([]string{"laser", "pen", "highlighter", "eraser", "pointer"}, in.Tool) {
 			l.Tool = in.Tool
 			l.Laser.Active = false
+		}
+	case "erase":
+		if l.Tool == "eraser" && in.StrokeID != "" {
+			l.Strokes = slices.DeleteFunc(l.Strokes, func(s Stroke) bool { return s.ID == in.StrokeID })
 		}
 	case "clear":
 		l.Strokes = []Stroke{}
@@ -278,7 +283,7 @@ func (l *Leader) Dispatch(in Input, ms float64) (exit bool) {
 				l.Strokes = append(l.Strokes, Stroke{in.ID, l.Tool, []Point{in.Point}})
 			}
 		case "point":
-			if n := len(l.Strokes); n > 0 {
+			if n := len(l.Strokes); n > 0 && l.Tool == l.Strokes[n-1].Tool {
 				last := &l.Strokes[n-1]
 				last.Points = append(last.Points, in.Point)
 			}

@@ -71,13 +71,13 @@ node scripts/dzs-samples.mjs ./build/dev .tmp/new-samples
 
 ## Git 工作流
 
-使用空目录作为解包目标。下面的命令在存放样稿的目录中执行。Windows 使用 `DeziroSlides.exe`，Ubuntu 使用 `deziroslides`。
+使用空目录作为解包目标。下面的命令在存放样稿的目录中执行。Windows 和 Ubuntu 均使用独立命令行程序 `dzs`。
 
 ```sh
-DeziroSlides inspect geometry.dzs --json
-DeziroSlides unpack geometry.dzs report-src
-DeziroSlides pack report-src rebuilt.dzs
-DeziroSlides validate rebuilt.dzs --full --json
+dzs inspect geometry.dzs --json
+dzs unpack geometry.dzs report-src
+dzs pack report-src rebuilt.dzs
+dzs validate rebuilt.dzs --full --json
 ```
 
 1. 将 `report-src` 加入 Git。`manifest.json` 和 `document.json` 保存清单、索引与入口，`slides`、`scenes`、`datasets` 内每项为独立 JSON。`assets` 与 `extensions` 保留原始字节。默认省略可再生预览。

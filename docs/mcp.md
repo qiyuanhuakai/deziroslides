@@ -2,14 +2,14 @@
 
 [运动编排与精确取帧 · Motion API](motion.md#motion-api) · [可执行示例](../scripts/mcp-motion.mjs)
 
-DeziroSlides 通过标准输入输出与本地客户端通信，打开一个与操作者共享的编辑器窗口。只连接可信客户端。让客户端启动安装目录中的程序，参数如下。Linux 使用 `deziroslides`。先创建空的输出目录，输入项目可省略。
+DeziroSlides 通过标准输入输出与本地客户端通信，打开一个与操作者共享的编辑器窗口。只连接可信客户端。让客户端启动独立的 `dzs` 程序。用 `dzs --help` 查看包含绝对路径的配置示例。先创建空的输出目录，输入项目可省略。
 
 ```sh
 mkdir output
-DeziroSlides --mcp geometry.deziro.json --output-dir output
+dzs --mcp geometry.deziro.json --output-dir output
 ```
 
-`--output-dir` 授权当前会话在指定目录内创建文件。省略时仍可编辑和预览，导出请求会返回 `OUTPUT_NOT_GRANTED`。项目副本包含原始备注。发送给观众的页面请单独导出 HTML、PDF 或 PNG。
+`--output-dir` 授权当前会话在指定目录内创建文件。省略时仍可编辑和预览，导出请求会返回 `OUTPUT_NOT_GRANTED`。项目副本包含原始备注。发送给观众的页面请单独导出 HTML、PDF、PNG 或实验性 PPTX（整页图片）。
 
 The editor and stdio client share one document. Use a trusted client, an existing output directory and a copy of the [report example](../examples/geometry.deziro.json). Start the client with the command above. Without the output grant, the client can edit and preview but cannot export. [A runnable Node client](../scripts/mcp-guide.mjs) exercises the examples below on a temporary copy.
 
@@ -83,7 +83,7 @@ For an executable example with nested returns, locked highlights, a missing stag
 从仓库根目录启动。使用上方已创建的 `output` 目录。`--package` 可重复指定，每个授权文件应使用不同的基本文件名。启动后以 `{"file_protocol":"dzs/1.0"}` 调用 `get_capabilities`，核对 `files.protocol`、`files.tools`、`files.write_enabled` 和 `files.package_grants`。已有 JSON 调用仍可使用。
 
 ```sh
-DeziroSlides --mcp examples/dzs/geometry.dzs --package examples/dzs/minimal.dzss --package examples/dzs/minimal.dzst --output-dir output
+dzs --mcp examples/dzs/geometry.dzs --package examples/dzs/minimal.dzss --package examples/dzs/minimal.dzst --output-dir output
 ```
 
 | 目标 | 调用方式 |

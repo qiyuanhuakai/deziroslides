@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"embed"
 	"fmt"
 	"io/fs"
@@ -22,7 +23,24 @@ func skillPath() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	root, err := filepath.Abs(filepath.Join(cache, "DeziroSlides", "resources", version))
+	// Development builds and the installed CLI may carry different guides at
+	// the same version. Never overwrite or reuse an incompatible cached copy.
+	hash := sha256.New()
+	err = fs.WalkDir(bundledSkill, ".", func(name string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, err := bundledSkill.ReadFile(name)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(hash, "%s:%x\n", name, sha256.Sum256(data))
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+	root, err := filepath.Abs(filepath.Join(cache, "DeziroSlides", "resources", version, fmt.Sprintf("%x", hash.Sum(nil)[:8])))
 	if err != nil {
 		return "", err
 	}

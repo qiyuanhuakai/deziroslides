@@ -13,6 +13,7 @@ trap 'rm -rf -- "$root"' EXIT
 app="$root/usr/lib/deziroslides"
 doc="$root/usr/share/doc/deziroslides"
 install -Dm755 "build/linux-$arch/DeziroSlides" "$app/DeziroSlides"
+install -Dm755 "build/linux-$arch/bin/dzs" "$root/usr/bin/dzs"
 install -Dm644 LICENSE "$app/DeziroSlides-LICENSE.txt"
 install -Dm644 THIRD_PARTY_NOTICES.txt "$app/DeziroSlides-NOTICES.txt"
 printf '%s\n' "$version" > "$app/version"
