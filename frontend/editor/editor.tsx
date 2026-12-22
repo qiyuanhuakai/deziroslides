@@ -942,14 +942,6 @@ function Workspace({ view: v }: { view: View }) {
     );
   return (
     <>
-      {!!v.navigator?.sections?.length && (
-        <SlideList
-          view={v}
-          sorting={sorting}
-          thumbScale={thumbScale}
-          normal={() => setOverview(false)}
-        />
-      )}
       <main
         ref={workspace}
         className={
@@ -1448,6 +1440,14 @@ function Workspace({ view: v }: { view: View }) {
           </div>
         </div>
       </main>
+      {!!v.navigator?.sections?.length && (
+        <SlideList
+          view={v}
+          sorting={sorting}
+          thumbScale={thumbScale}
+          normal={() => setOverview(false)}
+        />
+      )}
     </>
   );
 }
