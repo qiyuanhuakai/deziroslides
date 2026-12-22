@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 	"time"
 
@@ -103,7 +102,7 @@ func setupUpdates(h *host) {
 				notice("installed")
 				r := h.doc.Read()
 				// A show or a new edit can start while the download is running.
-				if !manual || r.Dirty || h.show != nil || slices.Contains(os.Args, "--mcp") {
+				if !manual || r.Dirty || h.show != nil || h.mcpArgs != nil {
 					return
 				}
 				if r.Path != "" {
@@ -160,7 +159,7 @@ func setupUpdates(h *host) {
 	if mygo.Updater.RolledBack() != "" {
 		notice("rollback")
 	}
-	if h.prefs.Auto && !slices.Contains(os.Args, "--mcp") {
+	if h.prefs.Auto && h.mcpArgs == nil {
 		_ = check(false)
 	}
 }

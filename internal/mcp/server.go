@@ -18,17 +18,18 @@ import (
 
 type O = store.O
 type Service struct {
-	receipts receipts
-	Store    *store.Store
-	Files    *Files
-	Current  func() int
-	Active   func() string
-	Edited   func()
-	Layout   func(context.Context, O) ([]O, error)
-	Preview  func(context.Context, store.Snapshot, int, O) (O, error)
-	Export   func(context.Context, store.Snapshot, O) (O, error)
-	Release  func(string)
-	ReadOnly func() bool
+	CheckLayout func(context.Context, store.Snapshot, O) (O, error)
+	receipts    receipts
+	Store       *store.Store
+	Files       *Files
+	Current     func() int
+	Active      func() string
+	Edited      func()
+	Layout      func(context.Context, O) ([]O, error)
+	Preview     func(context.Context, store.Snapshot, int, O) (O, error)
+	Export      func(context.Context, store.Snapshot, O) (O, error)
+	Release     func(string)
+	ReadOnly    func() bool
 }
 
 func (s *Service) Server(version string) *server.MCPServer {
@@ -49,6 +50,9 @@ func (s *Service) Server(version string) *server.MCPServer {
 		"wait_for_render_settle": "Render the requested step in an isolated preview. Capture only capture_target, release afterwards.",
 		"release_preview":        "Destroy an isolated preview and remove its temporary image. Idempotent.",
 	}
+	if s.CheckLayout != nil {
+		descriptions["validate_layout"] = "Measure visible text, fonts, overflow, page bounds and overlaps in a snapshot. Defaults to all public presentation stops. Check ok and layout.issues."
+	}
 	maps.Copy(descriptions, fileTools)
 	maps.Copy(descriptions, motionTools)
 	for name, desc := range descriptions {
@@ -65,6 +69,15 @@ func (s *Service) Server(version string) *server.MCPServer {
 			props["expected_revision"] = O{"type": "integer", "minimum": 0}
 			props["direction"] = O{"enum": []string{"undo", "redo"}}
 			required = []string{"expected_revision", "direction"}
+		case "validate_layout":
+			props["expected_revision"] = O{"type": "integer", "minimum": 0}
+			props["min_font_px"] = O{"type": "number", "exclusiveMinimum": 0}
+			for _, k := range []string{"pages", "states", "route"} {
+				props[k] = str
+			}
+			for _, k := range []string{"include_hidden", "supplements"} {
+				props[k] = O{"type": "boolean"}
+			}
 		case "export_document":
 			props["expected_revision"] = O{"type": "integer", "minimum": 0}
 			props["filename"] = str
@@ -190,6 +203,11 @@ func (s *Service) Call(ctx context.Context, name string, a O) (O, error) {
 		maps.Copy(out, s.capabilities())
 		out["files"] = s.fileCapabilities()
 		return out, nil
+	case "validate_layout":
+		if s.CheckLayout == nil {
+			return nil, invalid("name")
+		}
+		return s.CheckLayout(ctx, r, a)
 	case "export_document":
 		if s.Export == nil {
 			return nil, &store.Problem{Code: "OUTPUT_NOT_GRANTED", Path: "/filename"}

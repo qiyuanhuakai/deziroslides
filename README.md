@@ -1,6 +1,6 @@
 # DeziroSlides
 
-[![CI](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml/badge.svg)](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml) · [下载 v0.2.4](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.2.4) · [发行说明](docs/releases/v0.2.4.md) · [旧稿迁移](docs/migration.md) · [English](docs/en.md)
+[![CI](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml/badge.svg)](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml) · [下载 v0.2.5](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.2.5) · [发行说明](docs/releases/v0.2.5.md) · [旧稿迁移](docs/migration.md) · [English](docs/en.md)
 
 ## 我们的愿景
 
@@ -23,17 +23,17 @@
 
 ![普通汇报示例第 4 页。表格与柱状图读取同一份数据，显示从 15 段到 16 段时误差降到 1 像素以内。](docs/report.png)
 
-**v0.2.4** 新增独立命令行程序 `dzs`、悬停展开的右键菜单、逐笔橡皮擦和实验性 PPTX 导出。已有用户请运行新版安装包获取 `dzs`。应用内更新只升级桌面程序。
+**v0.2.5** 右下角可切换普通视图、幻灯片浏览和窗口阅读，也可以直接放映。保存进度和取消按钮始终位于快捷栏上方。新增无头版式检查、批量编辑和默认不打开窗口的 `dzs mcp`。请运行新版安装包升级 `dzs`，应用内更新只升级桌面程序。
 
 制作动画可以先看[从普通页到分步演示](docs/motion.md)，再试「动画 → 动画场景库」。使用新动作的工作稿请留在支持对应能力的版本里编辑，给观众发送离线 HTML。
 
 | 平台 | 下载 | 打开方式 |
 | --- | --- | --- |
-| Windows | [x64 安装程序](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.4/DeziroSlides-0.2.4-windows-amd64-setup.exe) · [ARM64 安装程序](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.4/DeziroSlides-0.2.4-windows-arm64-setup.exe) | 运行向导，随后从开始菜单启动。需要 WebView2 Runtime。 |
-| Ubuntu 24.04 | [x64 Debian 包](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.4/DeziroSlides-0.2.4-linux-amd64.deb) · [ARM64 Debian 包](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.4/DeziroSlides-0.2.4-linux-arm64.deb) | 在下载目录执行 `sudo apt install ./DeziroSlides-0.2.4-linux-amd64.deb`。ARM64 设备把文件名中的 `amd64` 改成 `arm64`。 |
-| 只看演示 | [五页普通汇报](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.4/DeziroSlides-report.html) · [互动与四栏对比](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.4/DeziroSlides-demo.html) | 下载 HTML，用 Edge、Chromium 或 Firefox 打开。 |
+| Windows | [x64 安装程序](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.5/DeziroSlides-0.2.5-windows-amd64-setup.exe) · [ARM64 安装程序](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.5/DeziroSlides-0.2.5-windows-arm64-setup.exe) | 运行向导，随后从开始菜单启动。需要 WebView2 Runtime。 |
+| Ubuntu 24.04 | [x64 Debian 包](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.5/DeziroSlides-0.2.5-linux-amd64.deb) · [ARM64 Debian 包](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.5/DeziroSlides-0.2.5-linux-arm64.deb) | 在下载目录执行 `sudo apt install ./DeziroSlides-0.2.5-linux-amd64.deb`。ARM64 设备把文件名中的 `amd64` 改成 `arm64`。 |
+| 只看演示 | [五页普通汇报](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.5/DeziroSlides-report.html) · [互动与四栏对比](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.5/DeziroSlides-demo.html) | 下载 HTML，用 Edge、Chromium 或 Firefox 打开。 |
 
-Windows 安装到当前用户目录 `%LOCALAPPDATA%\Programs\DeziroSlides`，可在系统「设置 → 应用」卸载。Windows 安装程序没有 Authenticode 签名。发布页提供 [SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.4/SHA256SUMS)。Ubuntu 可在应用菜单启动，或运行 `deziroslides`，卸载用 `sudo apt remove deziroslides`。卸载保留用户文稿。
+Windows 安装到当前用户目录 `%LOCALAPPDATA%\Programs\DeziroSlides`，可在系统「设置 → 应用」卸载。Windows 安装程序没有 Authenticode 签名。发布页提供 [SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.5/SHA256SUMS)。Ubuntu 可在应用菜单启动，或运行 `deziroslides`，卸载用 `sudo apt remove deziroslides`。卸载保留用户文稿。
 
 四个安装包均可用 [GitHub 构建来源证明](docs/releasing.md#核对构建来源)核对源码提交和文件摘要。
 
@@ -112,7 +112,11 @@ Windows 安装程序会为当前用户登记三种文件类型。旧版通过应
 
 桌面应用名为 DeziroSlides，命令行程序名为 `dzs`。双击文稿打开编辑器，终端直接运行 `dzs` 查看帮助。Windows 用户需运行一次新版安装程序，再打开新终端。安装程序将 `bin` 目录加入用户 PATH，升级时移除旧的命令行启动器。Linux 软件包将命令行安装到 `/usr/bin/dzs`。请使用安装包升级命令行程序。
 
-`dzs --help` 显示命令用法、MCP 客户端配置和 Codex 配置示例。运行 `dzs --skill-path` 可获取随程序分发的 `SKILL.md` 绝对路径，首次调用时会将技能与示例解压到当前用户的缓存目录。程序不会自动更改 MCP 客户端配置。
+`dzs --help` 列出全部命令，`dzs <命令> --help` 显示详细参数。运行 `dzs mcp --help` 查看 MCP 和 Codex 配置。运行 `dzs --skill-path` 可获取随程序分发的 `SKILL.md` 绝对路径，首次调用时会将技能与示例解压到当前用户的缓存目录。程序不会自动更改 MCP 客户端配置。
+
+`dzs mcp` 默认通过标准输入输出独立工作。需要与人共享编辑器时使用 `dzs mcp --gui`。会话结束前用 `save_as` 将修改保存到授权目录。用 `dzs apply` 可从 Python 或 Node 生成一批命令，直接写入新文稿。
+
+`dzs validate --full` 校验结构、引用和资源。要在构建时检查真实排版，运行 `dzs validate talk.dzs --layout --min-font-size 12pt --json`。检查失败会返回非零退出码。版式检查和 `export --headless` 需要 Chromium、Chrome 或 Edge，支持通过 `DZS_BROWSER` 指定可执行文件。[批处理与无头校验示例](docs/cli.md)
 
 字号旁的单位按钮和设置中的「字号单位」可在 px 与 pt 之间切换，12 pt 对应 16 px。切换单位只改变编辑器显示与输入，不改变文稿排版。
 
@@ -131,7 +135,7 @@ dzs export geometry.dzs handout.pdf
 dzs export geometry.dzs talk.pptx --states all
 dzs export explore.dzs comparison.png --pages 2 --stage motion --mode four --scale 2
 mkdir output
-dzs --mcp geometry.dzs --output-dir output
+dzs mcp geometry.dzs --output-dir output
 ```
 
 [命令行、MCP 与独立预览](docs/mcp.md) · [演示编排指南](skills/deziro-assembly-animator/SKILL.md)

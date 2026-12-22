@@ -6,9 +6,146 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 )
 
+const layoutUsage = `
+  --layout                Render all public presentation stops. Exit nonzero
+                          for missing fonts, overflow, overlap or other issues.
+  --min-font-size SIZE    Also require a minimum rendered CSS font size.
+                          Accepts 18, 18px or 13.5pt. Implies --layout.
+  --pages RANGE           Limit checks to pages, e.g. 1,3-6.
+  --states LIST           all (default), final, base, step ID or page.step.
+  --include-hidden        Include hidden pages in reading order.
+  --route ID              Select a named route.
+  --supplements           Include public supplementary scenes.
+  Layout needs Chromium, Chrome or Edge. Set DZS_BROWSER to the executable
+  path to select a browser. No desktop or running editor is needed.`
+
+type commandInfo struct{ name, usage, summary, details string }
+
+var commands = []commandInfo{
+	{"inspect", "FILE", "Print a container index as JSON.", ""},
+	{"validate", "FILE", "Verify a document and optionally enforce layout.", `  --full                  Full structural, reference and media checks (default).
+  Structural checks alone do not measure layout.` + layoutUsage + `
+  dzs validate talk.dzs --layout --min-font-size 18px --json`},
+	{"apply", "INPUT [OUTPUT] --commands FILE|-", "Apply one atomic command batch.", `  --commands FILE|-       Read a JSON array, {"commands":[...]} or one JSON
+                          command per line. Use - for stdin.
+  --dry-run               Validate without writing. OUTPUT may be omitted.
+  --overwrite             Replace an existing destination, never the source.
+  Write a new .dzs or .deziro.json without cached previews. Layout locks
+  are respected. A failed command or layout check leaves OUTPUT untouched.` + layoutUsage + `
+  dzs apply talk.dzs edited.dzs --commands edits.json --layout --json`},
+	{"export", "INPUT OUTPUT", "Export HTML, PDF, PNG or experimental PPTX.", `  --headless              Use a headless browser for PDF, PNG or PPTX.
+                          Set DZS_BROWSER to the Chrome, Chromium or Edge path.
+  --preflight             Plan output names and dimensions without rendering.
+  --overwrite             Replace a single destination.
+  --pages RANGE           Page selection, e.g. 1,3-6.
+  --states LIST           final (default), base, all, step ID or page.step.
+  --route ID              Named route.
+  --scene ID              Scene selection.
+  --include-hidden        Include hidden pages in reading order.
+  --supplements           Append public supplementary scenes.
+  --notes                 Include speaker notes in HTML.
+  --language en|zh        Playback label language.
+  --scale NUMBER          PNG or PPTX pixel scale.
+  --width PX --height PX  Output pixel dimensions.
+  --position-ms NUMBER    Time within a step.
+  --camera JSON           Camera override.
+  --named-view ID         Use a saved camera view.
+  --stage ID              Comparison stage.
+  --mode NAME             single, pair, four, focus, row, summary or overview.
+  --views ID,ID           Comparison views.
+  --progress NUMBER       Normalized comparison progress.
+  --interactions JSON     Ordered playback actions.
+  Each PPTX slide is a flattened image. Use --states all to expand steps.
+  dzs export talk.dzs talk.pptx --headless --states all`},
+	{"convert", "INPUT OUTPUT", "Convert between DZS and project JSON.", writeFlags},
+	{"migrate", "INPUT OUTPUT.deziro.json", "Migrate old JSON to a new project copy.", ""},
+	{"pack", "DIRECTORY OUTPUT", "Build a DZS container from a source tree.", writeFlags},
+	{"unpack", "FILE DIRECTORY", "Unpack a container into an empty directory.", ""},
+	{"new", "OUTPUT.dzs --template FILE.dzst", "Create a presentation from a template.", writeFlags},
+	{"template", "INPUT [OUTPUT.dzst]", "Extract a reusable template.", `  --examples              Include example content.
+  --language en|zh        Placeholder language.
+  --preflight             Review without writing.
+` + writeFlags},
+	{"extract", "INPUT [OUTPUT.dzss]", "Extract a scene, slide or selected elements.", `  --scene ID | --slide ID Select exactly one source.
+  --elements ID,ID        Element IDs.
+  --step INDEX            Step for selection.
+  --resolve detach|expand Resolve external dependencies.
+  --rebind JSON           Map old IDs to new IDs.
+  --preflight             Review without writing.
+` + writeFlags},
+	{"salvage", "INPUT [OUTPUT]", "Recover validated content from a damaged file.", `  --replace JSON          Map asset IDs to replacement paths.
+  --preflight             Review without writing.
+` + writeFlags},
+	{"thumbnail", "FILE OUTPUT|-", "Read a stored thumbnail, optionally to stdout.", "  --size PX               1 to 1280, default 256."},
+	{"mcp", "[FILE]", "Start a headless stdio MCP server.", ""},
+}
+
+const writeFlags = `  --overwrite             Allow replacement of the destination.
+  --no-previews           Skip preview rendering.`
+
 func commandHelp() string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "DeziroSlides v%s\n\nUsage: dzs COMMAND [arguments] [options]\n\nCommands\n", version)
+	for _, c := range commands {
+		fmt.Fprintf(&b, "  %-12s %s\n", c.name, c.summary)
+	}
+	b.WriteString(`
+Options
+  --help, -h     Show help. Run dzs COMMAND --help for all command options.
+  --version      Print the version.
+  --skill-path   Extract the bundled skill and print the path to SKILL.md.
+  --check-feed   Fetch the update manifest for this platform.
+
+Examples
+  dzs validate talk.dzs --layout --min-font-size 18px --json
+  dzs apply talk.dzs edited.dzs --commands edits.json
+  dzs export talk.dzs talk.pdf --headless
+  dzs mcp --help
+`)
+	return b.String()
+}
+func showHelp(args []string) bool {
+	if len(args) == 0 {
+		return false
+	}
+	isHelp := func(s string) bool { return s == "--help" || s == "-h" || s == "help" }
+	if len(args) == 1 && isHelp(args[0]) {
+		fmt.Print(commandHelp())
+		return true
+	}
+	if len(args) != 2 {
+		return false
+	}
+	name := args[0]
+	if isHelp(name) {
+		name = args[1]
+	} else if args[1] != "--help" && args[1] != "-h" {
+		return false
+	}
+	if name == "--mcp" {
+		name = "mcp"
+	}
+	for _, c := range commands {
+		if c.name != name {
+			continue
+		}
+		if name == "mcp" {
+			fmt.Print(mcpHelp())
+			return true
+		}
+		fmt.Printf("Usage: dzs %s %s [options]\n%s\n", name, c.usage, c.summary)
+		if c.details != "" {
+			fmt.Println(c.details)
+		}
+		fmt.Println("  --json                  Machine-readable output and error diagnostics.")
+		return true
+	}
+	return false
+}
+func mcpHelp() string {
 	command := "dzs"
 	if exe, err := os.Executable(); err == nil {
 		if consoleEntry {
@@ -18,36 +155,21 @@ func commandHelp() string {
 		}
 	}
 	quoted, _ := json.Marshal(command)
-	return fmt.Sprintf(`DeziroSlides v%s
+	return fmt.Sprintf(`Usage: dzs mcp [FILE] [--package FILE]... [--output-dir DIRECTORY] [--gui]
 
-Usage
-  dzs --help | --version
-  dzs --skill-path                         Print the absolute path to SKILL.md
-  dzs inspect FILE [--json]
-  dzs validate FILE [--full] [--json]
-  dzs export FILE OUTPUT [--preflight] [--overwrite]
-  dzs convert INPUT OUTPUT [--overwrite]
-  dzs unpack FILE DIRECTORY
-  dzs pack DIRECTORY OUTPUT [--overwrite]
+  Start a private in-memory document over stdio. No editor window by default.
+  --gui                   Share a visible editor with a human.
+  --package FILE          Grant access to a template or scene. Repeatable.
+  --output-dir DIRECTORY  Allow writing inside this existing directory.
+  Save changes explicitly before disconnecting. Use stdout only for MCP.
+  Visual tools need a Chromium browser (DZS_BROWSER can specify its path).
 
-Examples
-  dzs validate "My slides.dzs" --full --json
-  dzs export "My slides.dzs" talk.html
-  dzs export "My slides.dzs" talk.pptx --states final  (experimental, image slides)
-  dzs export "My slides.dzs" talk.pdf --pages 1-3 --preflight
-
-MCP (stdio)
-  dzs --mcp [FILE] [--package FILE]... [--output-dir DIRECTORY]
-
-Add this server to your MCP client's configuration and restart the client.
-Use absolute paths. Add a document after --mcp to open it in the editor.
-Grant an existing output directory with --output-dir to enable exports.
-
+MCP client configuration
   {
     "mcpServers": {
       "deziroslides": {
         "command": %s,
-        "args": ["--mcp"]
+        "args": ["mcp"]
       }
     }
   }
@@ -55,14 +177,9 @@ Grant an existing output directory with --output-dir to enable exports.
 Codex (config.toml)
   [mcp_servers.deziroslides]
   command = %s
-  args = ["--mcp"]
+  args = ["mcp"]
 
-Bundled agent skill
-  Run dzs --skill-path to locate deziro-assembly-animator.
-  The first call extracts its files to the user cache. No client is configured.
-
-More commands and examples
-  https://github.com/qiyuanhuakai/deziroslides/blob/main/docs/dzs.md
-  https://github.com/qiyuanhuakai/deziroslides/blob/main/docs/mcp.md
-`, version, quoted, quoted)
+Use absolute paths for FILE and DIRECTORY in client configurations.
+No configuration files are changed automatically.
+`, quoted, quoted)
 }

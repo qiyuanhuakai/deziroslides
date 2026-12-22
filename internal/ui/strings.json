@@ -197,6 +197,12 @@
     "字体",
     "Font"
   ],
+  "normalView": ["普通视图", "Normal view"],
+  "sorterView": ["幻灯片浏览", "Slide sorter"],
+  "readingView": ["阅读视图", "Reading view"],
+  "viewBar": ["视图与缩放", "View and zoom"],
+  "slideViews": ["幻灯片视图", "Slide views"],
+  "showOptions": ["放映选项", "Presentation options"],
   "playStart": ["从头放映", "Present from start"],
   "playbackMenu": ["放映菜单", "Presentation menu"],
   "canvasMenu": ["画布菜单", "Canvas menu"],

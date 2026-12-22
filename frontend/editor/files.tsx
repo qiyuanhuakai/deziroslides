@@ -188,7 +188,7 @@ function ToolbarTabs({
   );
 }
 
-function Saving({ state, t }: { state: Obj; t: T }) {
+export function Saving({ state, t }: { state: Obj; t: T }) {
   return (
     <div className="saving-file float" role="status">
       <Save size={16} />
@@ -768,7 +768,5 @@ export function Files({ view }: { view: View }) {
   const state = view.files;
   if (!state) return null;
   if (state.mode) return <Panel key={state.token} view={view} state={state} />;
-  if (state.progress || state.indexing || state.cancelled)
-    return <Saving state={state} t={translate(view.prefs.language)} />;
   return null;
 }

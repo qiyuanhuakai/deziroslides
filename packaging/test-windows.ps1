@@ -159,7 +159,8 @@ function Assert-Console([bool]$Installed) {
             throw 'CLI cannot be resolved from PATH'
         }
         if ((dzs --version) -ne "DeziroSlides v$version") { throw 'Wrong CLI version' }
-        if ((dzs --help | Out-String) -notmatch 'mcp_servers.deziroslides') { throw 'Missing MCP help' }
+        if ((dzs --help | Out-String) -match 'mcp_servers.deziroslides') { throw 'MCP configuration leaked into top-level help' }
+        if ((dzs mcp --help | Out-String) -notmatch 'mcp_servers.deziroslides') { throw 'Missing MCP help' }
         $skill = dzs --skill-path
         if (!(Test-Path -LiteralPath $skill -PathType Leaf)) { throw 'Missing bundled skill' }
         $result = dzs validate "$dir\我的 演示.dzs" --full --json | ConvertFrom-Json
@@ -219,7 +220,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Could not create a v0.1.1 document' }
 $originalHash = (Get-FileHash -LiteralPath $originalDeck).Hash
 node packaging/test-update-start.mjs "build/windows-$Arch/DeziroSlides.exe" $app 0.1.1
 if ($LASTEXITCODE -ne 0) { throw 'v0.1.1 update check failed' }
-foreach ($prior in '0.2.0', '0.2.1', '0.2.2', '0.2.3') {
+foreach ($prior in '0.2.0', '0.2.1', '0.2.2', '0.2.3', '0.2.4') {
     node packaging/baseline.mjs "windows-$Arch-setup.exe" $prior
     if ($LASTEXITCODE -ne 0) { throw "v$prior download failed" }
     $previous = (Resolve-Path ".tmp/upgrade/DeziroSlides-$prior-windows-$Arch-setup.exe").Path
@@ -301,4 +302,4 @@ foreach ($type in $types) {
     }
 }
 if ((Test-Path $key) -or (Test-Path $shortcut) -or (Test-Path $app)) { throw 'Fresh removal failed' }
-Write-Output "Windows $Arch setup, v0.0.2, v0.1.0, v0.1.1, v0.2.0, v0.2.1, v0.2.2 and v0.2.3 upgrades, migration, export and removal passed"
+Write-Output "Windows $Arch setup, v0.0.2, v0.1.0, v0.1.1, v0.2.0, v0.2.1, v0.2.2, v0.2.3 and v0.2.4 upgrades, migration, export and removal passed"

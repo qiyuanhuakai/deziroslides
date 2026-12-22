@@ -1,0 +1,181 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/chromedp/chromedp"
+	"github.com/mark3labs/mcp-go/server"
+	"github.com/qiyuanhuakai/deziroslides/internal/dzs"
+	"github.com/qiyuanhuakai/deziroslides/internal/exporter"
+	agent "github.com/qiyuanhuakai/deziroslides/internal/mcp"
+	"github.com/qiyuanhuakai/deziroslides/internal/store"
+)
+
+// No editor, preferences, recovery drafts or event loop for a stdio session.
+// A renderer is only needed for a visual tool, never to start the server.
+func mcpCommand(args []string) error {
+	gui := slices.Contains(args, "--gui")
+	if gui {
+		args = slices.DeleteFunc(slices.Clone(args), func(s string) bool { return s == "--gui" })
+	}
+	project, dir, grants, err := mcpArguments(args)
+	if err != nil {
+		return err
+	}
+	if gui {
+		runEditor(append([]string{"--mcp"}, args...))
+		return nil
+	}
+	doc, err := store.New(store.NewPresentation(), "")
+	if err != nil {
+		return err
+	}
+	if project != "" {
+		p, err := store.OpenProject(project, true)
+		if err != nil {
+			return err
+		}
+		if a := p.Origin.Container.Archive; a != nil {
+			defer a.Close()
+		}
+		if p.Origin.Kind() != dzs.Presentation {
+			grants = append(grants, project)
+		}
+		if p.Origin.Kind() == dzs.Template {
+			p, err = p.Instance()
+			if err != nil {
+				return err
+			}
+		}
+		doc.Adopt(p)
+	}
+	files, err := agent.NewFiles(dir, grants)
+	if err != nil {
+		return err
+	}
+	files.Previews = func(ctx context.Context, p *store.Plan, c dzs.Package) (map[string][]byte, error) {
+		images, err := makePreviews(ctx, p, c, store.Str(c.Meta["x-coverSlideId"]), browserExport)
+		if errors.Is(err, errNoPreview) {
+			return images, nil
+		}
+		return images, err
+	}
+	previews := new(captures)
+	defer previews.close()
+	svc := agent.Service{CheckLayout: checkSnapshot, Store: doc, Files: files, Layout: browserLayout, Preview: previews.render, Release: previews.release}
+	if dir != "" {
+		svc.Export = exportGrant(dir, browserExport)
+	}
+	return server.NewStdioServer(svc.Server(version)).Listen(context.Background(), os.Stdin, os.Stdout)
+}
+
+func browserLayout(ctx context.Context, req O) ([]O, error) {
+	tab, closeTab, err := openBrowser(ctx, 800, 600)
+	if err != nil {
+		return nil, err
+	}
+	defer closeTab()
+	expr, err := browserCall("dzsLayout", req)
+	if err != nil {
+		return nil, err
+	}
+	positions, err := chromedp.Run(tab, chromedp.Evaluate[[]O](expr))
+	if err != nil {
+		return nil, fmt.Errorf("LAYOUT_UNAVAILABLE")
+	}
+	return positions, nil
+}
+
+type captures struct{ paths sync.Map }
+
+func (c *captures) release(id string) {
+	if path, ok := c.paths.LoadAndDelete(id); ok {
+		_ = os.Remove(path.(string))
+	}
+}
+func (c *captures) close() {
+	c.paths.Range(func(k, v any) bool { c.release(k.(string)); return true })
+}
+
+func (c *captures) render(ctx context.Context, r store.Snapshot, i int, opts O) (O, error) {
+	if r.Book != nil {
+		plan, err := r.InspectScene(store.Str(opts["scene_id"]))
+		if err != nil {
+			return nil, err
+		}
+		r.Plan = plan
+	}
+	w, h := store.Viewport(r.Doc)
+	scale := min(1., 1280/w, 900/h)
+	tab, closeTab, err := openBrowser(ctx, max(100, int(w*scale)), max(100, int(h*scale)))
+	if err != nil {
+		return nil, err
+	}
+	defer closeTab()
+	opts["language"] = "zh"
+	expr, err := browserCall("dzsPreview", O{"plan": r.Plan, "index": i, "options": opts})
+	if err != nil {
+		return nil, err
+	}
+	out, err := chromedp.Run(tab, chromedp.Evaluate[O](expr, chromedp.EvalAwaitPromise))
+	if err != nil || out == nil {
+		return nil, fmt.Errorf("PREVIEW_FAILED")
+	}
+	if code := store.Str(out["error"]); code != "" {
+		return nil, &store.Problem{Code: code, Path: "/interactions"}
+	}
+	shot, err := chromedp.Run(tab, chromedp.CaptureScreenshot())
+	if err != nil || len(shot) < 100 {
+		return nil, fmt.Errorf("CAPTURE_UNAVAILABLE")
+	}
+	f, err := os.CreateTemp("", "dzs-preview-*.png")
+	if err != nil {
+		return nil, fmt.Errorf("CAPTURE_UNAVAILABLE")
+	}
+	_, err = f.Write(shot)
+	if end := f.Close(); err != nil || end != nil {
+		_ = os.Remove(f.Name())
+		return nil, fmt.Errorf("CAPTURE_UNAVAILABLE")
+	}
+	id := store.Unique("preview")
+	c.paths.Store(id, f.Name())
+	time.AfterFunc(time.Minute, func() { c.release(id) })
+	out["ready"], out["preview_id"] = true, id
+	out["capture_target"], out["capture_source"] = filepath.Clean(f.Name()), "chromium.headless"
+	return out, nil
+}
+
+func checkSnapshot(ctx context.Context, r store.Snapshot, a O) (O, error) {
+	opts := exporter.Options{Language: "zh"}
+	for k, target := range map[string]*string{"pages": &opts.Pages, "states": &opts.States, "route": &opts.Route} {
+		if store.Has(a, k) {
+			*target = store.Str(a[k])
+			if *target == "" {
+				return nil, &store.Problem{Code: "INVALID_ARGUMENT", Path: "/" + k}
+			}
+		}
+	}
+	for k, target := range map[string]*bool{"include_hidden": &opts.IncludeHidden, "supplements": &opts.Supplements} {
+		if store.Has(a, k) {
+			v, ok := a[k].(bool)
+			if !ok {
+				return nil, &store.Problem{Code: "INVALID_ARGUMENT", Path: "/" + k}
+			}
+			*target = v
+		}
+	}
+	minimum := store.Num(a["min_font_px"], 0)
+	if store.Has(a, "min_font_px") && minimum <= 0 {
+		return nil, &store.Problem{Code: "INVALID_ARGUMENT", Path: "/min_font_px"}
+	}
+	result := O{"revision": r.Revision}
+	err := measureLayout(ctx, r.Plan, opts, minimum, result)
+	return result, err
+}

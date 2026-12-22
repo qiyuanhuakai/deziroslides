@@ -17,7 +17,8 @@ export async function session(project, run, packages = []) {
   const proc = spawn(
     process.argv[2],
     [
-      "--mcp",
+      "mcp",
+      ...(process.env.DZS_TEST_GUI || process.env.MYGO_CLI ? ["--gui"] : []),
       ...(project ? [input] : []),
       ...packages.flatMap((file) => ["--package", resolve(file)]),
       "--output-dir",

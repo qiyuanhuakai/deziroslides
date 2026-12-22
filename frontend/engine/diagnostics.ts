@@ -84,6 +84,62 @@ export function diagnostics(scene: Scene, state: State) {
   return { bounds, layout, fonts };
 }
 
+// Inspect rendered runs after font loading and auto-fit. Empty containers,
+// hidden labels and unused default sizes must not fail the minimum.
+export function smallText(scene: Scene, threshold: number) {
+  const issues: Obj[] = [];
+  if (!(threshold > 0)) return issues;
+  const range = document.createRange();
+  for (const [id, node] of scene.nodes) {
+    if (!scene.geo.get(id)?.alpha) continue;
+    let smallest = Infinity;
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+      const parent = text.parentElement;
+      if (
+        !parent ||
+        !text.textContent?.trim() ||
+        parent.closest("style,script,title,desc,.katex-mathml")
+      )
+        continue;
+      const css = getComputedStyle(parent);
+      const size = parseFloat(css.fontSize);
+      if (
+        !(size < Math.min(smallest, threshold)) ||
+        css.visibility !== "visible"
+      )
+        continue;
+      let hidden = false;
+      for (
+        let a: Element | null = parent;
+        a && a !== node;
+        a = a.parentElement
+      ) {
+        if (Number(getComputedStyle(a).opacity) === 0) {
+          hidden = true;
+          break;
+        }
+      }
+      if (hidden) continue;
+      range.selectNodeContents(text);
+      if (
+        Array.from(range.getClientRects()).some(
+          (r) => r.width > 0 && r.height > 0,
+        )
+      )
+        smallest = size;
+    }
+    if (smallest < threshold)
+      issues.push({
+        code: "FONT_TOO_SMALL",
+        id,
+        sizePx: smallest,
+        minPx: threshold,
+      });
+  }
+  return issues;
+}
+
 // Restrict preflight to actual text runs. Two caption boxes may intersect
 // without covering any of the letters. Read only after the preview settles.
 export function visibleTextOverlaps(scene: Scene, state: State, limit = 64) {

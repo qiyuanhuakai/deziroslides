@@ -208,14 +208,25 @@ function Thumbnail({
 type Context = { id: string; section: boolean; x: number; y: number };
 type Rename = { id: string; section: boolean; title: string };
 
-export function SlideList({ view }: { view: View }) {
+export function SlideList({
+  view,
+  sorting,
+  thumbScale,
+  normal,
+}: {
+  view: View;
+  sorting: boolean;
+  thumbScale: number;
+  normal: () => void;
+}) {
   const nav = view.navigator!,
     t = translate(view.prefs.language);
   const cache = useMemo(
     () => new ThumbnailCache(view.revision),
     [view.revision],
   );
-  const [collapsed, collapse] = useState(false);
+  const [compact, collapse] = useState(false);
+  const collapsed = compact && !sorting;
   const [menu, open] = useState<Context>();
   const [rename, edit] = useState<Rename>();
   const [picked, pick] = useState([nav.current]);
@@ -242,6 +253,9 @@ export function SlideList({ view }: { view: View }) {
 
   const rail = useRef<HTMLElement>(null),
     anchor = useRef(nav.current);
+  useLayoutEffect(() => {
+    if (sorting) rail.current?.focus({ preventScroll: true });
+  }, [sorting]);
   const pages = nav.sections.flatMap((s) => s.pages ?? []);
 
   // Resolve adjacent plans on idle without keeping their off-screen DOM alive.
@@ -290,7 +304,7 @@ export function SlideList({ view }: { view: View }) {
     rail.current
       ?.querySelector<HTMLElement>(".page.active")
       ?.scrollIntoView({ block: "nearest" });
-  }, [nav.current, collapsed, view.revision]);
+  }, [nav.current, collapsed, view.revision, sorting, thumbScale]);
   useEffect(() => {
     if (!menu) return;
     rail.current
@@ -436,14 +450,36 @@ export function SlideList({ view }: { view: View }) {
       return;
     const ctrl = e.ctrlKey || e.metaKey;
     if (e.key === "Escape") {
+      e.preventDefault();
+      if (sorting && !menu && !selected.length && picked.length <= 1) normal();
       open(undefined);
       setSections([]);
       pick([nav.current]);
       return;
     }
-    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+    if (
+      sorting &&
+      e.key === "Enter" &&
+      !menu &&
+      !activeSection &&
+      !(e.target as Element).closest("button")
+    ) {
       e.preventDefault();
-      const offset = e.key === "ArrowUp" ? -1 : 1;
+      normal();
+      return;
+    }
+    if (e.key === "F5") {
+      e.preventDefault();
+      send(e.shiftKey ? "current" : "play");
+      return;
+    }
+    const vertical = e.key === "ArrowUp" || e.key === "ArrowDown";
+    if (
+      vertical ||
+      (sorting && (e.key === "ArrowLeft" || e.key === "ArrowRight"))
+    ) {
+      e.preventDefault();
+      const offset = e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 1;
       if (activeSection) {
         const i =
           nav.sections.findIndex((s) => s.id === activeSection) + offset;
@@ -456,8 +492,25 @@ export function SlideList({ view }: { view: View }) {
         }
         return;
       }
-      const go =
-        visible[visible.findIndex((p) => p.id === nav.current) + offset];
+      const current = visible.findIndex((p) => p.id === nav.current);
+      let target = current + offset;
+      if (sorting && vertical && current >= 0) {
+        const tiles = Array.from(
+          rail.current!.querySelectorAll<HTMLElement>(".page"),
+        );
+        const from = tiles[current];
+        if (!from) return;
+        while (tiles[target]?.offsetTop === from.offsetTop) target += offset;
+        const next = tiles[target];
+        if (!next) return;
+        while (
+          tiles[target + offset]?.offsetTop === next.offsetTop &&
+          Math.abs(tiles[target + offset].offsetLeft - from.offsetLeft) <
+            Math.abs(tiles[target].offsetLeft - from.offsetLeft)
+        )
+          target += offset;
+      }
+      const go = visible[target];
       if (go) {
         pick([go.id]);
         anchor.current = go.id;
@@ -592,14 +645,11 @@ export function SlideList({ view }: { view: View }) {
     }
     const list = payload("application/x-deziro-pages", pages);
     if (!list.length) return;
-    const pos = p
-      ? section.pages.indexOf(p) +
-        (e.clientY >
-        e.currentTarget.getBoundingClientRect().top +
-          e.currentTarget.clientHeight / 2
-          ? 1
-          : 0)
-      : 0;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const afterHalf = sorting
+      ? e.clientX > rect.left + rect.width / 2
+      : e.clientY > rect.top + rect.height / 2;
+    const pos = p ? section.pages.indexOf(p) + (afterHalf ? 1 : 0) : 0;
     const after =
       section.pages
         .slice(0, pos)
@@ -642,7 +692,16 @@ export function SlideList({ view }: { view: View }) {
       ];
   return (
     <aside
-      className={"slide-list" + (collapsed ? " collapsed" : "")}
+      className={
+        "slide-list" + (sorting ? " sorter" : collapsed ? " collapsed" : "")
+      }
+      style={
+        sorting
+          ? ({
+              "--tile": Math.round(222 * thumbScale) + "px",
+            } as React.CSSProperties)
+          : undefined
+      }
       ref={rail}
       tabIndex={0}
       aria-label={t("pages")}
@@ -696,12 +755,16 @@ export function SlideList({ view }: { view: View }) {
             <SpaceMapIcon />
           </IconButton>
         )}
-        <IconButton
-          label={t(collapsed ? "expandPages" : "collapsePages")}
-          onClick={() => collapse(!collapsed)}
-        >
-          {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
-        </IconButton>
+        {sorting ? (
+          <strong className="sorter-name">{t("sorterView")}</strong>
+        ) : (
+          <IconButton
+            label={t(collapsed ? "expandPages" : "collapsePages")}
+            onClick={() => collapse(!collapsed)}
+          >
+            {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+          </IconButton>
+        )}
       </div>
       {!collapsed &&
         (selected.length > 1 || (!selected.length && picked.length > 1)) && (
@@ -837,6 +900,13 @@ export function SlideList({ view }: { view: View }) {
                   }}
                   onDrop={(e) => drop(e, sec, p)}
                   onClick={(e) => choose(e, p)}
+                  onDoubleClick={(e) => {
+                    if (
+                      sorting &&
+                      !(e.target as Element).closest("input,button")
+                    )
+                      normal();
+                  }}
                   onContextMenu={(e) => context(e, p.id)}
                 >
                   {collapsed ? (

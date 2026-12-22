@@ -17,7 +17,7 @@ import (
 )
 
 var fileCommands = map[string]string{
-	"inspect": "", "validate": "full", "unpack": "", "pack": "overwrite no-previews",
+	"inspect": "", "validate": "full " + layoutFlags, "apply": "commands= overwrite dry-run " + layoutFlags, "unpack": "", "pack": "overwrite no-previews",
 	"new": "template= overwrite no-previews", "template": "examples overwrite no-previews language= preflight",
 	"extract": "scene= slide= elements= step= resolve= rebind= overwrite no-previews preflight",
 	"convert": "overwrite no-previews", "thumbnail": "size=", "salvage": "replace= no-previews preflight",
@@ -39,7 +39,14 @@ func init() {
 }
 
 func exitDiagnostic(err error, structured bool) {
+	if errors.Is(err, errLayoutReported) {
+		os.Exit(1)
+	}
 	p := store.FileError(err)
+	var cause *store.Problem
+	if errors.As(err, &cause) {
+		p.Index = cause.Index
+	}
 	if p.Code == "WRITE_FAILED" {
 		// Renderer errors may have a public code but may also include file paths,
 		// a command payload or operating system details. Never echo the latter.
@@ -51,7 +58,13 @@ func exitDiagnostic(err error, structured bool) {
 	if structured {
 		_ = json.NewEncoder(os.Stderr).Encode(p)
 	} else {
+		if p.Index != nil {
+			fmt.Fprintf(os.Stderr, "command[%d]: ", *p.Index)
+		}
 		fmt.Fprintln(os.Stderr, p)
+		if p.Code == "BROWSER_UNAVAILABLE" {
+			fmt.Fprintln(os.Stderr, "Install Chromium, Chrome or Edge, or set DZS_BROWSER to its executable path.")
+		}
 	}
 	os.Exit(1)
 }
@@ -102,7 +115,7 @@ func fileArgs(args []string) (fileFlags, []string, error) {
 		opts[k] = v
 	}
 	want := 2
-	if args[0] == "new" || args[0] == "inspect" || args[0] == "validate" || opts["preflight"] != "" && len(pos) == 1 {
+	if args[0] == "new" || args[0] == "inspect" || args[0] == "validate" || (opts["preflight"] != "" || opts["dry-run"] != "") && len(pos) == 1 {
 		want = 1
 	}
 	if len(pos) != want {
@@ -209,6 +222,8 @@ func filesCLI(args []string, native bool) error {
 		}
 		d = p.Doc
 		switch op {
+		case "apply":
+			return applyBatch(ctx, p, src, dst, flags)
 		case "validate":
 			r := O{"ok": true, "scope": "full", "kind": p.Origin.Kind(), "pageCount": len(p.Book.Pages), "assets": len(store.List(d["assets"]))}
 			if len(p.Book.Warnings) > 0 {
@@ -217,6 +232,11 @@ func filesCLI(args []string, native bool) error {
 					safe = append(safe, store.FileError(&p.Book.Warnings[i]))
 				}
 				r["warnings"] = safe
+			}
+			if err := checkLayout(ctx, p.Plan, flags, r); err != nil {
+				return err
+			}
+			if r["scope"] == "layout" || r["warnings"] != nil {
 				return emit(r)
 			}
 			return result(r)

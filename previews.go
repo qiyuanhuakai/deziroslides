@@ -155,6 +155,9 @@ func makePreviews(ctx context.Context, p *store.Plan, c dzs.Package, cover strin
 
 func cliPreviews(ctx context.Context, p *store.Plan, c dzs.Package, native bool) (map[string][]byte, error) {
 	cover := store.Str(c.Meta["x-coverSlideId"])
+	if native && consoleEntry {
+		return makePreviews(ctx, p, c, cover, browserExport)
+	}
 	if !native || runtime.GOOS == "linux" && os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
 		return makePreviews(ctx, p, c, cover, nil)
 	}

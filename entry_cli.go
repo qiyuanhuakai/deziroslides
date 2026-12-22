@@ -18,11 +18,6 @@ func main() {
 	if handleCommand(args) {
 		return
 	}
-	// MCP deliberately shares a visible document with the human editor.
-	if args[0] == "--mcp" {
-		runEditor(args)
-		return
-	}
 	fmt.Fprintln(os.Stderr, "Unknown command. Run dzs --help for usage.")
 	os.Exit(2)
 }

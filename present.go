@@ -28,12 +28,13 @@ type show struct {
 func init() {
 	ready = append(ready, func(h *host) {
 		h.actions["play"] = func() error { return h.present(0) }
+		h.actions["reading"] = func() error { return h.startPresentation(-1, readingView) }
 		h.actions["current"] = func() error { return h.present(-1) }
 		h.actions["rehearse"] = func() error {
 			if h.readonly {
 				return fmt.Errorf("%s", h.prefs.T("readonly"))
 			}
-			return h.startPresentation(0, true)
+			return h.startPresentation(0, rehearsal)
 		}
 		h.actions["timings"] = func() error {
 			r := h.doc.Read()
@@ -54,9 +55,18 @@ func init() {
 	})
 }
 func (h *host) present(index int) error {
-	return h.startPresentation(index, false)
+	return h.startPresentation(index, fullShow)
 }
-func (h *host) startPresentation(index int, rehearse bool) error {
+
+type presentationMode int
+
+const (
+	fullShow presentationMode = iota
+	rehearsal
+	readingView
+)
+
+func (h *host) startPresentation(index int, mode presentationMode) error {
 	r := h.doc.Read()
 	route, err := r.Route(h.routeID, false)
 	if err != nil {
@@ -82,12 +92,24 @@ func (h *host) startPresentation(index int, rehearse bool) error {
 	h.stopShow()
 	s := &show{leader: presenter.New(r, index, h.prefs.Keep), start: time.Now(), stop: make(chan struct{}), release: mygo.Power.KeepAwake("DeziroSlides", true)}
 	s.public = public
-	s.rehearse = rehearse
+	s.rehearse = mode == rehearsal
 	h.show = s
 	ds := mygo.Screen.Displays()
-	s.audience = mygo.NewWindow(mygo.WindowOptions{Title: h.prefs.T("audience"), Width: 1200, Height: 720, URL: "/?mode=audience", BackgroundColor: "#000000", Hidden: true})
-	if len(ds) > 1 {
+	title := h.prefs.T("audience")
+	if mode == readingView {
+		title = h.prefs.T("readingView")
+	}
+	external := mode != readingView && len(ds) > 1
+	s.audience = mygo.NewWindow(mygo.WindowOptions{Title: title, Width: 1200, Height: 720, URL: "/?mode=audience", BackgroundColor: "#000000", Hidden: true})
+	if external {
 		s.audience.SetBounds(ds[1].Bounds)
+	} else if mode == readingView {
+		// Keep the resizable preview over the editor, including on secondary displays.
+		r := h.win.Bounds()
+		if r.Width > 0 && r.Height > 0 {
+			width, height := min(1200, r.Width*9/10), min(720, r.Height*9/10)
+			s.audience.SetBounds(mygo.Rectangle{X: r.X + (r.Width-width)/2, Y: r.Y + (r.Height-height)/2, Width: width, Height: height})
+		}
 	}
 	s.audience.OnClosed(func() {
 		if h.show == s {
@@ -95,8 +117,10 @@ func (h *host) startPresentation(index int, rehearse bool) error {
 		}
 	})
 	s.audience.Show()
-	s.audience.SetFullScreen(true)
-	if len(ds) > 1 {
+	if mode != readingView {
+		s.audience.SetFullScreen(true)
+	}
+	if external {
 		h.speaker()
 	}
 	go h.broadcast(s)

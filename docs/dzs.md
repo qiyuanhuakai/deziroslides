@@ -93,14 +93,14 @@ python scripts/dzs-interop.py ./build/dev --fixtures .tmp/diagnostic-examples
 ## 创建和抢救
 
 ```sh
-DeziroSlides template geometry.dzs lab.dzst --preflight
-DeziroSlides template geometry.dzs lab.dzst
-DeziroSlides new --template lab.dzst talk.dzs
-DeziroSlides extract minimal.dzs --scene ruler --preflight
-DeziroSlides extract minimal.dzs --scene ruler detail.dzss
-DeziroSlides extract minimal.dzs --scene ruler --elements marker --step 0 point.dzss
-DeziroSlides salvage broken.dzs --preflight --json
-DeziroSlides salvage broken.dzs recovered.dzs --json
+dzs template geometry.dzs lab.dzst --preflight
+dzs template geometry.dzs lab.dzst
+dzs new --template lab.dzst talk.dzs
+dzs extract minimal.dzs --scene ruler --preflight
+dzs extract minimal.dzs --scene ruler detail.dzss
+dzs extract minimal.dzs --scene ruler --elements marker --step 0 point.dzss
+dzs salvage broken.dzs --preflight --json
+dzs salvage broken.dzs recovered.dzs --json
 ```
 
 模板默认只携带设计与占位符。加 `--examples` 才包含公开示例。选区可以使用 `--resolve expand` 扩展依赖、`--rebind '{"old":"new"}'` 重绑定或 `--resolve detach` 显式解除。先看预检结果，再决定是否继续。抢救时用 `--replace '{"asset-id":"replacement.png"}'` 指定替代媒体，文件名由本机操作者提供。抢救仅输出通过校验的页面，保留原件。

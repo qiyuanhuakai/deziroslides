@@ -16,6 +16,7 @@ export function openMenu(
   items: Item[],
   title: string,
   host: HTMLElement = document.body,
+  anchor?: HTMLElement,
 ) {
   event.preventDefault();
   event.stopPropagation();
@@ -110,6 +111,11 @@ export function openMenu(
     const parent = trigger?.getBoundingClientRect();
     let left = event.clientX,
       top = event.clientY;
+    if (!parent && anchor) {
+      const rect = anchor.getBoundingClientRect();
+      left = rect.right - menu.offsetWidth;
+      top = rect.top - menu.offsetHeight - 8;
+    }
     if (parent) {
       const rect = trigger!.parentElement!.getBoundingClientRect();
       left =

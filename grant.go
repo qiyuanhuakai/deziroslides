@@ -19,6 +19,9 @@ func outputName(name string) bool {
 	return name != "" && name != "." && filepath.IsLocal(name) && filepath.Base(name) == name && !strings.ContainsAny(name, "/\\:\x00") && strings.TrimSpace(name) == name && !strings.HasSuffix(name, ".")
 }
 func (h *host) exportGrant(dir string) func(context.Context, store.Snapshot, O) (O, error) {
+	return exportGrant(dir, printer.render)
+}
+func exportGrant(dir string, render renderDelivery) func(context.Context, store.Snapshot, O) (O, error) {
 	return func(ctx context.Context, r store.Snapshot, a O) (O, error) {
 		name := store.Str(a["filename"])
 		if !outputName(name) {
@@ -29,10 +32,13 @@ func (h *host) exportGrant(dir string) func(context.Context, store.Snapshot, O) 
 		if err != nil || json.Unmarshal(b, &opt) != nil {
 			return nil, outputProblem("INVALID_OPTIONS")
 		}
-		return deliver(ctx, dir, name, r.Plan, opt, "zh", false, false)
+		return deliverUsing(ctx, dir, name, r.Plan, opt, "zh", false, false, render)
 	}
 }
 func deliver(ctx context.Context, dir, name string, plan *store.Plan, opt exporter.Options, lang string, keep, replace bool) (O, error) {
+	return deliverUsing(ctx, dir, name, plan, opt, lang, keep, replace, printer.render)
+}
+func deliverUsing(ctx context.Context, dir, name string, plan *store.Plan, opt exporter.Options, lang string, keep, replace bool, render renderDelivery) (O, error) {
 	if opt.Language == "" {
 		opt.Language = lang
 	} else {
@@ -129,14 +135,14 @@ func deliver(ctx context.Context, dir, name string, plan *store.Plan, opt export
 				if err != nil {
 					return err
 				}
-				warnings, err = printer.render(timed, d, ppt.Append)
+				warnings, err = render(timed, d, ppt.Append)
 				if err != nil {
 					return err
 				}
 				return ppt.Close()
 			})
 		} else {
-			warnings, err = printer.render(timed, d, write)
+			warnings, err = render(timed, d, write)
 		}
 	}
 	if err != nil {

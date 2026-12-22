@@ -2,16 +2,16 @@
 
 [运动编排与精确取帧 · Motion API](motion.md#motion-api) · [可执行示例](../scripts/mcp-motion.mjs)
 
-DeziroSlides 通过标准输入输出与本地客户端通信，打开一个与操作者共享的编辑器窗口。只连接可信客户端。让客户端启动独立的 `dzs` 程序。用 `dzs --help` 查看包含绝对路径的配置示例。先创建空的输出目录，输入项目可省略。
+`dzs mcp` 通过标准输入输出通信，默认使用独立的内存文稿，不打开编辑器。需要共享窗口时加 `--gui`。启动、读取和批量修改无需浏览器。版式检查、预览和静态导出按需启动独立的无头浏览器，使用 Chromium、Chrome 或 Edge，可用 `DZS_BROWSER` 指定路径。只连接可信客户端。让客户端启动独立的 `dzs` 程序。用 `dzs mcp --help` 查看包含绝对路径的配置示例。先创建空的输出目录，输入项目可省略。
 
 ```sh
 mkdir output
-dzs --mcp geometry.deziro.json --output-dir output
+dzs mcp geometry.deziro.json --output-dir output
 ```
 
 `--output-dir` 授权当前会话在指定目录内创建文件。省略时仍可编辑和预览，导出请求会返回 `OUTPUT_NOT_GRANTED`。项目副本包含原始备注。发送给观众的页面请单独导出 HTML、PDF、PNG 或实验性 PPTX（整页图片）。
 
-The editor and stdio client share one document. Use a trusted client, an existing output directory and a copy of the [report example](../examples/geometry.deziro.json). Start the client with the command above. Without the output grant, the client can edit and preview but cannot export. [A runnable Node client](../scripts/mcp-guide.mjs) exercises the examples below on a temporary copy.
+By default the server owns an in-memory document and exits on stdin EOF. Pass `--gui` to share the editor. Use `save_as` in an authorized output directory before disconnecting. Use a trusted client, an existing output directory and a copy of the [report example](../examples/geometry.deziro.json). Start the client with the command above. Without the output grant, the client can edit and preview but cannot export. [A runnable Node client](../scripts/mcp-guide.mjs) exercises the examples below on a temporary copy.
 
 ## 1. 确认目标和版本 · Read before editing
 
@@ -27,6 +27,8 @@ The editor and stdio client share one document. Use a trusted client, an existin
 | `auto_layout_graph` | 提供 `node_ids`、`edge_ids`、步骤和 `algo`（`dagre` 或 `force`），只生成布局建议。 |
 
 Call `get_capabilities` and `get_document` with `{}`. Read the current revision and use stable IDs in the returned document. Pick one of `step_index` and `step_id`. Index 0 selects the initial picture. Capture tool errors before parsing the JSON in `content[0].text`.
+
+独立会话在标准输入关闭时退出。调用 `save_as` 保存到授权目录内的新文件。仅在本会话用 `save_as` 创建的文件可以用 `save_document` 更新。纯结构性保存可指定 `no_previews: true`。多页文稿应显式传入 `slide_id` 或 `scene_id`。
 
 ## 2. 一次提交 · One transaction
 
@@ -56,6 +58,8 @@ Replace 0 with the revision you read. Dry-run this batch with `validate_commands
 
 Use the revision just returned. Check the selected step and the returned PNG, then call `release_preview` with its `preview_id` in a `finally` block, even when inspection fails. Avoid reading or moving the active editor window.
 
+批量检查可以调用 `validate_layout`，例如 `{"expected_revision":1,"pages":"1-4","states":"all","min_font_px":16}`。使用实际修订号。返回 `revision`、`ok` 和 `layout.issues`。版式告警会使 `ok` 为 false，调用者应阻止交付。该工具不产生新修订。需要在写入文件前拦截问题时可用 [dzs apply](cli.md)。
+
 ## 4. 导出与撤销 · Export and undo
 
 `export_document` 只接收文件名。参数中的 `route` 选择三页短讲，`filename` 的扩展名选择输出类型。路径越界、重名和未授权目录会产生错误。核对返回的 `files` 和 `pages`。
@@ -83,7 +87,7 @@ For an executable example with nested returns, locked highlights, a missing stag
 从仓库根目录启动。使用上方已创建的 `output` 目录。`--package` 可重复指定，每个授权文件应使用不同的基本文件名。启动后以 `{"file_protocol":"dzs/1.0"}` 调用 `get_capabilities`，核对 `files.protocol`、`files.tools`、`files.write_enabled` 和 `files.package_grants`。已有 JSON 调用仍可使用。
 
 ```sh
-dzs --mcp examples/dzs/geometry.dzs --package examples/dzs/minimal.dzss --package examples/dzs/minimal.dzst --output-dir output
+dzs mcp examples/dzs/geometry.dzs --package examples/dzs/minimal.dzss --package examples/dzs/minimal.dzst --output-dir output
 ```
 
 | 目标 | 调用方式 |

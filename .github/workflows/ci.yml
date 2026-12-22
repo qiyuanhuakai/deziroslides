@@ -50,6 +50,8 @@ jobs:
         run: go test -race ./...
       - run: npm test --prefix frontend
       - name: Verify bindings and native editor
+        env:
+          DZS_TEST_GUI: 1
         run: |
           mkdir -p .tmp
           go build -trimpath -tags e2e -o .tmp/dev$(go env GOEXE) .
@@ -74,6 +76,14 @@ jobs:
             node scripts/mcp-dzs.mjs .tmp/dev.exe
             node scripts/mcp-motion.mjs .tmp/dev.exe
           fi
+      - name: Headless CLI, layout gate and stdio MCP without a desktop
+        run: |
+          cli=".tmp/dzs$(go env GOEXE)"
+          go build -tags dzscli -o "$cli" .
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            export DZS_BROWSER="$(command -v google-chrome)"
+          fi
+          node scripts/headless.mjs "$cli"
       - name: Verify static delivery, vector text and uncropped PNG edges
         run: |
           if [[ "$RUNNER_OS" == "Linux" ]]; then

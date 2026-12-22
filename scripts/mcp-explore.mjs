@@ -13,7 +13,12 @@ await session("examples/explore.deziro.json", async ({ tool, output }) => {
     });
     try {
       assert.equal(p.revision, start.revision);
-      assert.equal(p.capture_source, "mygo.CapturePage");
+      assert.equal(
+        p.capture_source,
+        process.env.DZS_TEST_GUI || process.env.MYGO_CLI
+          ? "mygo.CapturePage"
+          : "chromium.headless",
+      );
       const bytes = readFileSync(p.capture_target);
       assert(bytes.length > 10000);
       assert.equal(bytes.toString("ascii", 1, 4), "PNG");

@@ -5,13 +5,18 @@ import { Surface } from "./show";
 import { replay, cameraOverride } from "../engine/display";
 import { call } from "../bridge";
 
+type PreviewJob = { plan: Plan; index: number; options?: Obj };
+
 export async function preview(id: string) {
   try {
-    const {
-      plan,
-      index,
-      options = {},
-    } = await call<{ plan: Plan; index: number; options?: Obj }>("Preview", id);
+    const job = await call<PreviewJob>("Preview", id);
+    await call("Settled", id, JSON.stringify(await previewFrame(job)));
+  } catch {
+    await call("Settled", id, JSON.stringify({ error: "PREVIEW_FAILED" }));
+  }
+}
+export async function previewFrame({ plan, index, options = {} }: PreviewJob) {
+  try {
     const app = document.getElementById("app")!;
     const deck = new Deck(plan);
     const surface = new Surface(app, deck, options.language);
@@ -154,41 +159,37 @@ export async function preview(id: string) {
         };
     }
     const local = snapshot?.explore.local;
-    await call(
-      "Settled",
-      id,
-      JSON.stringify({
-        ...report,
-        layers,
-        matches,
-        renderers: painted.map((p) => ({
-          view_id: p.id,
-          backend: p.scene.stage.dataset.backend,
-          fallback: p.scene.stage.dataset.fallback,
-        })),
-        issues: surface.display.issues,
-        state: {
-          camera: painted[0]?.state.camera ?? deck.states[index].S.camera,
-          step_index: local?.step ?? index,
-          position_ms: snapshot?.positionMs ?? ms,
-          scene_id: local?.sceneId,
-          stage: local?.stageId,
-          progress: local?.progress,
-          mode: local?.mode,
-          columns: local?.columns,
-          selected: local?.selected,
-          highlights: local?.highlights,
-          tracking: local?.tracking,
-          stack: snapshot?.explore.stack.map((f) => f.local.sceneId),
-          interaction_sequence: snapshot?.explore.serial,
-        },
-      }),
-    );
+    return {
+      ...report,
+      layers,
+      matches,
+      renderers: painted.map((p) => ({
+        view_id: p.id,
+        backend: p.scene.stage.dataset.backend,
+        fallback: p.scene.stage.dataset.fallback,
+      })),
+      issues: surface.display.issues,
+      state: {
+        camera: painted[0]?.state.camera ?? deck.states[index].S.camera,
+        step_index: local?.step ?? index,
+        position_ms: snapshot?.positionMs ?? ms,
+        scene_id: local?.sceneId,
+        stage: local?.stageId,
+        progress: local?.progress,
+        mode: local?.mode,
+        columns: local?.columns,
+        selected: local?.selected,
+        highlights: local?.highlights,
+        tracking: local?.tracking,
+        stack: snapshot?.explore.stack.map((f) => f.local.sceneId),
+        interaction_sequence: snapshot?.explore.serial,
+      },
+    };
   } catch (e) {
     const code =
       e instanceof Error && /^[A-Z_]+$/.test(e.message)
         ? e.message
         : "PREVIEW_FAILED";
-    await call("Settled", id, JSON.stringify({ error: code }));
+    return { error: code };
   }
 }

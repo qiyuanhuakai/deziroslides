@@ -16,6 +16,7 @@ input {
     sans-serif;
 }
 .editor {
+  position: relative;
   display: flex;
   width: 100%;
   height: 100%;
@@ -202,22 +203,87 @@ input {
   margin: 0 2px;
   background: var(--border);
 }
-.zoom {
+.workspace.sorting {
+  pointer-events: none;
+  background: none;
+}
+.workspace.sorting > :not(.canvas-dock) {
+  visibility: hidden;
+}
+.canvas-dock {
+  position: absolute;
+  z-index: 10000;
   bottom: 9px;
+  left: 14px;
   right: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 9px;
+  pointer-events: none;
+}
+.canvas-dock .float {
+  position: static;
+  box-sizing: border-box;
+  pointer-events: auto;
+  max-width: 100%;
+}
+.dock-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.dock-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.zoom {
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 .canvas-info {
-  bottom: 21px;
-  left: 16px;
-  position: absolute;
   display: flex;
-  gap: 14px;
   align-items: center;
-  right: 220px;
+  flex: 1;
+  min-width: 0;
+  gap: 14px;
   white-space: nowrap;
   overflow: hidden;
   color: var(--muted);
   font-size: 12px;
+}
+@container (max-width: 550px) {
+  .canvas-info {
+    display: none;
+  }
+  .dock-tools {
+    gap: 2px;
+  }
+  .zoom {
+    gap: 3px;
+  }
+}
+@container (max-width: 385px) {
+  .dock-divider {
+    display: none;
+  }
+  .dock-tools {
+    --tool-size: 27px;
+  }
+  .zoom .percent {
+    min-width: 45px;
+    padding: 0 2px;
+  }
+}
+@container (max-width: 325px) {
+  .zoom {
+    width: min(100%, 194px);
+    justify-content: center;
+  }
 }
 .canvas-info span:last-child {
   overflow: hidden;

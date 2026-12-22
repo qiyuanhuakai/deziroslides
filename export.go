@@ -117,7 +117,12 @@ func exportCLI(args []string) error {
 	if extension != ".html" && extension != ".png" && extension != ".pdf" && extension != ".pptx" {
 		return outputProblem("UNSUPPORTED_FORMAT")
 	}
-	opt, overwrite, preview, err := parseExport(args[3:])
+	flags := args[3:]
+	headless := slices.Contains(flags, "--headless")
+	if headless {
+		flags = slices.DeleteFunc(flags, func(a string) bool { return a == "--headless" })
+	}
+	opt, overwrite, preview, err := parseExport(flags)
 	if err != nil {
 		return err
 	}
@@ -128,8 +133,12 @@ func exportCLI(args []string) error {
 		}
 		return json.NewEncoder(os.Stdout).Encode(O{"pages": len(d.States), "width": d.Width, "height": d.Height, "states": d.States, "warnings": d.Warnings, "files": d.Names(filepath.Base(path))})
 	}
+	render := printer.render
+	if headless {
+		render = browserExport
+	}
 	run := func() error {
-		result, err := deliver(context.Background(), filepath.Dir(path), filepath.Base(path), plan, opt, "zh", false, overwrite)
+		result, err := deliverUsing(context.Background(), filepath.Dir(path), filepath.Base(path), plan, opt, "zh", false, overwrite, render)
 		if err != nil {
 			return err
 		}
@@ -138,7 +147,7 @@ func exportCLI(args []string) error {
 		}
 		return nil
 	}
-	if extension == ".html" {
+	if extension == ".html" || headless {
 		return run()
 	}
 	return runWithRenderer(run)

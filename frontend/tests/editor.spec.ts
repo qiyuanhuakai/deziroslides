@@ -678,6 +678,97 @@ test("editor wheel pans zoomed pages first, continues at the opposite edge and r
   expect(errors).toEqual([]);
 });
 
+test("view dock keeps save cancellation reachable and switches slide views", async ({
+  page,
+}) => {
+  const { errors } = await openEditor(page);
+  await page.evaluate(() => {
+    const w = window as any;
+    const nav = {
+      workspace: "dock",
+      current: "p1",
+      scene: "s1",
+      scenes: ["s1", "s2", "s3", "s4", "s5", "s6"],
+      sections: [
+        {
+          id: "sec",
+          title: "Section",
+          pages: Array.from({ length: 6 }, (_, i) => ({
+            id: "p" + (i + 1),
+            number: i + 1,
+            title: "Page " + (i + 1),
+            steps: 3,
+          })),
+        },
+      ],
+    };
+    const base = w.mygo.call;
+    w.mygo.call = async (method: string) => {
+      const view = await base(method);
+      return method === "Bridge.Thumbnail"
+        ? view.plan
+        : method === "Bridge.StoredPreview"
+          ? ""
+          : view;
+    };
+    const action = w.mygo.callWith;
+    w.mygo.callWith = async (method: string, args: string[]) => {
+      await action(method, args);
+      if (method === "Bridge.Action" && args[0] === "page.select") {
+        Object.assign(nav, {
+          current: args[1],
+          scene: args[1].replace("p", "s"),
+        });
+        w.setView({ navigator: nav, selection: [] });
+      }
+    };
+    w.setView({ navigator: nav, files: { progress: "savingFile" } });
+  });
+  const dock = page.locator(".canvas-dock");
+  const button = (name: string) =>
+    dock.getByRole("button", { name, exact: true });
+  const cancel = dock.locator(".saving-file button");
+  for (const width of [1000, 570, 450]) {
+    await page.setViewportSize({ width, height: 610 });
+    await cancel.click({ trial: true });
+    const save = await dock.locator(".saving-file").boundingBox();
+    const bar = await dock.locator(".zoom").boundingBox();
+    expect(save!.y + save!.height).toBeLessThan(bar!.y);
+    expect(bar!.x + bar!.width).toBeLessThanOrEqual(width);
+  }
+  await cancel.click();
+  await page.evaluate(() => (window as any).setView({ files: null }));
+  await page.setViewportSize({ width: 1050, height: 630 });
+  await button("Slide sorter").click();
+  const tiles = page.locator(".slide-list.sorter .page");
+  await expect(tiles).toHaveCount(6);
+  await expect(page.locator(".workspace .paper")).toBeHidden();
+  const first = await tiles.first().boundingBox();
+  expect((await tiles.nth(1).boundingBox())!.x).toBeGreaterThan(first!.x);
+  await button("Zoom in").click();
+  await expect
+    .poll(async () => (await tiles.first().boundingBox())!.width)
+    .toBeGreaterThan(first!.width);
+  await tiles.nth(1).dblclick();
+  await expect(page.locator(".page.active")).toContainText("Page 2");
+  await expect(page.locator(".workspace .paper")).toBeVisible();
+  await button("Slide sorter").click();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".page.active")).toContainText("Page 3");
+  await page.keyboard.press("Enter");
+  await expect(tiles).toHaveCount(0);
+  await button("Reading view").click();
+  await button("Present from here").click();
+  await button("Presentation options").click();
+  await page.locator(".playback-menu [data-op=playStart]").click();
+  await expect
+    .poll(() => page.evaluate(() => (window as any).actions))
+    .toEqual(
+      expect.arrayContaining(["files.cancel", "reading", "current", "play"]),
+    );
+  expect(errors).toEqual([]);
+});
+
 test("canvas context menu uses the editor theme and opens insert on hover", async ({
   page,
 }) => {

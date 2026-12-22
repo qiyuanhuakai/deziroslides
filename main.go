@@ -52,6 +52,7 @@ func init() {
 
 type O = store.O
 type host struct {
+	mcpArgs []string
 	workspace
 	connections
 	lastPrefetch      string
@@ -215,8 +216,13 @@ var ready []func(*host)
 var cli []func([]string) bool
 
 func handleCommand(args []string) bool {
-	if len(args) > 0 && (args[0] == "--help" || args[0] == "-h" || args[0] == "--mcp" && len(args) == 2 && args[1] == "--help") {
-		fmt.Print(commandHelp())
+	if showHelp(args) {
+		return true
+	}
+	if len(args) > 0 && (args[0] == "mcp" || consoleEntry && args[0] == "--mcp") {
+		if err := mcpCommand(args[1:]); err != nil {
+			exitDiagnostic(err, false)
+		}
 		return true
 	}
 	if len(args) == 1 && args[0] == "--skill-path" {
@@ -242,6 +248,9 @@ func runEditor(args []string) {
 		log.Fatal(err)
 	}
 	h := &host{doc: doc, workspace: workspace{token: store.Unique("work"), starterRevision: doc.Read().Revision}, scope: "global", prefs: desktop.Prefs{Language: "zh", Material: "flat", Strip: true, Auto: true}, actions: map[string]func() error{}}
+	if len(args) > 0 && args[0] == "--mcp" {
+		h.mcpArgs = args[1:]
+	}
 	if data, e := os.ReadFile(prefsPath()); e == nil {
 		json.Unmarshal(data, &h.prefs)
 	}

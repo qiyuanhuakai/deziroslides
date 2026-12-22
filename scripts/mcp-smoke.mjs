@@ -49,7 +49,11 @@ await session(
       assert(image.readUInt32BE(16) >= 1000 && image.readUInt32BE(20) >= 600);
       assert(image.length > 12000, "empty preview");
       copyFileSync(p.capture_target, ".tmp/preview.png");
-      console.log("Captured", p.automation_window, p.step_id);
+      console.log(
+        "Captured",
+        p.automation_window ?? p.capture_source,
+        p.step_id,
+      );
       if (auto) {
         const cli = (...args) =>
           execFileSync(auto, [...args, "--session", "slidesmcp"], {

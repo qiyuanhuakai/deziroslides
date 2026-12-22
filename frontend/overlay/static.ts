@@ -1,7 +1,11 @@
 import { Deck, type Plan, type Obj } from "../engine/plan";
 import { Scene } from "../engine/scene";
 import { Display, subdeck } from "../engine/display";
-import { diagnostics } from "../engine/diagnostics";
+import {
+  diagnostics,
+  visibleTextOverlaps,
+  smallText,
+} from "../engine/diagnostics";
 import { ensureFonts } from "../engine/media";
 
 type Stop = {
@@ -19,6 +23,8 @@ type Job = {
   states: Stop[];
   options: Obj;
   plan: Plan;
+  diagnose?: boolean;
+  minFont?: number;
 };
 const notify = (id: string, report: Obj) =>
   window.mygo!.call("Printer.Ready", id, JSON.stringify(report));
@@ -66,105 +72,128 @@ function vectorTransform(scene: Scene) {
       node.style.transform = "matrix(" + m.join(",") + ")";
   }
 }
-export async function staticRender(id: string) {
+async function prepare(job: Job, minFont?: number) {
   const app = document.getElementById("app")!;
-  try {
-    const job = (await window.mygo!.call("Printer.Job", id)) as Job;
-    const deck = new Deck(job.plan),
-      { options } = job;
-    await ensureFonts(job.plan.document.meta);
-    const print = job.format === "pdf";
-    document.body.className = "delivery";
-    const style = document.createElement("style");
-    style.textContent =
-      "@page{size:" +
-      deck.width +
-      "px " +
-      deck.height +
-      "px;margin:0}" +
-      "html:has(.delivery),.delivery,.delivery #app{background:#fff;width:100%;height:" +
-      (print ? "auto" : "100vh") +
-      ";margin:0;padding:0;overflow:" +
-      (print ? "visible" : "hidden") +
-      ";print-color-adjust:exact;-webkit-print-color-adjust:exact}" +
-      ".sheet{position:relative;overflow:hidden;margin:0;padding:0;break-inside:avoid;page-break-inside:avoid;transform-origin:0 0;background:#fff}" +
-      ".sheet+.sheet{break-before:page;page-break-before:always}.sheet .motion-divider,.sheet .motion-guides,.sheet [data-playback-command]{display:none!important}";
-    document.head.append(style);
-    let live: Display[] = [];
-    const render = async (first: number) => {
-      for (const d of live) d.destroy();
-      live = [];
-      app.replaceChildren();
-      const scenes = job.states
-        .slice(first, print ? undefined : first + 1)
-        .map((still) => {
-          const local = still.subplan ? subdeck(deck, still.scene!) : deck;
-          const holder = document.createElement("div");
-          holder.className = "sheet";
-          app.append(holder);
-          holder.style.width = local.width + "px";
-          holder.style.height = local.height + "px";
-          const scene = new Scene(local, holder);
-          const display = new Display(scene, options.language ?? "en");
-          live.push(display);
-          if (!print) {
-            // Letterbox against the requested pixels, then compensate for
-            // fractional DPI rounding of the hidden WebView. The native
-            // encoder resamples its backing surface to the requested size.
-            const k = Math.min(
-              job.width / local.width,
-              job.height / local.height,
-            );
-            const viewport = app.getBoundingClientRect();
-            const sx = viewport.width / job.width,
-              sy = viewport.height / job.height;
-            const dx = ((job.width - local.width * k) * sx) / 2,
-              dy = ((job.height - local.height * k) * sy) / 2;
-            holder.style.transform = `translate(${dx}px,${dy}px) scale(${k * sx},${k * sy})`;
-          }
-          function draw() {
-            const j = still.index;
-            const panes = display.still(j, options);
-            if (print) panes.forEach(({ scene }) => vectorTransform(scene));
-            else {
-              holder.style.backgroundColor = scene.stage.style.backgroundColor;
-              app.style.backgroundColor = scene.stage.style.backgroundColor;
-            }
-            return panes;
-          }
-          draw();
-          return { display, still, draw };
-        });
-      await settle(app);
-      const issues: Obj[] = [];
-      for (const { display, draw, still } of scenes) {
-        for (const { scene, state, sid } of draw()) {
-          const { fonts, layout } = diagnostics(scene, state);
-          for (const problem of [...fonts, ...layout])
-            issues.push({
-              ...problem,
-              page: still.page,
-              scene: sid || still.scene,
-              step: still.step,
-            });
+
+  const deck = new Deck(job.plan),
+    { options } = job;
+  await ensureFonts(job.plan.document.meta);
+  const print = job.format === "pdf";
+  document.body.className = "delivery";
+  const style = document.createElement("style");
+  style.textContent =
+    "@page{size:" +
+    deck.width +
+    "px " +
+    deck.height +
+    "px;margin:0}" +
+    "html:has(.delivery),.delivery,.delivery #app{background:#fff;width:100%;height:" +
+    (print ? "auto" : "100vh") +
+    ";margin:0;padding:0;overflow:" +
+    (print ? "visible" : "hidden") +
+    ";print-color-adjust:exact;-webkit-print-color-adjust:exact}" +
+    ".sheet{position:relative;overflow:hidden;margin:0;padding:0;break-inside:avoid;page-break-inside:avoid;transform-origin:0 0;background:#fff}" +
+    ".sheet+.sheet{break-before:page;page-break-before:always}.sheet .motion-divider,.sheet .motion-guides,.sheet [data-playback-command]{display:none!important}";
+  document.head.append(style);
+  let live: Display[] = [];
+  const render = async (first: number) => {
+    for (const d of live) d.destroy();
+    live = [];
+    app.replaceChildren();
+    const scenes = job.states
+      .slice(first, print ? undefined : first + 1)
+      .map((still) => {
+        const local = still.subplan ? subdeck(deck, still.scene!) : deck;
+        const holder = document.createElement("div");
+        holder.className = "sheet";
+        app.append(holder);
+        holder.style.width = local.width + "px";
+        holder.style.height = local.height + "px";
+        const scene = new Scene(local, holder);
+        const display = new Display(scene, options.language ?? "en");
+        live.push(display);
+        if (!print) {
+          // Letterbox against the requested pixels, then compensate for
+          // fractional DPI rounding of the hidden WebView. The native
+          // encoder resamples its backing surface to the requested size.
+          const k = Math.min(
+            job.width / local.width,
+            job.height / local.height,
+          );
+          const viewport = app.getBoundingClientRect();
+          const sx = viewport.width / job.width,
+            sy = viewport.height / job.height;
+          const dx = ((job.width - local.width * k) * sx) / 2,
+            dy = ((job.height - local.height * k) * sy) / 2;
+          holder.style.transform = `translate(${dx}px,${dy}px) scale(${k * sx},${k * sy})`;
         }
-        for (const issue of display.issues)
+        function draw() {
+          const j = still.index;
+          const panes = display.still(j, options);
+          if (print) panes.forEach(({ scene }) => vectorTransform(scene));
+          else {
+            holder.style.backgroundColor = scene.stage.style.backgroundColor;
+            app.style.backgroundColor = scene.stage.style.backgroundColor;
+          }
+          return panes;
+        }
+        draw();
+        return { display, still, draw };
+      });
+    await settle(app);
+    const issues: Obj[] = [];
+    for (const { display, draw, still } of scenes) {
+      for (const { scene, state, sid, id: view } of draw()) {
+        const { fonts, layout } = diagnostics(scene, state);
+        if (minFont !== undefined)
+          layout.push(
+            ...visibleTextOverlaps(scene, state),
+            ...smallText(scene, minFont),
+          );
+        for (const problem of [...fonts, ...layout])
           issues.push({
-            code: issue.split(" ")[0],
+            ...problem,
+            ...(view ? { view_id: view } : {}),
             page: still.page,
-            scene: still.scene,
+            scene: sid || still.scene,
             step: still.step,
           });
       }
-      await settle(app);
-      if (!print) await wait(45);
-      await notify(id, {
-        index: first,
-        width: innerWidth,
-        height: innerHeight,
-        count: scenes.length,
-        issues,
-      });
+      for (const issue of display.issues)
+        issues.push({
+          code: issue.split(" ")[0],
+          page: still.page,
+          scene: still.scene,
+          step: still.step,
+        });
+    }
+    await settle(app);
+    if (!print && minFont === undefined) await wait(45);
+    return {
+      index: first,
+      width: innerWidth,
+      height: innerHeight,
+      count: scenes.length,
+      issues,
+    };
+  };
+  return render;
+}
+
+// The browser process holds just this detached snapshot. Advance one frame
+// at a time so a long presentation never needs every DOM tree in memory.
+export async function headless(job: Job) {
+  const frame = await prepare(job, job.diagnose ? job.minFont : undefined);
+  Object.assign(window, { dzsFrame: frame });
+  return frame(0);
+}
+
+export async function staticRender(id: string) {
+  try {
+    const job = (await window.mygo!.call("Printer.Job", id)) as Job;
+    const frame = await prepare(job);
+    const render = async (n: number) => {
+      await notify(id, await frame(n));
     };
     const fail = () => notify(id, { error: "RENDER_FAILED" });
     Object.assign(window, {

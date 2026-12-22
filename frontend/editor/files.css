@@ -234,10 +234,9 @@
   opacity: 0.72;
 }
 .saving-file.float {
-  position: absolute;
-  z-index: 30;
-  inset: auto 16px 16px auto;
-  max-width: calc(100% - 32px);
+  position: static;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   background: var(--panel);
   font-size: 13px;
   gap: 9px;

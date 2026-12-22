@@ -8,6 +8,11 @@ import {
 } from "react";
 import Moveable from "react-moveable";
 import {
+  PanelLeft,
+  LayoutGrid,
+  BookOpen,
+  Play,
+  ChevronDown,
   Minus,
   Plus,
   Maximize2,
@@ -33,7 +38,7 @@ import { releaseFonts } from "../engine/media";
 import { View, send, on, call } from "../bridge";
 import { theme, translate } from "../i18n";
 import { Inline, finishInline } from "./rich";
-import { Files } from "./files";
+import { Files, Saving } from "./files";
 import { SlideList } from "./pages";
 import { Starter } from "./starter";
 import { Author } from "./author";
@@ -109,9 +114,6 @@ export function Editor() {
       style={theme(view.theme) as React.CSSProperties}
     >
       <Workspace view={view} />
-      {!!view.navigator?.sections?.length && (
-        <SlideList key={view.navigator.workspace} view={view} />
-      )}
       {!!view.navigator?.sections?.length && <Recovery view={view} />}
       {!!view.navigator?.sections?.length && <Author view={view} />}
       <Files view={view} />
@@ -122,6 +124,19 @@ function Workspace({ view: v }: { view: View }) {
   useLayoutEffect(() => () => releaseFonts(), []);
   const { index, prefs, revision, ortho, readOnly } = v,
     t = translate(prefs.language);
+  const [overview, setOverview] = useState(false);
+  const [thumbScale, setThumbScale] = useState(1);
+  const sorting = overview && !!v.navigator?.sections?.length;
+  const switchView = async (value: boolean) => {
+    await finishInline();
+    play(false);
+    setOverview(value);
+  };
+  const presentFrom = async (action: string) => {
+    await finishInline();
+    play(false);
+    await send(action);
+  };
   const sceneId = v.navigator?.scene ?? "";
   const trail = v.navigator?.trail ?? [];
   const comparison = !!sceneDef(v.plan, sceneId).views?.length;
@@ -341,6 +356,24 @@ function Workspace({ view: v }: { view: View }) {
     finish();
   });
   const down = useEffectEvent((e: KeyboardEvent) => {
+    if (sorting) {
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        (e.target instanceof Element &&
+          e.target.closest("input,textarea,select,.editor-dialog,.dz-menu"))
+      )
+        return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setOverview(false);
+      }
+      if (e.key === "F5") {
+        e.preventDefault();
+        void presentFrom(e.shiftKey ? "current" : "play");
+      }
+      return;
+    }
     if (
       editing ||
       e.isComposing ||
@@ -637,7 +670,7 @@ function Workspace({ view: v }: { view: View }) {
     if (target.closest("input,textarea,select,[contenteditable=true],.dz-menu"))
       return;
     e.preventDefault();
-    if (editing || playing) return;
+    if (sorting || editing || playing) return;
     const hit = comparison
       ? undefined
       : containing(target.closest<HTMLElement>("[data-id]")?.dataset.id);
@@ -809,6 +842,7 @@ function Workspace({ view: v }: { view: View }) {
   }
   const wheelGate = useRef(new WheelGate());
   const scrollWorkspace = useEffectEvent((e: WheelEvent) => {
+    if (sorting) return;
     const host = workspace.current;
     const gate = wheelGate.current;
     if (!host || editing || !ownsWheel(e, host)) {
@@ -897,403 +931,523 @@ function Workspace({ view: v }: { view: View }) {
       face.style.visibility = old;
     };
   }, [editing, epoch, b]);
+  const fileState = v.files;
+  const showSaving =
+    fileState &&
+    !fileState.mode &&
+    (fileState.progress || fileState.indexing || fileState.cancelled);
+  const resizeThumb = (dir: number) =>
+    setThumbScale(
+      (z) => Math.round(Math.max(0.6, Math.min(1.8, z + dir * 0.2)) * 10) / 10,
+    );
   return (
-    <main
-      ref={workspace}
-      className={
-        "workspace" +
-        (readOnly ? " readonly" : "") +
-        (guides.show ? " ruling" : "")
-      }
-      style={theme(v.theme) as React.CSSProperties}
-      onContextMenu={context}
-      onMouseDown={pointer}
-      onDoubleClick={(e) => {
-        if (readOnly || playing || editing) return;
-        if (comparison) {
-          const slot = (e.target as Element).closest<HTMLElement>("[data-view]")
-            ?.dataset.view;
-          const child = sceneDef(v.plan, sceneId).views.find(
-            (q: Obj) => q.id === slot,
+    <>
+      {!!v.navigator?.sections?.length && (
+        <SlideList
+          view={v}
+          sorting={sorting}
+          thumbScale={thumbScale}
+          normal={() => setOverview(false)}
+        />
+      )}
+      <main
+        ref={workspace}
+        className={
+          "workspace" +
+          (sorting ? " sorting" : "") +
+          (readOnly ? " readonly" : "") +
+          (guides.show ? " ruling" : "")
+        }
+        style={theme(v.theme) as React.CSSProperties}
+        onContextMenu={context}
+        onMouseDown={pointer}
+        onDoubleClick={(e) => {
+          if (readOnly || playing || editing) return;
+          if (comparison) {
+            const slot = (e.target as Element).closest<HTMLElement>(
+              "[data-view]",
+            )?.dataset.view;
+            const child = sceneDef(v.plan, sceneId).views.find(
+              (q: Obj) => q.id === slot,
+            );
+            if (child && child.sceneId !== sceneId)
+              send("page.scene", child.sceneId);
+            return;
+          }
+          const id = containing(
+            (e.target as Element).closest<HTMLElement>("[data-id]")?.dataset.id,
           );
-          if (child && child.sceneId !== sceneId)
-            send("page.scene", child.sceneId);
-          return;
-        }
-        const id = containing(
-          (e.target as Element).closest<HTMLElement>("[data-id]")?.dataset.id,
-        );
-        if (id && s.elements[id].type === "group") {
-          enterGroup(id);
-          return;
-        }
-        if (id && s.elements[id]["x-locked"]) return;
-        if (id && ["text", "shape"].includes(s.elements[id].type)) {
-          choose([id]);
-          editObject(id);
-        }
-      }}
-    >
-      <div
-        className="paper"
-        ref={host}
-        style={{
-          width: deck.width,
-          height: deck.height,
-          transform: "translate(" + X + "px," + Y + "px) scale(" + scale + ")",
+          if (id && s.elements[id].type === "group") {
+            enterGroup(id);
+            return;
+          }
+          if (id && s.elements[id]["x-locked"]) return;
+          if (id && ["text", "shape"].includes(s.elements[id].type)) {
+            choose([id]);
+            editObject(id);
+          }
         }}
-      />
-      {!!v.navigator?.layouts?.length &&
-        startHidden !== revision &&
-        !readOnly &&
-        !playing &&
-        !editing &&
-        !s.order.some((id) => !s.elements[id]["x-master"]) && (
-          <Starter view={v} key={revision} hide={() => dismiss(revision)} />
-        )}
-      {simpleMotion &&
-        !playing &&
-        !editing &&
-        !readOnly &&
-        [...badges].map(([id, items]) => {
-          const bounds = surface.current?.geo.get(id)?.box;
-          if (!bounds || !bounds[2]) return null;
-          const [x, y] = box(bounds);
-          const order = items.map((v) => v.index + 1).join(" · ");
-          const title = items
-            .map((v) => v.index + 1 + "  " + v.label)
-            .join(" / ");
-          return (
-            <button
-              type="button"
-              className="motion-badge"
-              title={title}
-              aria-label={title}
-              key={id}
-              style={{ left: Math.max(3, x - 25), top: Math.max(3, y - 10) }}
-              onMouseDown={(e) => e.stopPropagation()}
-              onDoubleClick={(e) => e.stopPropagation()}
-              onClick={() => {
-                choose([id]);
-                tool("motionEditor", items[0].id);
-              }}
-            >
-              {order.length > 9
-                ? items[0].index + 1 + " +" + (items.length - 1)
-                : order}
-            </button>
-          );
-        })}
-      <div ref={handles}>
-        {!playing &&
+      >
+        <div
+          className="paper"
+          ref={host}
+          style={{
+            width: deck.width,
+            height: deck.height,
+            transform:
+              "translate(" + X + "px," + Y + "px) scale(" + scale + ")",
+          }}
+        />
+        {!!v.navigator?.layouts?.length &&
+          startHidden !== revision &&
           !readOnly &&
+          !playing &&
           !editing &&
-          boxes.map(
-            (b, i) =>
-              b &&
-              movable(ids[i]) && (
-                <div
-                  className="hit"
-                  data-target={ids[i]}
-                  key={ids[i]}
-                  style={dim(b)}
-                />
-              ),
+          !s.order.some((id) => !s.elements[id]["x-master"]) && (
+            <Starter view={v} key={revision} hide={() => dismiss(revision)} />
           )}
-      </div>
-      {!readOnly && (
-        <Moveable
-          ref={mov}
-          target={targets}
-          draggable
-          checkResizableError={false}
-          resizable={selected.every(
-            (o) =>
-              o.w && (!o["x-containerId"] || (index && v.scope !== "global")),
-          )}
-          keepRatio={guides.shift || selected.some((o) => o["x-ratio"])}
-          rotatable={ids.length === 1}
-          origin={false}
-          snappable={guides.snap}
-          verticalGuidelines={[
-            X,
-            X + (scale * deck.width) / 2,
-            X + scale * deck.width,
-            ...guides.lines
-              .filter((g) => g.axis === "x")
-              .map((g) => X + scale * g.value),
-          ]}
-          horizontalGuidelines={[
-            Y,
-            Y + (scale * deck.height) / 2,
-            Y + scale * deck.height,
-            ...guides.lines
-              .filter((g) => g.axis === "y")
-              .map((g) => Y + scale * g.value),
-          ]}
-          elementGuidelines={[
-            ...(surface.current?.nodes.values() ?? []),
-          ].filter((el) => !ids.includes(el.dataset.id!))}
-          snapDirections={{
-            top: true,
-            left: true,
-            bottom: true,
-            right: true,
-            center: true,
-            middle: true,
-          }}
-          hideDefaultLines={false}
-          onDrag={(e) => alter([e], "move")}
-          onDragGroup={(e) => alter(e.events, "move")}
-          onDragEnd={finish}
-          onDragGroupEnd={finish}
-          onResize={(e) => alter([e], "size")}
-          onResizeGroup={(e) => alter(e.events, "size")}
-          onResizeEnd={finish}
-          onResizeGroupEnd={finish}
-          onRotate={(e) => alter([e], "turn")}
-          onRotateEnd={finish}
-        />
-      )}
-      {band && <div className="band" style={dim(band)} />}
-      {guides.show && !playing && (
-        <Guides
-          x={X}
-          y={Y}
-          width={deck.width}
-          height={deck.height}
-          scale={scale}
-          guides={guides}
-          hint={t("rulerHint")}
-        />
-      )}
-      {guides.dialog}
-      {obj && b && (
-        <Inline
-          preference={prefs.fontUnit}
-          obj={obj}
-          box={b}
-          t={t}
-          finish={async (html) => {
-            edit("");
-            if (html !== undefined)
-              await commit({
-                [editing]: { [obj.type === "text" ? "content" : "text"]: html },
-              });
-          }}
-        />
-      )}
-      {(trail.length > 0 || comparison) && !parent && !playing && !editing && (
-        <div className="float crumbs scene-path">
-          {trail.map((entry, i) => (
-            <button
-              key={entry.id}
-              aria-pressed={entry.id === sceneId}
-              onClick={() => send("page.scene", entry.id)}
-            >
-              {i ? "›  " : ""}
-              {entry.title || t(i ? "subscene" : "wholePage")}
-            </button>
-          ))}
-          {!readOnly && comparison && (
-            <button onClick={() => tool("compareEditor")}>
-              {t("compareEditor")}
-            </button>
-          )}
-          {!readOnly && (
-            <button onClick={() => tool("subsceneLibrary")}>
-              {t("subsceneLibrary")}
-            </button>
-          )}
+        {simpleMotion &&
+          !playing &&
+          !editing &&
+          !readOnly &&
+          [...badges].map(([id, items]) => {
+            const bounds = surface.current?.geo.get(id)?.box;
+            if (!bounds || !bounds[2]) return null;
+            const [x, y] = box(bounds);
+            const order = items.map((v) => v.index + 1).join(" · ");
+            const title = items
+              .map((v) => v.index + 1 + "  " + v.label)
+              .join(" / ");
+            return (
+              <button
+                type="button"
+                className="motion-badge"
+                title={title}
+                aria-label={title}
+                key={id}
+                style={{ left: Math.max(3, x - 25), top: Math.max(3, y - 10) }}
+                onMouseDown={(e) => e.stopPropagation()}
+                onDoubleClick={(e) => e.stopPropagation()}
+                onClick={() => {
+                  choose([id]);
+                  tool("motionEditor", items[0].id);
+                }}
+              >
+                {order.length > 9
+                  ? items[0].index + 1 + " +" + (items.length - 1)
+                  : order}
+              </button>
+            );
+          })}
+        <div ref={handles}>
+          {!playing &&
+            !readOnly &&
+            !editing &&
+            boxes.map(
+              (b, i) =>
+                b &&
+                movable(ids[i]) && (
+                  <div
+                    className="hit"
+                    data-target={ids[i]}
+                    key={ids[i]}
+                    style={dim(b)}
+                  />
+                ),
+            )}
         </div>
-      )}
-      {parent && !playing && !editing && (
-        <div className="float crumbs">
-          <button
-            onClick={() => {
-              enter([]);
-              choose([]);
+        {!readOnly && (
+          <Moveable
+            ref={mov}
+            target={targets}
+            draggable
+            checkResizableError={false}
+            resizable={selected.every(
+              (o) =>
+                o.w && (!o["x-containerId"] || (index && v.scope !== "global")),
+            )}
+            keepRatio={guides.shift || selected.some((o) => o["x-ratio"])}
+            rotatable={ids.length === 1}
+            origin={false}
+            snappable={guides.snap}
+            verticalGuidelines={[
+              X,
+              X + (scale * deck.width) / 2,
+              X + scale * deck.width,
+              ...guides.lines
+                .filter((g) => g.axis === "x")
+                .map((g) => X + scale * g.value),
+            ]}
+            horizontalGuidelines={[
+              Y,
+              Y + (scale * deck.height) / 2,
+              Y + scale * deck.height,
+              ...guides.lines
+                .filter((g) => g.axis === "y")
+                .map((g) => Y + scale * g.value),
+            ]}
+            elementGuidelines={[
+              ...(surface.current?.nodes.values() ?? []),
+            ].filter((el) => !ids.includes(el.dataset.id!))}
+            snapDirections={{
+              top: true,
+              left: true,
+              bottom: true,
+              right: true,
+              center: true,
+              middle: true,
             }}
-          >
-            {t("wholePage")}
-          </button>
-          {ancestors.map((id, i) => (
+            hideDefaultLines={false}
+            onDrag={(e) => alter([e], "move")}
+            onDragGroup={(e) => alter(e.events, "move")}
+            onDragEnd={finish}
+            onDragGroupEnd={finish}
+            onResize={(e) => alter([e], "size")}
+            onResizeGroup={(e) => alter(e.events, "size")}
+            onResizeEnd={finish}
+            onResizeGroupEnd={finish}
+            onRotate={(e) => alter([e], "turn")}
+            onRotateEnd={finish}
+          />
+        )}
+        {band && <div className="band" style={dim(band)} />}
+        {guides.show && !playing && (
+          <Guides
+            x={X}
+            y={Y}
+            width={deck.width}
+            height={deck.height}
+            scale={scale}
+            guides={guides}
+            hint={t("rulerHint")}
+          />
+        )}
+        {guides.dialog}
+        {obj && b && (
+          <Inline
+            preference={prefs.fontUnit}
+            obj={obj}
+            box={b}
+            t={t}
+            finish={async (html) => {
+              edit("");
+              if (html !== undefined)
+                await commit({
+                  [editing]: {
+                    [obj.type === "text" ? "content" : "text"]: html,
+                  },
+                });
+            }}
+          />
+        )}
+        {(trail.length > 0 || comparison) &&
+          !parent &&
+          !playing &&
+          !editing && (
+            <div className="float crumbs scene-path">
+              {trail.map((entry, i) => (
+                <button
+                  key={entry.id}
+                  aria-pressed={entry.id === sceneId}
+                  onClick={() => send("page.scene", entry.id)}
+                >
+                  {i ? "›  " : ""}
+                  {entry.title || t(i ? "subscene" : "wholePage")}
+                </button>
+              ))}
+              {!readOnly && comparison && (
+                <button onClick={() => tool("compareEditor")}>
+                  {t("compareEditor")}
+                </button>
+              )}
+              {!readOnly && (
+                <button onClick={() => tool("subsceneLibrary")}>
+                  {t("subsceneLibrary")}
+                </button>
+              )}
+            </div>
+          )}
+        {parent && !playing && !editing && (
+          <div className="float crumbs">
             <button
-              key={id}
               onClick={() => {
-                enter(ancestors.slice(0, i + 1));
+                enter([]);
                 choose([]);
               }}
-              aria-pressed={parent === id}
             >
-              {s.elements[id]?.["x-name"] || id}
+              {t("wholePage")}
             </button>
-          ))}
-          <IconButton
-            label={t("leaveGroup")}
-            onClick={() => {
-              enter(ancestors.slice(0, -1));
-              choose([parent]);
-            }}
-          >
-            <Unlink />
-          </IconButton>
-        </div>
-      )}
-      {first && first["x-locked"] && !readOnly && !playing && (
-        <div
-          className="float selection-tools"
-          style={{ "--center": "50%" } as React.CSSProperties}
-        >
-          <IconButton label={t("lockObject")} onClick={act("lockObject")}>
-            <Unlock />
-          </IconButton>
-        </div>
-      )}
-      {first &&
-        b &&
-        !editing &&
-        !playing &&
-        !readOnly &&
-        !first["x-plane"] &&
-        !first["x-locked"] && (
-          <div
-            className="float selection-tools"
-            role="group"
-            aria-label={t("selection")}
-            style={
-              { "--center": b[0] + b[2] / 2 + "px" } as React.CSSProperties
-            }
-          >
-            {canEdit && (
-              <IconButton
-                label={t(
-                  picture(first)
-                    ? "editImage"
-                    : first["x-kind"]
-                      ? "editContent"
-                      : "editInline",
-                )}
-                shortcut="F2"
-                onClick={() => editObject(first.id)}
+            {ancestors.map((id, i) => (
+              <button
+                key={id}
+                onClick={() => {
+                  enter(ancestors.slice(0, i + 1));
+                  choose([]);
+                }}
+                aria-pressed={parent === id}
               >
-                {picture(first) ? (
-                  <ImageIcon />
-                ) : first["x-kind"] ? (
-                  <Pencil />
-                ) : (
-                  <TextCursorInput />
-                )}
-              </IconButton>
-            )}
-            {selected.every((o) => o.type !== "group" && !picture(o)) && (
-              <TextColor
-                color={selectedColor}
-                t={t}
-                change={(color) => send("style.color", color)}
-              />
-            )}
-            {canGroup && (
-              <IconButton
-                label={t("lockedLayout")}
-                active={selected.every((o) => o.meta?.lockedLayout)}
-                onClick={act("lockedLayout")}
-              >
-                {selected.every((o) => o.meta?.lockedLayout) ? (
-                  <Lock />
-                ) : (
-                  <Unlock />
-                )}
-              </IconButton>
-            )}
-            <span className="divider" />
-            {ids.length > 1 && canGroup && (
-              <IconButton
-                label={t("group")}
-                shortcut="Ctrl+G"
-                disabled={!canCreate}
-                onClick={act("group")}
-              >
-                <Group />
-              </IconButton>
-            )}
-            {ids.length === 1 && first.type === "group" && (
-              <IconButton
-                label={t("ungroup")}
-                disabled={!canCreate}
-                onClick={act("ungroup")}
-              >
-                <Unlink />
-              </IconButton>
-            )}
+                {s.elements[id]?.["x-name"] || id}
+              </button>
+            ))}
             <IconButton
-              label={t("duplicate")}
-              shortcut="Ctrl+D"
-              disabled={!canCreate}
-              onClick={act("duplicate")}
+              label={t("leaveGroup")}
+              onClick={() => {
+                enter(ancestors.slice(0, -1));
+                choose([parent]);
+              }}
             >
-              <Copy />
-            </IconButton>
-            <IconButton
-              label={t(v.scope === "step-only" ? "hide" : "delete")}
-              shortcut="Del"
-              onClick={act("delete")}
-            >
-              {v.scope === "step-only" ? <EyeOff /> : <Trash2 />}
+              <Unlink />
             </IconButton>
           </div>
         )}
-      <div className="canvas-info">
-        <span>
-          {deck.width} × {deck.height}
-        </span>
-        <span>
-          {t(
-            readOnly
-              ? "readOnlyBadge"
-              : editing
-                ? "typing"
-                : v.scope === "step-only"
-                  ? "stepOnlyHint"
-                  : ids.some(movable)
-                    ? "nudge"
-                    : v.navigator?.sections?.length && !trail.length
-                      ? "panPage"
-                      : "pan",
+        {first && first["x-locked"] && !readOnly && !playing && (
+          <div
+            className="float selection-tools"
+            style={{ "--center": "50%" } as React.CSSProperties}
+          >
+            <IconButton label={t("lockObject")} onClick={act("lockObject")}>
+              <Unlock />
+            </IconButton>
+          </div>
+        )}
+        {first &&
+          b &&
+          !editing &&
+          !playing &&
+          !readOnly &&
+          !first["x-plane"] &&
+          !first["x-locked"] && (
+            <div
+              className="float selection-tools"
+              role="group"
+              aria-label={t("selection")}
+              style={
+                { "--center": b[0] + b[2] / 2 + "px" } as React.CSSProperties
+              }
+            >
+              {canEdit && (
+                <IconButton
+                  label={t(
+                    picture(first)
+                      ? "editImage"
+                      : first["x-kind"]
+                        ? "editContent"
+                        : "editInline",
+                  )}
+                  shortcut="F2"
+                  onClick={() => editObject(first.id)}
+                >
+                  {picture(first) ? (
+                    <ImageIcon />
+                  ) : first["x-kind"] ? (
+                    <Pencil />
+                  ) : (
+                    <TextCursorInput />
+                  )}
+                </IconButton>
+              )}
+              {selected.every((o) => o.type !== "group" && !picture(o)) && (
+                <TextColor
+                  color={selectedColor}
+                  t={t}
+                  change={(color) => send("style.color", color)}
+                />
+              )}
+              {canGroup && (
+                <IconButton
+                  label={t("lockedLayout")}
+                  active={selected.every((o) => o.meta?.lockedLayout)}
+                  onClick={act("lockedLayout")}
+                >
+                  {selected.every((o) => o.meta?.lockedLayout) ? (
+                    <Lock />
+                  ) : (
+                    <Unlock />
+                  )}
+                </IconButton>
+              )}
+              <span className="divider" />
+              {ids.length > 1 && canGroup && (
+                <IconButton
+                  label={t("group")}
+                  shortcut="Ctrl+G"
+                  disabled={!canCreate}
+                  onClick={act("group")}
+                >
+                  <Group />
+                </IconButton>
+              )}
+              {ids.length === 1 && first.type === "group" && (
+                <IconButton
+                  label={t("ungroup")}
+                  disabled={!canCreate}
+                  onClick={act("ungroup")}
+                >
+                  <Unlink />
+                </IconButton>
+              )}
+              <IconButton
+                label={t("duplicate")}
+                shortcut="Ctrl+D"
+                disabled={!canCreate}
+                onClick={act("duplicate")}
+              >
+                <Copy />
+              </IconButton>
+              <IconButton
+                label={t(v.scope === "step-only" ? "hide" : "delete")}
+                shortcut="Del"
+                onClick={act("delete")}
+              >
+                {v.scope === "step-only" ? <EyeOff /> : <Trash2 />}
+              </IconButton>
+            </div>
           )}
-        </span>
-      </div>
-      <div className="float zoom" role="group" aria-label={t("zoom")}>
-        <IconButton
-          label={t("zoomOut")}
-          disabled={pan[2] <= 0.15}
-          onClick={() => zoom(1 / 1.15)}
-        >
-          <Minus />
-        </IconButton>
-        <button
-          className="percent"
-          title={t("actualSize")}
-          aria-label={t("actualSize")}
-          onClick={() => setPan([0, 0, 1 / fit])}
-        >
-          {Math.round(scale * 100)}%
-        </button>
-        <IconButton
-          label={t("zoomIn")}
-          disabled={pan[2] >= Math.max(10, 1 / fit)}
-          onClick={() => zoom(1.15)}
-        >
-          <Plus />
-        </IconButton>
-        <IconButton
-          label={t("fit")}
-          shortcut="Ctrl+0"
-          onClick={() => setPan([0, 0, 1])}
-        >
-          <Maximize2 />
-        </IconButton>
-      </div>
-    </main>
+        <div className="canvas-dock">
+          {showSaving && <Saving state={fileState} t={t} />}
+          <div className="dock-row">
+            {!sorting && (
+              <div className="canvas-info">
+                <span>
+                  {deck.width} × {deck.height}
+                </span>
+                <span>
+                  {t(
+                    readOnly
+                      ? "readOnlyBadge"
+                      : editing
+                        ? "typing"
+                        : v.scope === "step-only"
+                          ? "stepOnlyHint"
+                          : ids.some(movable)
+                            ? "nudge"
+                            : v.navigator?.sections?.length && !trail.length
+                              ? "panPage"
+                              : "pan",
+                  )}
+                </span>
+              </div>
+            )}
+            <div
+              className="float zoom"
+              role="group"
+              aria-label={t("viewBar")}
+              onDoubleClick={(e) => e.stopPropagation()}
+            >
+              <div
+                className="dock-tools"
+                role="group"
+                aria-label={t("slideViews")}
+              >
+                <IconButton
+                  label={t("normalView")}
+                  active={!sorting}
+                  onClick={() => switchView(false)}
+                >
+                  <PanelLeft />
+                </IconButton>
+                <IconButton
+                  label={t("sorterView")}
+                  active={sorting}
+                  disabled={!v.navigator?.sections?.length}
+                  onClick={() => switchView(true)}
+                >
+                  <LayoutGrid />
+                </IconButton>
+                <IconButton
+                  label={t("readingView")}
+                  onClick={() => presentFrom("reading")}
+                >
+                  <BookOpen />
+                </IconButton>
+                <span className="divider" />
+                <IconButton
+                  label={t("current")}
+                  shortcut="Shift+F5"
+                  onClick={() => presentFrom("current")}
+                >
+                  <Play fill="currentColor" />
+                </IconButton>
+                <IconButton
+                  label={t("showOptions")}
+                  onClick={(e) => {
+                    const button = e.currentTarget;
+                    menuClose.current = openMenu(
+                      e.nativeEvent,
+                      [
+                        {
+                          id: "playStart",
+                          label: t("playStart"),
+                          hint: "F5",
+                          run: () => presentFrom("play"),
+                        },
+                        {
+                          id: "current",
+                          label: t("current"),
+                          hint: "Shift+F5",
+                          run: () => presentFrom("current"),
+                        },
+                        {
+                          id: "rehearse",
+                          label: t("rehearse"),
+                          group: true,
+                          disabled: !!readOnly,
+                          run: () => presentFrom("rehearse"),
+                        },
+                      ],
+                      t("showOptions"),
+                      button.closest<HTMLElement>(".editor")!,
+                      button,
+                    );
+                  }}
+                >
+                  <ChevronDown />
+                </IconButton>
+              </div>
+              <span className="divider dock-divider" />
+              <div className="dock-tools" role="group" aria-label={t("zoom")}>
+                <IconButton
+                  label={t("zoomOut")}
+                  disabled={sorting ? thumbScale <= 0.6 : pan[2] <= 0.15}
+                  onClick={() => (sorting ? resizeThumb(-1) : zoom(1 / 1.15))}
+                >
+                  <Minus />
+                </IconButton>
+                <button
+                  className="percent"
+                  title={t("actualSize")}
+                  aria-label={t("actualSize")}
+                  onClick={() =>
+                    sorting ? setThumbScale(1) : setPan([0, 0, 1 / fit])
+                  }
+                >
+                  {Math.round((sorting ? thumbScale : scale) * 100)}%
+                </button>
+                <IconButton
+                  label={t("zoomIn")}
+                  disabled={
+                    sorting
+                      ? thumbScale >= 1.8
+                      : pan[2] >= Math.max(10, 1 / fit)
+                  }
+                  onClick={() => (sorting ? resizeThumb(1) : zoom(1.15))}
+                >
+                  <Plus />
+                </IconButton>
+                {!sorting && (
+                  <IconButton
+                    label={t("fit")}
+                    shortcut="Ctrl+0"
+                    onClick={() => setPan([0, 0, 1])}
+                  >
+                    <Maximize2 />
+                  </IconButton>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </>
   );
 }

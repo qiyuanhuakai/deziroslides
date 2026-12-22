@@ -96,10 +96,10 @@ func init() {
 				h.release(id)
 			}
 		})
-		if len(os.Args) < 2 || os.Args[1] != "--mcp" {
+		if h.mcpArgs == nil {
 			return
 		}
-		project, dir, grants, err := mcpArguments(os.Args[2:])
+		project, dir, grants, err := mcpArguments(h.mcpArgs)
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -127,7 +127,7 @@ func init() {
 			}
 			return previews, e
 		}
-		svc := agent.Service{Files: files, Store: h.doc, Current: func() (i int) { mygo.RunOnMain(func() { i = h.index }); return }, ReadOnly: func() (v bool) { mygo.RunOnMain(func() { v = h.readonly }); return }, Edited: func() { mygo.RunOnMain(h.refresh) }, Layout: h.layout, Preview: h.preview, Release: h.release}
+		svc := agent.Service{CheckLayout: checkSnapshot, Files: files, Store: h.doc, Current: func() (i int) { mygo.RunOnMain(func() { i = h.index }); return }, ReadOnly: func() (v bool) { mygo.RunOnMain(func() { v = h.readonly }); return }, Edited: func() { mygo.RunOnMain(h.refresh) }, Layout: h.layout, Preview: h.preview, Release: h.release}
 		svc.Active = func() (id string) { mygo.RunOnMain(func() { id = h.sceneID }); return }
 		if dir != "" {
 			svc.Export = h.exportGrant(dir)
@@ -160,7 +160,7 @@ func mcpArguments(args []string) (string, string, []string, error) {
 		case !strings.HasPrefix(v, "-") && path == "":
 			path = v
 		default:
-			return "", "", nil, fmt.Errorf("INVALID_ARGUMENT --mcp [project] [--package file] [--output-dir directory]")
+			return "", "", nil, fmt.Errorf("INVALID_ARGUMENT dzs mcp [project] [--package file] [--output-dir directory]")
 		}
 	}
 	if dir != "" {
