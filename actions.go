@@ -53,8 +53,13 @@ func (h *host) act(k, v string) error {
 	p := &h.prefs
 	t := p.T
 	switch k {
-	case "dark", "language", "material", "private", "keep", "wheelZoom", "reverseWheel", "backend", "auto", "autoInstall":
+	case "fontUnit", "dark", "language", "material", "private", "keep", "wheelZoom", "reverseWheel", "backend", "auto", "autoInstall":
 		switch k {
+		case "fontUnit":
+			if v != "px" && v != "pt" {
+				return errors.New("INVALID_FONT_UNIT")
+			}
+			p.FontUnit = v
 		case "dark":
 			p.Dark = !p.Dark
 		case "language":

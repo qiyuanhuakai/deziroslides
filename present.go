@@ -133,7 +133,7 @@ func (h *host) speaker() {
 		s.speaker.Focus()
 		return
 	}
-	s.speaker = mygo.NewWindow(mygo.WindowOptions{Title: h.prefs.T("presenter"), Width: 1140, Height: 755, MinWidth: 780, MinHeight: 540, BackgroundColor: "#151922", URL: "/?mode=speaker"})
+	s.speaker = mygo.NewWindow(mygo.WindowOptions{Title: h.prefs.T("presenter"), TitleBarStyle: mygo.TitleBarHidden, HideWindowButtons: true, Width: 1140, Height: 755, MinWidth: 780, MinHeight: 540, BackgroundColor: "#151922", URL: "/?mode=speaker"})
 	s.speaker.OnClosed(func() { s.speaker = nil })
 }
 func (h *host) stopShow() {
@@ -192,13 +192,23 @@ func (b *Bridge) Sync(ctx context.Context) (O, error) {
 			if w != nil && s.audience == w {
 				s.leader.BeginTiming(s.rehearse, s.now())
 			}
-			data = O{"plan": plan, "prefs": b.h.prefs, "state": s.leader.Snapshot(s.now())}
+			data = O{"plan": plan, "prefs": b.h.prefs, "theme": b.h.prefs.CanvasTheme(), "state": s.leader.Snapshot(s.now())}
 		}
 	})
 	if data == nil {
 		return nil, fmt.Errorf("no presentation")
 	}
 	return data, nil
+}
+func (b *Bridge) FloatingNote(ctx context.Context, session string) string {
+	w := mygo.CallerWindow(ctx)
+	var note string
+	mygo.RunOnMain(func() {
+		if s := b.h.show; s != nil && w != nil && w == s.audience && s.leader.Session == session {
+			note = s.leader.FloatingNote()
+		}
+	})
+	return note
 }
 func (b *Bridge) Clock() float64 {
 	var ms float64

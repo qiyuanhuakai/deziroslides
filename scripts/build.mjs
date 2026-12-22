@@ -59,4 +59,22 @@ execFileSync(
     env: { ...process.env, GOOS: os, GOARCH: arch, CGO_ENABLED: "0" },
   },
 );
+if (os === "windows") {
+  execFileSync(
+    "go",
+    [
+      "build",
+      "-trimpath",
+      "-ldflags",
+      "-s -w",
+      "-o",
+      "build/" + target + "/bin/deziroslides.exe",
+      "./cmd/console",
+    ],
+    {
+      stdio: "inherit",
+      env: { ...process.env, GOOS: os, GOARCH: arch, CGO_ENABLED: "0" },
+    },
+  );
+}
 console.log(output);

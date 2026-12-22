@@ -10,6 +10,13 @@ import (
 )
 
 var symbols = map[string]string{
+	"hideInspector":    "M3 4H21V20H3Z M15 4V20 M7 9L10 12L7 15",
+	"showInspector":    "M3 4H21V20H3Z M15 4V20 M10 9L7 12L10 15",
+	"minWindow":        "M4 12H20",
+	"maxWindow":        "M5 5H19V19H5Z",
+	"restoreWindow":    "M5 8H16V19H5Z M8 8V5H19V16H16",
+	"closeWindow":      "M5 5L19 19 M19 5L5 19",
+	"fromPage":         "M3 5H21V17H3Z M12 17V21 M8 21H16 M10 8L15 11L10 14Z",
 	"image":            "M3 4H21V20H3Z M3 15L9 9L17 20 M14 16L17 12L21 17 M15 8H17",
 	"chart":            "M3 3V21H21 M8 16V11 M13 16V4 M18 16V8",
 	"table":            "M2 4H22V20H2Z M2 10H22 M2 15H22 M9 10V20 M15 10V20",
@@ -59,6 +66,7 @@ func init() {
 		}
 		icons[k] = v
 	}
+	icons["current"] = icons["fromPage"]
 	icons["expandNotes"], icons["collapseNotes"] = icons["expandTimeline"], icons["collapseTimeline"]
 	icons["removeOp"], icons["delete"] = icons["delStep"], icons["delStep"]
 	icons["picture"], icons["markdown"] = icons["image"], icons["text"]
@@ -151,7 +159,9 @@ func (w *Shell) content() {
 		return menuState{m.Prefs, m.Title, m.Available, m.SourceKind, m.Dirty, m.Undo, m.Redo, m.ReadOnly}
 	})
 	tools := ui.NewMemo(func() toolState { return w.panel().tools() })
-	ui.Dynamic(func() { menu.Get(); w.panelFor(w.Model.Peek()).header() })
+	size := ui.Current().Size()
+	compact := ui.NewMemo(func() bool { return size.Get().Width < 1280 })
+	ui.Dynamic(func() { menu.Get(); w.panelFor(w.Model.Peek()).header(tools.Get(), compact.Get()) })
 	ui.Dynamic(func() { w.panelFor(w.Model.Peek()).toolBar(tools.Get()) })
 	ui.Row().Style(flex, s.Align(s.Stretch)).Children(func() {
 		ui.Column().Style(flex).Children(func() {
@@ -166,12 +176,17 @@ func (w *Shell) content() {
 			bottom := ui.NewMemoFunc(w.Model.Get, sameBottom)
 			ui.Dynamic(func() { w.panelFor(bottom.Get()).bottom() })
 		})
-		ui.Divider()
-		ui.Column().Style(s.Width(284), s.NoShrink(true), w.Model.Peek().appearance().chrome(ui.Current())).Children(func() {
-			inspector := ui.NewMemoFunc(func() inspectorView {
-				return inspectorView{w.tab.Get(), w.Model.Get()}
-			}, sameInspector)
-			ui.Dynamic(func() { w.panelFor(inspector.Get().model).inspector() })
+		ui.Dynamic(func() {
+			if w.inspectorHidden.Get() {
+				return
+			}
+			w.inspectorGrip()
+			ui.Column().Style(s.Dynamic(func() s.Attr { return s.Width(s.Length(w.panelWidth.Get())) }), s.NoShrink(true), s.Align(s.Stretch), w.Model.Peek().appearance().chrome(ui.Current())).Children(func() {
+				inspector := ui.NewMemoFunc(func() inspectorView {
+					return inspectorView{w.tab.Get(), w.Model.Get()}
+				}, sameInspector)
+				ui.Dynamic(func() { w.panelFor(inspector.Get().model).inspector() })
+			})
 		})
 	})
 	ui.Dialog(w.settings, func(dialog ui.Element) {
@@ -182,11 +197,13 @@ func (w *Shell) content() {
 		ui.Dynamic(func() { w.panel().options() })
 	})
 }
-func (p panel) header() {
-	bar := ui.Row().Style(row, s.Height(54), s.Padding(0, 14), s.Gap(6))
+func (p panel) header(state toolState, compact bool) {
+	bar := ui.Row().DragWindow().Style(row, s.Height(52), s.Padding(0, 10), s.Gap(5))
 	bar.Children(func() {
 		ui.Box().Style(s.Width(30), s.Height(30), s.Radius(9), s.Align(s.Center), s.Justify(s.Center), s.TextColor(s.Hex("#ffffff")), s.Background(s.Hex("#3d5be0"))).Children(func() { icon("brand") })
-		ui.Text("DeziroSlides").Style(s.FontSize(16), s.FontWeight(s.Bold))
+		if !compact {
+			ui.Text("DeziroSlides").Style(s.FontSize(15), s.FontWeight(s.Bold))
+		}
 		p.menu("file", []string{"new", "open", "fileLibrary", "save", "saveAs", "fileShare", "export", "exampleReport", "example", "exampleExplore", "current", "reopen", "rehearse", "timings"}, func(k string) {
 			p.Do(k, "")
 		}).Style(s.Height(30))
@@ -219,7 +236,6 @@ func (p panel) header() {
 		p.iconButton("save", false, p.ReadOnly, p.run("save")).Tooltip(p.T("save") + "  Ctrl+S")
 		p.iconButton("undo", false, p.ReadOnly || !p.Undo, p.run("undo")).Tooltip(p.T("undo") + "  Ctrl+Z")
 		p.iconButton("redo", false, p.ReadOnly || !p.Redo, p.run("redo")).Tooltip(p.T("redo") + "  Ctrl+Y")
-		ui.Spacer()
 		title := p.Title
 		if title == "" {
 			title = p.T("newTitle")
@@ -227,8 +243,9 @@ func (p panel) header() {
 		if p.Dirty {
 			title += "  •"
 		}
-		ui.Text(title).Style(s.FontSize(13), s.SingleLine(true), s.MaxWidth(182), s.TextColor(s.Palette.TextMuted))
-		ui.Spacer()
+		ui.Row().Style(flex, s.Justify(s.Center), s.Padding(0, 6), s.Overflow(s.Clip)).Children(func() {
+			ui.Text(title).Style(s.FontSize(13), s.SingleLine(true), s.MinWidth(0), s.TextColor(s.Palette.TextMuted)).Tooltip(title)
+		})
 		if p.SourceKind != "" {
 			p.caption("source." + p.SourceKind)
 		}
@@ -240,7 +257,40 @@ func (p panel) header() {
 		}
 		p.iconButton("settings", p.Available != "", false, func() { p.settings.Set(true) })
 		p.iconButton("export", false, false, p.run("export"))
-		p.button("play", true, p.run("play")).Tooltip("F5")
+		preview, disabled, from := p.run("preview"), state.base, "current"
+		if state.static {
+			preview, disabled, from = func() { p.Do("author", "pagePreview") }, false, "fromPage"
+		}
+		if compact {
+			p.iconButton("preview", false, disabled, preview)
+			p.iconButton(from, false, false, p.run("current")).Tooltip(p.T(from) + "  Shift+F5")
+		} else {
+			p.appearance().form.Action(ui.Current(), p.T("preview"), icons["preview"], disabled).Style(s.Height(32)).OnClick(preview)
+			p.appearance().form.Action(ui.Current(), p.T(from), icons[from], false).Style(s.Height(32)).OnClick(p.run("current")).Tooltip("Shift+F5")
+		}
+		p.button("play", true, p.run("play")).Style(s.FontSize(13), s.FontWeight(s.Bold)).Tooltip(p.T("playStart") + "  F5")
+		ui.Divider().Style(s.Height(22))
+		p.iconButton("minWindow", false, false, func() {
+			if p.Window != nil {
+				p.Window.Minimize()
+			}
+		})
+		ui.Dynamic(func() {
+			key := "maxWindow"
+			if p.Maximized.Get() {
+				key = "restoreWindow"
+			}
+			p.iconButton(key, false, false, func() {
+				if p.Window != nil {
+					p.Window.ToggleMaximize()
+				}
+			}).MaximizeButton()
+		})
+		p.iconButton("closeWindow", false, false, func() {
+			if p.Window != nil {
+				p.Window.Close()
+			}
+		})
 	})
 	ui.Divider()
 }
@@ -271,14 +321,15 @@ func (p panel) toolBar(state toolState) {
 			}
 			p.appearance().form.Action(ui.Current(), p.T(kind), icons["timeline"], state.readOnly).Style(s.Height(32)).Tooltip(p.T(kind)).OnClick(func() { p.Do("author", kind) })
 		}
-		p.iconButton("ortho", state.ortho, false, p.run("ortho"))
-		if static {
-			p.appearance().form.Action(ui.Current(), p.T("preview"), icons["preview"], false).Style(s.Height(32)).Tooltip(p.T("pagePreview")).OnClick(func() { p.Do("author", "pagePreview") })
-			p.button("fromPage", false, p.run("current")).Tooltip("Shift + F5")
-		} else {
-			p.action("preview", state.base)
-			p.button("current", false, p.run("current")).Tooltip("Shift + F5")
-		}
+		p.iconButton("ortho", state.ortho, false, p.run("ortho")).Tooltip(p.T("flatHint"))
+		ui.Dynamic(func() {
+			hidden := p.inspectorHidden.Get()
+			key := "hideInspector"
+			if hidden {
+				key = "showInspector"
+			}
+			p.iconButton(key, false, false, func() { p.inspectorHidden.Set(!hidden) })
+		})
 	})
 	ui.Divider()
 }
@@ -446,6 +497,10 @@ func (p panel) options() {
 		ui.Row().Style(row).Children(func() {
 			p.caption("language")
 			p.choice("language", []string{"简体中文", "English"}, map[bool]string{true: "English", false: "简体中文"}[p.Language == "en"], func(v string) { p.Do("language", v) })
+		})
+		ui.Row().Style(row).Children(func() {
+			p.caption("fontUnit")
+			p.choice("fontUnit", []string{"px", "pt"}, p.SizeUnit(), func(v string) { p.Do("fontUnit", v) })
 		})
 		p.toggle("dark", p.Dark)
 		ui.Divider()

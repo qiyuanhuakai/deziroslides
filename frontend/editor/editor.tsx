@@ -968,6 +968,7 @@ function Workspace({ view: v }: { view: View }) {
       {guides.dialog}
       {obj && b && (
         <Inline
+          preference={prefs.fontUnit}
           obj={obj}
           box={b}
           t={t}

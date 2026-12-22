@@ -4,6 +4,7 @@ package main
 import (
 	"embed"
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"log"
 	"os"
@@ -215,6 +216,19 @@ var cli []func([]string) bool
 
 func main() {
 	args := os.Args[1:]
+	if len(args) > 0 && (args[0] == "--help" || args[0] == "-h" || args[0] == "--mcp" && len(args) == 2 && args[1] == "--help") {
+		fmt.Print(commandHelp())
+		return
+	}
+	if len(args) == 1 && args[0] == "--skill-path" {
+		path, err := skillPath()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		fmt.Println(path)
+		return
+	}
 	for _, f := range cli {
 		if f(args) {
 			return
@@ -250,10 +264,14 @@ func main() {
 		if runtime.GOOS == "windows" && backdrop == mygo.VibrancyNone {
 			backdrop = mygo.VibrancyGlass
 		}
-		h.win = mygo.NewWindow(mygo.WindowOptions{Title: "DeziroSlides", Width: 1380, Height: 874, MinWidth: 1090, MinHeight: 670, Vibrancy: backdrop, Content: ui.View(h.shell.View)})
+		h.win = mygo.NewWindow(mygo.WindowOptions{Title: "DeziroSlides", TitleBarStyle: mygo.TitleBarHidden, HideWindowButtons: true, Width: 1380, Height: 874, MinWidth: 1090, MinHeight: 670, Vibrancy: backdrop, Content: ui.View(h.shell.View)})
 		if backdrop != h.prefs.Vibrancy() {
 			h.win.SetVibrancy(h.prefs.Vibrancy())
 		}
+		h.shell.Window = h.win
+		h.win.OnMaximize(func() { h.shell.Maximized.Set(true) })
+		h.win.OnUnmaximize(func() { h.shell.Maximized.Set(false) })
+		h.shell.Maximized.Set(h.win.IsMaximized())
 		h.win.SetIcon(icon)
 		h.win.OnClose(func(e *mygo.CloseEvent) {
 			if h.files.cancel != nil || !h.discard() {

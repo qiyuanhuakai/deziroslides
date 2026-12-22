@@ -141,8 +141,36 @@ function Invoke-Installer([string]$File, [string]$Options) {
     if ($process.ExitCode -ne 0) { throw "$File failed with code $($process.ExitCode)" }
 }
 
+function Assert-Console([bool]$Installed) {
+    $bin = Join-Path $dir 'bin'
+    $console = Join-Path $bin 'deziroslides.exe'
+    $entries = [Environment]::GetEnvironmentVariable('Path','User') -split ';'
+    if (@($entries | Where-Object { $_ -eq $bin }).Count -ne [int]$Installed -or
+        (Test-Path -LiteralPath $console) -ne $Installed) { throw 'Wrong CLI or user PATH registration' }
+    if (!$Installed) { return }
+    if ((Get-FileHash $console).Hash -ne (Get-FileHash "build/windows-$Arch/bin/deziroslides.exe").Hash) {
+        throw 'Wrong console executable'
+    }
+    $saved = $env:Path
+    try {
+        $env:Path = $saved + ';' + ($entries -join ';')
+        if ((Get-Command deziroslides -CommandType Application | Select-Object -First 1).Source -ne $console) {
+            throw 'CLI cannot be resolved from PATH'
+        }
+        if ((deziroslides --version) -ne "DeziroSlides v$version") { throw 'Wrong CLI version' }
+        if ((deziroslides --help | Out-String) -notmatch 'mcp_servers.deziroslides') { throw 'Missing MCP help' }
+        $skill = deziroslides --skill-path
+        if (!(Test-Path -LiteralPath $skill -PathType Leaf)) { throw 'Missing bundled skill' }
+        $result = deziroslides validate "$dir\我的 演示.dzs" --full --json | ConvertFrom-Json
+        if (!$result.ok -or $LASTEXITCODE -ne 0) { throw 'CLI invocation failed' }
+    } finally {
+        $env:Path = $saved
+    }
+}
+
 function Assert-Installed {
     Assert-Associations $true
+    Assert-Console $true
     $entry = Get-ItemProperty -LiteralPath $key
     if ($entry.InstallLocation -ne $dir -or $entry.DisplayVersion -ne $version -or
         $entry.UninstallString -ne ('"' + $uninstall + '"') -or
@@ -190,7 +218,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Could not create a v0.1.1 document' }
 $originalHash = (Get-FileHash -LiteralPath $originalDeck).Hash
 node packaging/test-update-start.mjs "build/windows-$Arch/DeziroSlides.exe" $app 0.1.1
 if ($LASTEXITCODE -ne 0) { throw 'v0.1.1 update check failed' }
-foreach ($prior in '0.2.0', '0.2.1') {
+foreach ($prior in '0.2.0', '0.2.1', '0.2.2') {
     node packaging/baseline.mjs "windows-$Arch-setup.exe" $prior
     if ($LASTEXITCODE -ne 0) { throw "v$prior download failed" }
     $previous = (Resolve-Path ".tmp/upgrade/DeziroSlides-$prior-windows-$Arch-setup.exe").Path
@@ -238,6 +266,7 @@ Invoke-Installer $setup '/S'
 Assert-Installed
 Invoke-Installer $uninstall '/S'
 Assert-Associations $false
+Assert-Console $false
 foreach ($type in $types) {
     $ext = $type[0]
     if ((Get-FileHash "$dir\我的 演示.$ext").Hash -ne (Get-FileHash "examples/dzs/minimal.$ext").Hash) {
@@ -263,6 +292,7 @@ Invoke-Installer $setup '/S'
 Assert-Installed
 Invoke-Installer $uninstall '/S'
 Assert-Associations $false
+Assert-Console $false
 foreach ($type in $types) {
     $ext = $type[0]
     if ((Get-FileHash "$dir\我的 演示.$ext").Hash -ne (Get-FileHash "examples/dzs/minimal.$ext").Hash) {
@@ -270,4 +300,4 @@ foreach ($type in $types) {
     }
 }
 if ((Test-Path $key) -or (Test-Path $shortcut) -or (Test-Path $app)) { throw 'Fresh removal failed' }
-Write-Output "Windows $Arch setup, v0.0.2, v0.1.0, v0.1.1, v0.2.0 and v0.2.1 upgrades, migration, export and removal passed"
+Write-Output "Windows $Arch setup, v0.0.2, v0.1.0, v0.1.1, v0.2.0, v0.2.1 and v0.2.2 upgrades, migration, export and removal passed"

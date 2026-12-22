@@ -1,6 +1,6 @@
 # DeziroSlides
 
-[中文](../README.md) · [Download v0.2.2](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.2.2) · [MCP guide](mcp.md) · [Release notes](releases/v0.2.2.md) · [v0.2.0 test report](acceptance-v0.2.0.md) · [DZS 1.0](dzs.md)
+[中文](../README.md) · [Download v0.2.3](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.2.3) · [MCP guide](mcp.md) · [Release notes](releases/v0.2.3.md) · [v0.2.0 test report](acceptance-v0.2.0.md) · [DZS 1.0](dzs.md)
 
 ## Our vision
 
@@ -23,17 +23,19 @@ Start with a blank slide. Add a chart, a figure and an equation. When you need t
 
 ![The English editor with the first animation step selected. The sample content is in Chinese.](liquid-glass.png)
 
-**v0.2.2** fixes a startup crash when opening presentations, templates or scenes from folders containing spaces, non-ASCII characters, `#` or `%`. If an older version closes on double-click, launch it from the Start menu and check for updates or use an installer below.
+**v0.2.3** keeps slide thumbnails visible when the left pane is collapsed. Drag the inspector edge to resize it, double-click to reset, or toggle it from the second toolbar. Right-click during playback for presentation controls. N displays notes on the current screen.
+
+Run the Windows installer once to add the CLI to your user PATH. Open a new terminal and run `deziroslides --help` for MCP configuration or `deziroslides --skill-path` to locate the bundled skill. Toggle px and pt in the editor without changing the document layout.
 
 For [motion and spatial navigation](motion.md#english), use **Animation → Motion library** to try eight offline examples. Use a compatible editor for a project that requires new motion features. Share its offline HTML with viewers.
 
 | Platform | Downloads | Getting started |
 | --- | --- | --- |
-| Windows | [x64 setup](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.2/DeziroSlides-0.2.2-windows-amd64-setup.exe) · [ARM64 setup](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.2/DeziroSlides-0.2.2-windows-arm64-setup.exe) | Run the per-user installer and launch from Start. WebView2 Runtime is required. |
-| Ubuntu 24.04 | [x64 Debian package](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.2/DeziroSlides-0.2.2-linux-amd64.deb) · [ARM64 Debian package](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.2/DeziroSlides-0.2.2-linux-arm64.deb) | Open the package in the software installer or run `sudo apt install ./DeziroSlides-0.2.2-linux-amd64.deb` in your download folder. Use `arm64` in the filename for ARM devices. Launch from Applications or run `deziroslides`. |
-| Browser | [Five-slide report](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.2/DeziroSlides-report.html) · [Interactive comparison](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.2/DeziroSlides-demo.html) | Download the HTML and open it in Edge, Chromium or Firefox. |
+| Windows | [x64 setup](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.3/DeziroSlides-0.2.3-windows-amd64-setup.exe) · [ARM64 setup](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.3/DeziroSlides-0.2.3-windows-arm64-setup.exe) | Run the per-user installer and launch from Start. WebView2 Runtime is required. |
+| Ubuntu 24.04 | [x64 Debian package](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.3/DeziroSlides-0.2.3-linux-amd64.deb) · [ARM64 Debian package](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.3/DeziroSlides-0.2.3-linux-arm64.deb) | Open the package in the software installer or run `sudo apt install ./DeziroSlides-0.2.3-linux-amd64.deb` in your download folder. Use `arm64` in the filename for ARM devices. Launch from Applications or run `deziroslides`. |
+| Browser | [Five-slide report](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.3/DeziroSlides-report.html) · [Interactive comparison](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.3/DeziroSlides-demo.html) | Download the HTML and open it in Edge, Chromium or Firefox. |
 
-Verify all four installers using [GitHub build provenance](releasing.md#核对构建来源). The Windows installer has no Authenticode signature. [SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.2/SHA256SUMS) covers the release assets. Uninstall through Windows Settings or your Linux package manager. Your presentations stay in place.
+Verify all four installers using [GitHub build provenance](releasing.md#核对构建来源). The Windows installer has no Authenticode signature. [SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.3/SHA256SUMS) covers the release assets. Uninstall through Windows Settings or your Linux package manager. Your presentations stay in place.
 
 ## Format mixed text and save while editing
 

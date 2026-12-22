@@ -18,7 +18,7 @@ import {
 import type { Obj } from "../engine/plan";
 import { IconButton } from "./toolbar";
 import { uid, reorder } from "./authoring";
-import { Field, Pick } from "./controls";
+import { Field, Pick, FontSizeField } from "./controls";
 
 export function Check({
   label,
@@ -41,6 +41,7 @@ export function Check({
   );
 }
 export function Sheet({
+  fontUnit,
   kind,
   t,
   sources,
@@ -49,6 +50,7 @@ export function Sheet({
   setData,
   update,
 }: {
+  fontUnit?: string;
   kind: string;
   t: (k: string) => string;
   sources: Dataset[];
@@ -381,18 +383,16 @@ export function Sheet({
                 />
               </div>
               <div className="pair">
-                <Field
-                  type="number"
+                <FontSizeField
+                  preference={fontUnit}
                   label={t("fontSize")}
-                  min={1}
                   max={200}
                   value={format.fontSize}
                   change={(fontSize) => formatCells({ fontSize })}
                 />
-                <Field
-                  type="number"
+                <FontSizeField
+                  preference={fontUnit}
                   label={t("cellSubtitle")}
-                  min={1}
                   max={200}
                   value={format.secondarySize}
                   change={(secondarySize) => formatCells({ secondarySize })}

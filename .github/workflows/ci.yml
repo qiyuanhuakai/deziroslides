@@ -157,6 +157,7 @@ jobs:
             dist/*-setup.exe
             dist/*.deb
             build/windows-*/DeziroSlides.exe
+            build/windows-*/bin/deziroslides.exe
             build/windows-*/check-thumbnail.exe
             build/windows-*/DeziroSlides-Thumbnail.dll
             build/linux-*/DeziroSlides

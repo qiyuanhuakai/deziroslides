@@ -1,0 +1,143 @@
+import { test, expect, type Page } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const cli =
+  process.env.SLIDES_BIN ??
+  resolve("../.tmp", process.platform === "win32" ? "dev.exe" : "dev");
+async function start(page: Page, file: string, name: string) {
+  execFileSync(
+    cli,
+    [
+      "export",
+      resolve("../examples/" + name + ".deziro.json"),
+      file,
+      "--language",
+      "zh",
+    ],
+    { windowsHide: true },
+  );
+  await page.goto(pathToFileURL(file).href);
+  await page.locator("[data-cmd=startWindowed]").click();
+  return async (...ids: string[]) => {
+    await page.mouse.click(420, 310, { button: "right" });
+    for (const id of ids)
+      await page
+        .locator('.playback-menu [data-op="' + id + '"]')
+        .click({ timeout: 2500 });
+  };
+}
+test("right-click map visits and returns without changing the original slide", async ({
+  page,
+}, info) => {
+  const pick = await start(page, info.outputPath("map.html"), "route");
+  const frame = page.locator("#screen .frame");
+  await pick("menuNavigate", "spaceMap");
+  const dlg = page.locator("dialog.speaker-map");
+  await expect(dlg).toBeVisible();
+  await dlg.locator("select").first().selectOption({ index: 1 });
+  await dlg.locator("header").click({ button: "right" });
+  await dlg.locator('[data-op="mapTemp"]').click();
+  await expect(dlg).toHaveCount(0);
+  await expect(frame).toHaveAttribute("data-depth", "1");
+  await pick("returnHome");
+  await expect(frame).toHaveAttribute("data-depth", "0");
+  await expect(frame).toHaveAttribute("data-step-index", "0");
+  await pick("menuNavigate", "menuJump");
+  await page.locator(".locate-dialog input").fill("2.1");
+  await page.locator(".locate-dialog button").first().click();
+  await expect(frame).toHaveAttribute("data-step-index", "2");
+});
+test("right-click layer spacing, orbit, undo, notes and speaker controls", async ({
+  page,
+}, info) => {
+  const pick = await start(page, info.outputPath("space.html"), "explore");
+  const spacing = page.locator(".live-controls input[type=range]").first();
+  await pick("menuSpace", "fanTool");
+  await expect(spacing).toBeVisible();
+  await pick("menuSpace", "menuFanPlus");
+  await expect(spacing).toHaveValue("48");
+  await pick("liveUndo");
+  await expect(spacing).toHaveValue("0");
+  await pick("menuSpace", "menuFanPlus");
+  await pick("menuSpace", "menuFold");
+  await expect(spacing).toHaveValue("0");
+  await expect(spacing).toBeHidden();
+  const dot = page.locator('#screen [data-id="dot"]:visible');
+  const pose = () => dot.evaluate((n: HTMLElement) => n.style.transform);
+  const initial = await pose();
+  await pick("menuSpace", "menuOrbitRight");
+  await expect.poll(pose).not.toBe(initial);
+  await pick("menuSpace", "menuReset");
+  await expect.poll(pose).toBe(initial);
+  await pick("menuDisplay", "menuNotes");
+  await expect(page.locator("#floating")).toBeVisible();
+  const popup = page.waitForEvent("popup");
+  await pick("menuDisplay", "presenter");
+  const speaker = await popup;
+  await expect(speaker.locator("#counter")).not.toBeEmpty();
+  await speaker.setViewportSize({ width: 780, height: 540 });
+  await expect(speaker.locator("#floating")).toHaveCount(0);
+  await expect(page.locator("#floatingText")).toContainText("未包含");
+  expect(
+    await speaker
+      .locator(".header button")
+      .evaluateAll((btns) =>
+        btns.every(
+          (b) =>
+            b.getBoundingClientRect().height < 40 &&
+            b.getBoundingClientRect().right <= innerWidth,
+        ),
+      ),
+  ).toBe(true);
+  await speaker.mouse.click(220, 152, { button: "right" });
+  await speaker.locator(".playback-menu [data-op=next]").click();
+  await expect(page.locator("#screen .frame")).toHaveAttribute(
+    "data-step-index",
+    "1",
+  );
+  await speaker.close();
+});
+
+test("right-click can pause and resume an active step", async ({
+  page,
+}, info) => {
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
+  const pick = await start(page, info.outputPath("pause.html"), "explore");
+  const frame = page.locator("#screen .frame");
+  await pick("next");
+  await page.clock.runFor(240);
+  await pick("holdFrame");
+  await expect(frame).toHaveAttribute("data-playback", "paused");
+  await page.clock.runFor(1800);
+  await expect(frame).toHaveAttribute("data-position-ms", "240");
+  await pick("resumeFrame");
+  await expect(frame).toHaveAttribute("data-playback", "playing");
+  await page.clock.runFor(1800);
+  await expect(frame).toHaveAttribute("data-playback", "idle");
+});
+
+test("right-click comparison supports focus and pair without modifier keys", async ({
+  page,
+}, info) => {
+  const pick = await start(page, info.outputPath("compare.html"), "explore");
+  await page.keyboard.press("2");
+  await page.keyboard.press("Enter");
+  const cells = page.locator("#screen .compare-cell:visible");
+  await expect(cells).toHaveCount(4);
+  await pick("menuFocus", "focus-view0");
+  await expect(cells).toHaveCount(1);
+  await pick("backToCompare");
+  await expect(cells).toHaveCount(4);
+  await pick("menuFocus", "compare_pair", "first-view0", "second-view2");
+  await expect(cells).toHaveCount(2);
+  expect(
+    await cells.evaluateAll((c) => c.map((e) => e.getAttribute("data-view"))),
+  ).toEqual(["view0", "view2"]);
+  await pick("menuSpace", "zoomIn");
+  await pick("menuSpace", "menuReset");
+  await pick("menuFocus", "compare_overview");
+  await expect(cells).toHaveCount(4);
+});

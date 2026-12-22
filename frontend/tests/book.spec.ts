@@ -8,6 +8,39 @@ import { Deck, type Plan } from "../engine/plan";
 const cli =
   process.env.SLIDES_BIN ??
   resolve("../.tmp", process.platform === "win32" ? "dev.exe" : "dev");
+test("floating and speaker notes use the slide unless the current step has a note", async ({
+  page,
+}, info) => {
+  const data = JSON.parse(
+    readFileSync("../examples/route.deziro.json", "utf8"),
+  );
+  data.slides[1].note = "Slide note ABC";
+  data.scenes[1].steps[0].note = "Step note XYZ";
+  data.scenes[1].steps[1].note = "";
+  const json = info.outputPath("notes.json"),
+    file = info.outputPath("notes.html");
+  writeFileSync(json, JSON.stringify(data));
+  execFileSync(cli, ["export", json, file, "--notes"], { windowsHide: true });
+  await page.goto(pathToFileURL(file).href);
+  const popup = page.waitForEvent("popup");
+  await page.locator("[data-cmd=presenter]").click();
+  const speaker = await popup;
+  await expect(speaker.locator("#counter")).not.toBeEmpty();
+  await page.keyboard.press("n");
+  for (const [index, note] of [
+    ["2", "Slide note ABC"],
+    ["2.1", "Step note XYZ"],
+    ["2.2", "Slide note ABC"],
+  ]) {
+    await page.keyboard.type(index);
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#floatingText")).toHaveText(note);
+    await expect(speaker.locator("#notes")).toHaveText(note);
+  }
+  await page.locator("#floating button").click();
+  await expect(page.locator("#floating")).toBeHidden();
+  await speaker.close();
+});
 test("route positions, page jumps, notes, projected morph and reverse", async ({
   page,
   context,

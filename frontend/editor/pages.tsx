@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
+  Play,
+  Presentation,
   GalleryHorizontalEnd,
   Map as SpaceMapIcon,
   ArrowUp,
@@ -35,9 +37,12 @@ import { call, send, type View } from "../bridge";
 import { translate } from "../i18n";
 import { tool } from "./authoring";
 import { IconButton } from "./toolbar";
+import "../menu.css";
 import "./pages.css";
 
 const actions: Record<string, [LucideIcon, string?]> = {
+  playStart: [Presentation, "F5"],
+  current: [Play, "Shift+F5"],
   newSlide: [FilePlus2, "Ctrl+M"],
   newSectionPage: [FilePlus2, "Ctrl+M"],
   newSection: [FolderPlus],
@@ -222,7 +227,9 @@ export function SlideList({ view }: { view: View }) {
   const activeSection = selectedSections.at(-1);
   const sectionIds = (id: string) =>
     selectedSections.includes(id) ? selected.map((s) => s.id) : [id];
-  const visible = nav.sections.flatMap((s) => (s.collapsed ? [] : s.pages));
+  const visible = nav.sections.flatMap((s) =>
+    !collapsed && s.collapsed ? [] : s.pages,
+  );
   useLayoutEffect(() => {
     setSections([]);
     sectionAnchor.current = "";
@@ -239,7 +246,6 @@ export function SlideList({ view }: { view: View }) {
 
   // Resolve adjacent plans on idle without keeping their off-screen DOM alive.
   useEffect(() => {
-    if (collapsed) return;
     const i = pages.findIndex((p) => p.id === nav.current);
     const timer = setTimeout(() => {
       for (const next of [pages[i - 1], pages[i + 1]]) {
@@ -376,8 +382,14 @@ export function SlideList({ view }: { view: View }) {
     const cmd = (k: string, extra = {}) =>
       send("page." + k, { id, ids, ...extra });
     switch (action) {
+      case "playStart":
+        return send("play");
+      case "current":
+        if (id === nav.current) return send("current");
+        return send("page.select", id).then(() => send("current"));
       case "rename":
       case "sectionRename":
+        collapse(false);
         edit({ id, section, title: entry.title });
         return;
       case "newSlide":
@@ -620,6 +632,8 @@ export function SlideList({ view }: { view: View }) {
         "rename",
         "duplicate",
         "continueCopy",
+        "playStart",
+        "current",
         "cutPage",
         "copy",
         "paste",
@@ -696,135 +710,138 @@ export function SlideList({ view }: { view: View }) {
             {selected.length || picked.length}
           </div>
         )}
-      {!collapsed && (
-        <div
-          className="page-scroll"
-          role="listbox"
-          aria-label={t("pages")}
-          aria-multiselectable="true"
-        >
-          {nav.sections.map((sec) => (
-            <div key={sec.id}>
-              <div
-                className={
-                  "section-heading" +
-                  (selectedSections.includes(sec.id) ? " picked" : "") +
-                  (over === "section:" + sec.id ? " drag-over" : "")
-                }
-                role="option"
-                title={t("sectionPickHint")}
-                aria-selected={selectedSections.includes(sec.id)}
-                aria-label={sec.title || t("sectionName")}
-                draggable={!locked && !rename}
-                onClick={(e) => selectSection(e, sec.id)}
-                onDragStart={(e) => {
-                  const ids = sectionIds(sec.id);
-                  setSections(ids);
-                  e.dataTransfer.setData(
-                    "application/x-deziro-sections",
-                    JSON.stringify(ids),
-                  );
-                  e.dataTransfer.effectAllowed = "move";
-                }}
-                onDragEnd={() => dragOver("")}
-                onContextMenu={(e) => context(e, sec.id, true)}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  dragOver("section:" + sec.id);
-                }}
-                onDrop={(e) => drop(e, sec)}
-              >
-                <div className="section-name">
-                  <span className="float disclosure">
-                    <IconButton
-                      label={
-                        t(sec.collapsed ? "expandSection" : "collapseSection") +
-                        " · " +
-                        (sec.title || t("sectionName"))
-                      }
-                      expanded={!sec.collapsed}
-                      disabled={locked}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        send("page.sectionEdit", {
-                          id: sec.id,
-                          patch: { collapsed: !sec.collapsed },
-                        });
-                      }}
-                    >
-                      <ChevronRight />
-                    </IconButton>
-                  </span>
-                  {title(sec, true)}
-                  {sec.hidden && (
-                    <EyeOff size={13} aria-label={t("hiddenMark")} />
-                  )}
-                  {sec.collapsed && <small>{sec.pages.length}</small>}
-                </div>
-                <span className="float nav-more">
+      <div
+        className="page-scroll"
+        role="listbox"
+        aria-label={t("pages")}
+        aria-multiselectable="true"
+      >
+        {nav.sections.map((sec) => (
+          <div key={sec.id}>
+            <div
+              className={
+                "section-heading" +
+                (selectedSections.includes(sec.id) ? " picked" : "") +
+                (over === "section:" + sec.id ? " drag-over" : "")
+              }
+              role="option"
+              title={t("sectionPickHint")}
+              aria-selected={selectedSections.includes(sec.id)}
+              aria-label={sec.title || t("sectionName")}
+              draggable={!locked && !rename}
+              onClick={(e) => selectSection(e, sec.id)}
+              onDragStart={(e) => {
+                const ids = sectionIds(sec.id);
+                setSections(ids);
+                e.dataTransfer.setData(
+                  "application/x-deziro-sections",
+                  JSON.stringify(ids),
+                );
+                e.dataTransfer.effectAllowed = "move";
+              }}
+              onDragEnd={() => dragOver("")}
+              onContextMenu={(e) => context(e, sec.id, true)}
+              onDragOver={(e) => {
+                e.preventDefault();
+                dragOver("section:" + sec.id);
+              }}
+              onDrop={(e) => drop(e, sec)}
+            >
+              <div className="section-name">
+                <span className="float disclosure">
                   <IconButton
-                    label={t("more")}
+                    label={
+                      t(sec.collapsed ? "expandSection" : "collapseSection") +
+                      " · " +
+                      (sec.title || t("sectionName"))
+                    }
+                    expanded={!sec.collapsed}
                     disabled={locked}
-                    onClick={(e) => context(e, sec.id, true)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      send("page.sectionEdit", {
+                        id: sec.id,
+                        patch: { collapsed: !sec.collapsed },
+                      });
+                    }}
                   >
-                    <Ellipsis />
+                    <ChevronRight />
                   </IconButton>
                 </span>
+                {title(sec, true)}
+                {sec.hidden && (
+                  <EyeOff size={13} aria-label={t("hiddenMark")} />
+                )}
+                {sec.collapsed && <small>{sec.pages.length}</small>}
               </div>
-              {!sec.collapsed &&
-                sec.pages.map((p) => (
-                  <div
-                    key={p.id}
-                    className={
-                      "page" +
-                      (p.id === nav.current ? " active" : "") +
-                      ((
-                        selected.length
-                          ? selectedSlides.includes(p)
-                          : picked.includes(p.id)
-                      )
-                        ? " picked"
-                        : "") +
-                      (p.hidden ? " hidden-page" : "") +
-                      (p.id === over ? " drag-over" : "")
-                    }
-                    role="option"
-                    aria-current={p.id === nav.current ? "page" : undefined}
-                    aria-selected={
+              <span className="float nav-more">
+                <IconButton
+                  label={t("more")}
+                  disabled={locked}
+                  onClick={(e) => context(e, sec.id, true)}
+                >
+                  <Ellipsis />
+                </IconButton>
+              </span>
+            </div>
+            {(collapsed || !sec.collapsed) &&
+              sec.pages.map((p) => (
+                <div
+                  key={p.id}
+                  className={
+                    "page" +
+                    (p.id === nav.current ? " active" : "") +
+                    ((
                       selected.length
                         ? selectedSlides.includes(p)
                         : picked.includes(p.id)
-                    }
-                    aria-label={p.number + " " + p.title}
-                    draggable={!locked && !rename}
-                    onDragStart={(e) => {
-                      setSections([]);
-                      const ids = picked.includes(p.id)
-                        ? pages
-                            .filter((q) => picked.includes(q.id))
-                            .map((q) => q.id)
-                        : [p.id];
-                      e.dataTransfer.setData(
-                        "application/x-deziro-pages",
-                        JSON.stringify(ids),
-                      );
-                      e.dataTransfer.effectAllowed = "move";
-                    }}
-                    onDragEnd={() => dragOver("")}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      dragOver(
-                        e.dataTransfer.types.includes(
-                          "application/x-deziro-sections",
-                        )
-                          ? "section:" + sec.id
-                          : p.id,
-                      );
-                    }}
-                    onDrop={(e) => drop(e, sec, p)}
-                    onClick={(e) => choose(e, p)}
-                    onContextMenu={(e) => context(e, p.id)}
-                  >
+                    )
+                      ? " picked"
+                      : "") +
+                    (p.hidden ? " hidden-page" : "") +
+                    (p.id === over ? " drag-over" : "")
+                  }
+                  role="option"
+                  aria-current={p.id === nav.current ? "page" : undefined}
+                  aria-selected={
+                    selected.length
+                      ? selectedSlides.includes(p)
+                      : picked.includes(p.id)
+                  }
+                  title={collapsed ? p.number + "  " + p.title : undefined}
+                  aria-label={p.number + " " + p.title}
+                  draggable={!locked && !rename}
+                  onDragStart={(e) => {
+                    setSections([]);
+                    const ids = picked.includes(p.id)
+                      ? pages
+                          .filter((q) => picked.includes(q.id))
+                          .map((q) => q.id)
+                      : [p.id];
+                    e.dataTransfer.setData(
+                      "application/x-deziro-pages",
+                      JSON.stringify(ids),
+                    );
+                    e.dataTransfer.effectAllowed = "move";
+                  }}
+                  onDragEnd={() => dragOver("")}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    dragOver(
+                      e.dataTransfer.types.includes(
+                        "application/x-deziro-sections",
+                      )
+                        ? "section:" + sec.id
+                        : p.id,
+                    );
+                  }}
+                  onDrop={(e) => drop(e, sec, p)}
+                  onClick={(e) => choose(e, p)}
+                  onContextMenu={(e) => context(e, p.id)}
+                >
+                  {collapsed ? (
+                    <span className="mini-number">{p.number}</span>
+                  ) : (
                     <div className="page-row">
                       <span>{p.number}</span>
                       {title(p)}
@@ -842,26 +859,26 @@ export function SlideList({ view }: { view: View }) {
                       )}
                       {p.steps > 0 && <small>{p.steps}</small>}
                     </div>
-                    <Thumbnail page={p} view={view} cache={cache} />
-                    <span className="float nav-more">
-                      <IconButton
-                        label={t("more")}
-                        disabled={locked}
-                        onClick={(e) => context(e, p.id)}
-                      >
-                        <Ellipsis />
-                      </IconButton>
-                    </span>
-                  </div>
-                ))}
-            </div>
-          ))}
-        </div>
-      )}
+                  )}
+                  <Thumbnail page={p} view={view} cache={cache} />
+                  <span className="float nav-more">
+                    <IconButton
+                      label={t("more")}
+                      disabled={locked}
+                      onClick={(e) => context(e, p.id)}
+                    >
+                      <Ellipsis />
+                    </IconButton>
+                  </span>
+                </div>
+              ))}
+          </div>
+        ))}
+      </div>
       {menu && !locked && (
         <div
           ref={popup}
-          className="page-menu"
+          className="page-menu dz-menu"
           role="menu"
           onKeyDown={(e) => {
             const buttons = Array.from(
@@ -901,6 +918,8 @@ export function SlideList({ view }: { view: View }) {
               data-op={op}
               className={
                 [
+                  "playStart",
+                  "cutPage",
                   "duplicate",
                   "sectionDuplicate",
                   "sectionMoveUp",

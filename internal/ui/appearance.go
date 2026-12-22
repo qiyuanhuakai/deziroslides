@@ -113,11 +113,12 @@ func toolbarVars(t theme.ToolbarAppearance) map[string]string {
 		"--tool-duration": fmt.Sprintf("%dms", t.TransitionMs),
 	}
 	hex := func(c [4]uint8) string { return fmt.Sprintf("#%02x%02x%02x%02x", c[0], c[1], c[2], c[3]) }
-	state := func(key string, w *theme.WidgetStyle) {
+	state := func(prefix string, w *theme.WidgetStyle) {
 		if w == nil {
 			return
 		}
-		prefix := "--tool-" + key
+		css[prefix+"radius"] = fmt.Sprintf("%gpx", w.Radius)
+		css[prefix+"stroke"] = fmt.Sprintf("%gpx", w.BorderWidth)
 		css[prefix+"fill"] = hex(w.Fill)
 		css[prefix+"ink"] = hex(w.Text)
 		css[prefix+"border"] = hex(w.Border)
@@ -135,10 +136,15 @@ func toolbarVars(t theme.ToolbarAppearance) map[string]string {
 			css[prefix+"shadow"] = strings.Join(shadows, ", ")
 		}
 	}
-	state("", &t.Button)
-	state("hover-", t.Hover)
-	state("pressed-", t.Pressed)
-	state("selected-", &t.Selected)
+	state("--tool-", &t.Button)
+	state("--tool-hover-", t.Hover)
+	state("--tool-pressed-", t.Pressed)
+	state("--tool-selected-", &t.Selected)
+	menu := t.Menu.Root
+	state("--menu-", &menu.Panel)
+	state("--menu-item-", &menu.Item)
+	state("--menu-active-", &menu.ActiveItem)
+	css["--menu-duration"] = fmt.Sprintf("%dms", t.Menu.TransitionMs)
 	return css
 }
 func canvasPalette(t theme.Tokens, alpha uint8) CanvasTheme {

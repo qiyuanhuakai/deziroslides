@@ -1,3 +1,4 @@
+import { noteAt } from "./notes";
 import { AtlasView } from "../engine/atlasView";
 import { playbackMap } from "../engine/atlas";
 import type { Deck, Obj } from "../engine/plan";
@@ -6,6 +7,7 @@ import { Scene } from "../engine/scene";
 import { sampleTime, type State } from "./protocol";
 import { translate } from "../i18n";
 import "./speakerMap.css";
+import { openMenu } from "./menu";
 
 type MapOptions = {
   deck: Deck;
@@ -105,6 +107,53 @@ export function openPresenterMap(opt: MapOptions) {
   const visit = button(bottom, "mapTemp", () => jump(true));
   const go = button(bottom, "mapGo", () => jump(false));
   go.classList.add("primary");
+  dlg.oncontextmenu = (e) => {
+    if ((e.target as Element).closest("input,select")) return;
+    const id = (e.target as Element).closest<HTMLElement>("[data-tile]")
+      ?.dataset.tile;
+    if (id) selectTile(id);
+    openMenu(
+      e,
+      [
+        {
+          id: "mapGo",
+          label: t("mapGo"),
+          hint: "Enter",
+          disabled: go.disabled,
+          run: () => jump(false),
+        },
+        {
+          id: "mapTemp",
+          label: t("mapTemp"),
+          hint: "Shift+Enter",
+          disabled: visit.disabled,
+          run: () => jump(true),
+        },
+        {
+          id: "mapReturn",
+          label: t("mapReturn"),
+          disabled: back.disabled,
+          run: () => back.click(),
+        },
+        {
+          id: "mapOverview",
+          label: t("mapOverview"),
+          disabled: chapter.disabled,
+          run: () => chapter.click(),
+        },
+        {
+          id: "close",
+          label: t("close"),
+          hint: "Esc",
+          group: true,
+          run: () => dlg.close(),
+        },
+      ],
+      t("spaceMap"),
+      t("menuBack"),
+      dlg,
+    );
+  };
   let chosen = -1,
     cursor = index,
     current = stops[index].slideId,
@@ -161,10 +210,7 @@ export function openPresenterMap(opt: MapOptions) {
     display.resize(preview.clientWidth / deck.width);
     // Notes stay in the local speaker document. A single-screen map never
     // receives the speaker's text, even if opened during an active talk.
-    if (presenter)
-      notes.textContent =
-        (i ? p.document.steps[i - 1]?.note : p.document.meta["x-baseNote"]) ??
-        "";
+    if (presenter) notes.textContent = noteAt(p, i) ?? "";
   }
   function filter() {
     const key = search.value.trim().toLocaleLowerCase();

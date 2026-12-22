@@ -143,9 +143,19 @@
     "仅本步",
     "This step"
   ],
+  "flatHint": ["平面编辑 · 暂时关闭透视，方便对齐不同深度的对象。放映不受影响。", "Flat editing · Align objects without perspective. Presentation stays unchanged."],
+  "hideInspector": ["收起右侧栏", "Hide inspector"],
+  "showInspector": ["展开右侧栏", "Show inspector"],
+  "resizeInspector": ["拖动调整侧栏宽度，双击复位", "Drag to resize the inspector. Double-click to reset."],
+  "minWindow": ["最小化", "Minimize"],
+  "maxWindow": ["最大化", "Maximize"],
+  "restoreWindow": ["还原窗口", "Restore window"],
+  "closeWindow": ["关闭窗口", "Close window"],
+  "emptyNote": ["本页暂无演讲备注", "No speaker notes for this slide"],
+  "notesMissing": ["此文件未包含演讲备注", "Speaker notes are not included in this file"],
   "ortho": [
-    "正交编辑",
-    "Orthographic"
+    "平面编辑",
+    "Flat editing"
   ],
   "camera": [
     "相机",
@@ -186,6 +196,35 @@
   "fontFamily": [
     "字体",
     "Font"
+  ],
+  "playStart": ["从头放映", "Present from start"],
+  "playbackMenu": ["放映菜单", "Presentation menu"],
+  "menuBack": ["返回", "Back"],
+  "menuNavigate": ["定位与总览", "Navigate"],
+  "menuTools": ["指针与批注", "Pointer and ink"],
+  "menuDisplay": ["屏幕与备注", "Screen and notes"],
+  "menuSpace": ["视角与空间层", "View and layers"],
+  "menuJump": ["定位到…", "Go to…"],
+  "jumpPageStep": ["页码或页.步", "Slide or slide.step"],
+  "jumpStep": ["步号（0 为初始画面）", "Step number (0 for start)"],
+  "menuPointer": ["普通指针", "Pointer"],
+  "menuClear": ["清除批注", "Clear ink"],
+  "menuUnmask": ["恢复画面", "Restore screen"],
+  "menuNotes": ["浮动备注", "Floating notes"],
+  "menuExit": ["结束放映", "End presentation"],
+  "menuOrbitLeft": ["向左环绕", "Orbit left"],
+  "menuOrbitRight": ["向右环绕", "Orbit right"],
+  "menuOrbitUp": ["向上环绕", "Orbit up"],
+  "menuOrbitDown": ["向下环绕", "Orbit down"],
+  "menuFanPlus": ["增大层间距", "Increase layer spacing"],
+  "menuFanMinus": ["减小层间距", "Decrease layer spacing"],
+  "menuFold": ["合拢空间层", "Collapse layers"],
+  "menuWheel": ["滚轮", "Wheel"],
+  "menuReset": ["视角复位", "Reset view"],
+  "menuFocus": ["聚焦或比较", "Focus or compare"],
+  "fontUnit": [
+    "字号单位",
+    "Font size unit"
   ],
   "fontSize": [
     "字号",
@@ -768,6 +807,7 @@
     "请恢复原始程序文件名后再更新",
     "Restore the original app filename first"
   ],
+  "paragraphAlign": ["段落对齐", "Alignment"],
   "alignLeft": [
     "左对齐",
     "Align left"

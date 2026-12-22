@@ -161,6 +161,11 @@ async function toggleFullscreen() {
 function start(rehearsal = false) {
   if (started) return;
   started = true;
+  if (
+    document.activeElement instanceof HTMLElement &&
+    bar.contains(document.activeElement)
+  )
+    document.activeElement.blur();
   bar.hidden = true;
   // A direct click on a slide can start the show. Complete the resize in
   // this event so a second click sees the new hit targets immediately.

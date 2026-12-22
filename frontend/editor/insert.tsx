@@ -204,6 +204,7 @@ export function Insert(props: ToolProps) {
   };
   const grid = (
     <Sheet
+      fontUnit={view.prefs.fontUnit}
       kind={kind}
       data={dataset}
       sources={doc.datasets ?? []}

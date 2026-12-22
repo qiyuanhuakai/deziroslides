@@ -13,8 +13,38 @@
   font-size: 12px;
 }
 .slide-list.collapsed {
-  width: 48px;
+  width: 98px;
 }
+.slide-list.collapsed :is(.section-heading, .page .nav-more) {
+  display: none;
+}
+.slide-list.collapsed .page {
+  margin: 4px 2px;
+  padding: 5px;
+  position: relative;
+  border-radius: 7px;
+}
+.slide-list.collapsed .page-scroll > div + div {
+  border-top: 1px solid var(--border);
+}
+.mini-number {
+  position: absolute;
+  bottom: 7px;
+  left: 7px;
+  font:
+    600 10px/1.4 "Segoe UI",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  background: #152336db;
+  color: white;
+  border-radius: 3px;
+  padding: 0 4px;
+  z-index: 2;
+}
+.page.active .mini-number {
+  background: var(--accent);
+}
+
 .slide-list .float {
   position: relative;
   background: none;
@@ -193,66 +223,6 @@
 }
 .nav-more .tool {
   background: var(--tool-fill, var(--panel));
-}
-.page-menu {
-  position: fixed;
-  z-index: 10000000;
-  width: min(244px, calc(100vw - 10px));
-  box-sizing: border-box;
-  padding: 5px;
-  background: linear-gradient(var(--panel), var(--panel)), var(--bg);
-  backdrop-filter: blur(var(--blur));
-  border-radius: var(--radius);
-  border: 1px solid var(--border);
-  box-shadow: 0 8px 30px #12213728;
-  overflow: auto;
-  max-height: calc(100vh - 20px);
-}
-.page-menu button {
-  min-height: 30px;
-  display: flex;
-  align-items: center;
-  box-sizing: border-box;
-  gap: 9px;
-  text-align: left;
-  width: 100%;
-  padding: 0 10px;
-  line-height: 1.2;
-  cursor: pointer;
-  border: 0;
-  border-radius: var(--tool-radius, var(--radius));
-  background: none;
-  color: inherit;
-}
-.page-menu button.menu-start {
-  margin-top: 5px;
-  position: relative;
-}
-.page-menu button.menu-start::before {
-  content: "";
-  position: absolute;
-  top: -3px;
-  left: 7px;
-  right: 7px;
-  height: 1px;
-  background: var(--border);
-}
-.page-menu button svg {
-  flex: none;
-}
-.page-menu kbd {
-  font: inherit;
-  font-size: 11px;
-  opacity: 0.72;
-  white-space: nowrap;
-  margin-left: auto;
-}
-.page-menu button:enabled:is(:hover, :focus-visible) {
-  background: var(--selected);
-}
-.page-menu button:disabled {
-  opacity: 0.4;
-  cursor: default;
 }
 .slide-list .rename {
   min-width: 0;

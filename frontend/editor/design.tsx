@@ -16,7 +16,14 @@ import { Check } from "./dataset";
 import { Card } from "./recovery";
 import { IconButton } from "./toolbar";
 import { ToolDialog, usePreview, message } from "./toolDialog";
-import { Pick, Field, Numeric, items, options } from "./controls";
+import {
+  Pick,
+  Field,
+  Numeric,
+  FontSizeField,
+  items,
+  options,
+} from "./controls";
 
 export const designTools = [
   "masters",
@@ -261,9 +268,9 @@ function RoleStyle({
         change={(s) => set("fontFamily", s)}
       />
       <div className="pair">
-        <Numeric
+        <FontSizeField
+          preference={tool.view.prefs.fontUnit}
           label={t("fontSize")}
-          min={1}
           value={attrs.fontSize}
           placeholder={t("inheritValue")}
           change={(n) => set("fontSize", n)}

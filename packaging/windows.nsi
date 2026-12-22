@@ -50,6 +50,9 @@ LangString Newer ${LANG_SIMPCHINESE} "本机已安装更高版本的 DeziroSlide
 LangString AssocError ${LANG_ENGLISH} "DeziroSlides was installed but file registration failed. Start the app to retry."
 LangString AssocError ${LANG_SIMPCHINESE} "DeziroSlides 已安装，但未能注册文件类型。启动应用时会重试。"
 
+LangString PathError ${LANG_ENGLISH} "Could not update the user PATH for the DeziroSlides command. Close active terminals and retry."
+LangString PathError ${LANG_SIMPCHINESE} "未能更新 DeziroSlides 命令的用户 PATH。请检查用户环境变量后重试。"
+
 !define CLASSES "Software\Classes"
 !define CAP "Software\DeziroSlides\Capabilities"
 !define APPLICATION "${CLASSES}\Applications\DeziroSlides.exe"
@@ -141,6 +144,9 @@ Section "DeziroSlides"
   SetOutPath "$INSTDIR"
   SetOverwrite on
   File "build/windows-${ARCH}/DeziroSlides.exe"
+  SetOutPath "$INSTDIR\bin"
+  File "build/windows-${ARCH}/bin/deziroslides.exe"
+  SetOutPath "$INSTDIR"
   SetOverwrite ifdiff
   File "build/windows-${ARCH}/DeziroSlides-Thumbnail.dll"
   SetOverwrite on
@@ -169,6 +175,14 @@ Section "DeziroSlides"
   WriteRegDWORD HKCU "${UNINSTALL}" "NoRepair" 1
   ${GetSize} "$INSTDIR" "/S=0K /G=0" $0 $1 $2
   WriteRegDWORD HKCU "${UNINSTALL}" "EstimatedSize" $0
+
+  ClearErrors
+  ExecWait '"$INSTDIR\DeziroSlides.exe" --install-cli-path' $0
+  ${If} ${Errors}
+  ${OrIf} $0 != 0
+    MessageBox MB_OK|MB_ICONEXCLAMATION "$(PathError)" /SD IDOK
+    SetErrorLevel 1
+  ${EndIf}
 
   ; Share the registration code with binary-only in-app upgrades.
   StrCpy $1 "en"
@@ -200,6 +214,18 @@ Section "Uninstall"
     Abort
   ${EndIf}
   !insertmacro RequireClosed
+  ReadRegStr $0 HKCU "${UNINSTALL}" "CLIPath"
+  ${If} $0 != ""
+    ClearErrors
+    ExecWait '"$INSTDIR\DeziroSlides.exe" --remove-cli-path' $0
+    ${If} ${Errors}
+    ${OrIf} $0 != 0
+      MessageBox MB_OK|MB_ICONSTOP "$(PathError)" /SD IDOK
+      Abort
+    ${EndIf}
+  ${EndIf}
+  Delete "$INSTDIR\bin\deziroslides.exe"
+  RMDir "$INSTDIR\bin"
   !insertmacro RemoveType dzs Presentation
   !insertmacro RemoveType dzst Template
   !insertmacro RemoveType dzss Scene

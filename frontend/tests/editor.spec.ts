@@ -90,6 +90,10 @@ async function openEditor(page: Page, setup?: (p: Obj) => void) {
           const [k, val] = args;
           win.actions.push(k);
           if (k === "files.command") win.fileActions.push(JSON.parse(val));
+          if (k === "fontUnit") {
+            Object.assign(view.prefs, { fontUnit: val });
+            events.view(structuredClone(view));
+          }
           if (k === "patch") {
             const payload = JSON.parse(val);
             win.inputs.push(payload);
@@ -671,6 +675,92 @@ test("editor wheel pans zoomed pages first, continues at the opposite edge and r
   expect(actions.filter((k) => k === "page.select")).toHaveLength(4);
   expect(actions).not.toContain("seek");
   expect(actions).not.toContain("patch");
+  expect(errors).toEqual([]);
+});
+
+test("slide and section menus keep themed ink for pointer and keyboard", async ({
+  page,
+}) => {
+  const { errors } = await openEditor(page);
+  await page.evaluate(() => {
+    const w = window as any;
+    const call = w.mygo.call;
+    w.mygo.call = async (method: string) => {
+      const v = await call(method);
+      return method === "Bridge.Thumbnail" ? v.plan : v;
+    };
+    w.setView({
+      navigator: {
+        workspace: "menu",
+        current: "p1",
+        scene: "s",
+        trail: [],
+        sections: [
+          {
+            id: "sec",
+            title: "A",
+            pages: [{ id: "p1", number: 1, title: "Title", steps: 1 }],
+          },
+        ],
+      },
+    });
+  });
+  for (const [node, id] of [
+    [".page.active", "rename"],
+    [".section-heading", "newSectionPage"],
+  ]) {
+    await page.locator(node).first().click({ button: "right" });
+    const row = page.locator(".page-menu button[data-op=" + id + "]");
+    await row.hover();
+    await expect(row).toHaveCSS("color", "rgb(18, 18, 18)");
+    await expect(row).toHaveCSS("background-color", "rgb(225, 231, 252)");
+    await page.mouse.move(650, 560);
+    await page.keyboard.press("ArrowDown");
+    await expect(row).toBeFocused();
+    await expect(row).toHaveCSS("color", "rgb(18, 18, 18)");
+    await page.keyboard.press("Escape");
+  }
+  await page.getByRole("button", { name: "Collapse slides" }).click();
+  await expect(
+    page.locator(".collapsed .page.active .thumbnail .stage"),
+  ).toBeVisible();
+  await expect(page.locator(".collapsed .mini-number")).toHaveText("1");
+  await page.locator(".page.active").click({ button: "right" });
+  await page.locator(".page-menu button[data-op=current]").click();
+  expect(await page.evaluate(() => (window as any).actions.at(-1))).toBe(
+    "current",
+  );
+  expect(errors).toEqual([]);
+});
+
+test("font unit changes preserve mixed ranges and edit only the selected text", async ({
+  page,
+}) => {
+  const { errors } = await openEditor(page, (p) => {
+    p.base.elements.title.content =
+      '<p style="font-size:18pt">ab<span style="font-size:36px">cd</span></p>';
+  });
+  await page.locator(".atom[data-id=title]").dblclick();
+  const edit = page.locator(".tiptap"),
+    size = page.locator(".font-size"),
+    unit = page.locator(".font-unit");
+  await edit.press("Control+a");
+  await expect(size).toHaveValue("");
+  const before = await edit.innerHTML();
+  await unit.click();
+  await expect(unit).toHaveText("pt");
+  await expect(size).toHaveValue("");
+  expect(await edit.innerHTML()).toEqual(before);
+  await edit.press("Control+Home");
+  await edit.press("Shift+ArrowRight");
+  await expect(size).toHaveValue("18");
+  await size.fill("15.75");
+  await size.press("Enter");
+  await expect(edit.locator("span").first()).toHaveCSS("font-size", "21px");
+  await unit.click();
+  await expect(size).toHaveValue("21");
+  await edit.press("Control+End");
+  await expect(size).toHaveValue("36");
   expect(errors).toEqual([]);
 });
 

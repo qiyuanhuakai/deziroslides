@@ -1,3 +1,4 @@
+import type { Item } from "./menu";
 import { sceneDef, type Exploration } from "../engine/journey";
 import { type Obj, type Plan } from "../engine/plan";
 import { type Display, type Painted } from "../engine/display";
@@ -152,9 +153,9 @@ export class Controls {
     if (this.firstOfPair) this.markFirst();
     this.send({ type: "compare", mode, ids, linked });
   }
-  private columnStep(delta: number) {
+  columnStep(delta: number) {
     const l = this.current?.local;
-    if (l?.mode !== "single" || !l.active.length) return false;
+    if (l?.mode !== "single" || l.beforeSolo || !l.active.length) return false;
     const viewId = l.active[0],
       column = l.columns[viewId];
     const step = column.step + delta;
@@ -559,7 +560,7 @@ export class Controls {
       this.arrange("single", [g.viewId]);
     else return "next";
   }
-  wheel(type: "zoom" | "fan", delta: number, point: number[], e?: WheelEvent) {
+  wheel(type: "zoom" | "fan", delta: number, point: number[], e?: MouseEvent) {
     if (!this.current) return false;
     const l = this.current.local;
     const hit = e
@@ -624,6 +625,166 @@ export class Controls {
       });
     }
     return true;
+  }
+  private orbit(viewId: string | undefined, dx: number, dy: number) {
+    const c = this.pane(viewId)?.state.camera;
+    if (c)
+      this.send({
+        type: "camera",
+        viewId,
+        camera: { tiltX: c.tiltX + dy, tiltY: c.tiltY + dx },
+      });
+  }
+  menuItems(e: MouseEvent, space: Item[], main: Item[]) {
+    const x = this.current;
+    if (!x) return;
+    const t = this.t,
+      l = x.local,
+      views = rows(this.scene);
+    const viewId =
+      this.hit(e.target).viewId ||
+      l.active.find((id) => id === this.selectedView) ||
+      l.active[0];
+    if (this.spatial) {
+      for (const [name, arrow, dx, dy] of [
+        ["Left", "←", -8, 0],
+        ["Right", "→", 8, 0],
+        ["Up", "↑", 0, 8],
+        ["Down", "↓", 0, -8],
+      ] as const) {
+        const id = "menuOrbit" + name;
+        space.push({
+          id,
+          label: t(id),
+          hint: "Alt+" + arrow,
+          run: () => this.orbit(viewId, dx, dy),
+        });
+      }
+    }
+    const scope = viewId ? l.columns[viewId] : l;
+    if (scope && sceneDef(this.plan, scope.sceneId).planes?.length > 1) {
+      if (!viewId)
+        space.push({
+          id: "fanTool",
+          label: t("fanTool"),
+          hint: "X",
+          checked: this.spread,
+          group: true,
+          run: () => this.toggleFan(),
+        });
+      const spacing = scope.fan ?? 0;
+      for (const [id, value] of [
+        ["menuFanPlus", spacing + 48],
+        ["menuFanMinus", spacing - 48],
+      ] as const)
+        space.push({
+          id,
+          label: t(id),
+          hint: `Alt+${t("menuWheel")} ${id === "menuFanPlus" ? "↑" : "↓"}`,
+          run: () =>
+            this.send({
+              type: "fan",
+              viewId,
+              spacing: clamp(value, -2048, 2048),
+            }),
+        });
+      space.push({
+        id: "menuFold",
+        label: t("menuFold"),
+        run: () => {
+          if (this.spread) this.toggleFan();
+          this.send({ type: "fan", viewId, spacing: 0 });
+        },
+      });
+    }
+    if (views.length) {
+      const label = (v: Obj) =>
+        v.title || sceneDef(this.plan, v.sceneId).title || v.id;
+      const focus: Item[] = views.map((v, i) => ({
+        id: "focus-" + v.id,
+        label: label(v),
+        hint: i < 4 ? "Alt+" + (i + 1) : "",
+        run: () => this.pickPane(v.id, false),
+      }));
+      if (views.length > 1) {
+        const first = views.map((v) => ({
+          id: "first-" + v.id,
+          label: label(v),
+          children: views
+            .filter((w) => w.id !== v.id)
+            .map((w) => ({
+              id: "second-" + w.id,
+              label: label(w),
+              run: () => this.arrange("pair", [v.id, w.id]),
+            })),
+        }));
+        focus.push(
+          {
+            id: "compare_pair",
+            label: t("compare_pair"),
+            group: true,
+            children: first,
+          },
+          {
+            id: "compare_overview",
+            label: t("compare_overview"),
+            run: () =>
+              this.arrange(
+                "overview",
+                views.map((v) => v.id),
+              ),
+          },
+        );
+      }
+      main.push({ id: "menuFocus", label: t("menuFocus"), children: focus });
+    }
+    if (
+      l.beforeSolo ||
+      this.firstOfPair ||
+      (l.mode === "single" && views.length > 1)
+    ) {
+      main.push({
+        id: "backToCompare",
+        label: t("backToCompare"),
+        hint: "Esc",
+        run: () => {
+          if (this.firstOfPair) this.markFirst();
+          else if (l.beforeSolo)
+            this.send({ type: "compare", returnToGroup: true });
+          else this.arrange(views.length > 2 ? "four" : "pair");
+        },
+      });
+    }
+    if (x.stack.length) {
+      main.push(
+        {
+          id: "returnScene",
+          label: t("returnScene"),
+          hint: "Esc",
+          run: () => this.send({ type: "return" }),
+        },
+        {
+          id: "returnHome",
+          label: t("returnHome"),
+          hint: "Backspace",
+          run: () => this.send({ type: "home" }),
+        },
+      );
+    }
+    if (l.highlights.length || l.tracking)
+      main.push({
+        id: "track",
+        label: t(l.tracking ? "unlockTrack" : "lockTrack"),
+        hint: "T",
+        run: () => this.send({ type: "track", locked: !l.tracking }),
+      });
+    main.push({
+      id: "liveUndo",
+      label: t("liveUndo"),
+      hint: "Ctrl+Z",
+      disabled: !x.undoDepth,
+      run: () => this.send({ type: "undo" }),
+    });
   }
   key(e: KeyboardEvent) {
     const k = e.key.toLowerCase(),
@@ -725,12 +886,7 @@ export class Controls {
       return true;
     }
     if (k === "arrowleft" || k === "arrowright") {
-      if (
-        !l.beforeSolo &&
-        !e.altKey &&
-        this.columnStep(k === "arrowleft" ? -1 : 1)
-      )
-        return true;
+      if (!e.altKey && this.columnStep(k === "arrowleft" ? -1 : 1)) return true;
     }
     if (!pane || !this.spatial) return false;
     const c = pane.state.camera;
@@ -752,11 +908,7 @@ export class Controls {
     ) {
       const dx = k === "arrowleft" ? -8 : k === "arrowright" ? 8 : 0;
       const dy = k === "arrowup" ? 8 : k === "arrowdown" ? -8 : 0;
-      this.send({
-        type: "camera",
-        viewId,
-        camera: { tiltX: c.tiltX + dy, tiltY: c.tiltY + dx },
-      });
+      this.orbit(viewId, dx, dy);
       return true;
     }
     return false;

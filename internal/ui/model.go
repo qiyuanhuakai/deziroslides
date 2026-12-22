@@ -5,6 +5,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 
@@ -28,6 +29,7 @@ func init() {
 }
 
 type Prefs struct {
+	FontUnit     string `json:"fontUnit,omitempty"`
 	NoPreviews   bool   `json:"noPreviews,omitempty"`
 	Language     string `json:"language"`
 	Material     string `json:"material"`
@@ -41,6 +43,12 @@ type Prefs struct {
 	ReverseWheel bool   `json:"reverseWheel,omitempty"`
 }
 
+func (p Prefs) SizeUnit() string {
+	if p.FontUnit == "pt" {
+		return "pt"
+	}
+	return "px"
+}
 func (p Prefs) T(key string) string {
 	if pair, ok := phrases[key]; ok {
 		if p.Language == "en" {
@@ -95,29 +103,32 @@ type Model struct {
 }
 type Action func(name, value string)
 type Shell struct {
-	Surface                   ui.Element
-	Model                     *ui.Signal[*Model]
-	Web                       *ui.Signal[*mygo.WebView]
-	WideDialog                *ui.Signal[bool]
-	Do                        Action
-	tab                       *ui.Signal[string]
-	settings                  *ui.Signal[bool]
-	spatial, camera           *ui.Signal[bool]
-	compactTimeline           *ui.Signal[bool]
-	timelinePage              string
-	hadSteps                  bool
-	selectedEffects           *ui.Signal[bool]
-	openEffect                *ui.Signal[string]
-	effectContext             string
-	lastObject                string
-	timeline, inspectorScroll *ui.ScrollState
-	note                      *ui.Signal[string]
-	noteID, noteBase          string
-	lastIndex                 int
+	Window                     *mygo.Window
+	Maximized, inspectorHidden *ui.Signal[bool]
+	panelWidth                 *ui.Signal[float32]
+	Surface                    ui.Element
+	Model                      *ui.Signal[*Model]
+	Web                        *ui.Signal[*mygo.WebView]
+	WideDialog                 *ui.Signal[bool]
+	Do                         Action
+	tab                        *ui.Signal[string]
+	settings                   *ui.Signal[bool]
+	spatial, camera            *ui.Signal[bool]
+	compactTimeline            *ui.Signal[bool]
+	timelinePage               string
+	hadSteps                   bool
+	selectedEffects            *ui.Signal[bool]
+	openEffect                 *ui.Signal[string]
+	effectContext              string
+	lastObject                 string
+	timeline, inspectorScroll  *ui.ScrollState
+	note                       *ui.Signal[string]
+	noteID, noteBase           string
+	lastIndex                  int
 }
 
 func New(m *Model, do Action) *Shell {
-	return &Shell{Model: ui.NewSignal(m), Web: ui.NewSignal[*mygo.WebView](nil), Do: do, WideDialog: ui.NewSignal(false),
+	return &Shell{Maximized: ui.NewSignal(false), inspectorHidden: ui.NewSignal(false), panelWidth: ui.NewSignal(defaultInspector), Model: ui.NewSignal(m), Web: ui.NewSignal[*mygo.WebView](nil), Do: do, WideDialog: ui.NewSignal(false),
 		tab: ui.NewSignal("properties"), settings: ui.NewSignal(false), timeline: ui.NewScrollState(),
 		spatial: ui.NewSignal(false), camera: ui.NewSignal(false), compactTimeline: ui.NewSignal(false),
 		selectedEffects: ui.NewSignal(false), openEffect: ui.NewSignal(""),
@@ -173,7 +184,7 @@ func (p panel) choice(key string, options []string, cur string, fn func(string))
 		return p.T(value)
 	}
 	choices := make([]patterns.SelectOption, len(options))
-	disabled := p.ReadOnly && key != "material" && key != "language"
+	disabled := p.ReadOnly && key != "material" && key != "language" && key != "fontUnit"
 	for i, o := range options {
 		choices[i] = patterns.SelectOption{Value: o, Label: label(o)}
 		if key == "fontFamily" {
@@ -217,6 +228,11 @@ func (p panel) field(label string, initial any, key string) {
 }
 
 func (p panel) valueField(label string, initial any, key string, mixed bool) {
+	size, numeric := initial.(float64)
+	points := numeric && key == "style.fontSize" && p.SizeUnit() == "pt"
+	if points {
+		initial = math.Round(size*0.75*1e6) / 1e6
+	}
 	val := str(initial)
 	if mixed {
 		val = ""
@@ -234,6 +250,11 @@ func (p panel) valueField(label string, initial any, key string, mixed bool) {
 	}
 	controls.BindFieldCommit(c, input, signal, func() bool { return p.ReadOnly }, func(next string) {
 		if next != val {
+			if points {
+				if v, err := strconv.ParseFloat(next, 64); err == nil {
+					next = str(math.Round(v*4/3*1e6) / 1e6)
+				}
+			}
 			p.Do(key, next)
 		}
 	}).Style(s.MinWidth(0), s.Grow(1), s.Height(31), s.Padding(4, 8), s.FontSize(13))

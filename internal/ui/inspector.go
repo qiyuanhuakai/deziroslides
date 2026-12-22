@@ -14,6 +14,57 @@ import (
 	"golang.org/x/net/html"
 )
 
+const defaultInspector float32 = 316
+
+func (w *Shell) inspectorGrip() {
+	var start, width float32
+	dragging := false
+	label := w.Model.Peek().T("resizeInspector")
+	change := func(v float32) { w.panelWidth.Set(max(284, min(480, v))) }
+	ui.Box().Role(ui.RoleSplitter).Focusable().Label(label).Tooltip(label).
+		Style(s.Width(6), s.NoShrink(true), s.Cursor(s.CursorResizeEW), s.Hover(s.Background(s.Palette.Accent)), s.Justify(s.Center), s.Align(s.Center)).
+		OnPointer(func(e ui.PointerEvent) {
+			switch e.Kind {
+			case ui.PointerPress:
+				if e.Button != 0 {
+					return
+				}
+				if e.Clicks == 2 {
+					change(defaultInspector)
+					return
+				}
+				start, width, dragging = e.Window.X, w.panelWidth.Peek(), true
+			case ui.PointerMove:
+				if dragging {
+					change(width + start - e.Window.X)
+				}
+			case ui.PointerCancel, ui.PointerRelease:
+				dragging = false
+			}
+		}).OnKey(func(e ui.KeyEvent) bool {
+		switch e.Key {
+		case ui.KeyLeft:
+			change(w.panelWidth.Peek() + 12)
+		case ui.KeyRight:
+			change(w.panelWidth.Peek() - 12)
+		case ui.KeyEnter:
+			change(defaultInspector)
+		default:
+			return false
+		}
+		return true
+	}).Children(func() {
+		ui.Box().Style(s.Width(2), s.Height(36), s.Radius(1), s.Background(s.Palette.TextMuted), s.Opacity(.46))
+	})
+}
+
+func (p panel) selectRow(key string, options []string, current string, fn func(string)) {
+	ui.Row().Style(row).Children(func() {
+		ui.Text(p.T(key)).Style(s.Width(78), s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+		p.choice(key, options, current, fn)
+	})
+}
+
 type inspectorView struct {
 	tab   string
 	model *Model
@@ -86,28 +137,26 @@ func (p panel) inspector() {
 					current := p.Shell.panel()
 					current.property("pageTitle", current.PageTitle, "pageTitle")
 				})
-				p.choice("pageLayout", append(slices.Clone(store.Layouts), p.CustomLayouts...), p.Layout, func(k string) { p.Do("page.layout", k) })
+				p.selectRow("pageLayout", append(slices.Clone(store.Layouts), p.CustomLayouts...), p.Layout, func(k string) { p.Do("page.layout", k) })
 				for _, id := range p.Unplaced {
 					p.button(p.T("placeAgain")+" · "+id, false, func() { p.Do("page.restore", id) }).Disabled(p.ReadOnly)
 				}
 				p.property("background", p.Background, "background")
-				ui.Row().Style(row).Children(func() {
-					p.caption("transition")
-					p.choice("transition", []string{"cut", "fade", "slide", "morph"}, p.Transition, func(k string) { p.Do("transition", k) })
-				})
+				p.selectRow("transition", []string{"cut", "fade", "slide", "morph"}, p.Transition, func(k string) { p.Do("transition", k) })
+				if p.Index > 0 {
+					p.property("step", p.Cards[p.Index].Title, "stepTitle")
+				}
 				ui.Divider()
 				p.heading("presentation")
-				ui.Row().Style(row).Children(func() {
-					p.caption("documentTheme")
-					p.choice("documentTheme", []string{"academic", "jade", "night", "print"}, cmp.Or(p.ThemeID, "academic"), func(k string) { p.Do("page.theme", k) })
-				})
+				p.property("title", p.Title, "title")
+				p.selectRow("documentTheme", []string{"academic", "jade", "night", "print"}, cmp.Or(p.ThemeID, "academic"), func(k string) { p.Do("page.theme", k) })
 				if len(p.Routes) > 0 {
-					p.choice("route", append([]string{"defaultRoute"}, p.Routes...), cmp.Or(p.RouteID, "defaultRoute"), func(k string) { p.Do("page.route", k) })
+					p.selectRow("route", append([]string{"defaultRoute"}, p.Routes...), cmp.Or(p.RouteID, "defaultRoute"), func(k string) { p.Do("page.route", k) })
 				}
 			} else {
 				p.heading("scene")
 			}
-			if !p.Subscene {
+			if !p.Subscene && p.PageID == "" {
 				p.property("title", p.Title, "title")
 			}
 			if p.PageID != "" {
@@ -115,9 +164,10 @@ func (p panel) inspector() {
 			} else {
 				p.pair(Object{"w": p.Width, "h": p.Height}, "viewport.", "w", "h")
 			}
-			if p.Index > 0 {
+			if p.Index > 0 && (p.PageID == "" || p.Subscene) {
 				p.property("step", p.Cards[p.Index].Title, "stepTitle")
 			}
+			ui.Divider()
 			p.disclosure("camera", p.camera, func() {
 				p.pair(p.Camera, "camera.", "x", "y")
 				for _, k := range []string{"zoom", "perspective", "tiltX", "tiltY", "roll"} {
@@ -344,6 +394,14 @@ func (p panel) typography(o, style Object) {
 	ui.Row().Style(row, s.Gap(5)).Children(func() {
 		p.caption("fontSize")
 		p.valueField("fontSize", format.Size, "style.fontSize", format.MixedSize)
+		unit := p.SizeUnit()
+		p.button(unit, false, func() {
+			if unit == "pt" {
+				p.Do("fontUnit", "px")
+			} else {
+				p.Do("fontUnit", "pt")
+			}
+		}).Tooltip(p.T("fontUnit")).Style(s.Width(34), s.Height(31), s.Padding(0, 3), s.NoShrink(true))
 		bold := store.Num(style["fontWeight"], 400) >= 600 || style["fontWeight"] == "bold"
 		p.iconButton("bold", bold, p.ReadOnly, func() {
 			weight := "700"
@@ -352,6 +410,9 @@ func (p panel) typography(o, style Object) {
 			}
 			p.Do("style.fontWeight", weight)
 		})
+	})
+	ui.Row().Style(row, s.Gap(5)).Children(func() {
+		p.caption("paragraphAlign")
 		align := str(style["textAlign"])
 		if align == "" {
 			align = "left"

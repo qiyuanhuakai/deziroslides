@@ -25,6 +25,7 @@ import { Obj } from "../engine/plan";
 import { useEffect, useRef, useState } from "react";
 import { send } from "../bridge";
 import { IconButton, TextColor } from "./toolbar";
+import { fontUnits } from "./fontUnits";
 import { selectionFormat } from "./textFormat";
 
 // Block formatting stays with the paragraph when authors edit spans or
@@ -92,11 +93,13 @@ export async function finishInline() {
 
 export function Inline({
   obj,
+  preference,
   box,
   finish,
   t,
 }: {
   obj: Obj;
+  preference?: string;
   box: number[];
   finish: (html?: string) => Promise<void>;
   t: (k: string) => string;
@@ -204,7 +207,9 @@ export function Inline({
     }),
   });
   const baseSize = obj.style?.fontSize ?? 26;
-  const size = marks?.size === null ? "" : String(marks?.size ?? baseSize);
+  const { unit, fromPx, toPx } = fontUnits(preference);
+  const size =
+    marks?.size === null ? "" : String(fromPx(marks?.size ?? baseSize));
   const sizeInput = useRef<HTMLInputElement>(null);
   const sizeDirty = useRef(false);
   useEffect(() => {
@@ -218,10 +223,11 @@ export function Inline({
     sizeDirty.current = false;
     if (!cancel && input.value && input.validity.valid) {
       const value = input.valueAsNumber;
-      editor.commands.setFontSize(value + "px");
+      editor.commands.setFontSize(toPx(value) + "px");
       input.value = String(value);
     } else {
-      input.value = String(selectionFormat(editor, obj.style).size ?? "");
+      const current = selectionFormat(editor, obj.style).size;
+      input.value = current === null ? "" : String(fromPx(current));
     }
   }
   async function commit(cancel = false, after?: string) {
@@ -268,7 +274,7 @@ export function Inline({
       document.removeEventListener("pointerdown", outside, true);
       window.removeEventListener("blur", blur);
     };
-  }, [editor]);
+  }, [editor, unit]);
   const scale = Math.max(w / obj.w, 0.12);
   return (
     <div
@@ -337,7 +343,7 @@ export function Inline({
             -x + 6,
             Math.min(
               0,
-              (ref.current?.parentElement?.clientWidth ?? innerWidth) - x - 330,
+              (ref.current?.parentElement?.clientWidth ?? innerWidth) - x - 370,
             ),
           ),
         }}
@@ -377,8 +383,8 @@ export function Inline({
           placeholder={size === "" ? t("mixed") : undefined}
           aria-description={size === "" ? t("mixed") : undefined}
           step="any"
-          min={5}
-          max={512}
+          min={fromPx(5)}
+          max={fromPx(512)}
           defaultValue={size}
           title={t("fontSize")}
           aria-label={t("fontSize")}
@@ -395,6 +401,19 @@ export function Inline({
             sizeDirty.current = true;
           }}
         />
+        <button
+          type="button"
+          className="font-unit"
+          title={t("fontUnit")}
+          aria-label={t("fontUnit") + " · " + unit}
+          onClick={() => {
+            applySize();
+            void send("fontUnit", unit === "px" ? "pt" : "px");
+            editor?.commands.focus();
+          }}
+        >
+          {unit}
+        </button>
         <span className="divider" />
         <IconButton
           label={t("moreFormat")}

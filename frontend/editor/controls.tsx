@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { fontUnits } from "./fontUnits";
 import type { Obj } from "../engine/plan";
 import { colorHex } from "./toolbar";
 export type Translate = (key: string) => string;
@@ -97,6 +98,34 @@ export function items(
   label: (o: Obj) => string = (o) => o.title || o.name || o.id,
 ) {
   return list.map((o) => [o.id, label(o)] as [string, string]);
+}
+export function FontSizeField({
+  label,
+  preference,
+  value,
+  change,
+  max,
+  placeholder,
+}: {
+  label: string;
+  preference?: string;
+  value?: number | "";
+  change: (n: number | "") => void;
+  max?: number;
+  placeholder?: string;
+}) {
+  const { unit, fromPx, toPx } = fontUnits(preference);
+  return (
+    <Field
+      type="number"
+      label={label + " (" + unit + ")"}
+      min={fromPx(1)}
+      max={max === undefined ? undefined : fromPx(max)}
+      value={value == null || value === "" ? "" : fromPx(value)}
+      change={(n) => change(n === "" ? "" : toPx(n))}
+      placeholder={placeholder}
+    />
+  );
 }
 export function Numeric({
   label,

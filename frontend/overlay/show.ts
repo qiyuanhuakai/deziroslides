@@ -3,8 +3,10 @@ import { WheelGate, ownsWheel, zoomAt } from "../engine/wheel";
 import { Deck, Obj } from "../engine/plan";
 import { Scene } from "../engine/scene";
 import { rich } from "../engine/content";
-import { translate } from "../i18n";
+import { translate, theme } from "../i18n";
+import { openMenu, type Item } from "./menu";
 import { Action, State, sampleTime, uid } from "./protocol";
+import { noteAt as readNote } from "./notes";
 import { Movie } from "./movie";
 import { Display, subdeck } from "../engine/display";
 import { openPresenterMap } from "./speakerMap";
@@ -196,9 +198,28 @@ export class Show {
     readonly presenter: boolean,
     readonly dispatch: (a: Action) => void,
     readonly toggleFullscreen?: () => void,
+    readonly fetchNote?: () => Promise<string>,
   ) {
     preferBackend(prefs.backend);
     this.t = translate(prefs.language);
+    if (prefs.menuTheme) {
+      for (const [k, v] of Object.entries(theme(prefs.menuTheme)))
+        if (
+          k.startsWith("--menu-") ||
+          k.startsWith("--tool-") ||
+          [
+            "--border",
+            "--muted",
+            "--ink",
+            "--radius",
+            "--blur",
+            "--selected",
+            "--panel",
+            "--accent",
+          ].includes(k)
+        )
+          document.body.style.setProperty(k, String(v));
+    }
     this.timed = schedule(deck.plan).some((v) => v > 0);
     deck.plan.document.steps.forEach((step, i) =>
       this.stepMap.set(step.id, i + 1),
@@ -206,17 +227,23 @@ export class Show {
     const t = this.t;
     $("app").innerHTML = presenter
       ? `<main id="console">
-  <div class="header"><strong id="heading"></strong><div class="line"><span class="time" id="clock"></span><span class="time" id="duration"></span>
+  <div class="header"><strong id="heading"></strong><div class="line timers"><span class="time" id="clock"></span><span class="time" id="duration"></span>
   <button data-cmd="up"></button><input id="remaining" min="1" max="1440" type="number" value="10"><button data-cmd="down"></button>
   <button id="toggle" data-cmd="timer"></button><button data-cmd="restart"></button></div></div>
   <div class="body"><section class="left"><div class="viewport" id="main"></div><div class="tools" id="tools"></div></section>
   <section class="right"><div class="viewport" id="next"></div><div class="line"><strong id="notesTitle"></strong><div class="btns"><button data-cmd="smaller">A−</button><button data-cmd="larger">A+</button></div></div><article class="notes" id="notes"></article></section></div>
   <div id="steps" class="strip"></div><div class="bottom line"><button data-cmd="prev"></button><span id="counter"></span><button data-cmd="exit"></button><button class="primary" data-cmd="next"></button></div></main>`
-      : `<div id="screen" class="viewport"></div><article id="floating" class="notes" hidden></article><div id="mask" hidden></div>`;
+      : `<div id="screen" class="viewport"></div><aside id="floating" class="notes" hidden><div class="line"><strong id="floatingTitle"></strong><button data-cmd="notes">×</button></div><article id="floatingText"></article></aside><div id="mask" hidden></div>`;
     $("app").insertAdjacentHTML(
       "beforeend",
       '<div id="overview" hidden></div><div id="tip" class="tip" role="status" hidden></div>',
     );
+    if (!presenter) {
+      $("floatingTitle").textContent = t("notes");
+      $("floating")
+        .querySelector("button")!
+        .setAttribute("aria-label", t("close"));
+    } else $("remaining").setAttribute("aria-label", t("down"));
     this.current = new Surface(
       $(presenter ? "main" : "screen"),
       deck,
@@ -273,6 +300,7 @@ export class Show {
           : i
             ? i + "  " + this.title(i)
             : t("base");
+        b.title = b.textContent ?? "";
         b.onclick = () => this.go("jump", i);
       }
     }
@@ -282,6 +310,7 @@ export class Show {
       b.onclick = () => this.command(k);
     }
     window.addEventListener("keydown", (e) => this.key(e));
+    window.addEventListener("contextmenu", (e) => this.context(e));
     this.pointing();
     this.navigation();
     requestAnimationFrame(this.draw);
@@ -386,16 +415,8 @@ export class Show {
       const notesDeck =
         solo && !solo.missing ? subdeck(this.deck, solo.sceneId) : deck;
       const noteAt = solo && !solo.missing ? solo.step : dest;
-      const notes =
-        notesDeck.plan.document.steps[noteAt - 1]?.note ??
-        (noteAt
-          ? ""
-          : (notesDeck.plan.document.meta["x-baseNote"] ??
-            (notesDeck.plan.document.meta.title ||
-              (nested ? "" : this.title(1)))));
-      const el = $(this.presenter ? "notes" : "floating");
-      el.innerHTML = rich(notes, true);
-      el.scrollTop = 0;
+      this.note = readNote(notesDeck.plan, noteAt);
+      this.renderNote();
       if (this.presenter) {
         const p = this.deck.plan.stops?.[nested ? this.index : dest];
         $("counter").textContent =
@@ -439,6 +460,7 @@ export class Show {
               "   ·   " +
               this.title(dest);
         }
+        $("heading").title = $("heading").textContent ?? "";
         for (const b of document.querySelectorAll<HTMLElement>("[data-step]")) {
           const cur = b.dataset.step === String(nested ? this.index : dest);
           b.classList.toggle("on", cur);
@@ -575,7 +597,11 @@ export class Show {
       const time = fmt(valueMs);
       if ($("duration").textContent !== time) {
         $("duration").textContent = time;
-        $("clock").textContent = new Date().toLocaleTimeString();
+        $("clock").textContent = new Date().toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        });
       }
     }
   }
@@ -614,6 +640,29 @@ export class Show {
       };
     }
   }
+  private note?: string;
+  private noteRequest = 0;
+  private renderNote() {
+    const token = ++this.noteRequest;
+    const el = $(this.presenter ? "notes" : "floatingText");
+    if (!this.presenter && $("floating").hidden) {
+      el.replaceChildren();
+      return;
+    }
+    const paint = (value?: string) => {
+      if (this.noteRequest !== token) return;
+      if (value?.trim()) el.innerHTML = rich(value, true);
+      else
+        el.textContent = this.t(
+          value === undefined ? "notesMissing" : "emptyNote",
+        );
+      el.scrollTop = 0;
+    };
+    if (!this.presenter && this.fetchNote) {
+      el.textContent = "…";
+      void this.fetchNote().then(paint, () => paint());
+    } else paint(this.note);
+  }
   command(k: string) {
     if (k === "spaceMap" && this.deck.plan.stops?.length) {
       if (this.map || this.snapshot?.blackout !== "none") return;
@@ -641,6 +690,7 @@ export class Show {
     }
     if (k === "notes" && !this.presenter) {
       $("floating").hidden = !$("floating").hidden;
+      this.renderNote();
       return;
     }
     if (k === "smaller" || k === "larger") {
@@ -675,6 +725,222 @@ export class Show {
     }
     this.go(k);
   }
+  private locate(value: string, temporary = false) {
+    const [page, step = 0] = value.split(".").map(Number);
+    const idx = this.multi
+      ? this.deck.plan.stops!.findIndex(
+          (p) => p.number === page && p.stepIndex === step,
+        )
+      : page;
+    if (idx < 0 || idx >= this.deck.states.length || !Number.isInteger(idx)) {
+      this.tip(this.t("offRoute"));
+      return false;
+    }
+    if (temporary) this.controls.send({ type: "visitPage", index: idx });
+    else this.go("jump", idx);
+    $("tip").hidden = true;
+    if (!$("overview").hidden) this.grid();
+    return true;
+  }
+  private locateDialog() {
+    const t = this.t,
+      dlg = make("dialog", document.body, "locate-dialog") as HTMLDialogElement;
+    const form = make("form", dlg);
+    const label = make("label", form);
+    label.textContent = t(this.multi ? "jumpPageStep" : "jumpStep");
+    const input = make("input", label) as HTMLInputElement;
+    input.required = true;
+    input.inputMode = this.multi ? "decimal" : "numeric";
+    input.pattern = this.multi ? "[0-9]+([.][0-9]+)?" : "[0-9]+";
+    input.maxLength = 11;
+    input.placeholder = this.multi ? "3.1" : "0";
+    const add = (key: string) => {
+      const b = make("button", form) as HTMLButtonElement;
+      b.type = "submit";
+      b.value = key;
+      b.textContent = t(key);
+      return b;
+    };
+    add("mapGo");
+    if (this.multi) add("mapTemp");
+    const cancel = add("cancel");
+    cancel.type = "button";
+    cancel.onclick = () => dlg.close();
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      if (
+        this.locate(
+          input.value,
+          (e.submitter as HTMLButtonElement)?.value === "mapTemp",
+        )
+      )
+        dlg.close();
+      else {
+        input.setCustomValidity(t("offRoute"));
+        input.reportValidity();
+      }
+    };
+    input.oninput = () => input.setCustomValidity("");
+    dlg.onclose = () => dlg.remove();
+    dlg.showModal();
+    input.focus();
+  }
+  private context(e: MouseEvent) {
+    const s = this.snapshot,
+      t = this.t;
+    if (
+      !s ||
+      document.querySelector("dialog[open]") ||
+      (e.target as Element).closest("input,select,textarea")
+    )
+      return;
+    this.jump = "";
+    $("tip").hidden = true;
+    const item = (
+      id: string,
+      hint = "",
+      run = () => this.command(id),
+    ): Item => ({ id, label: t(id), hint, run });
+    const full = () =>
+      item(
+        document.fullscreenElement ? "exitFullscreen" : "enterFullscreen",
+        "F",
+        this.toggleFullscreen,
+      );
+    const root: Item[] = [];
+    const showMenu = () => openMenu(e, root, t("playbackMenu"), t("menuBack"));
+    if (
+      this.toggleFullscreen &&
+      document.querySelector("body > .bar:not([hidden])")
+    ) {
+      root.push(
+        full(),
+        item("startWindowed", "", () =>
+          document
+            .querySelector<HTMLButtonElement>('.bar [data-cmd="startWindowed"]')
+            ?.click(),
+        ),
+        item("presenter", "S", () =>
+          document
+            .querySelector<HTMLButtonElement>('.bar [data-cmd="presenter"]')
+            ?.click(),
+        ),
+      );
+      return showMenu();
+    }
+    if (s.blackout !== "none") {
+      root.push(
+        item("menuUnmask", s.blackout === "black" ? "B" : "W", () =>
+          this.command(s.blackout),
+        ),
+        item("menuExit", "Esc", () => this.command("exit")),
+      );
+      return showMenu();
+    }
+    if (!$("overview").hidden) {
+      root.push(
+        item("close", "Esc", () => this.grid()),
+        item("menuJump", "", () => this.locateDialog()),
+      );
+      return showMenu();
+    }
+    const bounds = this.current.frame.getBoundingClientRect();
+    const point = [
+      (e.clientX - bounds.left) / bounds.width,
+      (e.clientY - bounds.top) / bounds.height,
+    ];
+    const inside = point.every((x) => x >= 0 && x <= 1);
+    const zoom = (delta: number) =>
+      this.changeView(
+        "zoom",
+        delta,
+        inside ? point : [0.5, 0.5],
+        inside ? e : undefined,
+      );
+    const space = [
+      item("zoomIn", `Ctrl+${t("menuWheel")} ↑`, () => zoom(-100)),
+      item("zoomOut", `Ctrl+${t("menuWheel")} ↓`, () => zoom(100)),
+      item("menuReset", "R", () => this.command("reset")),
+    ];
+    const nav = [
+      item("menuJump", "", () => this.locateDialog()),
+      item("grid", "G"),
+      item("playStart", "", () => this.go("jump", 0)),
+    ];
+    if (this.deck.plan.stops?.length) nav.splice(1, 0, item("spaceMap", "M"));
+    for (const [id, key, step] of [
+      ["next", "→", 1],
+      ["prev", "←", -1],
+    ] as const)
+      root.push(
+        item(id, key, () => {
+          if (!this.controls.columnStep(step)) this.command(id);
+        }),
+      );
+    if (exploration(s) && ["playing", "paused"].includes(s.status))
+      root.push(
+        item(s.status === "paused" ? "resumeFrame" : "holdFrame", "K", () =>
+          this.controls.send({ type: "hold" }),
+        ),
+      );
+    root.push({
+      id: "menuNavigate",
+      label: t("menuNavigate"),
+      children: nav,
+      group: true,
+    });
+    this.controls.menuItems(e, space, root);
+    root.push({ id: "menuSpace", label: t("menuSpace"), children: space });
+    const tools: Item[] = [
+      {
+        ...item("menuPointer", "", () =>
+          this.go("tool", undefined, undefined, "pointer"),
+        ),
+        checked: s.tool === "pointer",
+      },
+    ];
+    for (const [id, hint] of [
+      ["laser", "L"],
+      ["pen", "P"],
+      ["highlighter", "H"],
+    ])
+      tools.push({ ...item(id, hint), checked: s.tool === id });
+    tools.push({
+      ...item("menuClear", "E", () => this.command("clear")),
+      group: true,
+    });
+    const screen = [item("black", "B"), item("white", "W")];
+    if (!this.presenter)
+      screen.push(
+        {
+          ...item("presenter", "S", () => this.command("speaker")),
+          group: true,
+        },
+        {
+          ...item("menuNotes", "N", () => this.command("notes")),
+          checked: !$("floating").hidden,
+        },
+      );
+    screen.push(
+      item("wheelSettings", "", () =>
+        document
+          .querySelector<HTMLButtonElement>(
+            '[data-playback-command="wheelSettings"]',
+          )
+          ?.click(),
+      ),
+    );
+    root.push(
+      { id: "menuTools", label: t("menuTools"), children: tools, group: true },
+      { id: "menuDisplay", label: t("menuDisplay"), children: screen },
+    );
+    if (this.toggleFullscreen) root.push(full());
+    root.push({
+      ...item("menuExit", "Esc", () => this.command("exit")),
+      group: true,
+    });
+    showMenu();
+  }
   private key(e: KeyboardEvent) {
     if (e.isComposing || e.repeat || document.querySelector("dialog[open]"))
       return;
@@ -694,7 +960,11 @@ export class Show {
       e.preventDefault();
       return;
     }
-    if (e.target instanceof HTMLButtonElement && [" ", "Enter"].includes(e.key))
+    if (
+      !this.jump &&
+      e.target instanceof HTMLButtonElement &&
+      [" ", "Enter"].includes(e.key)
+    )
       return;
     if (
       e.key === "Escape" &&
@@ -754,19 +1024,7 @@ export class Show {
       return;
     }
     if (k === "enter" && this.jump) {
-      const [page, step = 0] = this.jump.split(".").map(Number);
-      const idx = this.multi
-        ? this.deck.plan.stops!.findIndex(
-            (p) => p.number === page && p.stepIndex === step,
-          )
-        : page;
-      if (idx < 0 || idx >= this.deck.states.length)
-        this.tip(this.t("offRoute"));
-      else {
-        this.go("jump", idx);
-        $("tip").hidden = true;
-        if (!$("overview").hidden) this.grid();
-      }
+      this.locate(this.jump);
       this.jump = "";
       e.preventDefault();
       return;
@@ -805,7 +1063,7 @@ export class Show {
     type: "zoom" | "fan",
     delta: number,
     point: number[],
-    e?: WheelEvent,
+    e?: MouseEvent,
   ) {
     if (this.controls.wheel(type, delta, point, e) || type === "fan") return;
     const v = this.snapshot?.view;
@@ -957,6 +1215,7 @@ export class Show {
       }
     };
     f.onpointermove = (e) => {
+      if (document.querySelector(".playback-menu")) return;
       const xy = point(e);
       if (!xy) return;
       if (this.ctrlLaser || this.snapshot?.tool === "laser")

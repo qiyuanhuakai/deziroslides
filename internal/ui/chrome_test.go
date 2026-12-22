@@ -195,6 +195,29 @@ func TestSwitchUpdatesNotesTitleAndTools(t *testing.T) {
 	}
 }
 
+func TestInspectorPointSize(t *testing.T) {
+	item := Object{"id": "title", "type": "text", "x": 24, "y": 16, "w": 380, "h": 145, "content": "<p>Title <span style=\"font-size:36px\">2</span></p>"}
+	m := &Model{Prefs: Prefs{Language: "en", Material: "flat", FontUnit: "pt"}, Scope: "global", Cards: []Card{{}}, Objects: []Object{item}, Selected: []string{"title"}}
+	var action, value string
+	w := New(m, func(k, v string) { action, value = k, v })
+	a := ui.NewTester(w.View, 1280, 800)
+	defer a.Close()
+	a.Frame()
+	if err := a.Click(m.T("fontSize") + " · " + m.T("mixed")); err != nil {
+		t.Fatal(err)
+	}
+	a.Frame()
+	a.Type("21.375")
+	a.KeyPress(0, ui.KeyEnter)
+	if action != "style.fontSize" || value != "28.5" {
+		t.Fatal(action, value)
+	}
+	a.Frame()
+	if err := a.Click("pt"); err != nil || action != "fontUnit" || value != "px" {
+		t.Fatal(err, action, value)
+	}
+}
+
 func TestMixedTypographyInspector(t *testing.T) {
 	for _, lang := range []string{"zh", "en"} {
 		item := Object{"id": "title", "type": "text", "x": 24, "y": 16, "w": 380, "h": 145, "content": "<p>Title <span style=\"color:#f01;font-size:36px\">2</span></p>"}

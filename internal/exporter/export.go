@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
+	desktop "github.com/qiyuanhuakai/deziroslides/internal/ui"
 	"golang.org/x/net/html"
 	"strings"
 )
@@ -50,7 +51,7 @@ func HTML(out *store.Plan, language string, keep bool) ([]byte, error) {
 		return nil, fmt.Errorf("invalid player template")
 	}
 	// encoding/json escapes '<', '>' and '&', including </script>.
-	raw, e := json.Marshal(store.O{"plan": out, "prefs": store.O{"language": language, "keep": keep}})
+	raw, e := json.Marshal(store.O{"plan": out, "prefs": store.O{"language": language, "keep": keep, "menuTheme": desktop.Prefs{Material: "flat"}.CanvasTheme()}})
 	if e != nil {
 		return nil, e
 	}

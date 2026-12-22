@@ -20,6 +20,89 @@ test.beforeAll(() => {
     "--overwrite",
   ]);
 });
+for (const lang of ["en", "zh"]) {
+  test(
+    "show context menu navigation, tools and keyboard " + lang,
+    async ({ page }, info) => {
+      const file = info.outputPath("menu.html");
+      execFileSync(
+        cli,
+        [
+          "export",
+          resolve(root, "examples/traversal.deziro.json"),
+          file,
+          "--language",
+          lang,
+        ],
+        { windowsHide: true },
+      );
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.goto(pathToFileURL(file).href);
+      const frame = page.locator("#screen .frame"),
+        menu = page.locator(".playback-menu");
+      const open = async () => {
+        await page.mouse.click(1110, 585, { button: "right" });
+        await expect(menu).toBeVisible();
+      };
+      const choose = async (id: string) =>
+        menu.locator('[data-op="' + id + '"]').click();
+      await page.locator("[data-cmd=startWindowed]").click();
+      await open();
+      const row = menu.locator("[data-op=next]");
+      await expect(row).toContainText(lang === "zh" ? "下一步" : "Next");
+      await row.hover();
+      await expect(row).toHaveCSS("color", "rgb(29, 29, 31)");
+      await expect(row).toHaveCSS(
+        "background-color",
+        /rgba\(8, 132, 255, 0\.12\d?\)/,
+      );
+      await choose("next");
+      await expect(frame).toHaveAttribute("data-step-index", "1");
+      await open();
+      await page.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
+      await expect(frame).toHaveAttribute("data-step-index", "1");
+      await open();
+      await choose("menuNavigate");
+      await choose("menuJump");
+      await page.locator(".locate-dialog input").fill("0");
+      await page.locator(".locate-dialog button").first().click();
+      await expect(frame).toHaveAttribute("data-step-index", "0");
+      await open();
+      await choose("menuTools");
+      await choose("pen");
+      await open();
+      await choose("menuTools");
+      await expect(menu.locator("[data-op=pen]")).toHaveAttribute(
+        "aria-checked",
+        "true",
+      );
+      await choose("menuPointer");
+      await open();
+      await choose("menuDisplay");
+      await choose("black");
+      await expect(page.locator("#mask")).toBeVisible();
+      await open();
+      await choose("menuUnmask");
+      await expect(page.locator("#mask")).toBeHidden();
+      await open();
+      await choose("enterFullscreen");
+      await expect
+        .poll(() => page.evaluate(() => !!document.fullscreenElement))
+        .toBe(true);
+      await open();
+      await choose("exitFullscreen");
+      await expect
+        .poll(() => page.evaluate(() => !!document.fullscreenElement))
+        .toBe(false);
+      await open();
+      await choose("menuExit");
+      await expect(page.locator(".bar")).toBeVisible();
+      expect(errors).toEqual([]);
+    },
+  );
+}
 test("fullscreen is available both at start and after navigating in a window", async ({
   page,
 }) => {

@@ -131,6 +131,7 @@ export interface Plan {
 export type Point = number[];
 
 export interface Prefs {
+  fontUnit?: string;
   noPreviews?: boolean;
   language: string;
   material: string;
@@ -287,6 +288,7 @@ export const Bridge = {
   delivery: bind<[number, string, string, boolean], Record<string, unknown>>("Bridge.Delivery", (arg0: number, arg1: string, arg2: string, arg3: boolean) => [arg0, arg1, arg2, arg3]),
   drafts: bind<[], Draft[]>("Bridge.Drafts", () => []),
   fileReview: bind<[string], Record<string, unknown>>("Bridge.FileReview", (arg0: string) => [arg0]),
+  floatingNote: bind<[string], string>("Bridge.FloatingNote", (arg0: string) => [arg0]),
   fontFile: bind<[string, string, boolean], Record<string, unknown>>("Bridge.FontFile", (arg0: string, arg1: string, arg2: boolean) => [arg0, arg1, arg2]),
   fontReport: bind<[number], FontUse[]>("Bridge.FontReport", (arg0: number) => [arg0]),
   importAsset: bind<[string, string, string, string], Record<string, unknown>>("Bridge.ImportAsset", (arg0: string, arg1: string, arg2: string, arg3: string) => [arg0, arg1, arg2, arg3]),
