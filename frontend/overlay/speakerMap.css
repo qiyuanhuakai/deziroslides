@@ -1,10 +1,6 @@
 .speaker-map {
-  --ink: #e8eef9;
-  --bg: #141d2c;
-  --border: #465876;
-  --accent: #84b9ff;
-  --atlas-page: #273953;
-  background: #1b2537;
+  --atlas-page: var(--panel);
+  background: var(--chrome);
   color: var(--ink);
   width: min(1250px, 94vw);
   height: min(830px, 92vh);

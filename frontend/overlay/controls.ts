@@ -1,4 +1,4 @@
-import type { Item } from "./menu";
+import { openMenu, type Item } from "./menu";
 import { sceneDef, type Exploration } from "../engine/journey";
 import { type Obj, type Plan } from "../engine/plan";
 import { type Display, type Painted } from "../engine/display";
@@ -16,6 +16,22 @@ type Drag = Hit & {
 };
 export const exploration = (s?: State) => s?.explore as Exploration | undefined;
 
+const icons = new Map([
+  ["liveReset", "M3 11a9 9 0 1 1 2.2 7M3 5v6h6"],
+  ["cameraLink", "M3 6h11v12H3zM14 10l7-4v12l-7-4"],
+  ["sync.stage", "M3 18h5v-6h6V6h7M16 3l5 3-5 3"],
+  ["sync.time", "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3 2"],
+  ["sync.highlight", "M4 16 16 4l4 4L8 20H4zM12 8l4 4M12 20h8"],
+  ["liveUndo", "M9 4 3 10l6 6M3 10h11a7 7 0 0 1 7 7v2"],
+  [
+    "lockTrack",
+    "M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2M7 10V7a5 5 0 0 1 10 0M12 14v3",
+  ],
+  [
+    "unlockTrack",
+    "M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2M7 10V7a5 5 0 0 1 9.5-2M12 14v3",
+  ],
+]);
 export class Controls {
   readonly bar = document.createElement("nav");
   private current?: Exploration;
@@ -25,7 +41,9 @@ export class Controls {
   private spread = false;
   private selectedView = "";
   private slider?: HTMLInputElement;
-  private phase?: HTMLSelectElement;
+  private phase?: (value: string) => void;
+  private closePicker?: () => void;
+  private pending?: State;
   private progressKey = "";
   private wheelTime = 0;
   private wheelKey = "";
@@ -74,10 +92,31 @@ export class Controls {
   ) {
     const el = document.createElement("button");
     el.type = "button";
-    el.textContent = text;
     el.title = this.t(label);
+    const path = icons.get(label);
+    if (path) {
+      const link = label === "cameraLink" || label.startsWith("sync.");
+      el.className = link ? "live-link" : "live-icon";
+      el.setAttribute("aria-label", el.title);
+      if (label === "liveReset") el.title += " (R)";
+      if (label === "liveUndo") el.title += " (Ctrl+Z)";
+      if (label === "lockTrack" || label === "unlockTrack") el.title += " (T)";
+      el.innerHTML = `<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
+      if (link) {
+        const caption = document.createElement("span");
+        caption.textContent = text;
+        el.append(caption);
+      }
+    } else el.textContent = text;
     el.dataset.live = label;
     el.classList.toggle("on", hot);
+    if (
+      label === "cameraLink" ||
+      label.startsWith("sync.") ||
+      label === "fanTool" ||
+      label === "layers"
+    )
+      el.setAttribute("aria-pressed", String(hot));
     el.onclick = (event) => {
       fn(event);
       el.blur();
@@ -91,18 +130,69 @@ export class Controls {
     value: string,
     change: (id: string) => void,
   ) {
-    const el = document.createElement("select");
+    const el = document.createElement("button");
+    const title = this.t(label);
+    el.type = "button";
     el.dataset.live = label;
-    el.setAttribute("aria-label", this.t(label));
-    for (const item of choices)
-      el.add(new Option(item.title || item.id, item.id));
-    el.value = value;
-    el.onchange = () => {
-      change(el.value);
-      el.blur();
+    el.className = "live-picker";
+    el.setAttribute("aria-haspopup", "menu");
+    el.setAttribute("aria-expanded", "false");
+    const caption = document.createElement("span");
+    el.append(caption);
+    const set = (id: string) => {
+      if (el.value === id && caption.textContent) return;
+      el.value = id;
+      caption.textContent =
+        choices.find((c) => c.id === id)?.title || id || title;
+      el.title = title + " · " + caption.textContent;
+      el.setAttribute("aria-label", el.title);
+    };
+    set(value);
+    el.onclick = (event) => {
+      if (el.getAttribute("aria-expanded") === "true") {
+        this.closePicker?.();
+        return;
+      }
+      el.setAttribute("aria-expanded", "true");
+      const items = choices.map(({ id, title }) => ({
+        id,
+        label: title || id,
+        checked: id === el.value,
+        run: () => {
+          if (el.value !== id) change(id);
+        },
+      }));
+      this.closePicker = openMenu(
+        event,
+        items,
+        title,
+        document.body,
+        el,
+        () => {
+          el.setAttribute("aria-expanded", "false");
+          this.closePicker = undefined;
+          const pending = this.pending;
+          this.pending = undefined;
+          if (pending) {
+            const focused = document.activeElement === el;
+            this.update(pending);
+            if (focused && !el.isConnected)
+              this.bar
+                .querySelector<HTMLButtonElement>(`[data-live="${label}"]`)
+                ?.focus({ preventScroll: true });
+          }
+        },
+      );
+    };
+    el.onkeydown = (e) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        e.stopPropagation();
+        el.click();
+      }
     };
     this.bar.append(el);
-    return el;
+    return set;
   }
   private text(value: string) {
     const el = document.createElement("span");
@@ -111,9 +201,9 @@ export class Controls {
   }
   private toggleFan() {
     this.spread = !this.spread;
-    this.bar
-      .querySelector('[data-live="fanTool"]')
-      ?.classList.toggle("on", this.spread);
+    const fan = this.bar.querySelector('[data-live="fanTool"]');
+    fan?.classList.toggle("on", this.spread);
+    fan?.setAttribute("aria-pressed", String(this.spread));
     if (this.fanSlider) this.fanSlider.hidden = !this.spread;
     this.tip(this.t(this.spread ? "expandHint" : "orbitHint"));
   }
@@ -163,6 +253,14 @@ export class Controls {
       return false;
     this.send({ type: "columnStep", viewId, step });
     return true;
+  }
+  private group(selector: string) {
+    const items = this.bar.querySelectorAll(selector);
+    if (!items.length) return;
+    const group = document.createElement("div");
+    group.className = "control-cluster";
+    items[0].before(group);
+    group.append(...items);
   }
   private comparison(x: Exploration) {
     const l = x.local,
@@ -225,6 +323,8 @@ export class Controls {
           name(v) +
           " · " +
           this.t("pairHint");
+        btn.setAttribute("aria-label", btn.title);
+        btn.setAttribute("aria-pressed", "false");
       }
     }
     if (l.mode === "single") {
@@ -255,6 +355,8 @@ export class Controls {
           () => this.send({ type: "sync", key, value: !l.sync![key] }),
           l.sync[key],
         );
+    this.group("[data-focus-view]");
+    this.group('[data-live="cameraLink"],[data-live^="sync."]');
     const list = stages(this.scene);
     if (list.length) {
       this.phase = this.field("phaseLabel", list, l.stageId, (stageId) =>
@@ -301,6 +403,24 @@ export class Controls {
     const l = x.local,
       prior = this.current;
     const moved = l.sceneId !== prior?.local.sceneId;
+    // Let playback continue without replacing the trigger under an open menu.
+    // A new scene or layout invalidates the available choices.
+    if (this.closePicker) {
+      if (
+        !moved &&
+        s.blackout === "none" &&
+        prior &&
+        x.stack.length === prior.stack.length &&
+        l.mode === prior.local.mode &&
+        l.active.length === prior.local.active.length &&
+        l.active.every((id, i) => id === prior.local.active[i])
+      ) {
+        this.pending = s;
+        return;
+      }
+      this.pending = undefined;
+      this.closePicker();
+    }
     if (
       this.firstOfPair &&
       (moved ||
@@ -405,23 +525,14 @@ export class Controls {
           layer.title || layer.id,
         ).dataset.layer = layer.id;
       if (this.spatial)
-        this.button(
-          "liveReset",
-          () => this.send({ type: "restore" }),
-          false,
-          this.t("reset") + "  R",
-        );
-      this.button(
-        "liveUndo",
-        () => this.send({ type: "undo" }),
-        false,
-        this.t("undo"),
-      ).disabled = !x.undoDepth;
+        this.button("liveReset", () => this.send({ type: "restore" }));
+      this.button("liveUndo", () => this.send({ type: "undo" })).disabled =
+        !x.undoDepth;
       if (this.firstOfPair) this.markFirst(this.firstOfPair);
     }
     if (this.fanSlider && document.activeElement !== this.fanSlider)
       this.fanSlider.value = String(l.fan ?? 0);
-    if (this.phase) this.phase.value = l.stageId;
+    this.phase?.(l.stageId);
     this.timeline(s.positionMs);
   }
   timeline(ms: number) {

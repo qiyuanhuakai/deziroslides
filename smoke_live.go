@@ -92,9 +92,9 @@ func testExploration(h *host, until func(*mygo.Page, string)) {
 	until(a, `!!document.querySelector("[data-live=unlockTrack]")`)
 	eval(a, `document.querySelector("[data-focus-view=view1]").click()`)
 	until(b, `document.querySelectorAll("#main .compare-cell").length===1`)
-	eval(b, `(()=>{const el=document.querySelector("[data-live=compareViews]");el.value="pair";el.dispatchEvent(new Event("change"))})()`)
+	eval(b, `document.querySelector("[data-live=compareViews]").click();document.querySelector(".dz-picker [data-op=pair]").click()`)
 	until(a, `document.querySelectorAll("#screen .compare-cell").length===2`)
-	eval(b, `(()=>{const el=document.querySelector("[data-live=compareViews]");el.value="four";el.dispatchEvent(new Event("change"))})()`)
+	eval(b, `document.querySelector("[data-live=compareViews]").click();document.querySelector(".dz-picker [data-op=four]").click()`)
 	until(a, `document.querySelectorAll("#screen .compare-cell").length===4`)
 	const geom = `document.querySelector(".frame [data-view=view1] [data-id=dot]")?.style.transform`
 	before := eval(a, geom)

@@ -17,6 +17,7 @@ export function openMenu(
   title: string,
   host: HTMLElement = document.body,
   anchor?: HTMLElement,
+  onPickerClose?: () => void,
 ) {
   event.preventDefault();
   event.stopPropagation();
@@ -44,11 +45,13 @@ export function openMenu(
     trim(0);
     if (old instanceof HTMLElement && old.isConnected)
       old.focus({ preventScroll: true });
+    onPickerClose?.();
   }
   function paint(rows: Item[], label: string, trigger?: HTMLButtonElement) {
     const depth = panels.length;
     const menu = document.createElement("div");
     menu.className = "dz-menu playback-menu" + (depth ? " submenu" : "");
+    if (onPickerClose) menu.classList.add("dz-picker");
     menu.setAttribute("role", "menu");
     menu.setAttribute("aria-label", label);
     menu.style.zIndex = String(10000000 + depth);
@@ -64,7 +67,11 @@ export function openMenu(
       b.disabled = !!item.disabled;
       b.setAttribute(
         "role",
-        item.checked === undefined ? "menuitem" : "menuitemcheckbox",
+        onPickerClose
+          ? "menuitemradio"
+          : item.checked === undefined
+            ? "menuitem"
+            : "menuitemcheckbox",
       );
       if (item.checked !== undefined)
         b.setAttribute("aria-checked", String(item.checked));
@@ -111,7 +118,14 @@ export function openMenu(
     const parent = trigger?.getBoundingClientRect();
     let left = event.clientX,
       top = event.clientY;
-    if (!parent && anchor) {
+    if (!parent && anchor && onPickerClose) {
+      const rect = anchor.getBoundingClientRect();
+      const above = rect.top >= innerHeight - rect.bottom;
+      const space = above ? rect.top : innerHeight - rect.bottom;
+      menu.style.maxHeight = Math.max(72, space - 14) + "px";
+      left = rect.left;
+      top = above ? rect.top - menu.offsetHeight - 6 : rect.bottom + 6;
+    } else if (!parent && anchor) {
       const rect = anchor.getBoundingClientRect();
       left = rect.right - menu.offsetWidth;
       top = rect.top - menu.offsetHeight - 8;
@@ -182,7 +196,11 @@ export function openMenu(
     "pointerdown",
     (e) => {
       if (inside(e.target)) return;
+      if (onPickerClose && e.button === 0 && anchor?.contains(e.target as Node))
+        return; // The trigger toggles its own popup on click.
       close();
+      if (e.target instanceof Element && e.target.closest(".live-controls"))
+        return;
       e.preventDefault();
       e.stopImmediatePropagation();
     },
@@ -192,7 +210,7 @@ export function openMenu(
     "contextmenu",
     (e) => {
       e.preventDefault();
-      e.stopImmediatePropagation();
+      if (!onPickerClose) e.stopImmediatePropagation();
       close();
     },
     opts,
@@ -211,6 +229,11 @@ export function openMenu(
   window.addEventListener("resize", close, { signal: listeners.signal });
   host.addEventListener("close", close, { signal: listeners.signal });
   paint(items, title);
-  buttons(0)[0]?.focus({ preventScroll: true });
+  const choices = buttons(0);
+  const selected =
+    onPickerClose &&
+    choices.find((b) => b.getAttribute("aria-checked") === "true");
+  if (selected) selected.focus();
+  else choices[0]?.focus({ preventScroll: true });
   return close;
 }

@@ -207,6 +207,7 @@ export class Show {
     readonly toggleFullscreen?: () => void,
     readonly fetchNote?: () => Promise<string>,
   ) {
+    document.body.classList.add("playback");
     preferBackend(prefs.backend);
     this.t = translate(prefs.language);
     if (prefs.menuTheme) {
@@ -215,6 +216,7 @@ export class Show {
           k.startsWith("--menu-") ||
           k.startsWith("--tool-") ||
           [
+            "--bg",
             "--border",
             "--muted",
             "--ink",
@@ -299,6 +301,12 @@ export class Show {
         button.dataset.cmd = "auto";
         button.textContent = t("timingAuto") + "  A";
       }
+      const steps = $("steps");
+      new ResizeObserver(() => {
+        steps
+          .querySelector(".on")
+          ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }).observe(steps);
       for (let i = 0; i < deck.states.length; i++) {
         const b = make("button", $("steps"));
         b.dataset.step = String(i);
@@ -798,7 +806,7 @@ export class Show {
     if (
       !s ||
       document.querySelector("dialog[open]") ||
-      (e.target as Element).closest("input,select,textarea")
+      (e.target as Element).closest("input:not([type=range]),select,textarea")
     )
       return;
     this.jump = "";
@@ -1191,6 +1199,13 @@ export class Show {
     if (!this.presenter) {
       let timer = 0;
       window.addEventListener("pointermove", (e) => {
+        if (
+          e.target instanceof Element &&
+          e.target.closest(".live-controls,.playback-menu")
+        ) {
+          bar.classList.remove("wake");
+          return;
+        }
         if (e.clientY < window.innerHeight - 138) return;
         bar.classList.add("wake");
         clearTimeout(timer);

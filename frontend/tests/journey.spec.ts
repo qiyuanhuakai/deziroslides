@@ -147,11 +147,14 @@ test("stage interpolation, independent columns, one-to-many tracking and speaker
   const focus = await geom(0);
   await page.keyboard.press("ArrowLeft");
   expect(await geom(0)).not.toBe(focus);
-  await page.locator("[data-live=compareViews]").selectOption("pair");
-  await page.locator("[data-live=viewLabel2]").selectOption("view2");
+  await page.locator("[data-live=compareViews]").click();
+  await page.locator(".dz-picker [data-op=pair]").click();
+  await page.locator("[data-live=viewLabel2]").click();
+  await page.locator(".dz-picker [data-op=view2]").click();
   await expect(cols).toHaveCount(2);
   await expect(speaker.locator("#main [data-view=view2]")).toBeVisible();
-  await speaker.locator("[data-live=compareViews]").selectOption("four");
+  await speaker.locator("[data-live=compareViews]").click();
+  await speaker.locator(".dz-picker [data-op=four]").click();
   await expect(cols).toHaveCount(4);
   expect(await geom(3)).toBe(last);
   await page.locator("[data-live=cameraLink]").click();

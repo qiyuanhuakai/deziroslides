@@ -45,7 +45,8 @@ test("six pairs return to one mounted grid and restore individual zoom",async({p
    await expect.poll(view).toEqual(zoomed);
    expect(await token?.evaluate(el=>el.isConnected)).toBeTruthy();
  }
- await page.locator("[data-live=compareViews]").selectOption("summary");
+ await page.locator("[data-live=compareViews]").click();
+ await page.locator(".dz-picker [data-op=summary]").click();
  await expect(screen.locator(".summary-line:visible")).toHaveCount(4);
  await page.keyboard.press("Escape");
  await expect(screen.locator(".summary-line:visible")).toHaveCount(0);
@@ -68,7 +69,10 @@ test("phase scrubbing preserves mappings, missing states, focus transitions and 
  await set(2000);
  await expect(screen.locator(".compare-gap:visible")).toHaveCount(0);
  const mode=page.locator("[data-live=compareViews]");
- for (const k of ["focus","summary","pair","single","row","pair"])await mode.selectOption(k);
+ for (const k of ["focus","summary","pair","single","row","pair"]){
+   await mode.click();
+   await page.locator(`.dz-picker [data-op=${k}]`).click();
+ }
  await expect(screen.locator(".compare-cell:visible")).toHaveCount(2);
  await page.keyboard.press("Escape");
  await expect(screen.locator(".compare-cell:visible")).toHaveCount(4);

@@ -141,3 +141,81 @@ test("right-click comparison supports focus and pair without modifier keys", asy
   await pick("menuFocus", "compare_overview");
   await expect(cells).toHaveCount(4);
 });
+
+test("comparison dropdown stays open through playback and consumes navigation keys", async ({
+  page,
+}, info) => {
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
+  await start(page, info.outputPath("picker.html"), "explore");
+  await page.keyboard.press("2");
+  await page.keyboard.press("Enter");
+  const frame = page.locator("#screen .frame");
+  const mode = page.locator("[data-live=compareViews]");
+  const phase = page.locator("[data-live=phaseLabel]");
+  const popup = page.locator(".dz-menu.dz-picker");
+  await expect(mode).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await page.clock.runFor(210);
+  await expect(frame).toHaveAttribute("data-playback", "playing");
+  await mode.click();
+  await expect(mode).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    popup.getByRole("menuitemradio", { checked: true }),
+  ).toBeFocused();
+  await page.clock.runFor(2000);
+  await expect(frame).toHaveAttribute("data-playback", "idle");
+  await expect(popup).toBeVisible();
+  await popup.getByText("双列比较").click();
+  await expect(page.locator("#screen .compare-cell:visible")).toHaveCount(2);
+  await phase.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(popup).toBeVisible();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await expect(phase).toHaveText("终点");
+  await mode.click();
+  await phase.click();
+  await expect(popup).toHaveAccessibleName("阶段");
+  await page.keyboard.press("Escape");
+  await expect(phase).toBeFocused();
+  await expect(popup).toHaveCount(0);
+  await expect(page.locator("#screen .compare-cell:visible")).toHaveCount(2);
+});
+
+test("audience and presenter share themed controls and localize right-click on sliders and pickers", async ({
+  page,
+}, info) => {
+  await start(page, info.outputPath("both.html"), "explore");
+  await page.keyboard.press("2");
+  await page.keyboard.press("Enter");
+  const opened = page.waitForEvent("popup");
+  await page.keyboard.press("s");
+  const speaker = await opened;
+  await speaker.setViewportSize({ width: 780, height: 540 });
+  await expect(speaker.locator("#console")).toHaveCSS(
+    "background-color",
+    await page
+      .locator("body")
+      .evaluate((b) => getComputedStyle(b).backgroundColor),
+  );
+  for (const view of [page, speaker]) {
+    const bar = view.locator(".live-controls");
+    await expect(bar.locator("[data-live=phaseTrack]")).toBeVisible();
+    await expect(bar.locator("select")).toHaveCount(0);
+    expect(
+      await bar.evaluate(
+        (b) =>
+          b.scrollHeight <= b.clientHeight && b.scrollWidth <= b.clientWidth,
+      ),
+    ).toBe(true);
+    for (const key of ["compareViews", "phaseTrack"]) {
+      await bar.locator('[data-live="' + key + '"]').click({ button: "right" });
+      const menu = view.getByRole("menu", { name: "放映菜单" });
+      await expect(menu.getByText("定位与总览")).toBeVisible();
+      await view.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
+    }
+  }
+  await speaker.close();
+});

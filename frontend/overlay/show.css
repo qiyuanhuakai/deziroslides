@@ -6,9 +6,18 @@ body,
   overflow: hidden;
   margin: 0;
 }
-body {
-  background: #080a10;
-  color: #e7edff;
+body.playback {
+  --bg: #121723;
+  --panel: #20283a;
+  --ink: #e7edff;
+  --muted: #acbcd5;
+  --accent: #98b1ff;
+  --border: #45516a;
+  --selected: #40517a;
+  --radius: 10px;
+  --chrome: color-mix(in srgb, var(--panel) 94%, var(--bg));
+  background: var(--bg);
+  color: var(--ink);
   font:
     15px "Segoe UI",
     "Microsoft YaHei UI",
@@ -18,27 +27,46 @@ body {
 * {
   box-sizing: border-box;
 }
-button,
-input {
+:where(.playback) button,
+:where(.playback) input {
   font: inherit;
 }
-button {
-  background: #2a3245;
-  color: #e0e8ff;
-  border: 1px solid #45516a;
-  border-radius: 8px;
+:where(.playback) button:where(:not(.dz-menu button)) {
+  background: var(--tool-fill, var(--panel));
+  color: var(--tool-ink, var(--ink));
+  border: var(--tool-stroke, 1px) solid var(--tool-border, var(--border));
+  border-radius: var(--tool-radius, var(--radius));
+  box-shadow: var(--tool-shadow, none);
+  transition:
+    background-color var(--tool-duration, 100ms),
+    color var(--tool-duration, 100ms);
   padding: 7px 12px;
   cursor: pointer;
 }
-button:hover,
-button.on {
-  background: #40517a;
-  color: white;
+:where(.playback) button:enabled:hover {
+  background: var(--tool-hover-fill, var(--selected));
+  border-color: var(--tool-hover-border, var(--border));
+  color: var(--tool-hover-ink, var(--ink));
+  box-shadow: var(--tool-hover-shadow, none);
 }
-button.primary {
-  background: #4b63dd;
-  border-color: #6278ef;
-  color: white;
+:where(.playback) button:is(.on, .primary, .live-picker[aria-expanded="true"]) {
+  background: var(--tool-selected-fill, var(--selected));
+  color: var(--tool-selected-ink, var(--ink));
+  border-color: var(--tool-selected-border, var(--accent));
+  box-shadow: var(--tool-selected-shadow, none);
+}
+:where(.playback) button:enabled:active {
+  background: var(--tool-pressed-fill, var(--selected));
+  color: var(--tool-pressed-ink, var(--ink));
+  border-color: var(--tool-pressed-border, var(--accent));
+}
+:where(.playback) button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+:where(.playback) button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 .viewport {
   position: relative;
@@ -142,7 +170,7 @@ button.primary {
   align-content: start;
   padding: 32px;
   overflow: auto;
-  background: #101627f5;
+  background: var(--bg);
 }
 [hidden] {
   display: none !important;
@@ -163,11 +191,10 @@ button.primary {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto auto;
   grid-template-columns: minmax(0, 1fr);
-  color-scheme: dark;
   gap: 10px;
   padding: 8px 14px 12px;
   height: 100%;
-  background: #121723;
+  background: var(--bg);
 }
 .header,
 .line,
@@ -199,7 +226,7 @@ button.primary {
   gap: 5px;
   white-space: nowrap;
 }
-#console :is(.header, .tools, .bottom, .line, .live-controls) button {
+#console :is(.header, .tools, .bottom, .line) button {
   white-space: nowrap;
   flex: none;
   font-size: 14px;
@@ -212,22 +239,13 @@ button.primary {
   place-items: center;
   width: 32px;
   padding: 0;
-  border-radius: var(--tool-radius, 8px);
-  border: var(--tool-stroke, 1px) solid var(--tool-border);
-  color: var(--tool-ink);
-  background: var(--tool-fill);
-  box-shadow: var(--tool-shadow, none);
-}
-#console .window-actions button:hover {
-  background: var(--tool-hover-fill);
-  color: var(--tool-hover-ink);
 }
 #console .window-actions button:last-child:hover {
   background: #c42b37;
   color: white;
 }
 #clock {
-  color: #acbcd5;
+  color: var(--muted);
   font-size: 14px;
 }
 #duration {
@@ -243,6 +261,7 @@ button.primary {
 }
 #console .left {
   min-height: 0;
+  container-type: inline-size;
 }
 #console .body {
   min-width: 0;
@@ -257,7 +276,7 @@ button.primary {
 }
 #console .strip {
   min-width: 0;
-  scrollbar-color: #52607b transparent;
+  scrollbar-color: var(--border) transparent;
 }
 #console .bottom {
   padding-top: 8px;
@@ -268,12 +287,8 @@ button.primary {
 #console .notes {
   min-height: 0;
 }
-#console .left .live-controls {
-  max-height: 74px;
-  padding-block: 0;
-}
 @media (max-width: 1030px) {
-  #console :is(.header, .tools, .bottom, .line, .live-controls) button {
+  #console :is(.header, .tools, .bottom, .line) button {
     padding: 5px 7px;
     font-size: 13px;
   }
@@ -351,7 +366,8 @@ button.primary {
   gap: 6px;
 }
 .notes {
-  background: #20283a;
+  background: var(--panel);
+  border: 1px solid var(--border);
   line-height: 1.5;
   overflow: auto;
   font-size: 19px;
@@ -373,12 +389,9 @@ button.primary {
 .strip button {
   white-space: nowrap;
 }
-.strip button.on {
-  background: #4b63dd;
-}
 .bottom {
   justify-content: space-between;
-  border-top: 1px solid #394154;
+  border-top: 1px solid var(--border);
   padding-top: 10px;
 }
 .tip,
@@ -386,8 +399,10 @@ button.primary {
   position: fixed;
   z-index: 30;
   border-radius: 12px;
-  background: #1c2438f5;
-  color: white;
+  background: var(--chrome);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(var(--blur, 0px));
   box-shadow: 0 8px 28px #0003;
 }
 /* Reserve space for the launch controls even on a narrow, wrapped bar.
@@ -409,7 +424,7 @@ body:has(> .bar:not([hidden])) #app > :is(.live-controls, .stage-nav) {
   align-self: center;
   padding: 10px 12px;
   margin: 8px auto;
-  background: #1c2438;
+  background: var(--chrome);
   border-radius: 12px;
   width: max-content;
   max-width: 95%;
@@ -421,7 +436,7 @@ body:has(> .bar:not([hidden])) #app > :is(.live-controls, .stage-nav) {
 .bar kbd {
   margin-inline-start: 0.55em;
   padding: 0 0.3em;
-  border: 1px solid #ffffff70;
+  border: 1px solid var(--border);
   border-radius: 4px;
   font-family: inherit;
   font-size: 0.82em;
@@ -429,7 +444,7 @@ body:has(> .bar:not([hidden])) #app > :is(.live-controls, .stage-nav) {
 .bar small {
   flex-basis: 100%;
   text-align: center;
-  color: #bcc8de;
+  color: var(--muted);
 }
 .tip {
   top: 24px;
@@ -440,15 +455,15 @@ body:has(> .bar:not([hidden])) #app > :is(.live-controls, .stage-nav) {
 }
 .pace-status {
   font-size: 12px;
-  color: #8ddcd0;
+  color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
 .timing-report {
   width: min(650px, 88vw);
   max-height: 90vh;
-  color: #f1f6fc;
-  background: #18243a;
-  border: 1px solid #43516c;
+  color: var(--ink);
+  background: var(--chrome);
+  border: 1px solid var(--border);
   border-radius: 14px;
   padding: 22px;
   font-size: 14px;
@@ -476,14 +491,14 @@ body:has(> .bar:not([hidden])) #app > :is(.live-controls, .stage-nav) {
 .timing-report :is(th, td) {
   text-align: right;
   padding: 6px 8px;
-  border-bottom: 1px solid #34435d;
+  border-bottom: 1px solid var(--border);
 }
 .timing-report :is(th, td):first-child {
   text-align: left;
   overflow-wrap: anywhere;
 }
 .timing-report :is(th, p) {
-  color: #b0c4dc;
+  color: var(--muted);
   font-size: 13px;
 }
 .timing-report footer {
@@ -500,11 +515,10 @@ body:has(> .bar:not([hidden])) #app > :is(.live-controls, .stage-nav) {
   flex-direction: column;
   gap: 8px;
   padding: 14px 18px;
-  border: 1px solid #ffffff30;
 }
 #floating .line {
   justify-content: space-between;
-  color: #bed3f8;
+  color: var(--ink);
   font-size: 14px;
 }
 #floating button {
@@ -523,9 +537,9 @@ body:has(> .bar:not([hidden])) #app > :is(.live-controls, .stage-nav) {
 
 #remaining {
   width: 60px;
-  background: #1a2236;
-  color: white;
-  border: 1px solid #4a556f;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--border);
   padding: 5px;
   border-radius: 6px;
 }
@@ -534,7 +548,7 @@ body:has(> .bar:not([hidden])) #app > :is(.live-controls, .stage-nav) {
     padding: 8px;
     gap: 8px;
   }
-  button {
+  :where(.playback) button {
     padding: 6px;
     font-size: 13px;
   }
@@ -558,42 +572,78 @@ body:has(> .bar:not([hidden])) #app > :is(.live-controls, .stage-nav) {
 .live-controls:not([hidden]) {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   white-space: nowrap;
   overflow: auto;
   padding: 6px;
-  font-size: 14px;
+  font-size: 13px;
+  font-weight: 500;
   scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
   min-width: 0;
-}
-.live-controls select {
-  border: 1px solid #49536a;
-  font: inherit;
-  background: #252e41;
-  color: white;
-  max-width: 156px;
-  padding: 6px;
-  border-radius: 8px;
-}
-.live-controls input {
-  min-width: 110px;
-  flex: 1 1 176px;
-  max-width: 280px;
-  accent-color: #7f9df7;
+  background: var(--chrome);
+  border: 1px solid var(--border);
+  border-radius: var(--menu-radius, 12px);
+  box-shadow: var(--tool-shadow, 0 2px 8px #0001);
 }
 .live-controls button {
-  padding: 6px 10px;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  min-width: 32px;
+  padding: 0 9px;
+  gap: 9px;
 }
-.live-controls button.on {
-  border-color: #98b1ff;
-  background: #304b93;
+.live-controls button[data-focus-view],
+.live-controls button.live-icon {
+  padding: 0;
+  width: 32px;
+  font-variant-numeric: tabular-nums;
 }
-.live-controls button:disabled {
-  opacity: 0.52;
-  cursor: default;
+.live-controls .live-picker {
+  max-width: clamp(122px, 16vw, 210px);
 }
-.live-controls span {
-  color: #c8d4ed;
+.live-picker span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.live-picker::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border: solid currentColor;
+  border-width: 0 1.6px 1.6px 0;
+  transform: translateY(-2px) rotate(45deg);
+  margin-right: 2px;
+}
+.live-picker[aria-expanded="true"]::after {
+  transform: translateY(2px) rotate(225deg);
+}
+.live-controls .control-cluster {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  flex: none;
+}
+.live-controls .control-cluster + .control-cluster {
+  padding-inline-start: 8px;
+  margin-inline-start: 4px;
+  border-inline-start: 1px solid var(--border);
+}
+.live-controls input {
+  min-width: 72px;
+  flex: 1 1 148px;
+  max-width: 220px;
+  accent-color: var(--accent);
+}
+.live-controls > span {
+  color: var(--muted);
+  max-width: 16em;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .live-controls .sr-hint {
   position: absolute;
@@ -604,11 +654,13 @@ body:has(> .bar:not([hidden])) #app > :is(.live-controls, .stage-nav) {
 }
 #app > .live-controls {
   position: fixed;
-  bottom: 0;
-  inset-inline: 0;
-  background: #141b2a;
+  bottom: 4px;
+  inset-inline: 8px;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  margin: auto;
   z-index: 8;
-  height: 54px;
+  height: 46px;
   justify-content: safe center;
 }
 #app.has-controls #screen {
@@ -620,9 +672,49 @@ body:has(> .bar:not([hidden])) #app > :is(.live-controls, .stage-nav) {
 }
 .left .live-controls {
   flex-wrap: wrap;
-  max-height: 88px;
-  padding-inline: 0;
+  max-height: 86px;
   row-gap: 5px;
+}
+.live-controls .live-link svg {
+  display: none;
+}
+.live-controls .live-link.on {
+  background: var(--selected);
+  border-color: color-mix(in srgb, var(--accent) 38%, transparent);
+  color: var(--accent);
+  box-shadow: none;
+}
+.live-controls .live-link.on:hover {
+  border-color: var(--accent);
+}
+.live-controls :is(.live-icon, [data-focus-view]):not(.on, :hover, :active) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+@container (max-width: 690px) {
+  .live-controls .live-link {
+    padding: 0;
+    width: 32px;
+  }
+  .live-controls .live-link span {
+    display: none;
+  }
+  .live-controls .live-link svg {
+    display: block;
+  }
+}
+@media (max-width: 1010px) {
+  #app > .live-controls .live-link {
+    padding: 0;
+    width: 32px;
+  }
+  #app > .live-controls .live-link span {
+    display: none;
+  }
+  #app > .live-controls .live-link svg {
+    display: block;
+  }
 }
 .speaker-path button {
   color: inherit;
@@ -632,7 +724,7 @@ body:has(> .bar:not([hidden])) #app > :is(.live-controls, .stage-nav) {
 }
 .speaker-path {
   font-size: 14px;
-  color: #adc9ff;
+  color: var(--ink);
   line-height: 1.35;
   max-height: 3.1em;
   overflow: auto;
@@ -660,7 +752,9 @@ body:has(> .bar:not([hidden])) #app > :is(.live-controls, .stage-nav) {
   z-index: 15;
   padding: 4px;
   border-radius: 12px;
-  background: #0d1422df;
+  background: var(--chrome);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(var(--blur, 0px));
   box-shadow: 0 1px 9px #0002;
   opacity: 0;
   pointer-events: none;
@@ -680,20 +774,18 @@ body:has(> .bar:not([hidden])) #app > :is(.live-controls, .stage-nav) {
   padding: 5px;
   background: transparent;
   border-color: transparent;
+  box-shadow: none;
 }
 .stage-nav button svg {
   display: block;
 }
-.stage-nav button:is(:focus-visible, :hover) {
-  background: #40517a;
-}
 .wheel-settings {
   max-width: min(400px, 90vw);
-  border: 1px solid #38435b;
+  border: 1px solid var(--border);
   border-radius: 14px;
   padding: 22px;
-  background: #1b2130;
-  color: #f0f5ff;
+  background: var(--chrome);
+  color: var(--ink);
 }
 .wheel-settings::backdrop {
   background: #0005;
@@ -703,6 +795,13 @@ body:has(> .bar:not([hidden])) #app > :is(.live-controls, .stage-nav) {
   gap: 10px;
   align-items: center;
   margin: 12px 0;
+}
+.wheel-settings select {
+  padding: 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--ink);
+  border-radius: var(--radius);
 }
 .wheel-settings button {
   float: right;
