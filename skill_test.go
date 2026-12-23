@@ -1,11 +1,79 @@
 package main
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
+
+func TestInstalledSkillMatchesEmbeddedFiles(t *testing.T) {
+	list, err := os.ReadFile("packaging/skill-files.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var embedded []string
+	err = fs.WalkDir(bundledSkill, ".", func(name string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			embedded = append(embedded, name)
+		}
+		return err
+	})
+	if err != nil || strings.Join(embedded, "\n")+"\n" != string(list) {
+		t.Fatalf("update/installer resources differ from embedded skill: %v %v", embedded, err)
+	}
+	root := t.TempDir()
+	file, err := extractSkill(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stable, err := checkSkill(root, false); err != nil || file != stable {
+		t.Fatal(stable, err)
+	}
+	if err = os.WriteFile(file, []byte("edited"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := checkSkill(root, false); err == nil {
+		t.Fatal("modified skill was silently accepted")
+	}
+	if b, _ := os.ReadFile(file); string(b) != "edited" {
+		t.Fatal("modified skill was overwritten")
+	}
+}
+
+func TestUpdateProtectsUnrelatedCLIData(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "bin")
+	if err := checkUpdateBin(bin); err != nil {
+		t.Fatal(err)
+	}
+	skill, err := extractSkill(filepath.Join(bin, "resources"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cli := "dzs"
+	if runtime.GOOS == "windows" {
+		cli += ".exe"
+	}
+	if err := os.WriteFile(filepath.Join(bin, cli), []byte("cli"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkUpdateBin(bin); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{filepath.Join(bin, "personal.txt"), skill} {
+		if err := os.WriteFile(f, []byte("edited"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := checkUpdateBin(bin); err == nil || !strings.Contains(err.Error(), f) {
+			t.Fatal("unprotected file", f, err)
+		}
+		if err := os.Remove(f); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
 
 func TestSkillPath(t *testing.T) {
 	root := t.TempDir()

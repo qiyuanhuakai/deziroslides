@@ -6,6 +6,7 @@ arch=${2:?missing architecture}
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$arch" =~ ^(amd64|arm64)$ ]]
 mkdir -p dist
 bash packaging/thumbnail.sh "$arch"
+node packaging/skill-install.mjs
 makensis -WX -V2 -NOCD -DVERSION="$version" -DARCH="$arch" packaging/windows.nsi
 
 root=$(mktemp -d)
@@ -13,7 +14,12 @@ trap 'rm -rf -- "$root"' EXIT
 app="$root/usr/lib/deziroslides"
 doc="$root/usr/share/doc/deziroslides"
 install -Dm755 "build/linux-$arch/DeziroSlides" "$app/DeziroSlides"
-install -Dm755 "build/linux-$arch/bin/dzs" "$root/usr/bin/dzs"
+install -Dm755 "build/linux-$arch/bin/dzs" "$app/bin/dzs"
+install -Dm755 packaging/launcher.sh "$root/usr/bin/dzs"
+install -Dm644 packaging/skill-files.txt "$app/skill-files.txt"
+while read -r file; do
+  install -Dm644 "$file" "$app/bin/resources/$file"
+done < packaging/skill-files.txt
 install -Dm644 LICENSE "$app/DeziroSlides-LICENSE.txt"
 install -Dm644 THIRD_PARTY_NOTICES.txt "$app/DeziroSlides-NOTICES.txt"
 printf '%s\n' "$version" > "$app/version"

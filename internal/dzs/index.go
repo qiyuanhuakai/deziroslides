@@ -13,12 +13,15 @@ import (
 var records = []string{"slides", "scenes", "datasets"}
 
 type Package struct {
-	Kind, ID, Created string
-	Entry             Object
-	Meta, Index       Object
-	Archive           *Archive
-	Extensions        map[string][]byte
-	Previews          map[string][]byte
+	Kind, ID, Created   string
+	Entry               Object
+	Meta, Index         Object
+	Archive             *Archive
+	Extensions          map[string][]byte
+	Previews            map[string][]byte
+	jsonSource, jsonSum string
+	omitJSONPreviews    bool
+	git                 *gitBaseline
 }
 
 func New(kind string) Package { return Package{Kind: kind, ID: uuid.NewString(), Created: Writer} }
@@ -253,9 +256,19 @@ func entryFor(p Package, d Object) Object {
 		}
 	}
 	if p.Kind == Template {
+		// Preserve the author's sample order, including when it differs from
+		// storage order. Drop deleted examples and append newly added slides.
 		examples := []any{}
+		used := map[string]bool{str(entry["slideId"]): true}
+		for _, v := range array(entry["exampleSlideIds"]) {
+			id := str(v)
+			if byID[id] != nil && !used[id] {
+				examples = append(examples, id)
+				used[id] = true
+			}
+		}
 		for _, v := range array(d["slides"]) {
-			if id := obj(v)["id"]; id != entry["slideId"] {
+			if id := str(obj(v)["id"]); !used[id] {
 				examples = append(examples, id)
 			}
 		}

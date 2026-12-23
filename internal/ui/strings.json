@@ -813,6 +813,10 @@
     "同名项目已存在，确定覆盖吗？",
     "This project exists. Replace it?"
   ],
+  "updateBinConflict": [
+    "请先移出 bin 目录中的额外文件或修改过的技能文件",
+    "Move extra files or edited skill resources out of bin before updating"
+  ],
   "renamed": [
     "请恢复原始程序文件名后再更新",
     "Restore the original app filename first"
@@ -4501,7 +4505,7 @@
   "format.presentation": ["文稿","Presentation"],
   "format.template": ["模板","Template"],
   "format.scene": ["场景","Scene"],
-  "format.JSON": ["旧版 JSON","Legacy JSON"],
+  "format.JSON": ["项目 JSON","Project JSON"],
   "noRecent.recent": ["打开或保存文稿后，会在这里显示文件。","Files will appear here after you open or save them."],
   "noRecent.template": ["打开 .dzst 模板或将当前设计另存为模板。","Open a .dzst file or save your current design as a template."],
   "noRecent.scene": ["打开 .dzss 文件，或从页面和选区创建可复用场景。","Open a .dzss file or create a reusable scene from a slide or selection."],
@@ -4513,7 +4517,7 @@
   "previewOffHelp": ["下次保存会移除已嵌入的封面和缩略图。此设置适用于所有文稿。","Existing previews will be removed on the next save. This applies to all documents."],
   "editableWarning": ["可编辑文件会保留私有内容","Editable files include private content"],
   "shareSourceHelp": ["完整副本包含隐藏页、私有页、演讲备注和原始资源。公开分享时，建议选择“导出”生成离线 HTML、PDF 或 PNG。","A full copy includes hidden and private slides, speaker notes and original assets. For public sharing, use Export to create offline HTML, PDF or PNG."],
-  "compatibilityHelp": ["自包含 v2 JSON 可用 v0.1.0 编辑。导出后仍在当前文件中工作。","A self-contained v2 JSON works with v0.1.0. Export leaves this document open."],
+  "compatibilityHelp": ["可将 JSON 提交到 Git。请保留 x-deziro-package 字段，以便恢复文稿、模板或场景。导出后仍在当前文件中工作。","Track this JSON in Git. Keep x-deziro-package to restore the presentation, template or scene. Export leaves this document open."],
   "wrapperNote": ["模板或场景会转换成普通文稿，专用入口和容器信息不会保留。","The result is a presentation. The template or scene entry point and container metadata are omitted."],
   "templateHelp": ["保存主题、母版和版式，并生成一张带占位符的空白起始页。","Keep themes, masters and layouts with a blank starting slide and editable placeholders."],
   "examplePages": ["附带公开示例页","Include public sample slides"],

@@ -3,8 +3,12 @@
 # per-user runtime from the package without ever modifying dpkg-owned files.
 set -eu
 base="$(dirname "$(readlink -f "$0")")/../lib/deziroslides"
+case "${0##*/}" in
+    dzs) entry=bin/dzs ;;
+    *) entry=DeziroSlides ;;
+esac
 if [ "$(id -u)" = 0 ]; then
-    exec "$base/DeziroSlides" "$@"
+    exec "$base/$entry" "$@"
 fi
 case "${XDG_DATA_HOME:-}" in
     /*) data=$XDG_DATA_HOME ;;
@@ -25,30 +29,40 @@ seed() (
         current=$("$app/DeziroSlides" --version 2>/dev/null || true)
         case "$current" in
             "DeziroSlides v"*)
-                if dpkg --compare-versions "${current#DeziroSlides v}" ge "$version"; then
+                if dpkg --compare-versions "${current#DeziroSlides v}" gt "$version" ||
+                   { [ -x "$app/bin/dzs" ] && [ "${current#DeziroSlides v}" = "$version" ]; }; then
                     cp "$base/version" "$app/.package-version"
                     exit 0
                 fi ;;
         esac
     fi
     staging=$(mktemp -d "$app/.seed-XXXXXXXX")
-    trap 'rm -f "$staging"/DeziroSlides* "$staging/version"; rmdir "$staging"' EXIT
-    for file in DeziroSlides-LICENSE.txt DeziroSlides-NOTICES.txt DeziroSlides; do
-        cp --reflink=auto "$base/$file" "$staging/$file"
-        mv -fT "$staging/$file" "$app/$file"
+    trap 'rm -f "$staging/file" "$staging/version"; rmdir "$staging"' EXIT
+    # Rename individual files so an active MCP session can finish on the
+    # original inode. Commit the package marker only after both entries exist.
+    copy_file() {
+        mkdir -p "$app/$(dirname "$1")"
+        cp --reflink=auto "$base/$1" "$staging/file"
+        mv -fT "$staging/file" "$app/$1"
+    }
+    while read -r file; do
+        copy_file "bin/resources/$file"
+    done < "$base/skill-files.txt"
+    for file in DeziroSlides-LICENSE.txt DeziroSlides-NOTICES.txt bin/dzs DeziroSlides; do
+        copy_file "$file"
     done
     cp "$base/version" "$staging/version"
     mv -fT "$staging/version" "$app/.package-version"
 )
 
-if [ ! -x "$app/DeziroSlides" ] || ! cmp -s "$base/version" "$app/.package-version"; then
+if [ ! -x "$app/DeziroSlides" ] || [ ! -x "$app/bin/dzs" ] || ! cmp -s "$base/version" "$app/.package-version"; then
     # A read-only home can still run the system copy.
     set +e
     seed
     status=$?
     set -e
-    if [ "$status" != 0 ]; then
-        exec "$base/DeziroSlides" "$@"
+    if [ "$status" != 0 ] || [ ! -x "$app/$entry" ]; then
+        exec "$base/$entry" "$@"
     fi
 fi
-exec "$app/DeziroSlides" "$@"
+exec "$app/$entry" "$@"

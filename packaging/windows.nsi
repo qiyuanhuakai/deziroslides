@@ -8,6 +8,7 @@ ManifestDPIAware true
 !include "x64.nsh"
 !include "WordFunc.nsh"
 !include "FileFunc.nsh"
+!include "build/skill.nsh"
 
 !define APPID "io.github.qiyuanhuakai.deziroslides"
 !define UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPID}"
@@ -148,6 +149,7 @@ Section "DeziroSlides"
   ; Retire the v0.2.3 console forwarder when upgrading.
   Delete "$INSTDIR\bin\deziroslides.exe"
   File "build/windows-${ARCH}/bin/dzs.exe"
+  !insertmacro InstallSkill
   SetOutPath "$INSTDIR"
   SetOverwrite ifdiff
   File "build/windows-${ARCH}/DeziroSlides-Thumbnail.dll"
@@ -202,6 +204,9 @@ Section "DeziroSlides"
 SectionEnd
 
 !macro RemoveAppFiles dir
+  !insertmacro RemoveSkill "${dir}"
+  Delete "${dir}\bin\dzs.exe"
+  RMDir "${dir}\bin"
   Delete "${dir}\DeziroSlides.exe"
   Delete "${dir}\DeziroSlides-LICENSE.txt"
   Delete "${dir}\DeziroSlides-NOTICES.txt"
@@ -226,8 +231,6 @@ Section "Uninstall"
       Abort
     ${EndIf}
   ${EndIf}
-  Delete "$INSTDIR\bin\dzs.exe"
-  RMDir "$INSTDIR\bin"
   !insertmacro RemoveType dzs Presentation
   !insertmacro RemoveType dzst Template
   !insertmacro RemoveType dzss Scene

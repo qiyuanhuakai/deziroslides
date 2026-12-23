@@ -18,7 +18,21 @@ import (
 //go:embed skills/deziro-assembly-animator docs/mcp.md docs/cli.md scripts/mcp-client.mjs scripts/mcp-guide.mjs scripts/mcp-explore.mjs examples/geometry.deziro.json examples/explore.deziro.json
 var bundledSkill embed.FS
 
+const skillFile = "skills/deziro-assembly-animator/SKILL.md"
+
 func skillPath() (string, error) {
+	// The installer and the signed update both provide a stable skill path.
+	// A standalone binary (including development builds) still works offline.
+	if exe, err := os.Executable(); err == nil {
+		dir := filepath.Dir(exe)
+		if !consoleEntry {
+			dir = filepath.Join(dir, "bin")
+		}
+		root := filepath.Join(dir, "resources")
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(skillFile))); err == nil {
+			return checkSkill(root, false)
+		}
+	}
 	cache, err := os.UserCacheDir()
 	if err != nil {
 		return "", err
@@ -48,13 +62,19 @@ func skillPath() (string, error) {
 }
 
 func extractSkill(root string) (string, error) {
-	const file = "skills/deziro-assembly-animator/SKILL.md"
+	return checkSkill(root, true)
+}
+
+func checkSkill(root string, extract bool) (string, error) {
 	err := fs.WalkDir(bundledSkill, ".", func(name string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		path := filepath.Join(root, filepath.FromSlash(name))
 		if d.IsDir() {
+			if !extract {
+				return nil
+			}
 			return os.MkdirAll(path, 0700)
 		}
 		data, err := bundledSkill.ReadFile(name)
@@ -66,7 +86,7 @@ func extractSkill(root string) (string, error) {
 				return nil
 			}
 			return fmt.Errorf("modified skill resource: %s", path)
-		} else if !os.IsNotExist(e) {
+		} else if !extract || !os.IsNotExist(e) {
 			return e
 		}
 		return store.AtomicWrite(path, data)
@@ -74,5 +94,5 @@ func extractSkill(root string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(root, filepath.FromSlash(file)), nil
+	return filepath.Join(root, filepath.FromSlash(skillFile)), nil
 }

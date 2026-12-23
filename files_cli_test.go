@@ -46,7 +46,9 @@ func TestFileCLI(t *testing.T) {
 	cmd("extract", file("talk.dzs"), "--scene", "s1", file("part.dzss"))
 	cmd("validate", file("part.dzss"), "--full")
 	reject("KIND_MISMATCH", "new", "--template", dst, file("talk2.dzs"))
-	reject("KIND_MISMATCH", "convert", file("part.dzss"), file("deziro.deziro.json"))
+	cmd("convert", file("part.dzss"), file("part.deziro.json"))
+	cmd("convert", file("part.deziro.json"), file("restored.dzss"))
+	reject("KIND_MISMATCH", "convert", file("part.deziro.json"), file("wrong.dzs"))
 	if err := os.Rename(file("part.dzss"), file("wrong.dzs")); err != nil {
 		t.Fatal(err)
 	}

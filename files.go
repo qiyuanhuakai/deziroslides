@@ -308,8 +308,11 @@ func (h *host) saveSnapshot(r store.Snapshot, as bool) error {
 	path := r.Path
 	// Older embedders may construct an in-memory v1 Store directly with an
 	// explicit JSON path. UI imports always have an empty working path.
-	if !as && path != "" && r.Origin.Kind() == dzs.Presentation && dzs.Kind(path) == "" && !r.Origin.Legacy {
+	if !as && path != "" && r.Origin.Kind() == dzs.Presentation && dzs.Kind(path) == "" && !r.Origin.Legacy && !r.Origin.GitSource {
 		return h.doc.Save(path)
+	}
+	if as && r.Origin.GitSource {
+		path = strings.TrimSuffix(store.SuggestDZS(path), ".dzs") + dzs.Ext(r.Origin.Kind())
 	}
 	if path == "" || as {
 		if path == "" {
@@ -327,7 +330,7 @@ func (h *host) saveSnapshot(r store.Snapshot, as bool) error {
 	if as && dzs.SamePath(r.Path, path) {
 		return dzs.Fail("CONFLICT", "/source")
 	}
-	disable := h.prefs.NoPreviews
+	disable := h.prefs.NoPreviews || (r.Origin.GitSource && !as)
 	cover := h.files.cover
 	if page, ok := r.Book.Page(cover); !ok || !r.PublicPage(page) {
 		cover = ""

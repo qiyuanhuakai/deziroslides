@@ -67,34 +67,13 @@ func main() {
 	must(os.MkdirAll("dist", 0755))
 	now := time.Now().UTC().Truncate(time.Second)
 	for _, target := range os.Args[2:] {
-		windows := strings.HasPrefix(target, "windows-")
-		file := "DeziroSlides"
-		if windows {
-			file += ".exe"
-		}
-		raw := read(filepath.Join("build", target, file))
-		files := []struct {
-			path string
-			mode int64
-			b    []byte
-		}{{file, 0755, raw}, {"DeziroSlides-LICENSE.txt", 0644, read("LICENSE")}, {"DeziroSlides-NOTICES.txt", 0644, read("THIRD_PARTY_NOTICES.txt")}}
-		// MyGo consumes a gzip-compressed tar stream, including on v0.0.1.
-		// Never include setup programs or uninstallers in its managed files.
-		var archive bytes.Buffer
-		gz := gzip.NewWriter(&archive)
-		t := tar.NewWriter(gz)
-		for _, entry := range files {
-			must(t.WriteHeader(&tar.Header{Name: entry.path, Mode: entry.mode, Size: int64(len(entry.b)), ModTime: now}))
-			_, err = t.Write(entry.b)
-			must(err)
-		}
-		must(t.Close())
-		must(gz.Close())
+		archive, err := makeArchive(target, now, os.ReadFile)
+		must(err)
 		archiveName := payload(ver, target)
-		save(archiveName, archive.Bytes())
-		digest := sha256.Sum256(archive.Bytes())
+		save(archiveName, archive)
+		digest := sha256.Sum256(archive)
 		sign := func(b []byte) string { return base64.StdEncoding.EncodeToString(ed25519.Sign(key, b)) }
-		m := updates.Manifest{Target: target, Version: ver, Date: now.Format(time.RFC3339), Notes: "DeziroSlides v" + ver, URL: updates.Releases + "/download/v" + ver + "/" + archiveName, Size: int64(archive.Len()), SHA256: fmt.Sprintf("%x", digest), Signature: sign(digest[:])}
+		m := updates.Manifest{Target: target, Version: ver, Date: now.Format(time.RFC3339), Notes: "DeziroSlides v" + ver, URL: updates.Releases + "/download/v" + ver + "/" + archiveName, Size: int64(len(archive)), SHA256: fmt.Sprintf("%x", digest), Signature: sign(digest[:])}
 		m.Proof = sign(m.Message())
 		must(m.Verify(target, updates.PublicKey()))
 		data, e := json.MarshalIndent(m, "", "  ")
@@ -105,4 +84,68 @@ func main() {
 
 func payload(version, target string) string {
 	return "DeziroSlides-" + version + "-" + target + ".update"
+}
+
+// makeArchive is shared by all four targets. MyGo swaps and rolls back
+// top-level entries, so the console and its data travel together in bin.
+// Never include the installer, uninstaller, PATH settings or user files.
+func makeArchive(target string, now time.Time, load func(string) ([]byte, error)) ([]byte, error) {
+	ext := ""
+	switch target {
+	case "windows-amd64", "windows-arm64":
+		ext = ".exe"
+	case "linux-amd64", "linux-arm64":
+	default:
+		return nil, fmt.Errorf("unsupported update target %q", target)
+	}
+	var archive bytes.Buffer
+	gz := gzip.NewWriter(&archive)
+	t := tar.NewWriter(gz)
+	add := func(name, src string, mode int64) error {
+		b, err := load(src)
+		if err != nil {
+			return err
+		}
+		if len(b) == 0 {
+			return fmt.Errorf("empty update file %s", src)
+		}
+		if err := t.WriteHeader(&tar.Header{Name: name, Mode: mode, Size: int64(len(b)), ModTime: now}); err != nil {
+			return err
+		}
+		_, err = t.Write(b)
+		return err
+	}
+	for _, name := range []string{"DeziroSlides" + ext, "bin/dzs" + ext} {
+		if err := add(name, filepath.Join("build", target, name), 0755); err != nil {
+			return nil, err
+		}
+	}
+	files, err := load("packaging/skill-files.txt")
+	if err != nil {
+		return nil, err
+	}
+	if !strings.Contains(string(files), "skills/deziro-assembly-animator/SKILL.md") {
+		return nil, fmt.Errorf("missing bundled skill")
+	}
+	for _, name := range strings.Fields(string(files)) {
+		if !filepath.IsLocal(name) || filepath.ToSlash(filepath.Clean(name)) != name {
+			return nil, fmt.Errorf("invalid skill file %q", name)
+		}
+		if err := add("bin/resources/"+name, name, 0644); err != nil {
+			return nil, err
+		}
+	}
+	if err := add("DeziroSlides-LICENSE.txt", "LICENSE", 0644); err != nil {
+		return nil, err
+	}
+	if err := add("DeziroSlides-NOTICES.txt", "THIRD_PARTY_NOTICES.txt", 0644); err != nil {
+		return nil, err
+	}
+	if err := t.Close(); err != nil {
+		return nil, err
+	}
+	if err := gz.Close(); err != nil {
+		return nil, err
+	}
+	return archive.Bytes(), nil
 }

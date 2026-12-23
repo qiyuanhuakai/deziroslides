@@ -1,0 +1,9 @@
+docs/cli.md
+docs/mcp.md
+examples/explore.deziro.json
+examples/geometry.deziro.json
+scripts/mcp-client.mjs
+scripts/mcp-explore.mjs
+scripts/mcp-guide.mjs
+skills/deziro-assembly-animator/SKILL.md
+skills/deziro-assembly-animator/agents/openai.yaml

@@ -2,6 +2,8 @@
 
 v0.1.1 默认使用 DZS 1.0 保存文稿。容器保存的逻辑文档仍符合[多页模型 2.0.0](../schema/deziro-v2.schema.json)。[单画布 1.0.0](../schema/deziro.schema.json) 和多页 JSON 都可以直接打开。
 
+Git 源树的入口同样使用 `.deziro.json` 后缀。包含 `sourceFormat: deziro-git/1` 的文稿会直接保存到源树，详见 [Git 工作流](dzs.md#git-工作流)。
+
 ## 在编辑器中迁移
 
 1. 启动新版，打开旧稿。单画布稿会在内存中成为一页，保留原有对象、相机、步骤和备注。
@@ -9,7 +11,7 @@ v0.1.1 默认使用 DZS 1.0 保存文稿。容器保存的逻辑文档仍符合[
 3. 重开保存的文件，检查首尾页、字体和图片，放映并试一次倒放。保留原始 JSON 作为备份。
 4. 协作者仍在使用 v0.1.0 时，选择「文件 → 另存与分享 → 可编辑 JSON」，发送独立的 v2 副本。此操作保留工作路径。v0.0.x 只能打开旧的单画布稿。
 
-模板默认新建文稿，场景默认打开独立预览。需要修改源文件时，请使用「最近文件与模板」里的源文件编辑入口。导出为 JSON 后按多页文稿打开，模板起始页、组件锚点等容器入口语义不会传递。遇到无法转换的扩展时请保留原包。
+模板默认新建文稿，场景默认打开独立预览。需要修改源文件时，请使用「最近文件与模板」里的源文件编辑入口。新版会在 JSON 中保留模板起始页、组件锚点和可选扩展。转回时使用原后缀。旧版编辑器可能忽略这些信息，跨版本协作请保留原包。
 
 ## 在命令行中迁移
 
@@ -19,12 +21,12 @@ v0.1.1 默认使用 DZS 1.0 保存文稿。容器保存的逻辑文档仍符合[
 dzs convert traversal.deziro.json traversal.dzs
 dzs inspect traversal.dzs --json
 dzs validate traversal.dzs --full
-dzs convert traversal.dzs traversal-v2.deziro.json
+dzs convert traversal.dzs restored.deziro.json
 dzs export traversal.dzs traversal.html
 dzs export traversal.dzs steps.pdf --states all --preflight
 ```
 
-`inspect` 只检查清单与封面。请用 `validate` 检查整个文稿。旧命令 `migrate traversal.deziro.json traversal-v2.deziro.json` 仍可直接生成 v2 JSON。默认保护同名目标，命令行不会自动选新名称。静态渲染需要系统 WebView 和图形会话。
+`inspect` 只检查清单与封面。请用 `validate` 检查整个文稿。旧命令 `migrate traversal.deziro.json traversal-v2.deziro.json` 仍可直接生成 v2 JSON。未改动的 v1 JSON 经 `convert` 往返仍是 v1。详见[单文件往返](dzs.md#单文件往返)。默认保护同名目标，命令行不会自动选新名称。静态渲染需要系统 WebView 和图形会话。
 
 ## 发生冲突或损坏时
 

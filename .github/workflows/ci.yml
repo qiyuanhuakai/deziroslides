@@ -171,6 +171,7 @@ jobs:
             build/windows-*/check-thumbnail.exe
             build/windows-*/DeziroSlides-Thumbnail.dll
             build/linux-*/DeziroSlides
+            build/linux-*/bin/dzs
 
   verify-install:
     needs: installers

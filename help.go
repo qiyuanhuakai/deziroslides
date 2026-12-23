@@ -60,10 +60,17 @@ var commands = []commandInfo{
   --interactions JSON     Ordered playback actions.
   Each PPTX slide is a flattened image. Use --states all to expand steps.
   dzs export talk.dzs talk.pptx --headless --states all`},
-	{"convert", "INPUT OUTPUT", "Convert between DZS and project JSON.", writeFlags},
+	{"convert", "INPUT OUTPUT", "Round-trip .dzs, .dzst or .dzss and editable .deziro.json.", writeFlags + `
+  Keep the x-deziro-package field to restore the original container kind,
+  identity, entry point and extensions. Use --no-previews for Git to omit
+  the preview cache in either direction. Plain JSON produces a .dzs.
+  --git  Write a new NAME.deziro.json plus NAME.files/ with external media,
+         named scenes, steps and editable rich text. Read it without flags.`},
 	{"migrate", "INPUT OUTPUT.deziro.json", "Migrate old JSON to a new project copy.", ""},
+	{"locate", "INPUT [--scene ID] (--element ID | --op ID | --asset ID)", "Find scene-scoped IDs and asset references.", `  Prints all matches as JSON. For Git sources, paths are relative to the
+  entry file's parent directory. No scene is chosen implicitly.`},
 	{"pack", "DIRECTORY OUTPUT", "Build a DZS container from a source tree.", writeFlags},
-	{"unpack", "FILE DIRECTORY", "Unpack a container into an empty directory.", ""},
+	{"unpack", "FILE DIRECTORY", "Unpack a container into an empty directory.", "  --git  Create project.deziro.json and project.files/ with ID-based paths."},
 	{"new", "OUTPUT.dzs --template FILE.dzst", "Create a presentation from a template.", writeFlags},
 	{"template", "INPUT [OUTPUT.dzst]", "Extract a reusable template.", `  --examples              Include example content.
   --language en|zh        Placeholder language.
@@ -84,7 +91,7 @@ var commands = []commandInfo{
 }
 
 const writeFlags = `  --overwrite             Allow replacement of the destination.
-  --no-previews           Skip preview rendering.`
+  --no-previews           Omit cover and slide thumbnails. Leave off for delivery.`
 
 func commandHelp() string {
 	var b strings.Builder
@@ -96,7 +103,7 @@ func commandHelp() string {
 Options
   --help, -h     Show help. Run dzs COMMAND --help for all command options.
   --version      Print the version.
-  --skill-path   Extract the bundled skill and print the path to SKILL.md.
+  --skill-path   Print the path to the bundled SKILL.md.
   --check-feed   Fetch the update manifest for this platform.
 
 Examples

@@ -71,6 +71,64 @@ node scripts/dzs-samples.mjs ./build/dev .tmp/new-samples
 
 ## Git 工作流
 
+### 按场景和步骤拆分
+
+```sh
+dzs unpack talk.dzs src --git
+dzs locate src/project.deziro.json --op p01_001
+dzs locate src/project.deziro.json --element el2 --scene main
+dzs pack src rebuilt.dzs --json
+dzs validate rebuilt.dzs --full
+```
+
+`src/project.deziro.json` 是入口。也可以用 `dzs convert talk.dzs talk.deziro.json --git` 指定入口名，在其旁生成 `talk.files/`。输入此入口时，编辑器与 CLI 自动读取配套文件。移动或重命名时请一并处理同名 `.files` 目录。导出仅创建新文件集。在编辑器打开文稿入口，按 **Ctrl+S** 直接回写源树。“另存为”创建独立容器并切换到副本。普通单文件 JSON 仍按原有方式另存。
+
+保存会核对打开时的入口和源树，保留未改文件的时间戳及手工排版，只写有变化的记录和新增媒体，并移除已删除记录对应的文件。若其他程序改过源树，编辑器会拒绝覆盖。请先另存本地修改，再重开入口合并。写入出错时会尝试恢复已替换的文件。跨文件提交无法保证断电原子性，建议在大批量编辑前提交一次 Git。保存所用的临时备份需要文件系统支持硬链接。
+
+| 编辑目标 | 位置 |
+| --- | --- |
+| 文稿 ID 和入口 | 入口的 `manifest.documentId` 与 `document.entryPoint` |
+| 调整页序 | 入口的 `document.header.sections[].slideIds` |
+| 页与数据 | `project.files/slides/<id>.json`、`project.files/datasets/<id>.json` |
+| 场景初态和步骤顺序 | `project.files/scenes/main/scene.json` |
+| 第一个步骤的时间线 | `project.files/scenes/main/steps/step_01.json` |
+| 原始媒体 | `project.files/assets/sha256/<前两位>/<摘要>` |
+
+文件路径由 ID 生成。含大写、非 ASCII、特殊字符或设备名的 ID 带摘要后缀，以避免跨平台路径冲突。入口中的 `storage` 保留容器内部编号。重排时只改顺序，保留 ID 与路径。图元和操作需按场景定位，`locate` 不会默认取第一个结果。在 `--asset ID` 查询中，`references` 统计资源字段的直接引用，`blob` 是文件路径。替换原始文件时，打包器重新计算内容摘要并保留逻辑 ID，共享该文件的所有记录同时更新。
+
+常见富文本会拆为 `content.$richText`。例如下方的字号和颜色都可单独修改。样式数组保留 CSS 声明顺序，同名属性也能保留。不能精确还原的标记保留原字符串。
+
+```json
+{
+  "content": {
+    "$richText": [
+      {"tag": "span", "style": [{"font-size": "24px"}, {"color": "#334455"}]},
+      "示例",
+      "</span>"
+    ]
+  }
+}
+```
+
+源树不包含预览缓存。正式交付用默认打包命令重新生成封面和缩略图。`--no-previews` 会同时省略两者。禁止在源树内放置符号链接、硬链接和无关文件。建议在仓库级 `.gitattributes` 中将 `**/*.files/assets/**` 和 `**/*.files/extensions/**` 标为 `binary`。
+
+### 单文件往返
+
+```sh
+dzs convert talk.dzs talk.deziro.json
+dzs convert talk.deziro.json rebuilt.dzs
+dzs validate rebuilt.dzs --full --json
+```
+
+将 `talk.deziro.json` 提交到 Git 即可。幻灯片、场景、数据、备注、动画和媒体仍在原来的 JSON 字段中。已存在的容器会在根级 `x-deziro-package` 中保存文稿 ID、入口、存储路径、可选扩展和预览。不会把整份 ZIP 或第二份正文塞进 JSON。来自模板或场景的 JSON 要转回原后缀 `.dzst` 或 `.dzss`。
+
+- 直接编辑正文即可，不要修改 `documentHash`。转换时会重新计算正文摘要，发生变动后旧预览失效。结构、媒体和扩展按容器规则重新校验。整个文件通过校验后才替换目标。
+- 只想追踪创作内容时，在两个方向都加 `--no-previews`，省去可再生的预览缓存。媒体和扩展字节仍在。若要保留预览，请省略该选项。
+- 纯 JSON 经 `convert` 构建为 `.dzs` 后，未修改时转回原来的 JSON 模型，含 v1 单画布。同一份纯 JSON 的 CLI 构建使用内容确定的 ID。已有容器的 ID 随元数据保留。编辑器的「另存副本」仍会创建新身份。
+- 往返按数据内容比较。JSON 的缩进、键顺序和数字写法可能规范化。第三方 ZIP 的压缩参数、注释、时间戳和无效预览不在保留范围。未知必需能力会报错。独立 JSON 文件最大 512 MiB，图片和扩展的 Base64 数据也计入。较大的项目建议按目录管理。
+
+### 目录往返
+
 使用空目录作为解包目标。下面的命令在存放样稿的目录中执行。Windows 和 Ubuntu 均使用独立命令行程序 `dzs`。
 
 ```sh

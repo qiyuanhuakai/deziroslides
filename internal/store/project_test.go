@@ -92,8 +92,8 @@ func TestDZSCompatibility(t *testing.T) {
 			if e = ExportJSON(t.Context(), dzs.Transaction{Path: out}, pkg.Doc, pkg.Origin.Container); e != nil {
 				t.Fatal(e)
 			}
-			back, e := Parse(readDisk(t, out))
-			if e != nil || !reflect.DeepEqual(d, back) || !bytes.Equal(original, readDisk(t, j)) {
+			back, e := OpenProject(out, true)
+			if e != nil || back.Origin.ID() != pkg.Origin.ID() || !reflect.DeepEqual(d, back.Doc) || !bytes.Equal(original, readDisk(t, j)) {
 				t.Fatal("roundtrip", e)
 			}
 			id := s.Read().Origin.ID()

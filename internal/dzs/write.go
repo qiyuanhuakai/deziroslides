@@ -186,6 +186,47 @@ func (p Package) plan(ctx context.Context, d Object) ([]item, []byte, error) {
 	if has(sizes, Cover) {
 		m["cover"] = Cover
 	}
+	// Only an unchanged source may keep the original writer and optional
+	// manifest fields. Always derive sizes, digests and paths from the output.
+	if p.UnchangedJSON() {
+		sum, e := documentSum(d)
+		if e != nil {
+			return nil, nil, e
+		}
+		if p.jsonSum == sum && p.Meta["documentId"] == p.ID && p.Meta["kind"] == p.Kind && str(p.Meta["modifiedWith"]) != "" {
+			m["modifiedWith"] = p.Meta["modifiedWith"]
+			// Preserve the original ordering and optional declarations, but
+			// never let an imported manifest suppress required capabilities.
+			for _, key := range []string{"requiredFeatures", "optionalFeatures"} {
+				original := array(p.Meta[key])
+				covers := true
+				for _, feature := range array(m[key]) {
+					if !slices.Contains(original, feature) {
+						covers = false
+						break
+					}
+				}
+				if covers && original != nil {
+					m[key] = original
+				}
+			}
+			if !has(p.Meta, "assetCount") {
+				delete(m, "assetCount")
+			}
+			if !has(p.Meta, "title") {
+				delete(m, "title")
+			} else {
+				m["title"] = p.Meta["title"]
+			}
+		}
+	}
+	if p.jsonSource != "" {
+		base, e := Marshal(m)
+		if e != nil {
+			return nil, nil, e
+		}
+		m[sourceKey] = Object{"schemaVersion": p.jsonSource, "manifest": Sum(base)}
+	}
 	b, err := Marshal(m)
 	if err != nil {
 		return nil, nil, err

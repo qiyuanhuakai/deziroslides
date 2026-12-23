@@ -17,10 +17,11 @@ import (
 )
 
 var fileCommands = map[string]string{
-	"inspect": "", "validate": "full " + layoutFlags, "apply": "commands= overwrite dry-run " + layoutFlags, "unpack": "", "pack": "overwrite no-previews",
+	"locate":  "scene= element= op= asset=",
+	"inspect": "", "validate": "full " + layoutFlags, "apply": "commands= overwrite dry-run " + layoutFlags, "unpack": "git", "pack": "overwrite no-previews",
 	"new": "template= overwrite no-previews", "template": "examples overwrite no-previews language= preflight",
 	"extract": "scene= slide= elements= step= resolve= rebind= overwrite no-previews preflight",
-	"convert": "overwrite no-previews", "thumbnail": "size=", "salvage": "replace= no-previews preflight",
+	"convert": "overwrite no-previews git", "thumbnail": "size=", "salvage": "replace= no-previews preflight",
 }
 
 func init() {
@@ -115,7 +116,7 @@ func fileArgs(args []string) (fileFlags, []string, error) {
 		opts[k] = v
 	}
 	want := 2
-	if args[0] == "new" || args[0] == "inspect" || args[0] == "validate" || (opts["preflight"] != "" || opts["dry-run"] != "") && len(pos) == 1 {
+	if args[0] == "new" || args[0] == "inspect" || args[0] == "locate" || args[0] == "validate" || (opts["preflight"] != "" || opts["dry-run"] != "") && len(pos) == 1 {
 		want = 1
 	}
 	if len(pos) != want {
@@ -159,7 +160,8 @@ func filesCLI(args []string, native bool) error {
 		}
 		return thumbnailFile(src, dst, size)
 	}
-	if op == "inspect" || op == "unpack" {
+	gitSource := flags["git"] != ""
+	if op == "inspect" || op == "unpack" || (op == "convert" && gitSource && dzs.Kind(src) != "") {
 		a, e := dzs.Open(src)
 		if e != nil {
 			return e
@@ -170,6 +172,26 @@ func filesCLI(args []string, native bool) error {
 		}
 		if e = a.CheckKind(src); e != nil {
 			return e
+		}
+		if gitSource {
+			if op == "unpack" {
+				if err := os.MkdirAll(dst, 0700); err != nil {
+					return err
+				}
+				info, err := os.Lstat(dst)
+				if err != nil || !info.IsDir() {
+					return outputProblem("UNSAFE_PATH")
+				}
+				entries, err := os.ReadDir(dst)
+				if err != nil || len(entries) != 0 {
+					return outputProblem("CONFLICT")
+				}
+				dst = filepath.Join(dst, dzs.GitEntry)
+			}
+			if err := a.ExportGit(ctx, dst); err != nil {
+				return err
+			}
+			return result(O{"ok": true, "kind": a.Meta["kind"], "documentId": a.Meta["documentId"], "sourceFormat": dzs.GitFormat, "entry": dst})
 		}
 		if e = a.Unpack(ctx, dst); e != nil {
 			return e
@@ -205,7 +227,23 @@ func filesCLI(args []string, native bool) error {
 		}
 		d, file = rescue.Project.Doc, rescue.Project.Origin.Container
 	} else if op == "pack" {
-		d, file, e = dzs.ReadTree(src)
+		entry := filepath.Join(src, dzs.GitEntry)
+		if info, err := os.Lstat(entry); err == nil {
+			parent, err := os.Lstat(src)
+			if err != nil || !parent.IsDir() || !info.Mode().IsRegular() {
+				return outputProblem("UNSAFE_PATH")
+			}
+			project, err := store.OpenProject(entry, true)
+			if err != nil {
+				return err
+			}
+			if !project.Origin.GitSource {
+				return outputProblem("KIND_MISMATCH")
+			}
+			d, file = project.Doc, project.Origin.Container
+		} else {
+			d, file, e = dzs.ReadTree(src)
+		}
 		if e != nil {
 			return e
 		}
@@ -222,6 +260,12 @@ func filesCLI(args []string, native bool) error {
 		}
 		d = p.Doc
 		switch op {
+		case "locate":
+			info, err := locateSource(p, flags)
+			if err != nil {
+				return err
+			}
+			return emit(info)
 		case "apply":
 			return applyBatch(ctx, p, src, dst, flags)
 		case "validate":
@@ -241,16 +285,23 @@ func filesCLI(args []string, native bool) error {
 			}
 			return result(r)
 		case "convert":
-			if p.Origin.Legacy {
-				file = dzs.New(dzs.Presentation)
-			} else {
-				if p.Origin.Kind() != dzs.Presentation {
-					return outputProblem("KIND_MISMATCH")
+			if p.Origin.Legacy || p.Origin.GitSource {
+				file = p.Origin.Container
+				if file.Kind == "" {
+					file, e = dzs.FromJSON(d, p.Origin.V1)
+					if e != nil {
+						return e
+					}
 				}
-				if e = store.ExportJSON(ctx, t, d, p.Origin.Container); e != nil {
+			} else {
+				file = p.Origin.Container
+				if flags["no-previews"] != "" {
+					file = file.WithoutPreviewCache()
+				}
+				if e = store.ExportJSON(ctx, t, d, file); e != nil {
 					return e
 				}
-				return result(O{"ok": true, "documentVersion": store.PresentationVersion, "format": "JSON"})
+				return result(O{"ok": true, "documentVersion": file.JSONVersion(), "format": "JSON"})
 			}
 		case "new":
 			instance, err := p.Instance()
@@ -315,7 +366,10 @@ func filesCLI(args []string, native bool) error {
 		return outputProblem("CONFLICT")
 	}
 	t.Expected = &before
-	if flags["no-previews"] == "" {
+	if flags["no-previews"] != "" {
+		file.Previews = nil
+	}
+	if flags["no-previews"] == "" && !(op == "convert" && file.UnchangedJSON()) {
 		plan, e := store.Compile(d)
 		if e != nil {
 			return e
@@ -337,7 +391,7 @@ func filesCLI(args []string, native bool) error {
 	if rescue != nil {
 		return emit(rescue)
 	}
-	return result(O{"ok": true, "kind": file.Kind, "documentId": file.ID, "pageCount": len(store.List(d["slides"])), "previews": len(file.Previews)})
+	return result(O{"ok": true, "kind": file.Kind, "documentId": file.ID, "pageCount": len(store.List(d["slides"])), "previews": len(file.Previews), "hasCover": len(file.Previews[dzs.Cover]) > 0})
 }
 
 func thumbnailFile(src, dst string, size int) error {

@@ -2,6 +2,34 @@
 
 运行 `dzs --help` 查看命令列表，`dzs apply --help` 和 `dzs mcp --help` 分别显示批处理参数与 MCP 配置。安装后请重新打开终端。
 
+## 用 Git 管理可编辑源文件
+
+图片较多或动画较长时，建议用 `--git`。以下命令从一个容器创建新的编辑目录，查找操作和图元，再从目录生成交付文件。
+
+```sh
+dzs unpack talk.dzs src --git
+dzs locate src/project.deziro.json --op p01_001
+dzs locate src/project.deziro.json --scene main --element el2
+dzs validate src/project.deziro.json --full
+dzs pack src rebuilt.dzs --json
+```
+
+- 在编辑器打开 `src/project.deziro.json`，按 Ctrl+S 增量回写。若外部修改引发冲突，先另存副本，再重新打开入口。
+- 一起提交 `src/project.deziro.json` 和 `src/project.files/`。页面、场景和数据按 ID 命名，每个步骤单独一个 JSON 文件。图片保存在 `assets/sha256/` 下。富文本的 `content.$richText` 保留标签及文本顺序，`style` 数组中每项是一条 CSS 声明。
+- `locate` 返回全部匹配的文件、场景、步骤及 JSON Pointer。使用 `--asset ID` 可查资源记录、原始文件和 `assetId` / `logoId` 引用。场景内的图元和操作 ID 可以在别的场景重复。
+- 同一目录内也可执行 `dzs convert talk.dzs talk.deziro.json --git`，同时生成 `talk.files/`。还原用 `dzs convert talk.deziro.json rebuilt.dzs`。导出只创建新文件集，避免覆盖本地修改。
+- 源树省略预览。正式打包时保留默认渲染，检查 `previews` 与 `hasCover`。加 `--no-previews` 会跳过封面和缩略图，适合只做结构检查。
+
+### 自包含单文件
+
+```sh
+dzs convert talk.dzs talk.deziro.json
+dzs convert talk.deziro.json rebuilt.dzs
+dzs validate rebuilt.dzs --full
+```
+
+同样适用于 `.dzst` 和 `.dzss`，转回时请用原后缀。保留根级 `x-deziro-package`，直接修改正文。原有文稿 ID、入口、媒体和可选扩展会保留。若不想提交预览，在两个方向都加 `--no-previews`。独立 JSON 超过 512 MiB 时用 `dzs unpack` 和 `dzs pack` 按目录管理。JSON 的格式与 ZIP 的压缩字节可能变化。
+
 ## 在交付前拦截版式问题
 
 ```sh

@@ -36,8 +36,8 @@ func treeRoot(dir string) (*os.Root, error) {
 	}
 	return r, nil
 }
-func checkTreePath(r *os.Root, name string, create bool) error {
-	if !safeName(binaryName(name)) || name != textName(binaryName(name)) {
+func checkTreePath(r *os.Root, name string, create, git bool) error {
+	if !treeName(name, git) {
 		return unsafePath()
 	}
 	dir := ""
@@ -91,7 +91,7 @@ func (a *Archive) Unpack(ctx context.Context, dir string) error {
 		return Fail("CONFLICT", "/directory")
 	}
 	put := func(n string, write func(io.Writer) error) error {
-		if err := checkTreePath(root, n, true); err != nil {
+		if err := checkTreePath(root, n, true, false); err != nil {
 			return err
 		}
 		f, e := root.OpenFile(filepath.FromSlash(n), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
@@ -146,12 +146,30 @@ func (a *Archive) Unpack(ctx context.Context, dir string) error {
 // ReadTree accepts only regular files explicitly named by the index. Neither
 // a manifest nor a symlink can grant access to paths outside the chosen root.
 func ReadTree(dir string) (Object, Package, error) {
+	return readTree(dir, nil)
+}
+
+func readTree(dir string, source Object) (Object, Package, error) {
+	git := source != nil
 	root, e := treeRoot(dir)
 	if e != nil {
 		return nil, Package{}, e
 	}
 	defer root.Close()
 	l := Desktop()
+	var baseline *gitBaseline
+	if git {
+		info, err := root.Stat(".")
+		if err != nil {
+			return nil, Package{}, unsafePath()
+		}
+		baseline = &gitBaseline{dir: info, raw: map[string]string{}, canonical: map[string]string{}}
+		digest, err := gitDigest(source)
+		if err != nil {
+			return nil, Package{}, err
+		}
+		baseline.canonical[""] = digest
+	}
 	files := map[string]bool{}
 	budget := l.Total
 	e = fs.WalkDir(root.FS(), ".", func(n string, d fs.DirEntry, e error) error {
@@ -164,7 +182,7 @@ func ReadTree(dir string) (Object, Package, error) {
 			}
 			return nil
 		}
-		if !d.Type().IsRegular() || checkTreePath(root, n, false) != nil || preview(n) {
+		if !d.Type().IsRegular() || checkTreePath(root, n, false, git) != nil || preview(n) {
 			return unsafePath()
 		}
 		if len(files) >= l.Entries {
@@ -177,13 +195,13 @@ func ReadTree(dir string) (Object, Package, error) {
 		return nil, Package{}, e
 	}
 	read := func(n string) ([]byte, error) {
-		if !safeName(binaryName(n)) || n != textName(binaryName(n)) {
+		if !treeName(n, git) {
 			return nil, unsafePath()
 		}
 		if !files[n] {
 			return nil, Fail("MISSING_DEPENDENCY", "/tree")
 		}
-		if err := checkTreePath(root, n, false); err != nil {
+		if err := checkTreePath(root, n, false, git); err != nil {
 			return nil, err
 		}
 		info, e := root.Lstat(filepath.FromSlash(n))
@@ -206,6 +224,9 @@ func ReadTree(dir string) (Object, Package, error) {
 		if e != nil || int64(len(b)) != info.Size() {
 			return nil, invalid(n)
 		}
+		if git {
+			baseline.raw[n] = Sum(b)
+		}
 		budget -= int64(len(b))
 		delete(files, n)
 		return b, nil
@@ -215,21 +236,28 @@ func ReadTree(dir string) (Object, Package, error) {
 		if e != nil {
 			return nil, e
 		}
-		return ReadJSON(b)
+		o, err := ReadJSON(b)
+		if git && err == nil {
+			baseline.canonical[n], err = gitDigest(o)
+		}
+		return o, err
 	}
-	meta, e := readObject(textName(Manifest))
-	if e != nil {
-		return nil, Package{}, e
+	meta, tree := obj(source["manifest"]), obj(source["document"])
+	if !git {
+		meta, e = readObject(textName(Manifest))
+		if e != nil {
+			return nil, Package{}, e
+		}
+		tree, e = readObject(textName(Document))
+		if e != nil {
+			return nil, Package{}, e
+		}
 	}
 	if meta["format"] != Format || meta["entry"] != textName(Document) || str(meta["documentId"]) == "" || Ext(str(meta["kind"])) == "" {
 		return nil, Package{}, invalid(Manifest)
 	}
 	trial := &Archive{Meta: meta}
 	if e = trial.compatible(); e != nil {
-		return nil, Package{}, e
-	}
-	tree, e := readObject(textName(Document))
-	if e != nil {
 		return nil, Package{}, e
 	}
 	if obj(tree["header"]) == nil || obj(tree["entryPoint"]) == nil || obj(tree["header"])["schemaVersion"] != meta["documentVersion"] {
@@ -240,7 +268,11 @@ func ReadTree(dir string) (Object, Package, error) {
 			return nil, Package{}, invalid(Document)
 		}
 	}
-	index := mapIndex(tree, binaryName)
+	toStorage := binaryName
+	if git {
+		toStorage = func(name string) string { return str(obj(source["storage"])[name]) }
+	}
+	index := mapIndex(tree, toStorage)
 	preserved := Object{}
 	for path, info := range obj(meta["entries"]) {
 		if !safeName(binaryName(path)) || textName(binaryName(path)) != path {
@@ -249,7 +281,12 @@ func ReadTree(dir string) (Object, Package, error) {
 		preserved[binaryName(path)] = info
 	}
 	meta["entries"] = preserved
-	p := Package{Kind: str(meta["kind"]), ID: str(meta["documentId"]), Created: str(meta["createdWith"]), Meta: meta, Index: index, Entry: obj(index["entryPoint"]), Extensions: map[string][]byte{}}
+	p := Package{git: baseline, Kind: str(meta["kind"]), ID: str(meta["documentId"]), Created: str(meta["createdWith"]), Meta: meta, Index: index, Entry: obj(index["entryPoint"]), Extensions: map[string][]byte{}}
+	if git {
+		if e = decodeRich(obj(tree["header"])); e != nil {
+			return nil, p, e
+		}
+	}
 	d := skip(obj(tree["header"]))
 	for _, k := range records {
 		if !has(tree, k) {
@@ -259,7 +296,14 @@ func ReadTree(dir string) (Object, Package, error) {
 		for _, item := range array(tree[k]) {
 			row := obj(item)
 			n := str(row["path"])
-			if !strings.HasPrefix(n, k+"/") || !numbered.MatchString(binaryName(n)) {
+			if git {
+				if str(row["id"]) == "" || n != GitRecord(k, str(row["id"])) {
+					return nil, p, unsafePath()
+				}
+				if original := toStorage(n); original != "" && (!strings.HasPrefix(original, k+"/") || !safeName(original)) {
+					return nil, p, unsafePath()
+				}
+			} else if !strings.HasPrefix(n, k+"/") || !numbered.MatchString(binaryName(n)) {
 				return nil, p, unsafePath()
 			}
 			rec, err := readObject(n)
@@ -268,6 +312,16 @@ func ReadTree(dir string) (Object, Package, error) {
 			}
 			if rec["id"] != str(row["id"]) {
 				return nil, p, invalid(n)
+			}
+			if git {
+				if k == "scenes" {
+					if err := joinSteps(rec, readObject); err != nil {
+						return nil, p, err
+					}
+				}
+				if err := decodeRich(rec); err != nil {
+					return nil, p, err
+				}
 			}
 			list = append(list, rec)
 		}

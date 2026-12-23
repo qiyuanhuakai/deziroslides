@@ -2,6 +2,7 @@ package store
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -26,6 +27,7 @@ type Origin struct {
 	SourceMode     bool
 	ReadOnly       bool
 	Legacy         bool
+	GitSource      bool
 	V1             bool
 	Protected      []string
 	RecoverySource string
@@ -146,6 +148,16 @@ func OpenProjectMode(path string, full, inspectMismatch bool) (*Project, error) 
 		if v := Str(doc["schemaVersion"]); v != "" && v != "1.0.0" && v != PresentationVersion {
 			return nil, dzs.Fail("UNSUPPORTED_VERSION", "/schemaVersion")
 		}
+		var container dzs.Package
+		gitSource := Has(doc, "sourceFormat")
+		if gitSource {
+			doc, container, e = dzs.ReadGit(abs, doc)
+		} else {
+			container, e = dzs.SplitJSON(doc)
+		}
+		if e != nil {
+			return nil, e
+		}
 		wasV1 := doc["schemaVersion"] == "1.0.0"
 		doc, e = Migrate(doc)
 		if e != nil {
@@ -167,7 +179,10 @@ func OpenProjectMode(path string, full, inspectMismatch bool) (*Project, error) 
 		if e != nil {
 			return nil, e
 		}
-		return &Project{p, Origin{Legacy: true, V1: wasV1, Source: path, Fingerprint: stamp, Protected: []string{path}}}, nil
+		if gitSource && stamp.Digest != dzs.Sum(raw) {
+			return nil, issue("CONFLICT", "/file")
+		}
+		return &Project{p, Origin{Legacy: !gitSource, GitSource: gitSource, Container: container, V1: wasV1, Source: path, Fingerprint: stamp, Protected: []string{path}}}, nil
 	}
 	f.Close()
 	a, e := dzs.Open(abs)
@@ -327,23 +342,55 @@ func ExportJSON(ctx context.Context, t dzs.Transaction, d O, p dzs.Package) erro
 	if !strings.HasSuffix(strings.ToLower(t.Path), ".deziro.json") {
 		return dzs.Fail("KIND_MISMATCH", "/destination", "JSON", ".deziro.json")
 	}
-	if len(p.Extensions) > 0 || !dzs.Supported(List(p.Meta["requiredFeatures"])) {
-		return dzs.Fail("UNSUPPORTED_FEATURE", "/extensions")
+	out, err := p.JSONDocument(ctx, d)
+	if err != nil {
+		return err
 	}
-	if p.Archive != nil {
-		for n := range p.Archive.Files {
-			if strings.HasPrefix(n, "extensions/") {
-				return dzs.Fail("UNSUPPORTED_FEATURE", "/extensions")
+	t.Write = func(w io.Writer) error {
+		enc := json.NewEncoder(w)
+		enc.SetEscapeHTML(false)
+		enc.SetIndent("", "  ")
+		return enc.Encode(out)
+	}
+	t.Validate = func(f *os.File) error {
+		st, err := f.Stat()
+		if err != nil {
+			return err
+		}
+		if st.Size() > dzs.Desktop().Structure*4 {
+			return dzs.Fail("LIMIT_EXCEEDED", "/json")
+		}
+		raw, err := io.ReadAll(f)
+		if err != nil {
+			return err
+		}
+		next, err := dzs.ReadJSON(raw)
+		if err != nil {
+			return err
+		}
+		if _, err = dzs.SplitJSON(next); err != nil {
+			return err
+		}
+		logical, err := Migrate(next)
+		if err != nil {
+			return err
+		}
+		// A single-canvas source can only be emitted if its v2 migration
+		// reproduces the entire presentation, including extension fields.
+		if next["schemaVersion"] == "1.0.0" {
+			a, e := json.Marshal(d)
+			if e != nil {
+				return e
+			}
+			b, e := json.Marshal(logical)
+			if e != nil {
+				return e
+			}
+			if !bytes.Equal(a, b) {
+				return dzs.Fail("WRITE_FAILED", "/json")
 			}
 		}
-	}
-	t.Write = func(w io.Writer) error { enc := json.NewEncoder(w); enc.SetIndent("", "  "); return enc.Encode(d) }
-	t.Validate = func(f *os.File) error {
-		var copy O
-		if err := json.NewDecoder(f).Decode(&copy); err != nil {
-			return dzs.Fail("WRITE_FAILED", "/json")
-		}
-		_, err := Compile(copy)
+		_, err = Compile(logical)
 		return err
 	}
 	return t.Run(ctx)
@@ -426,6 +473,7 @@ func (s *Store) SaveSnapshot(ctx context.Context, path string, r Snapshot, opt S
 		path = r.Path
 		t.Path = r.Path
 	}
+	gitSave := same && r.Origin.GitSource
 	t.Commit = func(swap func() (dzs.Fingerprint, error)) error {
 		if opt.BeforeCommit != nil {
 			opt.BeforeCommit()
@@ -441,18 +489,26 @@ func (s *Store) SaveSnapshot(ctx context.Context, path string, r Snapshot, opt S
 		}
 		// Keep old snapshots on their original read handles. Future saves can
 		// raw-copy even previously edited entries from the newly installed archive.
-		next, err := dzs.Open(path)
-		if err == nil {
-			if err = next.ReadIndex(); err == nil {
-				c = next.Package()
-			} else {
-				next.Close()
+		if !gitSave {
+			next, err := dzs.Open(path)
+			if err == nil {
+				if err = next.ReadIndex(); err == nil {
+					c = next.Package()
+				} else {
+					next.Close()
+				}
 			}
 		}
 		s.path = path
 		s.saved = r.Plan
-		s.origin = &Origin{Container: c, Source: path, Fingerprint: stamp, SourceMode: r.Origin.SourceMode, Protected: r.Origin.Protected, RecoverySource: r.Origin.RecoverySource}
+		s.origin = &Origin{GitSource: gitSave, Container: c, Source: path, Fingerprint: stamp, SourceMode: r.Origin.SourceMode, Protected: r.Origin.Protected, RecoverySource: r.Origin.RecoverySource}
 		return nil
+	}
+	if gitSave {
+		if err := ValidateReferences(r.Plan); err != nil {
+			return err
+		}
+		return c.SaveGit(ctx, t, r.Doc)
 	}
 	return WriteProject(ctx, t, r.Doc, c)
 }

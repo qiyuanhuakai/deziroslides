@@ -151,7 +151,7 @@ func AtomicWrite(path string, data []byte) error {
 	return os.Rename(f.Name(), path)
 }
 func (s *Store) Save(path string) error {
-	if dzs.Kind(path) != "" {
+	if r := s.Visible(); dzs.Kind(path) != "" || r.Origin != nil && r.Origin.GitSource {
 		return s.SaveProject(context.Background(), path, SaveOptions{})
 	}
 	r := s.Read()

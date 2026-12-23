@@ -28,11 +28,13 @@ test "$(deziroslides --version)" = "DeziroSlides v0.1.1"
 deziroslides convert "$runtime/user.deziro.json" "$runtime/prior.dzs" --no-previews
 sha256sum "$runtime/prior.dzs" > "$RUNNER_TEMP/prior.sha256"
 timeout 150s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node packaging/test-update-start.mjs "build/linux-$arch/DeziroSlides" "$runtime/DeziroSlides" 0.1.1
-for prior in 0.2.0 0.2.1 0.2.2 0.2.3 0.2.4; do
+for prior in 0.2.0 0.2.1 0.2.2 0.2.3 0.2.4 0.2.5; do
   node packaging/baseline.mjs "linux-$arch.deb" "$prior"
   sudo dpkg -i "./.tmp/upgrade/DeziroSlides-$prior-linux-$arch.deb"
   test "$(deziroslides --version)" = "DeziroSlides v$prior"
-  timeout 150s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node packaging/test-update-start.mjs "build/linux-$arch/DeziroSlides" "$runtime/DeziroSlides" "$prior"
+  cli=()
+  if [[ -f /usr/bin/dzs ]]; then cli=(/usr/bin/dzs); fi
+  timeout 150s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node packaging/test-update-start.mjs "build/linux-$arch/DeziroSlides" "$runtime/DeziroSlides" "$prior" "${cli[@]}"
 done
 export XDG_CONFIG_HOME="$RUNNER_TEMP/test-configuration"
 mkdir -p "$XDG_CONFIG_HOME"
@@ -79,9 +81,14 @@ printf '0.0.1\n' > "$runtime/.package-version"
 printf '#!/bin/sh\necho "DeziroSlides v0.0.1"\n' > "$runtime/DeziroSlides"
 test "$(deziroslides --version)" = "DeziroSlides v$version"
 cmp "$runtime/DeziroSlides" "build/linux-$arch/DeziroSlides"
+cmp "$runtime/bin/dzs" "build/linux-$arch/bin/dzs"
+test "$(dzs --skill-path)" = "$runtime/bin/resources/skills/deziro-assembly-animator/SKILL.md"
+test "$(XDG_DATA_HOME=/proc/read-only dzs --version)" = "DeziroSlides v$version"
 printf '0.0.1\n' > "$runtime/.package-version"
 printf '#!/bin/sh\necho "DeziroSlides v99.0.0"\n' > "$runtime/DeziroSlides"
+printf '#!/bin/sh\necho "DeziroSlides v99.0.0"\n' > "$runtime/bin/dzs"
 sudo dpkg -i "$deb"
+test "$(dzs --version)" = "DeziroSlides v99.0.0"
 check_types
 test "$(deziroslides --version)" = "DeziroSlides v99.0.0"
 test "$(XDG_DATA_HOME=/proc/read-only deziroslides --version)" = "DeziroSlides v$version"
@@ -97,10 +104,11 @@ for ext in dzs dzst dzss; do cmp "examples/dzs/minimal.$ext" "$runtime/我的 �
 cmp "$runtime/user.deziro.json" examples/traversal.deziro.json
 sha256sum -c "$RUNNER_TEMP/copy.sha256"
 sudo dpkg -i "$deb"
+export XDG_DATA_HOME="$RUNNER_TEMP/fresh"
 test "$(dzs --version)" = "DeziroSlides v$version"
 test -f "$(dzs --skill-path)"
-test "$(XDG_DATA_HOME="$RUNNER_TEMP/fresh" deziroslides --version)" = "DeziroSlides v$version"
+test "$(deziroslides --version)" = "DeziroSlides v$version"
 sudo dpkg --purge deziroslides
 test ! -e /usr/bin/deziroslides
 test ! -e /usr/bin/dzs
-echo "Linux $arch setup, v0.0.2, v0.1.0, v0.1.1, v0.2.0, v0.2.1, v0.2.2, v0.2.3 and v0.2.4 upgrades, migration, export and removal passed"
+echo "Linux $arch setup, v0.0.2, v0.1.0, v0.1.1, v0.2.0, v0.2.1, v0.2.2, v0.2.3, v0.2.4 and v0.2.5 upgrades, migration, export and removal passed"

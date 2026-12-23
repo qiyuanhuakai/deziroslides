@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
@@ -40,6 +42,56 @@ func init() {
 	}
 }
 
+// MyGo replaces top-level directories as a unit. Never let an update
+// discard other tools or a personally edited copy of the bundled skill.
+func checkUpdateBin(bin string) error {
+	if _, err := os.Lstat(bin); os.IsNotExist(err) {
+		return nil
+	}
+	cli := "dzs"
+	if runtime.GOOS == "windows" {
+		cli += ".exe"
+	}
+	return filepath.WalkDir(bin, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		name, err := filepath.Rel(bin, path)
+		if err != nil {
+			return err
+		}
+		name = filepath.ToSlash(name)
+		if (name == "." || name == "resources") && d.IsDir() || name == cli && d.Type().IsRegular() {
+			return nil
+		}
+		conflict := fmt.Errorf("unmanaged or modified file: %s", path)
+		rel, ok := strings.CutPrefix(name, "resources/")
+		if !ok {
+			return conflict
+		}
+		expected, err := fs.Stat(bundledSkill, rel)
+		if err != nil || d.Type() != expected.Mode().Type() {
+			return conflict
+		}
+		if d.IsDir() {
+			return nil
+		}
+		info, err := d.Info()
+		if err != nil || info.Size() != expected.Size() {
+			return conflict
+		}
+		actual, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		data, err := bundledSkill.ReadFile(rel)
+		if err != nil || !bytes.Equal(actual, data) {
+			return conflict
+		}
+		return nil
+	})
+}
+
 // The app and all update UI state live on the MyGo main thread.
 // Network I/O and signature checks run in the background.
 func setupUpdates(h *host) {
@@ -70,6 +122,13 @@ func setupUpdates(h *host) {
 		exe, err := os.Executable()
 		if err != nil || filepath.Base(exe) != name {
 			notice("renamed")
+			return nil
+		}
+		if err := checkUpdateBin(filepath.Join(filepath.Dir(exe), "bin")); err != nil {
+			notice("updateBinConflict")
+			if manual {
+				h.report(fmt.Errorf("%s: %w", h.prefs.T("updateBinConflict"), err))
+			}
 			return nil
 		}
 		busy = true
