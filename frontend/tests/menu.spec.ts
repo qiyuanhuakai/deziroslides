@@ -142,6 +142,77 @@ test("right-click comparison supports focus and pair without modifier keys", asy
   await expect(cells).toHaveCount(4);
 });
 
+test("audience tools float, sleep and wake without resizing the slide", async ({
+  page,
+}, info) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
+  await start(page, info.outputPath("floating.html"), "explore");
+  await page.mouse.move(600, 200);
+  await page.keyboard.press("2");
+  await page.keyboard.press("Enter");
+  const frame = page.locator("#screen .frame");
+  const bar = page.locator("#app > .live-controls");
+  const nav = page.locator("#app > .stage-nav");
+  await expect(bar).toHaveCSS("opacity", "1");
+  const initial = await frame.boundingBox();
+  expect(initial?.height).toBeCloseTo(720, 0);
+  await page.clock.runFor(2500);
+  for (const tools of [bar, nav]) {
+    await expect(tools).toHaveCSS("opacity", "0");
+    await expect(tools).toHaveCSS("pointer-events", "none");
+  }
+  await page.mouse.move(640, 718);
+  await expect(nav).toHaveCSS("opacity", "1");
+  await expect(bar).toHaveCSS("opacity", "1");
+  expect(await frame.boundingBox()).toEqual(initial);
+  const mode = bar.locator("[data-live=compareViews]");
+  await mode.click();
+  await page.mouse.move(800, 200);
+  await page.clock.runFor(3100);
+  await expect(bar).toHaveCSS("opacity", "1");
+  await page.locator(".dz-picker [data-op=pair]").click();
+  await expect(frame.locator(".compare-cell")).toHaveCount(2);
+  await page.mouse.move(640, 710);
+  const track = bar.locator("[data-live=phaseTrack]");
+  await track.hover();
+  await page.mouse.down();
+  await page.mouse.move(730, 350);
+  await page.clock.runFor(3000);
+  await expect(bar).toHaveCSS("opacity", "1");
+  await page.mouse.up();
+  await page.mouse.move(300, 220);
+  await page.clock.runFor(2600);
+  await expect(bar).toHaveCSS("opacity", "0");
+  await page.keyboard.press("Tab");
+  await mode.focus();
+  await expect(bar).toHaveCSS("opacity", "1");
+  expect(await frame.boundingBox()).toEqual(initial);
+});
+test.describe("touch presentation", () => {
+  test.use({ hasTouch: true, reducedMotion: "reduce" });
+  test("a tap on the lower edge wakes the tools without advancing", async ({
+    page,
+  }, info) => {
+    await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+    await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
+    await start(page, info.outputPath("touch.html"), "explore");
+    await page.keyboard.press("2");
+    await page.keyboard.press("Enter");
+    const frame = page.locator("#screen .frame");
+    const before = await frame.getAttribute("data-step-index");
+    const bar = page.locator("#app > .live-controls");
+    await page.clock.runFor(2700);
+    await expect(bar).toHaveCSS("pointer-events", "none");
+    await page.touchscreen.tap(640, 710);
+    await page.clock.runFor(250);
+    await expect(bar).toHaveCSS("pointer-events", "auto");
+    await expect(frame).toHaveAttribute("data-step-index", before!);
+    await bar.locator("[data-live=compareViews]").tap();
+    await expect(page.locator(".dz-picker")).toBeVisible();
+  });
+});
 test("comparison dropdown stays open through playback and consumes navigation keys", async ({
   page,
 }, info) => {

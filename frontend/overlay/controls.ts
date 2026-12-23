@@ -2,7 +2,15 @@ import { openMenu, type Item } from "./menu";
 import { sceneDef, type Exploration } from "../engine/journey";
 import { type Obj, type Plan } from "../engine/plan";
 import { type Display, type Painted } from "../engine/display";
-import { clamp, localPlan, rows, stages, type Mode } from "../engine/stages";
+import {
+  atStageTime,
+  clamp,
+  duration,
+  localPlan,
+  rows,
+  stages,
+  type Mode,
+} from "../engine/stages";
 import { type State, uid } from "./protocol";
 type Hit = { viewId?: string; elementId?: string };
 type Drag = Hit & {
@@ -42,6 +50,7 @@ export class Controls {
   private selectedView = "";
   private slider?: HTMLInputElement;
   private phase?: (value: string) => void;
+  private stepLabel?: HTMLSpanElement;
   private closePicker?: () => void;
   private pending?: State;
   private progressKey = "";
@@ -198,6 +207,7 @@ export class Controls {
     const el = document.createElement("span");
     el.textContent = value;
     this.bar.append(el);
+    return el;
   }
   private toggleFan() {
     this.spread = !this.spread;
@@ -245,13 +255,16 @@ export class Controls {
   }
   columnStep(delta: number) {
     const l = this.current?.local;
-    if (l?.mode !== "single" || l.beforeSolo || !l.active.length) return false;
+    if (l?.mode !== "single" || !l.active.length) return false;
     const viewId = l.active[0],
       column = l.columns[viewId];
     const step = column.step + delta;
-    if (step < 0 || step > localPlan(this.plan, column.sceneId).steps.length)
+    if (
+      !l.soloClock &&
+      (step < 0 || step > localPlan(this.plan, column.sceneId).steps.length)
+    )
       return false;
-    this.send({ type: "columnStep", viewId, step });
+    this.send({ type: "columnStep", viewId, step, play: true });
     return true;
   }
   private group(selector: string) {
@@ -339,9 +352,11 @@ export class Controls {
       const n = localPlan(this.plan, col.sceneId).steps.length;
       this.button("previous", () => this.columnStep(-1), false, "‹").disabled =
         !col.step;
-      this.text(this.t("stepView") + " " + col.step + " / " + n);
+      this.stepLabel = this.text(
+        this.t("stepView") + " " + col.step + " / " + n,
+      );
       this.button("next", () => this.columnStep(1), false, "›").disabled =
-        col.step >= n;
+        col.step >= n && !l.soloClock;
     } else
       this.button(
         "cameraLink",
@@ -357,10 +372,49 @@ export class Controls {
         );
     this.group("[data-focus-view]");
     this.group('[data-live="cameraLink"],[data-live^="sync."]');
-    const list = stages(this.scene);
+    // A focused view may have a different number and order of steps than
+    // the board. Its menu and scrubber must not seek the suspended board.
+    const solo = l.mode === "single" ? l.columns[l.active[0]] : undefined;
+    const list = solo
+      ? [
+          { id: "0", title: this.t("base") },
+          ...localPlan(this.plan, solo.sceneId).document.steps.map((s, i) => ({
+            id: String(i + 1),
+            title: s.title || this.t("step") + " " + (i + 1),
+          })),
+        ]
+      : stages(this.scene);
+    const seek = (id: string, progress?: number) => {
+      const gesture = this.progressKey;
+      if (solo) {
+        const step = Number(id);
+        this.send({
+          type: "columnStep",
+          viewId: l.active[0],
+          step,
+          progress,
+          gesture,
+          play:
+            progress === undefined &&
+            Math.abs(
+              step -
+                (this.current?.local.columns[l.active[0]]?.step ?? solo.step),
+            ) === 1,
+        });
+      } else
+        this.send({
+          type: "setStage",
+          stageId: id,
+          progress: progress ?? 1,
+          gesture,
+        });
+    };
     if (list.length) {
-      this.phase = this.field("phaseLabel", list, l.stageId, (stageId) =>
-        this.send({ type: "setStage", stageId, progress: 1 }),
+      this.phase = this.field(
+        "phaseLabel",
+        list,
+        solo ? String(solo.step) : l.stageId,
+        seek,
       );
       if (list.length > 1) {
         const range = (this.slider = document.createElement("input"));
@@ -370,21 +424,21 @@ export class Controls {
         range.max = String(1000 * (list.length - 1));
         range.step = "1";
         range.setAttribute("aria-label", this.t("phaseLabel"));
-        range.onpointerdown = () => {
+        range.onpointerdown = (e) => {
+          if (e.button !== 0) return;
           this.progressKey = uid();
+          range.setPointerCapture(e.pointerId);
         };
         range.oninput = () => {
           const q = Number(range.value) / 1000,
             i = Math.ceil(q);
-          this.send({
-            type: "setStage",
-            stageId: list[i].id,
-            progress: i ? q - i + 1 : 1,
-            gesture: this.progressKey,
-          });
+          seek(list[i].id, i ? q - i + 1 : 1);
         };
-        range.onchange = () => {
+        range.onlostpointercapture = () => {
           this.progressKey = "";
+          const pending = this.pending;
+          this.pending = undefined;
+          if (pending) this.update(pending);
         };
         this.bar.append(range);
       }
@@ -405,7 +459,7 @@ export class Controls {
     const moved = l.sceneId !== prior?.local.sceneId;
     // Let playback continue without replacing the trigger under an open menu.
     // A new scene or layout invalidates the available choices.
-    if (this.closePicker) {
+    if (this.closePicker || this.progressKey) {
       if (
         !moved &&
         s.blackout === "none" &&
@@ -419,7 +473,8 @@ export class Controls {
         return;
       }
       this.pending = undefined;
-      this.closePicker();
+      this.progressKey = "";
+      this.closePicker?.();
     }
     if (
       this.firstOfPair &&
@@ -483,6 +538,7 @@ export class Controls {
       this.controlsKey = key;
       this.slider = undefined;
       this.phase = undefined;
+      this.stepLabel = undefined;
       this.bar.replaceChildren();
       if (x.stack.length) {
         this.button(
@@ -532,14 +588,56 @@ export class Controls {
     }
     if (this.fanSlider && document.activeElement !== this.fanSlider)
       this.fanSlider.value = String(l.fan ?? 0);
-    this.phase?.(l.stageId);
+    this.phase?.(
+      l.mode === "single" && l.active.length
+        ? String(l.columns[l.active[0]].step)
+        : l.stageId,
+    );
     this.timeline(s.positionMs);
   }
   timeline(ms: number) {
-    const l = this.current?.local;
+    let l = this.current?.local;
+    // A board stage can span several stops in a single column. Match the
+    // rendered column, including its own time scale and step boundaries.
+    if (
+      this.current &&
+      l?.mode === "single" &&
+      l.followMs &&
+      !this.progressKey
+    ) {
+      const id = l.active[0];
+      const prev = l.columns[id]?.step;
+      l = atStageTime(this.plan, this.scene, l, ms);
+      const col = l.columns[id];
+      if (col && col.step !== prev) {
+        this.current = { ...this.current, local: l };
+        this.phase?.(String(col.step));
+        const count = localPlan(this.plan, col.sceneId).steps.length;
+        if (this.stepLabel)
+          this.stepLabel.textContent =
+            this.t("stepView") + " " + col.step + " / " + count;
+        const previous = this.bar.querySelector<HTMLButtonElement>(
+          '[data-live="previous"]',
+        );
+        const next =
+          this.bar.querySelector<HTMLButtonElement>('[data-live="next"]');
+        if (previous) previous.disabled = !col.step;
+        if (next) next.disabled = col.step >= count;
+      }
+    }
     if (l && this.slider && !this.progressKey) {
-      const index = stages(this.scene).findIndex((i) => i.id === l.stageId);
-      const progress = l.followMs ? clamp(ms / l.followMs, 0, 1) : l.progress;
+      const solo = l.mode === "single" ? l.columns[l.active[0]] : undefined;
+      const index =
+        solo?.step ?? stages(this.scene).findIndex((i) => i.id === l.stageId);
+      const total = solo
+        ? duration(localPlan(this.plan, solo.sceneId), solo.step)
+        : l.followMs;
+      const time = solo && !l.soloClock ? solo.ms : ms;
+      const progress = total
+        ? clamp(time / total, 0, 1)
+        : solo
+          ? 1
+          : l.progress;
       this.slider.value = String(
         Math.round(Math.max(0, index - 1 + progress) * 1000),
       );

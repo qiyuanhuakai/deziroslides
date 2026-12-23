@@ -27,6 +27,7 @@ export type Comparison = {
     active: string[];
     linked: boolean;
     followMs?: number;
+    status?: string;
     columns: Record<string, Column>;
   };
 };

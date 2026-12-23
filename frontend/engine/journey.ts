@@ -33,6 +33,15 @@ import {
 export type Location = Comparison &
   ViewPose & {
     sceneId: string;
+    // The shared playback clock can drive a focused column while its
+    // containing slide stays on the exact frame where focus began.
+    soloClock?: {
+      viewId: string;
+      parent: Pick<
+        ClockFrame,
+        "status" | "direction" | "durationMs" | "positionMs"
+      >;
+    };
     step: number;
     vars: Obj;
     layers: Obj;
@@ -345,7 +354,88 @@ export class Journey {
       if (data.status === "idle" && x.local.sceneId === sid && current() === n)
         fire({ type: "stop" });
     }
+    function finishColumn() {
+      const l = x.local,
+        solo = l.soloClock;
+      if (!solo) return;
+      const col = l.columns[solo.viewId];
+      if (data.direction === "reverse") col.step--;
+      col.ms = duration(localPlan(p, col.sceneId), col.step);
+      Object.assign(data, solo.parent);
+      delete l.soloClock;
+    }
+    function rememberStage() {
+      const l = x.local,
+        saved = l.beforeSolo;
+      if (!saved) return;
+      saved.followMs = l.followMs;
+      for (const [id, column] of Object.entries(saved.columns)) {
+        const { step, ms, missing } = l.columns[id];
+        Object.assign(column, { step, ms, missing });
+      }
+    }
+    // Layout changes stay on the shared stage clock. Only a local seek or
+    // step detaches the column. The suspended clock belongs to Back, not K.
+    function detachColumn() {
+      const l = x.local;
+      if (l.beforeSolo && l.mode === "single") {
+        l.beforeSolo.status ??= data.status;
+        data.status = "idle";
+      } else pause();
+      delete l.followMs;
+    }
+    function playColumn(viewId: string, forward: boolean) {
+      const l = x.local,
+        col = l.columns[viewId];
+      const dir = forward ? "forward" : "reverse";
+      if (l.followMs && data.status === "playing" && data.direction !== dir) {
+        data.direction = dir;
+        return;
+      }
+      if (l.soloClock) {
+        if (data.status === "paused" || data.direction !== dir) {
+          data.direction = dir;
+          data.status = "playing";
+          return;
+        }
+        finishColumn();
+      }
+      const line = localPlan(p, col.sceneId);
+      const target = col.missing ? 0 : col.step + (forward ? 1 : -1);
+      if (target < 0 || target > line.steps.length) {
+        if (l.beforeSolo) control({ type: "compare", returnToGroup: true });
+        return;
+      }
+      detachColumn();
+      const transition = forward ? target : col.step;
+      const length = duration(line, transition);
+      if (!length || col.missing) {
+        col.step = target;
+        col.ms = duration(line, target);
+        col.missing = false;
+        return;
+      }
+      const { status, direction, durationMs, positionMs } = data;
+      l.soloClock = {
+        viewId,
+        parent: { status, direction, durationMs, positionMs },
+      };
+      // On reverse, sample the very same transition backwards. Only its
+      // completion commits the preceding stop, even for zero-duration steps.
+      data.direction = dir;
+      data.durationMs = length;
+      data.positionMs = forward ? 0 : Math.min(col.ms, length);
+      data.status = "playing";
+      col.step = transition;
+      col.ms = data.positionMs;
+    }
     function finish() {
+      if (x.local.soloClock) return finishColumn();
+      const oldLocation = x.local;
+      const focus =
+        x.local.mode === "single" && x.local.followMs
+          ? x.local.beforeSolo
+          : undefined;
       const n = current();
       if (
         data.direction === "reverse" &&
@@ -362,6 +452,12 @@ export class Journey {
         false,
         data.direction === "reverse",
       );
+      // Completing an inherited stage updates the board's return position
+      // without dismissing the focused view or advancing another step.
+      if (focus && x.local === oldLocation && x.local.mode === "single") {
+        x.local.beforeSolo = focus;
+        rememberStage();
+      }
     }
     function back(home: boolean) {
       if (!x.stack.length) fail("NO_RETURN");
@@ -381,13 +477,8 @@ export class Journey {
       const l = x.local;
       // Remote clickers, presenter buttons, keyboard navigation and the next
       // frame prediction all take this path while a column is in focus.
-      if (l.mode === "single" && l.beforeSolo) {
-        const viewId = l.active[0],
-          current = l.columns[viewId];
-        const step = current.missing ? 0 : current.step + (forward ? 1 : -1);
-        if (step < 0 || step > localPlan(p, current.sceneId).steps.length)
-          control({ type: "compare", returnToGroup: true });
-        else control({ type: "columnStep", viewId, step });
+      if (l.mode === "single" && (l.beforeSolo || l.soloClock)) {
+        playColumn(l.active[0], forward);
         return;
       }
       data.clipId = "";
@@ -690,10 +781,17 @@ export class Journey {
           }
           if (
             !back &&
+            l.soloClock &&
+            mode === "single" &&
+            (a.ids?.[0] ?? a.viewId ?? l.active[0]) === l.active[0]
+          )
+            break;
+          finishColumn();
+          if (
+            !back &&
             ((dynamic && !l.beforeSolo) ||
               (mode === "single" && l.mode !== "single" && !dynamic))
           ) {
-            pause();
             l.beforeSolo = copy({
               mode: l.mode,
               override: l.override,
@@ -702,7 +800,6 @@ export class Journey {
               columns: l.columns,
               followMs: l.followMs,
             });
-            delete l.followMs;
           } else if (back && l.beforeSolo) {
             const saved = l.beforeSolo;
             for (const [id, column] of Object.entries(saved.columns)) {
@@ -711,9 +808,15 @@ export class Journey {
             }
             l.linked = saved.linked;
             l.followMs = saved.followMs;
+            if (saved.status) data.status = saved.status;
           }
           if (back || (!dynamic && mode !== "single")) {
-            if (l.beforeSolo && !back && data.status === "paused") {
+            if (
+              l.beforeSolo &&
+              !back &&
+              !l.followMs &&
+              data.status === "paused"
+            ) {
               data.positionMs = data.durationMs;
               data.status = "idle";
             }
@@ -731,15 +834,43 @@ export class Journey {
         }
         case "columnStep": {
           if (!v) fail("DANGLING_VIEW");
-          pause();
-          delete l.followMs;
+          if (
+            a.play === true &&
+            l.mode === "single" &&
+            a.viewId === l.active[0] &&
+            Math.abs(a.step - v.step) === 1
+          ) {
+            playColumn(a.viewId, a.step > v.step);
+            break;
+          }
+          finishColumn();
+          detachColumn();
           const line = localPlan(p, v.sceneId);
           v.step = checkedIndex(a.step, line.steps.length);
-          v.ms = duration(line, v.step);
+          const progress = a.progress ?? 1;
+          if (!finite(progress)) fail("INVALID_POSITION");
+          const length = duration(line, v.step);
+          v.ms = length * clamp(progress, 0, 1);
           v.missing = false;
+          if (
+            l.mode === "single" &&
+            l.active[0] === a.viewId &&
+            v.ms < length
+          ) {
+            const { status, direction, durationMs, positionMs } = data;
+            l.soloClock = {
+              viewId: a.viewId,
+              parent: { status, direction, durationMs, positionMs },
+            };
+            data.durationMs = length;
+            data.positionMs = v.ms;
+            data.direction = "forward";
+            data.status = "paused";
+          }
           break;
         }
         case "setStage":
+          finishColumn();
           if (input.type === "event" && input.event === a)
             scrubStage(a.stageId, a.progress ?? 1);
           else setStage(p, scene(), l, a.stageId, a.progress ?? 1);
@@ -831,6 +962,7 @@ export class Journey {
           break;
         }
         case "reset": {
+          finishColumn();
           const n = l.step;
           x.local = location(p, l.sceneId, x.shared);
           x.local.step = n;
@@ -844,8 +976,12 @@ export class Journey {
     }
     try {
       const event = input.event ?? {};
-      if (x.local.followMs)
+      if (x.local.soloClock)
+        x.local.columns[x.local.soloClock.viewId].ms = data.positionMs;
+      if (x.local.followMs) {
         x.local = atStageTime(p, scene(), x.local, data.positionMs);
+        if (x.local.mode === "single") rememberStage();
+      }
       switch (input.type) {
         case "start":
         case "jump":

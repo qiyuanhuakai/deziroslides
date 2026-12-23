@@ -45,6 +45,7 @@ test("six pairs return to one mounted grid and restore individual zoom",async({p
    await expect.poll(view).toEqual(zoomed);
    expect(await token?.evaluate(el=>el.isConnected)).toBeTruthy();
  }
+ await page.mouse.move(640,718);
  await page.locator("[data-live=compareViews]").click();
  await page.locator(".dz-picker [data-op=summary]").click();
  await expect(screen.locator(".summary-line:visible")).toHaveCount(4);

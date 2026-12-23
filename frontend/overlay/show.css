@@ -640,6 +640,7 @@ body:has(> .bar:not([hidden])) #app > :is(.live-controls, .stage-nav) {
   accent-color: var(--accent);
 }
 .live-controls > span {
+  flex: none;
   color: var(--muted);
   max-width: 16em;
   overflow: hidden;
@@ -654,17 +655,14 @@ body:has(> .bar:not([hidden])) #app > :is(.live-controls, .stage-nav) {
 }
 #app > .live-controls {
   position: fixed;
-  bottom: 4px;
+  bottom: calc(10px + env(safe-area-inset-bottom));
   inset-inline: 8px;
   width: max-content;
   max-width: calc(100% - 16px);
   margin: auto;
-  z-index: 8;
+  z-index: 32;
   height: 46px;
   justify-content: safe center;
-}
-#app.has-controls #screen {
-  height: calc(100% - 54px);
 }
 .left:has(.live-controls:not([hidden])) {
   grid-template-rows: minmax(0, 1fr) auto auto;
@@ -747,23 +745,35 @@ body:has(> .bar:not([hidden])) #app > :is(.live-controls, .stage-nav) {
 }
 #app > .stage-nav {
   position: fixed;
-  bottom: 16px;
-  left: 18px;
-  z-index: 15;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  left: max(10px, env(safe-area-inset-left));
+  z-index: 32;
   padding: 4px;
   border-radius: 12px;
   background: var(--chrome);
   border: 1px solid var(--border);
+  max-width: calc(100% - 20px);
+  overflow-x: auto;
+}
+#app.has-controls > .stage-nav {
+  bottom: calc(64px + env(safe-area-inset-bottom));
+}
+/* Audience tools never participate in slide sizing. Leave hidden buttons in
+   tab order, but pass all pointer hits through to the slide. */
+#app > :is(.live-controls, .stage-nav) {
   backdrop-filter: blur(var(--blur, 0px));
-  box-shadow: 0 1px 9px #0002;
+  box-shadow: var(--tool-shadow, 0 3px 16px #0002);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.16s;
 }
-#app.has-controls > .stage-nav {
-  bottom: 72px;
-}
-#app > .stage-nav:is(.wake, :focus-within, :hover) {
+#app.tools-awake > :is(.live-controls, .stage-nav),
+#app > :is(.live-controls, .stage-nav):has(:focus-visible, :active),
+#app
+  > .live-controls:has(
+    [aria-expanded="true"],
+    [data-live="secondOfPair"]:not(.sr-hint)
+  ) {
   opacity: 1;
   pointer-events: auto;
 }
@@ -806,11 +816,11 @@ body:has(> .bar:not([hidden])) #app > :is(.live-controls, .stage-nav) {
 .wheel-settings button {
   float: right;
 }
-#app:has(#mask:not([hidden])) > .stage-nav {
+#app:has(#mask:not([hidden])) > :is(.stage-nav, .live-controls) {
   visibility: hidden;
 }
 @media (prefers-reduced-motion: reduce) {
-  .stage-nav {
+  #app > :is(.stage-nav, .live-controls) {
     transition: none !important;
   }
 }

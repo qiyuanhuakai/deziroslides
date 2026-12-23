@@ -514,7 +514,9 @@ export class Display {
       "";
     const info = sceneDef(plan, sid),
       views = local ? rows(info) : [];
-    if (local?.followMs) local = atStageTime(plan, info, local, ms);
+    const solo = local?.soloClock;
+    const hostMs = solo?.parent.positionMs ?? ms;
+    if (local?.followMs) local = atStageTime(plan, info, local, hostMs);
     this.split(x, views, sid);
     this.painted = [];
     this.issues = [];
@@ -522,7 +524,7 @@ export class Display {
       const page = this.panes[0].scene.deck;
       const frame = page.sample(
         localTimeline(plan, x) ? local.step : index,
-        ms,
+        hostMs,
       );
       const layout = resolveLayout(
         info,
@@ -607,7 +609,7 @@ export class Display {
           "translate(" + x + "px," + y + "px) scale(" + k * z + ")";
       }
       if (pane.dynamic?.hide && !options.interactive) continue;
-      const time = col?.ms ?? ms;
+      const time = solo && id === solo.viewId ? ms : (col?.ms ?? hostMs);
       let frame: Frame = deck.sample(step, time);
       if (x && current)
         frame = liveFrame(

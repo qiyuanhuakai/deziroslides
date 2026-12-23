@@ -28,7 +28,7 @@ test "$(deziroslides --version)" = "DeziroSlides v0.1.1"
 deziroslides convert "$runtime/user.deziro.json" "$runtime/prior.dzs" --no-previews
 sha256sum "$runtime/prior.dzs" > "$RUNNER_TEMP/prior.sha256"
 timeout 150s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node packaging/test-update-start.mjs "build/linux-$arch/DeziroSlides" "$runtime/DeziroSlides" 0.1.1
-for prior in 0.2.0 0.2.1 0.2.2 0.2.3 0.2.4 0.2.5 0.2.6; do
+for prior in 0.2.0 0.2.1 0.2.2 0.2.3 0.2.4 0.2.5 0.2.6 0.2.7; do
   node packaging/baseline.mjs "linux-$arch.deb" "$prior"
   sudo dpkg -i "./.tmp/upgrade/DeziroSlides-$prior-linux-$arch.deb"
   test "$(deziroslides --version)" = "DeziroSlides v$prior"
@@ -116,4 +116,4 @@ test "$(deziroslides --version)" = "DeziroSlides v$version"
 sudo dpkg --purge deziroslides
 test ! -e /usr/bin/deziroslides
 test ! -e /usr/bin/dzs
-echo "Linux $arch setup, v0.0.2, v0.1.0, v0.1.1, v0.2.0, v0.2.1, v0.2.2, v0.2.3, v0.2.4, v0.2.5 and v0.2.6 upgrades, migration, export and removal passed"
+echo "Linux $arch setup, v0.0.2, v0.1.0, v0.1.1, v0.2.0, v0.2.1, v0.2.2, v0.2.3, v0.2.4, v0.2.5, v0.2.6 and v0.2.7 upgrades, migration, export and removal passed"

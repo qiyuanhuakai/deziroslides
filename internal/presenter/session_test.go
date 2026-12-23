@@ -129,6 +129,73 @@ func TestComparisonSession(t *testing.T) {
 	}
 }
 
+func TestFocusInheritsPlayingStage(t *testing.T) {
+	l := explorationLeader(t)
+	l.Dispatch(Input{ID: "matrix", Type: "jump", Value: 3}, 0)
+	l.Dispatch(Input{ID: "play", Type: "next"}, 10)
+	focus := store.O{"type": "compare", "mode": "single", "viewId": "view1"}
+	back := store.O{"type": "compare", "returnToGroup": true}
+	l.Dispatch(Input{ID: "focus", Type: "event", Event: focus}, 335)
+	if s := l.Snapshot(660); s.Status != "playing" || s.Position != 650 || s.Duration != 1300 {
+		t.Fatal(s.Status, s.Position, s.Duration)
+	}
+	l.Dispatch(Input{ID: "pause", Type: "event", Event: store.O{"type": "hold"}}, 985)
+	local := store.Obj(l.Explore["local"])
+	col := store.Obj(store.Obj(local["columns"])["view1"])
+	if col["step"] != 2. || col["ms"] != 325. || l.Status != "paused" {
+		t.Fatal(l.Status, col)
+	}
+	l.Dispatch(Input{ID: "group", Type: "event", Event: back}, 1000)
+	if l.Status != "paused" || l.Position != 975 || !reflect.DeepEqual(col, store.Obj(store.Obj(l.Explore["local"])["columns"])["view1"]) {
+		t.Fatal(l.Status, l.Position, l.Explore)
+	}
+	l.Dispatch(Input{ID: "reverse", Type: "prev"}, 1010)
+	l.Dispatch(Input{ID: "refocus", Type: "event", Event: focus}, 1110)
+	if s := l.Snapshot(1210); s.Status != "playing" || s.Direction != "reverse" || s.Position != 775 {
+		t.Fatal(s.Status, s.Direction, s.Position)
+	}
+	l.Snapshot(2100)
+	local = store.Obj(l.Explore["local"])
+	if l.index != 3 || l.Status != "idle" || local["mode"] != "single" || local["beforeSolo"] == nil {
+		t.Fatal(l.index, l.Status, local)
+	}
+	l.Dispatch(Input{ID: "leave", Type: "event", Event: back}, 2110)
+	if group := store.Obj(l.Explore["local"]); group["mode"] != "four" || group["stageId"] != "start" {
+		t.Fatal(group)
+	}
+}
+
+func TestFocusedColumnPlayback(t *testing.T) {
+	l := explorationLeader(t)
+	l.Dispatch(Input{ID: "matrix", Type: "jump", Value: 3}, 0)
+	before := store.Obj(l.Explore["local"])["columns"]
+	l.Dispatch(Input{ID: "focus", Type: "event", Event: store.O{"type": "compare", "mode": "single", "viewId": "view1"}}, 1)
+	l.Dispatch(Input{ID: "play", Type: "next"}, 10)
+	if s := l.Snapshot(260); l.index != 3 || s.Status != "playing" || s.Duration != 650 || s.Position != 250 {
+		t.Fatal(l.index, s.Status, s.Duration, s.Position)
+	}
+	l.Dispatch(Input{ID: "reverse", Type: "prev"}, 260)
+	if s := l.Snapshot(360); s.Direction != "reverse" || s.Position != 150 {
+		t.Fatal(s.Direction, s.Position)
+	}
+	check := func(at, step float64) {
+		t.Helper()
+		s := l.Snapshot(at)
+		local := store.Obj(s.Explore["local"])
+		column := store.Obj(store.Obj(local["columns"])["view1"])
+		if l.index != 3 || s.Status != "idle" || local["soloClock"] != nil || column["step"] != step {
+			t.Fatal(l.index, s.Status, local["soloClock"], column)
+		}
+	}
+	check(540, 0)
+	l.Dispatch(Input{ID: "again", Type: "next"}, 560)
+	check(1250, 1)
+	l.Dispatch(Input{ID: "back", Type: "event", Event: store.O{"type": "compare", "returnToGroup": true}}, 1300)
+	if after := store.Obj(l.Explore["local"]); after["mode"] != "four" || !reflect.DeepEqual(before, after["columns"]) {
+		t.Fatal(before, after)
+	}
+}
+
 func TestPlaybackOfStageIntervalAndSoloReturn(t *testing.T) {
 	l := explorationLeader(t)
 	l.Dispatch(Input{ID: "matrix", Type: "jump", Value: 3}, 0)

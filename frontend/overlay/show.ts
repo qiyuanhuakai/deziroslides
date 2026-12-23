@@ -190,6 +190,7 @@ export class Show {
   private last = "";
   private font = 19;
   private tipTimer = 0;
+  private toolsTimer = 0;
   private views: Surface[] = [];
   private jump = "";
   private t;
@@ -367,7 +368,10 @@ export class Show {
     )
       return;
     this.snapshot = s;
+    const hidden = this.controls.bar.hidden;
     this.controls.update(s);
+    if (!this.presenter && hidden && !this.controls.bar.hidden)
+      this.wakeTools();
     const x = exploration(s),
       nested = localTimeline(this.deck.plan, x);
     const deck = nested ? subdeck(this.deck, x!.local.sceneId) : this.deck;
@@ -376,7 +380,7 @@ export class Show {
     this.map?.update(this.index);
     const i = nested ? x!.local.step : this.index;
     const dest =
-      s.status === "playing" && s.direction === "reverse"
+      !x?.local.soloClock && s.status === "playing" && s.direction === "reverse"
         ? Math.max(0, i - 1)
         : i;
     if (!this.presenter) {
@@ -597,7 +601,8 @@ export class Show {
         quality: moving ? this.budget.sample(now) : this.budget.quality,
       });
       this.controls.issues();
-      if (x?.local.followMs) this.controls.timeline(sample);
+      if (x?.local.followMs || x?.local.soloClock)
+        this.controls.timeline(sample);
       if (this.presenter) this.branches(s);
       // Expose the last frame actually drawn to desktop and browser UI tests.
       this.current.frame.dataset.stepIndex = String(this.index);
@@ -1088,6 +1093,18 @@ export class Show {
       this.go("zoom", to.zoom, to.center);
     }
   }
+  private wakeTools() {
+    const app = $("app");
+    app.classList.add("tools-awake");
+    clearTimeout(this.toolsTimer);
+    this.toolsTimer = window.setTimeout(() => {
+      if (document.querySelector(".playback-menu")) {
+        this.wakeTools();
+        return;
+      }
+      app.classList.remove("tools-awake");
+    }, 2200);
+  }
   private navigation() {
     const t = this.t,
       bar = make("nav", this.presenter ? $("tools") : $("app"), "stage-nav");
@@ -1197,20 +1214,43 @@ export class Show {
     close.textContent = t("close");
     close.onclick = () => dlg.close();
     if (!this.presenter) {
-      let timer = 0;
+      const live = this.controls.bar;
+      for (const tools of [live, bar]) {
+        // Keep the hit targets stable while hovering, dragging or using a picker.
+        tools.addEventListener("pointerenter", (e) => {
+          if (e.pointerType !== "touch") clearTimeout(this.toolsTimer);
+        });
+        tools.addEventListener("pointerleave", () => this.wakeTools());
+        tools.addEventListener("lostpointercapture", () => this.wakeTools());
+      }
       window.addEventListener("pointermove", (e) => {
+        if (e.buttons || e.pointerType === "touch" || this.stroke) return;
         if (
           e.target instanceof Element &&
-          e.target.closest(".live-controls,.playback-menu")
-        ) {
-          bar.classList.remove("wake");
+          e.target.closest(".live-controls,.stage-nav,.playback-menu")
+        )
           return;
-        }
-        if (e.clientY < window.innerHeight - 138) return;
-        bar.classList.add("wake");
-        clearTimeout(timer);
-        timer = window.setTimeout(() => bar.classList.remove("wake"), 2100);
+        if (e.clientY >= window.innerHeight - 64) this.wakeTools();
       });
+      // The first tap on the lower edge reveals the tools without also
+      // advancing the slide. Leave ink gestures and existing controls alone.
+      $("screen").addEventListener(
+        "pointerdown",
+        (e) => {
+          if (
+            e.pointerType !== "touch" ||
+            !e.isPrimary ||
+            this.snapshot?.tool !== "pointer" ||
+            e.clientY < window.innerHeight - 48 ||
+            $("app").classList.contains("tools-awake")
+          )
+            return;
+          e.stopPropagation();
+          e.preventDefault();
+          this.wakeTools();
+        },
+        true,
+      );
     }
   }
   private pointing() {

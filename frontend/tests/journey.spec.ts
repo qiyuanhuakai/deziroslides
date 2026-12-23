@@ -146,7 +146,7 @@ test("stage interpolation, independent columns, one-to-many tracking and speaker
   await expect(cols).toHaveCount(1);
   const focus = await geom(0);
   await page.keyboard.press("ArrowLeft");
-  expect(await geom(0)).not.toBe(focus);
+  await expect.poll(() => geom(0)).not.toBe(focus);
   await page.locator("[data-live=compareViews]").click();
   await page.locator(".dz-picker [data-op=pair]").click();
   await page.locator("[data-live=viewLabel2]").click();
@@ -337,4 +337,116 @@ test("reduced-motion viewers can reach and exit a child by keyboard", async ({
     "0",
   );
   expect(warnings).toEqual([]);
+});
+
+test("focus inherits a running stage across column stops and respects a manual pause", async ({
+  page,
+}, info) => {
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
+  await page.goto(exportHTML(info));
+  const key = (k: string) => page.keyboard.press(k);
+  const frame = page.locator("#screen .frame");
+  const track = page.locator("[data-live=phaseTrack]");
+  const dot = () =>
+    frame
+      .locator('[data-view="view1"] [data-id="dot"]')
+      .evaluate((el: HTMLElement) => el.style.transform);
+  await key("2");
+  await key("Enter");
+  await key("ArrowRight");
+  await page.clock.runFor(325);
+  await key("Alt+2");
+  await expect(frame).toHaveAttribute("data-playback", "playing");
+  await expect(track).toHaveValue("500");
+  const first = await dot();
+  await page.clock.runFor(500);
+  expect(await dot()).not.toBe(first);
+  expect(Number(await track.inputValue())).toBeGreaterThan(1200);
+  await expect(page.locator("[data-live=phaseLabel]")).toHaveJSProperty(
+    "value",
+    "2",
+  );
+  await page.clock.runFor(560);
+  await expect(frame).toHaveAttribute("data-playback", "idle");
+  await expect(track).toHaveValue("2000");
+  await key("Escape");
+  await expect(track).toHaveValue("1000");
+  await key("PageUp");
+  await page.clock.runFor(325);
+  await page.locator("[data-focus-view=view1]").click();
+  await expect(frame).toHaveAttribute("data-playback", "playing");
+  await page.clock.runFor(325);
+  await key("k");
+  await expect(track).toHaveValue("1000");
+  await key("Escape");
+  await key("Alt+2");
+  const held = await dot();
+  await page.clock.runFor(700);
+  await expect(frame).toHaveAttribute("data-playback", "paused");
+  expect(await dot()).toBe(held);
+  await key("k");
+  await page.clock.runFor(710);
+  await expect(frame).toHaveAttribute("data-playback", "idle");
+  await expect(track).toHaveValue("0");
+  await key("Escape");
+  await expect(frame.locator(".compare-cell")).toHaveCount(4);
+});
+test("focused playback interpolates in both directions and restores the board", async ({
+  page,
+}, info) => {
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
+  await page.goto(exportHTML(info));
+  const key = (k: string) => page.keyboard.press(k);
+  await key("2");
+  await key("Enter");
+  const frame = page.locator("#screen .frame");
+  const track = page.locator("[data-live=phaseTrack]");
+  const position = () =>
+    frame
+      .locator('[data-view="view1"] [data-id="dot"]')
+      .evaluate((el: HTMLElement) => el.style.transform);
+  const boardIndex = await frame.getAttribute("data-step-index");
+  await key("Alt+2");
+  const start = await position();
+  await expect(track).toHaveAttribute("max", "3000");
+  await page.locator("[data-live=next]").click();
+  await page.clock.runFor(315);
+  await expect(frame).toHaveAttribute("data-playback", "playing");
+  const middle = await position();
+  expect(middle).not.toBe(start);
+  await key("k");
+  await page.clock.runFor(800);
+  await expect(frame).toHaveAttribute("data-playback", "paused");
+  const held = await position();
+  await key("k");
+  await page.clock.runFor(420);
+  const end = await position();
+  expect(end).not.toBe(middle);
+  expect(end).not.toBe(held);
+  await expect(track).toHaveValue("1000");
+  await key("ArrowLeft");
+  await page.clock.runFor(240);
+  expect(await position()).not.toBe(end);
+  expect(await position()).not.toBe(start);
+  await page.clock.runFor(550);
+  expect(await position()).toBe(start);
+  await key("PageDown");
+  await page.clock.runFor(220);
+  await key("PageUp");
+  await page.clock.runFor(300);
+  expect(await position()).toBe(start);
+  await track.evaluate((el: HTMLInputElement) => {
+    el.value = "1550";
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await expect(track).toHaveValue("1550");
+  await key("ArrowRight");
+  await page.clock.runFor(400);
+  await expect(track).toHaveValue("2000");
+  await key("Escape");
+  await expect(frame).toHaveAttribute("data-step-index", boardIndex!);
+  await expect(frame.locator(".compare-cell")).toHaveCount(4);
+  await expect(track).toHaveValue("0");
 });
