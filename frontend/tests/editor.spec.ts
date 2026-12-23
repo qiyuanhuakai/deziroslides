@@ -553,7 +553,7 @@ test("package dialogs keep the canvas intact, explain dependencies and respect a
   if (process.env.DZS_SCREENSHOTS && info.project.name === "chromium")
     await dialog.screenshot({ path: "../.tmp/dzs/template-zh.png" });
   await dialog.getByRole("button", { name: "可编辑 JSON" }).click();
-  await expect(dialog.getByText(/v0\.1\.0/)).toBeVisible();
+  await expect(dialog.getByText(/请保留 x-deziro-package 字段/)).toBeVisible();
   await dialog.getByRole("button", { name: "取消" }).click();
   expect(
     await page.evaluate(() => (window as any).fileActions.at(-1).action),

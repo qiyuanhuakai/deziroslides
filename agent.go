@@ -121,7 +121,7 @@ func init() {
 			if disabled {
 				return nil, nil
 			}
-			previews, e := makePreviews(ctx, p, c, store.Str(c.Meta["x-coverSlideId"]), printer.render)
+			previews, e := savePreviews(ctx, p, c, store.Str(c.Meta["x-coverSlideId"]), printer.render, h.doc.PreviewBaseline(c))
 			if errors.Is(e, errNoPreview) {
 				return previews, nil
 			}

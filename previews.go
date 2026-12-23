@@ -101,6 +101,10 @@ func previewDelivery(p *store.Plan, cover string) (*exporter.Delivery, string, e
 type previewRender func(context.Context, *exporter.Delivery, func(int, []byte) error) ([]any, error)
 
 func makePreviews(ctx context.Context, p *store.Plan, c dzs.Package, cover string, render previewRender) (map[string][]byte, error) {
+	return savePreviews(ctx, p, c, cover, render, nil)
+}
+
+func savePreviews(ctx context.Context, p *store.Plan, c dzs.Package, cover string, render previewRender, saved *store.Plan) (map[string][]byte, error) {
 	result := map[string][]byte{}
 	if b := genericCover(); len(b) > 0 {
 		result[dzs.Cover] = b
@@ -115,6 +119,14 @@ func makePreviews(ctx context.Context, p *store.Plan, c dzs.Package, cover strin
 	d, first, e := previewDelivery(p, cover)
 	if e != nil {
 		return result, e
+	}
+	if saved != nil && saved.Book != nil && c.Archive != nil {
+		if err := reusePreviews(ctx, d, p, saved, c, first, names, result); err != nil {
+			return nil, err
+		}
+		if len(d.States) == 0 {
+			return result, nil
+		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second+time.Duration(len(d.States))*4*time.Second)
 	defer cancel()

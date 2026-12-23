@@ -459,7 +459,9 @@ function Panel({ state, view }: { state: Obj; view: View }) {
               <strong>{t("editableWarning")}</strong>
               <p>{t("shareSourceHelp")}</p>
               {tab === "JSON" && <p>{t("compatibilityHelp")}</p>}
-              {data.kind !== "presentation" && <p>{t("wrapperNote")}</p>}
+              {tab === "presentation" && data.kind !== "presentation" && (
+                <p>{t("wrapperNote")}</p>
+              )}
             </div>
           </div>
         ) : tab === "cover" ? (

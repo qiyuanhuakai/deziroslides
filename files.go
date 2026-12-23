@@ -346,7 +346,7 @@ func (h *host) saveSnapshot(r store.Snapshot, as bool) error {
 			opt.Expected = &b
 		}
 		if !disable && win != nil {
-			images, err := makePreviews(ctx, r.Plan, r.Origin.Container, cover, printer.render)
+			images, err := savePreviews(ctx, r.Plan, r.Origin.Container, cover, printer.render, h.doc.PreviewBaseline(r.Origin.Container))
 			if err != nil && !errors.Is(err, errNoPreview) {
 				return err
 			}

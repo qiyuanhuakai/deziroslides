@@ -61,7 +61,7 @@ func mcpCommand(args []string) error {
 		return err
 	}
 	files.Previews = func(ctx context.Context, p *store.Plan, c dzs.Package) (map[string][]byte, error) {
-		images, err := makePreviews(ctx, p, c, store.Str(c.Meta["x-coverSlideId"]), browserExport)
+		images, err := savePreviews(ctx, p, c, store.Str(c.Meta["x-coverSlideId"]), browserExport, doc.PreviewBaseline(c))
 		if errors.Is(err, errNoPreview) {
 			return images, nil
 		}

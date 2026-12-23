@@ -37,6 +37,20 @@ func New(d O, path string) (*Store, error) {
 	}
 	return &Store{origin: &Origin{}, current: p, saved: p, path: path, revision: serial.Add(1)}, nil
 }
+
+// PreviewBaseline returns only the immutable snapshot corresponding to the
+// supplied on-disk archive. Undo, pending edits and queued saves may all hold
+// different plans. A template instance or a recovery copy has no such baseline.
+func (s *Store) PreviewBaseline(c dzs.Package) *Plan {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if c.Archive == nil || s.origin == nil || s.origin.Container.Archive != c.Archive ||
+		s.path == "" || c.ID != s.origin.ID() || c.Archive.Meta["documentId"] != c.ID {
+		return nil
+	}
+	return s.saved
+}
+
 func (s *Store) Visible() Snapshot {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
