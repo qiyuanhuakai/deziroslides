@@ -27,7 +27,7 @@
 .speaker-map footer button[data-map-action="mapTemp"] {
   margin-left: auto;
 }
-.speaker-map :is(select, input) {
+.speaker-map input {
   font: inherit;
   min-width: 0;
   max-width: 100%;

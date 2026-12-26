@@ -45,8 +45,9 @@ Section: graphics
 Priority: optional
 Homepage: https://github.com/qiyuanhuakai/deziroslides
 Installed-Size: $(du -sk "$root/usr" | cut -f1)
-Depends: libgtk-4-1, libwebkitgtk-6.0-4, libvulkan1, util-linux, shared-mime-info
-Recommends: mesa-vulkan-drivers, fonts-noto-cjk
+Depends: libgtk-4-1, libvulkan1, util-linux, shared-mime-info
+Recommends: mesa-vulkan-drivers, fonts-noto-cjk, libpulse0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-libav
+Suggests: ffmpeg
 Description: Desktop editor for step-by-step presentations
  Create animated slides with a visual timeline, speaker notes and offline
  HTML export. Present with separate audience and speaker windows.

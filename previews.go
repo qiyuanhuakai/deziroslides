@@ -6,8 +6,6 @@ import (
 	"errors"
 	"image"
 	"image/png"
-	"os"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -167,22 +165,10 @@ func savePreviews(ctx context.Context, p *store.Plan, c dzs.Package, cover strin
 
 func cliPreviews(ctx context.Context, p *store.Plan, c dzs.Package, native bool) (map[string][]byte, error) {
 	cover := store.Str(c.Meta["x-coverSlideId"])
-	if native && consoleEntry {
-		return makePreviews(ctx, p, c, cover, browserExport)
-	}
-	if !native || runtime.GOOS == "linux" && os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
+	if !native {
 		return makePreviews(ctx, p, c, cover, nil)
 	}
-	var images map[string][]byte
-	e := runWithRenderer(func() error {
-		var err error
-		images, err = makePreviews(ctx, p, c, cover, printer.render)
-		return err
-	})
-	if e != nil && !errors.Is(e, context.Canceled) {
-		return map[string][]byte{dzs.Cover: genericCover()}, errNoPreview
-	}
-	return images, e
+	return makePreviews(ctx, p, c, cover, renderExport)
 }
 
 func coverPreview(ctx context.Context, p *store.Plan, file dzs.Package, cover string) ([]byte, error) {
@@ -198,7 +184,7 @@ func coverPreview(ctx context.Context, p *store.Plan, file dzs.Package, cover st
 		ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 		defer cancel()
 		var b []byte
-		_, e := printer.render(ctx, d, func(_ int, raw []byte) error {
+		_, e := renderExport(ctx, d, func(_ int, raw []byte) error {
 			frame, e := png.Decode(bytes.NewReader(raw))
 			if e != nil {
 				return e

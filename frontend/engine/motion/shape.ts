@@ -165,7 +165,9 @@ export function vectorShapes(asset?: Obj) {
           loops,
           fill: safePaint(inherited("fill"), "#000000"),
           stroke: safePaint(inherited("stroke"), "none"),
-          sw: clamp(parseFloat(inherited("stroke-width") ?? "1") || 1, 0, 100),
+          sw:
+            clamp(parseFloat(inherited("stroke-width") ?? "1") || 1, 0, 100) *
+            Math.sqrt(Math.abs(m.a * m.d - m.b * m.c) / (w * h)),
           rule: inherited("fill-rule") === "evenodd" ? "evenodd" : "nonzero",
         });
     }
@@ -215,7 +217,7 @@ export function morphSVG(
         fill: s.fill,
         "fill-rule": s.rule,
         stroke: s.stroke,
-        "stroke-width": s.sw,
+        "stroke-width": s.sw * Math.sqrt(w * h),
         opacity: p,
       }),
     );
@@ -254,7 +256,7 @@ export function morphSVG(
         fill: colorMix(a.fill, b.fill, r),
         stroke: colorMix(a.stroke, b.stroke, r),
         "fill-rule": a.rule,
-        "stroke-width": mix(a.sw, b.sw, r),
+        "stroke-width": mix(a.sw, b.sw, r) * Math.sqrt(w * h),
       }),
     );
   }
@@ -271,7 +273,7 @@ export function traceSVG(src: Shape[], m: MotionFrame, w: number, h: number) {
       "fill-opacity": clamp((r - 0.7) / 0.3),
       "fill-rule": s.rule,
       stroke: m.a.color ?? (s.stroke !== "none" ? s.stroke : s.fill),
-      "stroke-width": Math.max(1, s.sw),
+      "stroke-width": Math.max(1, s.sw * Math.sqrt(w * h)),
       pathLength: 1,
       "stroke-dasharray": r + " 1",
     });

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"slices"
@@ -64,7 +63,7 @@ func takeReport(r store.Snapshot, pending *takeDraft) O {
 
 // Only the local editor can start a native session or commit a draft.
 // Long checks and audio encoding run outside the window thread.
-func (b *Bridge) Recordings(ctx context.Context, rev uint64, action, raw string) (O, error) {
+func (b *editorServices) Recordings(rev uint64, action, raw string) (O, error) {
 	var q O
 	if len(raw) > 16384 || json.Unmarshal([]byte(raw), &q) != nil {
 		return nil, errors.New("INVALID_ARGUMENT")
@@ -73,10 +72,10 @@ func (b *Bridge) Recordings(ctx context.Context, rev uint64, action, raw string)
 	var pending *takeDraft
 	var db *store.Store
 	var route string
-	caller := mygo.CallerPage(ctx)
+
 	mygo.RunOnMain(func() {
-		v := h.shell.Web.Peek()
-		if caller != nil && v != nil && caller == v.Page() && !h.readonly {
+
+		if h.win != nil && !h.win.IsDestroyed() && !h.readonly {
 			db = h.doc
 			pending = h.pendingTake
 			route = h.routeID

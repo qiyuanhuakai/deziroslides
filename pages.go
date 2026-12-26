@@ -286,10 +286,7 @@ func (h *host) switchPage(id, scene string) error {
 	return nil
 }
 
-// Thumbnail never changes the active scene, timeline, selection or revision.
-// A separate read-only renderer in the editor mounts only visible previews.
-func (b *Bridge) Thumbnail(slide string, revision uint64) (*store.Plan, error) {
-	r := b.h.doc.Read()
+func thumbnailPlan(r store.Snapshot, slide string, revision uint64) (*store.Plan, error) {
 	if r.Revision != revision {
 		return nil, errors.New("CONFLICT")
 	}

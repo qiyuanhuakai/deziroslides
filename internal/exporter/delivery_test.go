@@ -96,7 +96,7 @@ func TestDeliveryPrivacy(t *testing.T) {
 func TestNativeDelivery(t *testing.T) {
 	bin := os.Getenv("SLIDES_DELIVERY_BIN")
 	if bin == "" {
-		t.Skip("set SLIDES_DELIVERY_BIN to exercise WebView export on the test display")
+		t.Skip("set SLIDES_DELIVERY_BIN to exercise native export")
 	}
 	dir := t.TempDir()
 	d := testBook(t)
@@ -165,7 +165,7 @@ func TestNativeDelivery(t *testing.T) {
 	if tool, e := exec.LookPath("pdftotext"); e == nil {
 		text, e := exec.Command(tool, path, "-").Output()
 		if e != nil || bytes.Count(text, []byte{12}) != 5 || bytes.Count(text, []byte("Motion")) != 3 || bytes.Contains(text, []byte("SPEAKER_PRIVATE")) {
-			t.Errorf("wrong page count or missing vector text %q (%v)", text, e)
+			t.Errorf("wrong page count or missing searchable text %q (%v)", text, e)
 		}
 	}
 }

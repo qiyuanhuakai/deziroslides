@@ -1,4 +1,4 @@
-import type { PresenterState, Stop } from "../generated";
+import type { PresenterState, Stop } from "./protocol";
 import type { Plan } from "./plan";
 
 export type Visit = {

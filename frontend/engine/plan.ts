@@ -3,7 +3,7 @@ import { applyMotion } from "./motion/evaluate";
 import type { Cue, MotionFrame } from "./motion/types";
 import { colorMix } from "./motion/math";
 import { eases } from "animejs";
-import type { Stop } from "../generated";
+import type { Stop } from "./protocol";
 export type Obj = Record<string, any>;
 export type ElementData = Obj & {
   id: string;

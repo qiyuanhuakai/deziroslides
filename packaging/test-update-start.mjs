@@ -89,7 +89,6 @@ function setup(interrupted) {
       XDG_CACHE_HOME: join(home, "cache"),
       APPDATA: config,
       LOCALAPPDATA: join(home, "local"),
-      WEBVIEW2_USER_DATA_FOLDER: join(home, "webview"),
     },
   };
   const identify = (exe) =>

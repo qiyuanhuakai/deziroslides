@@ -1,20 +1,12 @@
+import { frameMatches, checkCamera } from "../engine/preview";
 import { Deck, Plan, Obj } from "../engine/plan";
 import { settle } from "../engine/content";
 import { diagnostics, visibleTextOverlaps } from "../engine/diagnostics";
 import { Surface } from "./show";
 import { replay, cameraOverride } from "../engine/display";
-import { call } from "../bridge";
 
 type PreviewJob = { plan: Plan; index: number; options?: Obj };
 
-export async function preview(id: string) {
-  try {
-    const job = await call<PreviewJob>("Preview", id);
-    await call("Settled", id, JSON.stringify(await previewFrame(job)));
-  } catch {
-    await call("Settled", id, JSON.stringify({ error: "PREVIEW_FAILED" }));
-  }
-}
 export async function previewFrame({ plan, index, options = {} }: PreviewJob) {
   try {
     const app = document.getElementById("app")!;
@@ -23,20 +15,7 @@ export async function previewFrame({ plan, index, options = {} }: PreviewJob) {
     const ms = options.position_ms ?? plan.steps[index - 1]?.durationMs ?? 0;
     const snapshot = replay(deck, index, ms, options);
     const draw = () => {
-      if (options.camera) {
-        const camera = { ...deck.plan.base.camera };
-        for (const [k, v] of Object.entries(options.camera)) {
-          if (
-            !Object.hasOwn(camera, k) ||
-            typeof v !== "number" ||
-            !Number.isFinite(v)
-          )
-            throw Error("INVALID_CAMERA");
-          camera[k] = v;
-        }
-        if (camera.zoom <= 0 || camera.perspective < 100)
-          throw Error("INVALID_CAMERA");
-      }
+      checkCamera(deck, options);
       return surface.display.draw(
         snapshot?.explore.index ?? index,
         snapshot?.positionMs ?? ms,
@@ -52,7 +31,7 @@ export async function previewFrame({ plan, index, options = {} }: PreviewJob) {
       );
     };
     draw();
-    // An unmapped WebView2 may throttle animation frames indefinitely.
+    // A headless tab can throttle animation frames indefinitely.
     await document.fonts.ready;
     await Promise.all(
       [...app.querySelectorAll("img")].map((img) =>
@@ -128,28 +107,7 @@ export async function previewFrame({ plan, index, options = {} }: PreviewJob) {
           }),
         );
       }
-      const trans = scene.deck.plan.steps[step - 1]?.transition;
-      if (trans?.type === "morph" && step > 0) {
-        const { pairKeys } = scene.deck.boundary(step, trans);
-        for (const [to, from] of pairKeys)
-          matches.push(tag({ from, to, kind: "morph" }));
-      }
-      for (const track of scene.deck.plan.steps[step - 1]?.motion ?? []) {
-        const { id, kind, targets, to, match, pairs } = track.spec;
-        if (to)
-          matches.push(
-            tag({
-              id,
-              kind,
-              targets,
-              to,
-              match,
-              pairs,
-              start: track.start,
-              end: track.end,
-            }),
-          );
-      }
+      matches.push(...frameMatches(scene.deck, step).map(tag));
       report.fonts.push(...g.fonts.map(tag));
       if (viewId)
         report.views[viewId] = {

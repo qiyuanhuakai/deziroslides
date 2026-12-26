@@ -17,7 +17,6 @@ const profile = mkdtempSync(resolve(root, "profile-"));
 const env = {
   ...process.env,
   APPDATA: profile,
-  WEBVIEW2_USER_DATA_FOLDER: resolve(profile, "webview"),
   XDG_CONFIG_HOME: profile,
   XDG_DATA_HOME: profile,
 };
@@ -101,7 +100,6 @@ function pages() {
     report.env,
     report.rounds.map(({ timings, ...stats }) => stats),
     {
-      peakUsedJSHeapBytes: report.peakUsedJSHeapBytes,
       peakGoHeapBytes: report.peakGoHeapBytes,
       peakThumbnailCount: report.peakThumbnailCount,
     },

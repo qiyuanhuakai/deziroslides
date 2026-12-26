@@ -8,7 +8,6 @@ import (
 	"image/png"
 	"io"
 	"math"
-	"os"
 
 	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/emulation"
@@ -101,8 +100,11 @@ func writeEditable(ctx context.Context, d *exporter.Delivery, w io.Writer) ([]an
 }
 func officeReader(ctx context.Context, d *exporter.Delivery) (sheetReader, func(), error) {
 	d.Fallback = []any{}
-	if d.Options.Target != "web" && d.Options.Target != "html" && (d.Options.Target != "" || os.Getenv("DZS_BROWSER") == "") {
-		selection, renderer := stage.Select(d.Plan, "stageAuto")
+	if d.Options.Target != "web" && d.Options.Target != "html" {
+		selection, renderer, err := stage.Offscreen(d.Plan)
+		if err != nil {
+			return nil, nil, err
+		}
 		for _, reason := range selection.Reasons {
 			d.Fallback = append(d.Fallback, reason)
 		}
@@ -114,6 +116,10 @@ func officeReader(ctx context.Context, d *exporter.Delivery) (sheetReader, func(
 				d.Fallback = append(d.Fallback, reason)
 			}
 		}
+		if err := ctx.Err(); err != nil {
+			return nil, nil, err
+		}
+		return nil, nil, fmt.Errorf("PPTX_RENDER_FAILED: %v", d.Fallback)
 	}
 	d.Renderer = "chromium.headless"
 	return browserSheets(ctx, d)
@@ -125,9 +131,6 @@ func nativeSheets(ctx context.Context, d *exporter.Delivery, r *stage.Renderer) 
 	}
 	// Probe every stop before opening the writer, retaining no bitmap or scene.
 	for _, s := range d.States {
-		if s.Variant != "" || d.Options.Stage != "" || d.Options.Mode != "" {
-			return nil, &stage.Reason{Code: "stageComparison", Scene: s.Scene}
-		}
 		if ctx.Err() != nil {
 			break
 		}
@@ -146,6 +149,9 @@ func nativeSheets(ctx context.Context, d *exporter.Delivery, r *stage.Renderer) 
 			return officeSource{}, err
 		}
 		sheet := exporter.NativeOffice(frame, r, d.Options.PPTXText == "layout")
+		if len(frame.Panes) > 0 {
+			sheet.Fallback = "PPTX_COMPARISON"
+		}
 		k, x, y := letterbox(d, sheet)
 		_, issues := r.Measure(frame, 0, false)
 		return officeSource{page: sheet, issues: issues, layer: func(o *exporter.OfficeObject) ([]byte, [4]float64, error) {

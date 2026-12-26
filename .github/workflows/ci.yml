@@ -32,11 +32,11 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - name: Prepare WebKitGTK and virtual display
+      - name: Prepare the native GTK runtime and a virtual display
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libgtk-4-1 libwebkitgtk-6.0-4 xvfb xauth dbus-x11 libvulkan1 mesa-vulkan-drivers fonts-noto-cjk poppler-utils python3-msgpack ffmpeg
+          sudo apt-get install -y --no-install-recommends libgtk-4-1 xvfb xauth dbus-x11 libvulkan1 mesa-vulkan-drivers fonts-noto-cjk poppler-utils python3-msgpack ffmpeg libpulse0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
       - run: npm ci --prefix frontend --no-fund --no-audit
       - name: Check bundled dependency licenses
         run: |
@@ -44,28 +44,26 @@ jobs:
           node scripts/notices.mjs
           git diff --exit-code -- THIRD_PARTY_NOTICES.txt
       - run: npm run build --prefix frontend
-      - run: go mod verify && go vet ./...
-      - run: go test -count=1 ./...
+      - run: go mod verify && go vet -tags mygo_nowebview ./...
+      - run: go test -tags mygo_nowebview -count=1 ./...
       - if: runner.os == 'Linux'
-        run: go test -race ./...
+        run: go test -tags mygo_nowebview -race ./...
       - run: npm test --prefix frontend
-      - name: Verify bindings and native editor
+      - name: Verify native editor, live playback and GUI MCP
         env:
           DZS_TEST_GUI: 1
         run: |
           mkdir -p .tmp
-          go build -trimpath -tags e2e -o .tmp/dev$(go env GOEXE) .
-          .tmp/dev$(go env GOEXE) --bindings
-          git diff --exit-code -- frontend/generated.ts
+          export SLIDES_ISOLATED=1
+          go build -trimpath -tags mygo_nowebview,mygo_noinspector,e2e -o .tmp/dev$(go env GOEXE) .
           if [[ "$RUNNER_OS" == "Linux" ]]; then
-            # GitHub Ubuntu runners restrict unprivileged user namespaces. Limit this to the local, embedded smoke fixture.
-            timeout 180s xvfb-run -a dbus-run-session -- env SLIDES_SMOKE=.tmp GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 .tmp/dev
-            timeout 60s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node scripts/mcp-smoke.mjs .tmp/dev
-            timeout 120s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node scripts/mcp-book.mjs .tmp/dev
-            timeout 120s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node scripts/mcp-guide.mjs .tmp/dev
-            timeout 120s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node scripts/mcp-explore.mjs .tmp/dev
-            timeout 180s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node scripts/mcp-dzs.mjs .tmp/dev
-            timeout 150s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node scripts/mcp-motion.mjs .tmp/dev
+            timeout 180s xvfb-run -a dbus-run-session -- env SLIDES_SMOKE=.tmp GTK_A11Y=none .tmp/dev
+            timeout 60s xvfb-run -a dbus-run-session -- env GTK_A11Y=none node scripts/mcp-smoke.mjs .tmp/dev
+            timeout 120s xvfb-run -a dbus-run-session -- env GTK_A11Y=none node scripts/mcp-book.mjs .tmp/dev
+            timeout 120s xvfb-run -a dbus-run-session -- env GTK_A11Y=none node scripts/mcp-guide.mjs .tmp/dev
+            timeout 120s xvfb-run -a dbus-run-session -- env GTK_A11Y=none node scripts/mcp-explore.mjs .tmp/dev
+            timeout 180s xvfb-run -a dbus-run-session -- env GTK_A11Y=none node scripts/mcp-dzs.mjs .tmp/dev
+            timeout 150s xvfb-run -a dbus-run-session -- env GTK_A11Y=none node scripts/mcp-motion.mjs .tmp/dev
             /usr/bin/python3 scripts/dzs-interop.py .tmp/dev
           else
             SLIDES_SMOKE=.tmp .tmp/dev.exe
@@ -80,39 +78,44 @@ jobs:
         env:
           DZS_TEST_GUI: 1
           SLIDES_SMOKE: .tmp
+          SLIDES_TEST_VOICE: 1
         run: |
           if [[ "$RUNNER_OS" == "Linux" ]]; then
             export XDG_CONFIG_HOME="$PWD/.tmp/author-profile"
             for kind in AUTHOR RECORDING; do
-              timeout 180s xvfb-run -a -s "-screen 0 1920x1080x24" dbus-run-session -- env "SLIDES_ONLY_$kind=1" GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 .tmp/dev
+              timeout 180s xvfb-run -a -s "-screen 0 1920x1080x24" dbus-run-session -- env "SLIDES_ONLY_$kind=1" GTK_A11Y=none .tmp/dev
             done
           else
             export APPDATA="$(cygpath -am .tmp/author-profile)"
             SLIDES_ONLY_AUTHOR=1 .tmp/dev.exe
-            SLIDES_ONLY_RECORDING=1 SLIDES_TEST_VOICE=1 .tmp/dev.exe
+            SLIDES_ONLY_RECORDING=1 .tmp/dev.exe
           fi
       - name: Headless CLI, layout gate and stdio MCP without a desktop
         run: |
           cli=".tmp/dzs$(go env GOEXE)"
-          go build -tags dzscli -o "$cli" .
+          go build -tags mygo_nowebview,mygo_noinspector,dzscli -o "$cli" .
           if [[ "$RUNNER_OS" == "Linux" ]]; then
             export DZS_BROWSER="$(command -v google-chrome)"
           fi
           node scripts/headless.mjs "$cli"
           node scripts/mcp-authoring.mjs "$cli"
           node scripts/mcp-workflows.mjs "$cli"
+          export DZS_BROWSER="$PWD/.tmp/no-browser"
           if [[ "$RUNNER_OS" == "Linux" ]]; then
             /usr/bin/python3 scripts/dzs-delivery.py "$cli" --video
           else
             python scripts/dzs-delivery.py "$cli"
           fi
-      - name: Verify static delivery, vector text and uncropped PNG edges
+      - name: Verify PDF, PNG and PPTX without a browser or display
         run: |
-          if [[ "$RUNNER_OS" == "Linux" ]]; then
-            timeout 180s xvfb-run -a -s "-screen 0 1920x1080x24" dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 SLIDES_DELIVERY_BIN="$PWD/.tmp/dev" go test -count=1 -v -run '^TestNativeDelivery$' ./internal/exporter
-          else
-            SLIDES_DELIVERY_BIN="$(cygpath -am .tmp/dev.exe)" go test -count=1 -v -run '^TestNativeDelivery$' ./internal/exporter
+          unset DISPLAY WAYLAND_DISPLAY
+          export DZS_BROWSER="$PWD/.tmp/no-browser"
+          export SLIDES_DELIVERY_BIN="$PWD/.tmp/dzs$(go env GOEXE)"
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            export DZS_BROWSER="$(cygpath -am "$DZS_BROWSER")"
+            export SLIDES_DELIVERY_BIN="$(cygpath -am "$SLIDES_DELIVERY_BIN")"
           fi
+          go test -tags mygo_nowebview -count=1 -timeout 180s -v -run '^TestNativeDelivery$' ./internal/exporter
       - name: Test offline HTML and two-window playback
         working-directory: frontend
         run: |
@@ -130,6 +133,9 @@ jobs:
           path: |
             .tmp/author-*.png
             .tmp/record-*.png
+            .tmp/speaker.png
+            .tmp/focused.png
+            .tmp/native-stage.png
             .tmp/editor.png
             .tmp/welcome.png
             .tmp/welcome-glass.png

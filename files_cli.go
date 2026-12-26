@@ -66,6 +66,9 @@ func exitDiagnostic(err error, structured bool) {
 			fmt.Fprintf(os.Stderr, "command[%d]: ", *p.Index)
 		}
 		fmt.Fprintln(os.Stderr, p)
+		if p.Code == "TEXT_RENDERER_UNAVAILABLE" {
+			fmt.Fprintln(os.Stderr, "Check the system fonts and text renderer. Linux requires Pango, Cairo and an installed font.")
+		}
 		if p.Code == "BROWSER_UNAVAILABLE" {
 			fmt.Fprintln(os.Stderr, "Install Chromium, Chrome or Edge, or set DZS_BROWSER to its executable path.")
 		}

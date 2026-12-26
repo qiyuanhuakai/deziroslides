@@ -1,4 +1,4 @@
-# PowerShell 7 on Windows. Build the supplied executable with -tags=e2e.
+# PowerShell 7 on Windows. Build the supplied executable with -tags=mygo_nowebview,e2e.
 # Run from the repository root with the machine plugged in.
 [CmdletBinding()]
 param(
@@ -14,7 +14,7 @@ $node = (Get-Command node.exe).Source
 # Sample only descendants of the node test controller, including the web
 # renderer and GPU processes. Shared pages can occur in multiple working sets.
 function Measure-RendererTree([int] $ParentId) {
-    $tree = Get-CimInstance -ClassName Win32_Process -Property ProcessId,ParentProcessId,WorkingSetSize,PrivatePageCount -Filter "Name='msedge.exe' OR Name='chrome.exe' OR Name='msedgewebview2.exe' OR Name='headless_shell.exe' OR Name='chrome-headless-shell.exe' OR Name='$([IO.Path]::GetFileName($exe).Replace("'","''"))'"
+    $tree = Get-CimInstance -ClassName Win32_Process -Property ProcessId,ParentProcessId,WorkingSetSize,PrivatePageCount -Filter "Name='msedge.exe' OR Name='chrome.exe' OR Name='headless_shell.exe' OR Name='chrome-headless-shell.exe' OR Name='$([IO.Path]::GetFileName($exe).Replace("'","''"))'"
     $ids = [Collections.Generic.HashSet[uint32]]::new()
     [void] $ids.Add($ParentId)
     $rss = $privateBytes = 0L
@@ -34,7 +34,6 @@ $vars = @{
     BENCH_OUT=$root
     BENCH_BROWSER=$Browser
     BENCH_MS=30000
-    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--force-device-scale-factor=1 --enable-precise-memory-info"
     APPDATA=[IO.Directory]::CreateDirectory((Join-Path $root "settings")).FullName
 }
 try {

@@ -79,17 +79,8 @@ func (a fileTask) bundle() (*store.Bundle, error) {
 	return nil, outputProblem("INVALID_ARGUMENT")
 }
 
-func (b *Bridge) FileReview(raw string) (O, error) {
-	var q fileRequest
-	if json.Unmarshal([]byte(raw), &q) != nil {
-		return nil, outputProblem("INVALID_ARGUMENT")
-	}
-	var a fileTask
-	var e error
-	mygo.RunOnMain(func() { a, e = b.h.fileTask(q) })
-	if e != nil {
-		return nil, e
-	}
+func (b *editorServices) reviewFileTask(a fileTask) (O, error) {
+	q := a.fileRequest
 	r, p := a.snapshot, a.panel
 	switch p.mode {
 	case "library":
@@ -198,15 +189,6 @@ func (h *host) fileAction(k, v string) error {
 			h.refresh()
 		}
 		return nil
-	case "files.ready", "files.abort":
-		if h.files.pending == "" || h.files.pending != v {
-			return nil
-		}
-		h.files.pending = ""
-		if k == "files.abort" {
-			return errors.New(h.prefs.T("commitFailed"))
-		}
-		return h.save(h.files.saveAs)
 	case "fileShare", "files.shareScene", "fileLibrary", "fileInsert":
 		if e := h.flushNote(); e != nil {
 			return e
@@ -430,21 +412,13 @@ func (h *host) shareFile(a fileTask) error {
 			if e != nil {
 				return e
 			}
-			c.Previews, e = makePreviews(ctx, plan, c, store.Str(c.Meta["x-coverSlideId"]), printer.render)
+			c.Previews, e = makePreviews(ctx, plan, c, store.Str(c.Meta["x-coverSlideId"]), renderExport)
 			if e != nil && !errors.Is(e, errNoPreview) {
 				return e
 			}
 		}
 		return store.WriteProject(ctx, transaction, d, c)
 	}, func() { h.files.panel = nil; h.rememberFile(path) })
-}
-
-func (b *Bridge) StoredPreview(id string, revision uint64) string {
-	r := b.h.doc.Visible()
-	if revision != r.Revision {
-		return ""
-	}
-	return coverURL(r.ThumbnailBytes(id))
 }
 
 func pngURL(b []byte) string {

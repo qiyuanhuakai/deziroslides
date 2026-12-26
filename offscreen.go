@@ -3,8 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"image/png"
-	"os"
 
 	"github.com/qiyuanhuakai/deziroslides/internal/exporter"
 	"github.com/qiyuanhuakai/deziroslides/internal/stage"
@@ -16,31 +16,19 @@ import (
 func runHeadless(ctx context.Context, d *exporter.Delivery, minFont float64, write func(int, []byte) error) ([]any, error) {
 	d.Observations = nil
 	d.Fallback = []any{}
-	d.Renderer = "chromium.headless"
-	choice := d.Options.Target
-	if d.Format != "png" && d.Format != "pptx" {
-		if choice == "mygo" || choice == "native" {
-			d.Fallback = append(d.Fallback, stage.Reason{Code: "stageFormat", Detail: d.Format})
-		}
-	} else if choice != "html" && choice != "web" && (choice != "" || os.Getenv("DZS_BROWSER") == "") {
-		selectResult, r := stage.Select(d.Plan, "stageAuto")
-		for _, reason := range selectResult.Reasons {
-			d.Fallback = append(d.Fallback, reason)
-		}
-		if r != nil {
-			issues, reason, err := nativeDelivery(ctx, d, minFont, r, write)
-			if err != nil {
-				return nil, err
-			}
-			if reason == nil {
-				d.Renderer = "mygo.offscreen"
-				return issues, nil
-			}
-			d.Fallback = append(d.Fallback, *reason)
-			d.Observations = nil
-		}
+	if d.Options.Target == "web" || d.Options.Target == "html" {
+		d.Renderer = "chromium.headless"
+		return runBrowser(ctx, d, minFont, write)
 	}
-	return runBrowser(ctx, d, minFont, write)
+	d.Renderer = "mygo.offscreen"
+	selected, r, err := stage.Offscreen(d.Plan)
+	if err != nil {
+		return nil, err
+	}
+	for _, reason := range selected.Reasons {
+		d.Fallback = append(d.Fallback, reason)
+	}
+	return nativeDelivery(ctx, d, minFont, r, write)
 }
 func stopTime(d *exporter.Delivery, v exporter.Still) float64 {
 	if v.Position != nil {
@@ -72,82 +60,105 @@ func frameOptions(d *exporter.Delivery, s exporter.Still) O {
 	if len(d.Options.Interactions) > 0 {
 		opts["interactions"] = d.Options.Interactions
 	}
+	if v := d.Options.Stage; v != "" {
+		opts["stage"] = v
+		if d.Options.Progress != nil {
+			opts["progress"] = *d.Options.Progress
+		}
+	}
+	if s.Variant != "" {
+		opts["mode"] = s.Variant
+		opts["view_ids"] = s.ViewIDs
+	} else if d.Options.Mode != "" {
+		opts["mode"] = d.Options.Mode
+		opts["view_ids"] = d.Options.ViewIDs
+	}
 	if s.Snapshot != nil {
 		opts["explore"] = s.Snapshot["explore"]
 	}
 	return opts
 }
 
-// Preflight all target poses before opening a writer. A requested Web
-// fallback can therefore never append duplicate frames to an output.
-func nativeDelivery(ctx context.Context, d *exporter.Delivery, minFont float64, r *stage.Renderer, write func(int, []byte) error) ([]any, *stage.Reason, error) {
+// Delivery writers stage their output before publication. Stream each frame
+// directly so long projects never retain a second copy of the scene graph.
+func nativeDelivery(ctx context.Context, d *exporter.Delivery, minFont float64, r *stage.Renderer, write func(int, []byte) error) ([]any, error) {
 	e, err := stage.NewEvaluator(d.Plan)
 	if err != nil {
-		return nil, &stage.Reason{Code: "stageRuntime"}, nil
-	}
-	frames := make([]*stage.Delta, 0, len(d.States))
-	issues := []any{}
-	total := 0
-	for i, v := range d.States {
-		if write == nil {
-			progressDelivery(ctx, "visualBusy", i, len(d.States))
-		}
-		if err := ctx.Err(); err != nil {
-			return nil, nil, err
-		}
-		if v.Variant != "" || d.Options.Stage != "" || d.Options.Mode != "" {
-			return nil, &stage.Reason{Code: "stageComparison", Scene: v.Scene}, nil
-		}
-		t := stopTime(d, v)
-		f, err := e.Sample(v.Index, t, frameOptions(d, v))
-		if err != nil {
-			return nil, &stage.Reason{Code: "stageRuntime", Scene: v.Scene}, nil
-		}
-		if reason := r.Check(f); reason != nil {
-			return nil, reason, nil
-		}
-		total += len(f.Nodes)
-		if total > 160000 && write != nil {
-			return nil, &stage.Reason{Code: "stageBudget", Scene: v.Scene}, nil
-		}
-		if write != nil {
-			frames = append(frames, &stage.Delta{Frame: *f})
-		} else {
-			// Rasterize to exercise the actual native drawing path as well as
-			// inspecting the shaped text and projected boxes.
-			bitmap := r.Render(&stage.Delta{Frame: *f}, d.Width, d.Height)
-			if bitmap == nil || bitmap.Bounds().Dx() != d.Width || bitmap.Bounds().Dy() != d.Height {
-				return nil, &stage.Reason{Code: "stageSurface", Scene: v.Scene}, nil
-			}
-		}
-		sample, findings := r.Measure(f, minFont, d.Options.Visual)
-		sample.Sample = i
-		if sample.Scene == "" {
-			sample.Scene = v.Scene
-		}
-		if d.Options.Visual {
-			d.Observations = append(d.Observations, sample)
-		}
-		for _, a := range findings {
-			finding := store.Obj(a)
-			finding["scene"], finding["step"], finding["page"], finding["sample"] = sample.Scene, v.Step, v.Page, i
-			issues = append(issues, finding)
-		}
+		return nil, fmt.Errorf("STAGE_RUNTIME: %w", err)
 	}
 	var buffer bytes.Buffer
 	enc := png.Encoder{CompressionLevel: png.BestSpeed}
-	for i, f := range frames {
+	issues := []any{}
+	var pdf *exporter.NativePDF
+	if d.Format == "pdf" && write != nil {
+		pdf = exporter.NewNativePDF()
+	}
+	for i, v := range d.States {
 		if err := ctx.Err(); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
-		bitmap := r.Render(f, d.Width, d.Height)
+		if write == nil {
+			progressDelivery(ctx, "visualBusy", i, len(d.States))
+		}
+		f, err := e.Sample(v.Index, stopTime(d, v), frameOptions(d, v))
+		if err != nil {
+			return nil, fmt.Errorf("STAGE_SAMPLE %d: %w", i, err)
+		}
+		if problem := r.Check(f); problem != nil {
+			d.Fallback = append(d.Fallback, *problem)
+			if write != nil {
+				return nil, fmt.Errorf("STAGE_RENDER %d: %s %s %s", i+1, problem.Code, problem.ID, problem.Detail)
+			}
+			issues = append(issues, store.O{"code": problem.Code, "id": problem.ID, "detail": problem.Detail, "scene": f.Scene, "step": v.Step, "page": v.Page, "sample": i})
+		}
+		samples, findings := r.MeasureScene(f, minFont, d.Options.Visual)
+		if d.Options.Visual {
+			for _, sample := range samples {
+				sample.Sample = i
+				if sample.Scene == "" {
+					sample.Scene = v.Scene
+				}
+				d.Observations = append(d.Observations, sample)
+			}
+		}
+		for _, a := range findings {
+			item := store.Obj(a)
+			item["step"], item["page"], item["sample"] = v.Step, v.Page, i
+			if store.Str(item["scene"]) == "" {
+				item["scene"] = v.Scene
+			}
+			issues = append(issues, item)
+		}
+		if pdf != nil {
+			if err := pdf.Add(ctx, f, r, d.Width, d.Height); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		// The same surface actually paints during validation. Do not infer
+		// output quality solely from the document's structural validation.
+		bitmap := r.Render(&stage.Delta{Frame: *f}, d.Width, d.Height)
+		if bitmap == nil || bitmap.Bounds().Dx() != d.Width || bitmap.Bounds().Dy() != d.Height {
+			return nil, fmt.Errorf("STAGE_SURFACE %d", i+1)
+		}
+		if write == nil {
+			continue
+		}
 		buffer.Reset()
 		if err := enc.Encode(&buffer, bitmap); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		if err := write(i, buffer.Bytes()); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 	}
-	return issues, nil, nil
+	if pdf != nil {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if err := write(0, pdf.Finish()); err != nil {
+			return nil, err
+		}
+	}
+	return issues, nil
 }

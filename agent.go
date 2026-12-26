@@ -2,13 +2,11 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"time"
 
@@ -16,27 +14,17 @@ import (
 	"github.com/mark3labs/mcp-go/server"
 	"github.com/qiyuanhuakai/deziroslides/internal/dzs"
 	agent "github.com/qiyuanhuakai/deziroslides/internal/mcp"
+	"github.com/qiyuanhuakai/deziroslides/internal/stage"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
-type preview struct {
-	window *mygo.Window
-	data   O
-	ready  chan O
-	file   string
-}
 type connections struct {
 	mcpCancel    context.CancelFunc
 	authorPolicy store.Task
-	previews     map[string]*preview
-	layouts      map[string]chan string
 }
-
-var layoutRequest = mygo.NewEvent[O]("layout")
 
 func init() {
 	ready = append(ready, func(h *host) {
-		h.connections = connections{previews: map[string]*preview{}, layouts: map[string]chan string{}}
 		h.actions["layout"] = func() error {
 			r := h.local(h.doc.Read())
 			sceneID := h.sceneID
@@ -66,7 +54,7 @@ func init() {
 			go func() {
 				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 				defer cancel()
-				coords, err := h.layout(ctx, req)
+				coords, err := stage.Arrange(ctx, req)
 				mygo.RunOnMain(func() {
 					if err != nil {
 						h.report(err)
@@ -93,11 +81,6 @@ func init() {
 			}()
 			return nil
 		}
-		h.win.OnClosed(func() {
-			for id := range h.previews {
-				h.release(id)
-			}
-		})
 		if h.mcpArgs == nil {
 			return
 		}
@@ -123,21 +106,19 @@ func init() {
 			if disabled {
 				return nil, nil
 			}
-			previews, e := savePreviews(ctx, p, c, store.Str(c.Meta["x-coverSlideId"]), printer.render, h.doc.PreviewBaseline(c))
+			previews, e := savePreviews(ctx, p, c, store.Str(c.Meta["x-coverSlideId"]), renderExport, h.doc.PreviewBaseline(c))
 			if errors.Is(e, errNoPreview) {
 				return previews, nil
 			}
 			return previews, e
 		}
-		svc := agent.Service{CheckLayout: checkSnapshot, Files: files, Store: h.doc, Current: func() (i int) { mygo.RunOnMain(func() { i = h.index }); return }, ReadOnly: func() (v bool) { mygo.RunOnMain(func() { v = h.readonly }); return }, Edited: func() { mygo.RunOnMain(h.refresh) }, Layout: h.layout, Preview: h.preview, Release: h.release}
+		svc := agent.Service{CheckLayout: checkSnapshot, Files: files, Store: h.doc, Current: func() (i int) { mygo.RunOnMain(func() { i = h.index }); return }, ReadOnly: func() (v bool) { mygo.RunOnMain(func() { v = h.readonly }); return }, Edited: func() { mygo.RunOnMain(h.refresh) }, Layout: stage.Arrange}
 		captures := new(captures)
-		svc.Preview = func(ctx context.Context, r store.Snapshot, i int, a O) (O, error) {
-			if store.Str(a["capture_backend"]) != "" {
-				return captures.render(ctx, r, i, a)
-			}
-			return h.preview(ctx, r, i, a)
+		svc.Preview = func(ctx context.Context, r store.Snapshot, i int, opts O) (O, error) {
+			mygo.RunOnMain(func() { opts["language"] = h.prefs.Language })
+			return captures.render(ctx, r, i, opts)
 		}
-		svc.Release = func(id string) { captures.release(id); h.release(id) }
+		svc.Release = captures.release
 		svc.Selection = func() (o O) {
 			mygo.RunOnMain(func() {
 				o = O{"scene_id": h.sceneID, "slide_id": h.slideID, "element_ids": append([]string{}, h.selection...), "step_index": h.index}
@@ -145,7 +126,7 @@ func init() {
 			return
 		}
 		svc.AuthorPolicy = func() (t store.Task) { mygo.RunOnMain(func() { t = h.authorPolicy }); return }
-		svc.ReviewChanged = func() { mygo.RunOnMain(func() { reviewEvent.Emit(h.win, O{"pending": true}) }) }
+		svc.ReviewChanged = func() { mygo.RunOnMain(func() { h.reviewsChanged() }) }
 		svc.Active = func() (id string) { mygo.RunOnMain(func() { id = h.sceneID }); return }
 		if dir != "" {
 			svc.Export = h.exportGrant(dir)
@@ -201,152 +182,4 @@ func mcpArguments(args []string) (string, string, []string, error) {
 		dir = p
 	}
 	return path, dir, grants, nil
-}
-func (h *host) layout(ctx context.Context, req O) ([]O, error) {
-	token := store.Unique("layout")
-	req["token"] = token
-	c := make(chan string, 1)
-	mygo.RunOnMain(func() { h.layouts[token] = c; layoutRequest.Emit(h.win, req) })
-	defer mygo.RunOnMain(func() { delete(h.layouts, token) })
-	select {
-	case raw := <-c:
-		var v []O
-		e := json.Unmarshal([]byte(raw), &v)
-		return v, e
-	case <-ctx.Done():
-		return nil, fmt.Errorf("TIMEOUT")
-	}
-}
-func (b *Bridge) LayoutDone(id, raw string) {
-	mygo.RunOnMain(func() {
-		if c, ok := b.h.layouts[id]; ok {
-			select {
-			case c <- raw:
-			default:
-			}
-		}
-	})
-}
-func (b *Bridge) Preview(id string) O {
-	var data O
-	mygo.RunOnMain(func() {
-		if p := b.h.previews[id]; p != nil {
-			data = p.data
-		}
-	})
-	return data
-}
-func (b *Bridge) Settled(id, diagnostics string) {
-	var report O
-	if json.Unmarshal([]byte(diagnostics), &report) != nil {
-		return
-	}
-	mygo.RunOnMain(func() {
-		if p := b.h.previews[id]; p != nil {
-			select {
-			case p.ready <- report:
-			default:
-			}
-		}
-	})
-}
-func (h *host) release(id string) {
-	mygo.RunOnMain(func() {
-		p := h.previews[id]
-		if p == nil {
-			return
-		}
-		delete(h.previews, id)
-		if p.window != nil && !p.window.IsDestroyed() {
-			p.window.Destroy()
-		}
-		if p.file != "" {
-			os.Remove(p.file)
-		}
-	})
-}
-func (h *host) preview(ctx context.Context, r store.Snapshot, i int, a O) (out O, err error) {
-	mygo.RunOnMain(func() { a["language"] = h.prefs.Language })
-	if r.Book != nil {
-		r.Plan, err = r.InspectScene(store.Str(a["scene_id"]))
-		if err != nil {
-			return nil, err
-		}
-	}
-	id := store.Unique("preview")
-	p := &preview{data: O{"plan": r.Plan, "index": i, "options": a}, ready: make(chan O, 1)}
-	mygo.RunOnMain(func() {
-		h.previews[id] = p
-		w, ht := store.Viewport(r.Doc)
-		scale := min(1., 1280/w, 900/ht)
-		p.window = mygo.NewWindow(mygo.WindowOptions{Title: id, URL: "/?mode=preview&id=" + id, Width: max(100, int(w*scale)), Height: max(100, int(ht*scale)), Frameless: true, DisableFocus: true, IgnoreMouseEvents: true, SkipTaskbar: true, Hidden: true, BackgroundColor: "#000000"})
-		// WebKitGTK cannot snapshot an unmapped view. Map a transparent,
-		// input-passthrough surface without activating it or taking focus.
-		if runtime.GOOS == "linux" && p.window != nil {
-			p.window.SetOpacity(0)
-			p.window.ShowInactive()
-		}
-	})
-	defer func() {
-		if err != nil {
-			h.release(id)
-		}
-	}()
-	var details O
-	select {
-	case <-ctx.Done():
-		return nil, fmt.Errorf("TIMEOUT")
-	case details = <-p.ready:
-	}
-	if code := store.Str(details["error"]); code != "" {
-		return nil, &store.Problem{Code: code, Path: "/interactions"}
-	}
-	if p.window == nil {
-		return nil, fmt.Errorf("CAPTURE_UNAVAILABLE")
-	}
-	png := make(chan []byte, 1)
-	go func() {
-		raw, e := p.window.CapturePage()
-		if e != nil {
-			log.Printf("preview capture: %v", e)
-		}
-		png <- raw
-	}()
-	select {
-	case <-ctx.Done():
-		return nil, fmt.Errorf("TIMEOUT")
-	case raw := <-png:
-		if len(raw) < 100 {
-			return nil, fmt.Errorf("CAPTURE_UNAVAILABLE")
-		}
-		f, e := os.CreateTemp("", "deziroslides-preview-*.png")
-		if e != nil {
-			return nil, fmt.Errorf("CAPTURE_UNAVAILABLE")
-		}
-		path := f.Name()
-		_, e = f.Write(raw)
-		if e2 := f.Close(); e == nil {
-			e = e2
-		}
-		if e != nil {
-			os.Remove(path)
-			return nil, fmt.Errorf("CAPTURE_UNAVAILABLE")
-		}
-		valid := false
-		mygo.RunOnMain(func() {
-			if h.previews[id] == p {
-				p.file = path
-				valid = true
-			}
-		})
-		if !valid {
-			os.Remove(path)
-			return nil, fmt.Errorf("CAPTURE_UNAVAILABLE")
-		}
-		time.AfterFunc(time.Minute, func() { h.release(id) })
-		return O{"ready": true, "preview_id": id, "capture_target": filepath.Clean(path), "capture_source": "mygo.CapturePage", "automation_window": fmt.Sprintf("w%d", p.window.ID()),
-			"bounds": details["bounds"], "layout": details["layout"], "fonts": details["fonts"],
-			"state": details["state"], "views": details["views"], "issues": details["issues"],
-			"layers": details["layers"], "matches": details["matches"], "renderers": details["renderers"]}, nil
-	}
 }

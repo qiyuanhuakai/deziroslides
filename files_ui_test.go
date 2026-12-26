@@ -3,8 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"net/http"
-	"net/http/httptest"
+	"github.com/qiyuanhuakai/deziroslides/internal/stage"
 	"os"
 	"path/filepath"
 	"strings"
@@ -206,43 +205,37 @@ func TestCanvasMediaIsScopedAndLazy(t *testing.T) {
 		t.Fatal(e)
 	}
 	local := p.Book.Scenes["s1"]
-	var m canvasMedia
-	view := func(token string) string {
-		plan, e := m.plan(token, p.Plan, local)
-		if e != nil {
-			t.Fatal(e)
-		}
-		b, e := json.Marshal(plan)
-		if e != nil || bytes.Contains(b, []byte(store.Str(a["data"]))) {
-			t.Fatal("media included in view", e)
-		}
-		info := store.Obj(store.Obj(store.Obj(plan.Doc["meta"])["x-assets"])[store.Str(a["id"])])
-		url := store.Str(info["localURL"])
-		if !strings.HasPrefix(url, resourcePrefix) {
-			t.Fatal(url)
-		}
-		return url
+	// The evaluator receives the resource ID. Only the painter bound
+	// to the matching plan can open the validated bytes.
+	e1, err := stage.NewEvaluator(local)
+	if err != nil {
+		t.Fatal(err)
 	}
-	before := view("first")
-	if view("first") != before {
-		t.Fatal("new url for every frame")
+	f, err := e1.Sample(0, 0, nil)
+	if err != nil {
+		t.Fatal(err)
 	}
-	serve := func(u string, want int) {
-		req := httptest.NewRequest(http.MethodGet, u, nil)
-		req.Header.Set("Range", "bytes=8-31")
-		w := httptest.NewRecorder()
-		m.ServeHTTP(w, req)
-		if w.Code != want || want == 206 && !bytes.Equal(w.Body.Bytes(), icon[8:32]) {
-			t.Fatal("incorrect media response", w.Code)
-		}
+	b, err := json.Marshal(f)
+	if err != nil || bytes.Contains(b, []byte(store.Str(a["data"]))) || bytes.Contains(b, []byte("localURL")) {
+		t.Fatal("asset leaked into frame", err)
 	}
-	serve(before, 206)
-	after := view("next")
-	serve(before, 404)
-	serve(resourcePrefix+"../LICENSE", 404)
-	serve(after, 206)
-	b, e := json.Marshal(local)
-	if e != nil || !bytes.Contains(b, []byte(store.Str(a["data"]))) || bytes.Contains(b, []byte(resourcePrefix)) {
-		t.Fatal("preview leaked into playback")
+	if n := f.ByID("asset"); n == nil || n.Asset != a["id"] {
+		t.Fatal("no resource ID")
+	}
+	renderer := stage.NewRenderer()
+	if renderer.Check(f) == nil {
+		t.Fatal("resource available before binding")
+	}
+	renderer.Bind(local)
+	if reason := renderer.Check(f); reason != nil {
+		t.Fatal(reason)
+	}
+	renderer.Bind(&store.Plan{Doc: O{"meta": O{}}})
+	if renderer.Check(f) == nil {
+		t.Fatal("retained another document's resource")
+	}
+	b, e = json.Marshal(local)
+	if e != nil || !bytes.Contains(b, []byte(store.Str(a["data"]))) {
+		t.Fatal("native rendering mutated export resources", e)
 	}
 }

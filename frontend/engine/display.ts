@@ -517,7 +517,6 @@ export class Display {
       frame.viewportScale = pane.scale;
       scene.flat = !!options.flat;
       if (!views.length && scene !== this.scene) {
-        scene.publish = this.scene.publish;
         scene.capture = this.scene.capture;
       }
       scene.draw(frame, step);

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	_ "github.com/egoist/mygo/locales/zh-Hans"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/qiyuanhuakai/deziro-ui/packages/ui-native/controls"
@@ -38,12 +39,17 @@ type Prefs struct {
 	Auto         bool   `json:"auto"`
 	AutoInstall  bool   `json:"autoInstall"`
 	Keep         bool   `json:"keep"`
-	Stage        string `json:"stage,omitempty"`
-	Backend      string `json:"backend,omitempty"`
 	WheelZoom    bool   `json:"wheelZoom,omitempty"`
 	ReverseWheel bool   `json:"reverseWheel,omitempty"`
 }
 
+// Locale also drives MyGo's built-in text editing and accessibility labels.
+func (p Prefs) Locale() string {
+	if p.Language == "en" {
+		return "en"
+	}
+	return "zh-Hans"
+}
 func (p Prefs) SizeUnit() string {
 	if p.FontUnit == "pt" {
 		return "pt"
@@ -110,7 +116,7 @@ type Shell struct {
 	panelWidth                 *ui.Signal[float32]
 	Surface                    ui.Element
 	Model                      *ui.Signal[*Model]
-	Web                        *ui.Signal[*mygo.WebView]
+	Content                    func()
 	WideDialog                 *ui.Signal[bool]
 	Do                         Action
 	tab                        *ui.Signal[string]
@@ -130,7 +136,7 @@ type Shell struct {
 }
 
 func New(m *Model, do Action) *Shell {
-	return &Shell{Maximized: ui.NewSignal(false), inspectorHidden: ui.NewSignal(false), panelWidth: ui.NewSignal(defaultInspector), Model: ui.NewSignal(m), Web: ui.NewSignal[*mygo.WebView](nil), Do: do, WideDialog: ui.NewSignal(false),
+	return &Shell{Maximized: ui.NewSignal(false), inspectorHidden: ui.NewSignal(false), panelWidth: ui.NewSignal(defaultInspector), Model: ui.NewSignal(m), Do: do, WideDialog: ui.NewSignal(false),
 		tab: ui.NewSignal("properties"), settings: ui.NewSignal(false), timeline: ui.NewScrollState(),
 		spatial: ui.NewSignal(false), camera: ui.NewSignal(false), compactTimeline: ui.NewSignal(false),
 		selectedEffects: ui.NewSignal(false), openEffect: ui.NewSignal(""),

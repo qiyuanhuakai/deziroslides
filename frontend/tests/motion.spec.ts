@@ -139,7 +139,10 @@ test("renderer fallback keeps the clock, live geometry and hit targets, includin
     .locator("[data-playback-command=wheelSettings]")
     .evaluate((el) => (el as HTMLButtonElement).click());
   const mode = page.locator("[data-setting=backend]");
-  await mode.selectOption("compatGPU");
+  await mode.click({ button: "right" });
+  await page
+    .locator('.wheel-settings .dz-picker [data-op="compatGPU"]')
+    .click();
   await expect(stage).toHaveAttribute("data-backend", "Canvas");
   expect(
     await visible.evaluate((el) => {
@@ -150,7 +153,8 @@ test("renderer fallback keeps the clock, live geometry and hit targets, includin
         .data.some((a) => a > 0);
     }),
   ).toBe(true);
-  await mode.selectOption("forceGPU");
+  await mode.click();
+  await page.locator('.wheel-settings .dz-picker [data-op="forceGPU"]').click();
   await expect(stage).toHaveAttribute("data-backend", hardware!);
   expect(await time()).toBeGreaterThanOrEqual(start);
   await expect(screen).toHaveAttribute("data-step-index", "2");

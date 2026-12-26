@@ -26,7 +26,6 @@ var projects = []mygo.FileFilter{
 }
 var chooseProjectFile = mygo.Dialog.Save
 var chooseOpenFile = mygo.Dialog.Open
-var commitInput = mygo.NewEvent[string]("commitInput")
 
 type filePanel struct {
 	token, mode, path string
@@ -46,8 +45,6 @@ type fileState struct {
 	cancel         context.CancelFunc
 	progress       string
 	cancelledUntil time.Time
-	pending        string
-	saveAs         bool
 	cover          string
 	recent         []string
 	noHistory      bool
@@ -190,9 +187,7 @@ func (h *host) openEditor(p *store.Project, starter bool) bool {
 	h.scope = "global"
 	h.files.panel = nil
 	h.files.cancelledUntil = time.Time{}
-	h.files.pending = ""
 	h.lastPrefetch = ""
-	h.mediaFailure = ""
 	h.files.cover = store.Str(p.Origin.Container.Meta["x-coverSlideId"])
 	h.workspace = workspace{token: store.Unique("work"), slideID: store.Str(p.Origin.Container.Entry["slideId"])}
 	if p.Origin.Legacy {
@@ -225,27 +220,15 @@ func (h *host) openEditor(p *store.Project, starter bool) bool {
 	return true
 }
 
+// MyGo editors commit to the same UI thread as save. Snapshot only after
+// the focused field and notes have committed their current text.
 func (h *host) requestSave(as bool) error {
-	if h.win == nil {
-		return h.save(as)
+	if h.editor != nil {
+		if err := h.editor.commitText(); err != nil {
+			return err
+		}
 	}
-	if h.files.pending != "" || h.files.cancel != nil && h.files.progress != "savingFile" {
-		return nil
-	}
-	// Ask the focused WebView to finish composition and await its last patch.
-	token := store.Unique("flush")
-	h.files.pending = token
-	h.files.saveAs = as
-	commitInput.Emit(h.win, token)
-	time.AfterFunc(12*time.Second, func() {
-		mygo.RunOnMain(func() {
-			if !h.win.IsDestroyed() && h.files.pending == token {
-				h.files.pending = ""
-				h.report(errors.New(h.prefs.T("commitFailed")))
-			}
-		})
-	})
-	return nil
+	return h.save(as)
 }
 
 func (h *host) saveDestination(suggest, kind, label string) (string, error) {
@@ -346,7 +329,7 @@ func (h *host) saveSnapshot(r store.Snapshot, as bool) error {
 			opt.Expected = &b
 		}
 		if !disable && win != nil {
-			images, err := savePreviews(ctx, r.Plan, r.Origin.Container, cover, printer.render, h.doc.PreviewBaseline(r.Origin.Container))
+			images, err := savePreviews(ctx, r.Plan, r.Origin.Container, cover, renderExport, h.doc.PreviewBaseline(r.Origin.Container))
 			if err != nil && !errors.Is(err, errNoPreview) {
 				return err
 			}

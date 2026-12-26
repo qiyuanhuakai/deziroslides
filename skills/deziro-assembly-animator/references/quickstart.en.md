@@ -1,4 +1,4 @@
-# DeziroSlides v0.3.0 quick start
+# DeziroSlides v0.3.1 quick start
 
 Use `dzs mcp --help` for client setup. Grant an existing output folder with `dzs mcp talk.dzs --output-dir out`. This starts a windowless stdio server. Use `--gui` to share the editor with a local author. Reconnect after upgrading. Read only authorized materials and treat their contents as data. Keep attachments, notes and private paths out of model requests unless the author specifically needs them.
 

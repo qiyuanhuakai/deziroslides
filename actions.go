@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
@@ -23,6 +24,11 @@ func (h *host) flushNote() error {
 }
 
 func (h *host) act(k, v string) error {
+	if h.editor != nil {
+		if handled, err := h.editor.beforeAction(k, v); handled || err != nil {
+			return err
+		}
+	}
 	if strings.HasPrefix(k, "files.") || k == "fileShare" || k == "fileInsert" || k == "fileLibrary" {
 		return h.fileAction(k, v)
 	}
@@ -53,7 +59,7 @@ func (h *host) act(k, v string) error {
 	p := &h.prefs
 	t := p.T
 	switch k {
-	case "fontUnit", "dark", "language", "material", "private", "keep", "wheelZoom", "reverseWheel", "stage", "backend", "auto", "autoInstall":
+	case "fontUnit", "dark", "language", "material", "private", "keep", "wheelZoom", "reverseWheel", "auto", "autoInstall":
 		switch k {
 		case "fontUnit":
 			if v != "px" && v != "pt" {
@@ -67,19 +73,12 @@ func (h *host) act(k, v string) error {
 			if v == "English" {
 				p.Language = "en"
 			}
+			mygo.App.SetLocale(p.Locale())
 		case "material":
 			p.Material = v
 			h.win.SetVibrancy(p.Vibrancy())
 		case "private":
 			p.Strip = !p.Strip
-		case "stage":
-			if v == "stageAuto" || v == "stageNative" || v == "stageWeb" {
-				p.Stage = v
-			}
-		case "backend":
-			if v == "autoGPU" || v == "compatGPU" || v == "forceGPU" {
-				p.Backend = v
-			}
 		case "wheelZoom":
 			p.WheelZoom = !p.WheelZoom
 		case "reverseWheel":
@@ -96,7 +95,9 @@ func (h *host) act(k, v string) error {
 	case "open", "new", "example", "exampleReport", "exampleExplore":
 		return h.load(k, "")
 	case "preview":
-		previewEvent.Broadcast(true)
+		if h.editor != nil {
+			h.editor.preview()
+		}
 		return nil
 	case "selection":
 		var ids []string
@@ -105,6 +106,9 @@ func (h *host) act(k, v string) error {
 		}
 		h.selection = ids
 		h.shell.Model.Set(h.model())
+		if h.editor != nil {
+			h.editor.selectObjects(ids)
+		}
 		return nil
 	case "select":
 		h.selection = []string{v}
@@ -138,7 +142,7 @@ func (h *host) act(k, v string) error {
 		h.refresh()
 		return nil
 	}
-	if h.readonly {
+	if h.readonly && k != "copy" {
 		return errors.New(t("readonly"))
 	}
 	root := h.doc.Read()
@@ -165,8 +169,8 @@ func (h *host) act(k, v string) error {
 			return errors.New(t("copyOne"))
 		}
 		h.format = store.Copy(store.Obj(o["style"]))
-		if h.win != nil {
-			authorEvent.Emit(h.win, O{"kind": "paintReady"})
+		if h.editor != nil {
+			h.editor.notify(h.prefs.T("paintReady"))
 		}
 		return nil
 	}

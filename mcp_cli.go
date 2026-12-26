@@ -17,6 +17,7 @@ import (
 	"github.com/qiyuanhuakai/deziroslides/internal/dzs"
 	"github.com/qiyuanhuakai/deziroslides/internal/exporter"
 	agent "github.com/qiyuanhuakai/deziroslides/internal/mcp"
+	"github.com/qiyuanhuakai/deziroslides/internal/stage"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
@@ -63,7 +64,7 @@ func mcpCommand(args []string) error {
 		return err
 	}
 	files.Previews = func(ctx context.Context, p *store.Plan, c dzs.Package) (map[string][]byte, error) {
-		images, err := savePreviews(ctx, p, c, store.Str(c.Meta["x-coverSlideId"]), browserExport, doc.PreviewBaseline(c))
+		images, err := savePreviews(ctx, p, c, store.Str(c.Meta["x-coverSlideId"]), renderExport, doc.PreviewBaseline(c))
 		if errors.Is(err, errNoPreview) {
 			return images, nil
 		}
@@ -71,28 +72,11 @@ func mcpCommand(args []string) error {
 	}
 	previews := new(captures)
 	defer previews.close()
-	svc := agent.Service{CheckLayout: checkSnapshot, Store: doc, Files: files, Layout: browserLayout, Preview: previews.render, Release: previews.release}
+	svc := agent.Service{CheckLayout: checkSnapshot, Store: doc, Files: files, Layout: stage.Arrange, Preview: previews.render, Release: previews.release}
 	if dir != "" {
-		svc.Export = exportGrant(dir, browserExport)
+		svc.Export = exportGrant(dir, renderExport)
 	}
 	return server.NewStdioServer(svc.Server(version)).Listen(context.Background(), os.Stdin, os.Stdout)
-}
-
-func browserLayout(ctx context.Context, req O) ([]O, error) {
-	tab, closeTab, err := openBrowser(ctx, 800, 600)
-	if err != nil {
-		return nil, err
-	}
-	defer closeTab()
-	expr, err := browserCall("dzsLayout", req)
-	if err != nil {
-		return nil, err
-	}
-	positions, err := chromedp.Run(tab, chromedp.Evaluate[[]O](expr))
-	if err != nil {
-		return nil, fmt.Errorf("LAYOUT_UNAVAILABLE")
-	}
-	return positions, nil
 }
 
 type captures struct{ paths sync.Map }
@@ -123,7 +107,7 @@ func (c *captures) render(ctx context.Context, r store.Snapshot, i int, opts O) 
 	if err != nil {
 		return nil, err
 	}
-	if opts["capture_backend"] == "mygo.offscreen" {
+	if opts["capture_backend"] != "chromium.headless" && opts["target"] != "html" && opts["target"] != "web" {
 		return c.nativePreview(ctx, r.Plan, i, width, height, opts)
 	}
 	tab, closeTab, err := openBrowser(ctx, width, height)
@@ -131,7 +115,9 @@ func (c *captures) render(ctx context.Context, r store.Snapshot, i int, opts O) 
 		return nil, err
 	}
 	defer closeTab()
-	opts["language"] = "zh"
+	if opts["language"] == nil {
+		opts["language"] = "zh"
+	}
 	expr, err := browserCall("dzsPreview", O{"plan": r.Plan, "index": i, "options": opts})
 	if err != nil {
 		return nil, err

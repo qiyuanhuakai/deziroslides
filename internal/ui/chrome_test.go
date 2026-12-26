@@ -154,8 +154,8 @@ func TestSwitchUpdatesNotesTitleAndTools(t *testing.T) {
 	}
 	test.Frame()
 	value := func(title string) bool {
-		for _, entry := range test.Access().Nodes {
-			if entry.Label == first.T("pageTitle") && entry.Value == title {
+		for _, entry := range test.AccessAll() {
+			if entry.Name == first.T("pageTitle") && entry.Value == title {
 				return true
 			}
 		}

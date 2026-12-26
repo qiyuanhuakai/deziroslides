@@ -1,5 +1,4 @@
-// Rebuild public format fixtures in an empty directory. Rendering covers
-// requires WebView2 or WebKitGTK and a display. IDs are fresh on each run.
+// Rebuild public format fixtures with native offscreen rendering. IDs are fresh on each run.
 import { execFileSync } from "node:child_process";
 import {
   mkdirSync,

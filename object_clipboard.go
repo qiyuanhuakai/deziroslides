@@ -54,9 +54,10 @@ func (h *host) pasteObjects(r store.Snapshot, duplicate bool, confirm string) er
 			return err
 		}
 	} else {
-		data, ok := strings.CutPrefix(readSlideClip(), objectClip)
+		text := readSlideClip()
+		data, ok := strings.CutPrefix(text, objectClip)
 		if !ok {
-			return nil
+			return h.pasteExternal(text)
 		}
 		if strings.HasPrefix(data, "[") {
 			// v0.0.x used an array of basic primitives.

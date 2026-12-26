@@ -12,10 +12,25 @@ import (
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
-var reviewEvent = mygo.NewEvent[O]("reviews")
 var localDecision sync.Mutex
 
-func (b *Bridge) Structure(revision uint64, raw string) ([]O, error) {
+// Worker operations run on the owning context even for an offscreen
+// editor where the platform application loop has not been started.
+func (b *editorServices) onEditor(fn func()) {
+	if mygo.App.IsReady() {
+		mygo.RunOnMain(fn)
+		return
+	}
+	if e := b.h.editor; e != nil && e.ctx != nil {
+		done := make(chan struct{})
+		e.ctx.Post(func() { defer close(done); fn() })
+		<-done
+		return
+	}
+	fn()
+}
+
+func (b *editorServices) Structure(revision uint64, raw string) ([]O, error) {
 	r := b.h.doc.Read()
 	if r.Revision != revision {
 		return nil, errors.New("CONFLICT")
@@ -43,7 +58,7 @@ func (b *Bridge) Structure(revision uint64, raw string) ([]O, error) {
 	return rows, nil
 }
 
-func (b *Bridge) AgentPolicy(raw string) error {
+func (b *editorServices) AgentPolicy(raw string) error {
 	var args struct {
 		Action   string
 		Revision uint64
@@ -56,7 +71,7 @@ func (b *Bridge) AgentPolicy(raw string) error {
 		return err
 	}
 	var err error
-	mygo.RunOnMain(func() {
+	b.onEditor(func() {
 		h := b.h
 		if args.Action == "disconnect" {
 			if h.mcpCancel != nil {
@@ -93,7 +108,7 @@ type decision struct {
 	Split                           bool
 }
 
-func (b *Bridge) Reviews(action, raw string) (O, error) {
+func (b *editorServices) Reviews(action, raw string) (O, error) {
 	var a decision
 	if e := json.Unmarshal([]byte(raw), &a); e != nil {
 		return nil, e
@@ -113,7 +128,7 @@ func (b *Bridge) Reviews(action, raw string) (O, error) {
 		localDecision.Lock()
 		defer localDecision.Unlock()
 		var readonly bool
-		mygo.RunOnMain(func() { readonly = h.readonly })
+		b.onEditor(func() { readonly = h.readonly })
 		if readonly {
 			return nil, errors.New("READ_ONLY")
 		}
@@ -161,7 +176,7 @@ func (b *Bridge) Reviews(action, raw string) (O, error) {
 			return nil, err
 		}
 		out["digest"] = updated.Digest
-		mygo.RunOnMain(func() { reviewEvent.Emit(h.win, O{}) })
+		b.onEditor(func() { h.reviewsChanged() })
 		return out, nil
 	}
 	if action == "reject" || action == "discard" {
@@ -171,7 +186,7 @@ func (b *Bridge) Reviews(action, raw string) (O, error) {
 			e = cache.Finish(ctx, p, a.Groups, false)
 		}
 		if e == nil {
-			mygo.RunOnMain(func() { reviewEvent.Emit(h.win, O{}) })
+			b.onEditor(func() { h.reviewsChanged() })
 		}
 		return out, e
 	}
@@ -203,7 +218,7 @@ func (b *Bridge) Reviews(action, raw string) (O, error) {
 		if err := cache.Finish(ctx, p, a.Groups, true); err != nil {
 			out["cacheWarning"] = true
 		}
-		mygo.RunOnMain(func() { h.refresh(); reviewEvent.Emit(h.win, O{}) })
+		b.onEditor(func() { h.refresh(); h.reviewsChanged() })
 	case "diagnose":
 		r.Plan = diff.Plan
 		result, err := checkSnapshot(ctx, r, O{"visual": true})
@@ -226,6 +241,6 @@ func (b *Bridge) Reviews(action, raw string) (O, error) {
 	return out, nil
 }
 
-func (b *Bridge) Example(kind, lang string) (O, error) {
+func (b *editorServices) Example(kind, lang string) (O, error) {
 	return store.NewExample(kind, lang, store.Unique("example")+"_")
 }

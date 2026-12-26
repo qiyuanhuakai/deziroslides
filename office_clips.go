@@ -193,7 +193,7 @@ func embedClip(ctx context.Context, d *exporter.Delivery, i int, sheet *exporter
 	duration := float64(d.StepAt(s).Duration)
 	total := max(1, int(math.Ceil(duration*30/1000)))
 	clip.Timeline = &exporter.Timeline{FPS: 30, Width: d.Width, Height: d.Height, Duration: duration, Frames: total, Segments: []exporter.Interval{{Still: s, First: 1, Last: total, Motion: duration, End: duration}}}
-	engine, err := newMovieEngine(ctx, &clip, false)
+	engine, err := newMovieEngine(ctx, &clip)
 	if err != nil {
 		return "PPTX_CLIP_DEPENDENCY"
 	}

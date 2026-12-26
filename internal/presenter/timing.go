@@ -25,7 +25,8 @@ type pace struct {
 	visits  []Timing
 }
 
-func (l *Leader) Timings() []Timing { return l.pace.visits }
+func (l *Leader) TimingsEnabled() bool { return l.pace.enabled && !l.Rehearsing }
+func (l *Leader) Timings() []Timing    { return l.pace.visits }
 
 // BeginTiming is called on first audience sync. Neither application startup
 // nor time spent waiting for an offline viewer to press Start is charged.

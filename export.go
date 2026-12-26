@@ -5,16 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
-	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 
-	"github.com/egoist/mygo"
 	"github.com/qiyuanhuakai/deziroslides/internal/dzs"
 	"github.com/qiyuanhuakai/deziroslides/internal/exporter"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
@@ -181,51 +178,14 @@ func exportCLI(args []string) error {
 		}
 		return json.NewEncoder(os.Stdout).Encode(info)
 	}
-	render := printer.render
-	if headless {
-		render = browserExport
-	}
-	run := func() error {
-		result, err := deliverUsing(ctx, filepath.Dir(path), filepath.Base(path), plan, opt, "zh", false, overwrite, render)
-		if err != nil {
-			return err
-		}
-		if extension != ".html" || jsonOutput || opt.Folder || opt.Verify || opt.Reading {
-			return json.NewEncoder(os.Stdout).Encode(result)
-		}
-		return nil
-	}
-	if extension == ".mp4" || opt.Sequence || extension == ".html" || headless || extension == ".pptx" && opt.PPTXMode != "" && opt.PPTXMode != "image" {
-		return run()
-	}
-	return runWithRenderer(run)
-}
-func runWithRenderer(run func() error) error {
-	// Command-line static exports need the same system web engine as the GUI,
-	// without loading the editor, user settings, updates or a project window.
-	frontend, err := fs.Sub(assets, "frontend/dist")
+	result, err := deliverUsing(ctx, filepath.Dir(path), filepath.Base(path), plan, opt, "zh", false, overwrite, renderExport)
 	if err != nil {
 		return err
 	}
-	mygo.SetFrontend(frontend)
-	mygo.App.SetName("DeziroSlides")
-	mygo.Bind(printer)
-	// Rendering can finish before the worker has published staged files.
-	// Keep the CLI alive until the worker explicitly reports completion.
-	mygo.App.OnWindowAllClosed(func() {})
-	done := make(chan error, 1)
-	mygo.App.WhenReady(func() {
-		go func() { done <- run(); mygo.RunOnMain(mygo.App.Quit) }()
-	})
-	if err = mygo.App.Run(); err != nil {
-		return err
+	if extension != ".html" || jsonOutput || opt.Folder || opt.Verify || opt.Reading {
+		return json.NewEncoder(os.Stdout).Encode(result)
 	}
-	select {
-	case e := <-done:
-		return e
-	default:
-		return fmt.Errorf("RENDER_INTERRUPTED")
-	}
+	return nil
 }
 
 func previewDeliveryPlan(ctx context.Context, d *exporter.Delivery, name string) (O, error) {

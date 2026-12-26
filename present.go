@@ -1,11 +1,11 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	"github.com/qiyuanhuakai/deziroslides/internal/presenter"
 	"github.com/qiyuanhuakai/deziroslides/internal/stage"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
@@ -14,16 +14,18 @@ import (
 	"time"
 )
 
-var playback = mygo.NewEvent[presenter.State]("playback")
-
 type show struct {
+	titleKey        string
+	host            *host
+	tick            chan struct{}
 	take            *liveTake
 	review          *liveReplay
 	route, document string
 	writableBook    bool
 	selection       stage.Selection
 	surface         *audienceSurface
-	frozen          *presenter.State
+	microphone      *micInput
+	micRequest      uint64
 
 	leader            *presenter.Leader
 	public            *store.Plan
@@ -108,7 +110,7 @@ func (h *host) startSession(index int, mode presentationMode, routeID string, se
 		return err
 	}
 	h.stopShow()
-	s := &show{leader: presenter.New(r, index, h.prefs.Keep), start: time.Now(), stop: make(chan struct{}), release: mygo.Power.KeepAwake("DeziroSlides", true)}
+	s := &show{host: h, tick: make(chan struct{}, 1), leader: presenter.New(r, index, h.prefs.Keep), start: time.Now(), stop: make(chan struct{}), release: mygo.Power.KeepAwake("DeziroSlides", true)}
 	s.public = public
 	s.route, s.document = routeID, r.DocumentID()
 	s.writableBook = route.Book != nil && !h.readonly
@@ -126,12 +128,23 @@ func (h *host) startSession(index int, mode presentationMode, routeID string, se
 	s.rehearse = mode == rehearsal
 	h.show = s
 	ds := mygo.Screen.Displays()
-	title := h.prefs.T("audience")
+	s.titleKey = "audience"
 	if mode == readingView {
-		title = h.prefs.T("readingView")
+		s.titleKey = "readingView"
 	}
 	external := mode != readingView && len(ds) > 1
-	s.createAudience(title, h.prefs.Stage)
+	if err := s.createAudience(h.prefs.T(s.titleKey)); err != nil {
+		h.stopShow()
+		return err
+	}
+	s.start = time.Now()
+	if s.review != nil {
+		s.review.begun = true
+		s.review.origin = s.now()
+	} else {
+		s.leader.BeginTiming(s.rehearse, s.now())
+	}
+	s.emit()
 	if external {
 		s.audience.SetBounds(ds[1].Bounds)
 	} else if mode == readingView {
@@ -150,7 +163,7 @@ func (h *host) startSession(index int, mode presentationMode, routeID string, se
 	if testWindowOptions == nil {
 		s.audience.Show()
 		if s.surface != nil {
-			s.surface.controls.Peek().Focus()
+			s.surface.plane.Focus()
 		}
 		if mode != readingView {
 			s.audience.SetFullScreen(true)
@@ -163,40 +176,45 @@ func (h *host) startSession(index int, mode presentationMode, routeID string, se
 	return nil
 }
 
-// A speaker may finish its first sync before the audience starts the
-// rehearsal clock. Both windows receive the latest snapshot, even when
-// there has not been a keypress since the first sync.
+// The leader owns navigation and recording time on the main thread. The
+// render worker may skip a sample, never a navigation or recording event.
 func (h *host) broadcast(s *show) {
-	tick := time.NewTimer(180 * time.Millisecond)
-	defer tick.Stop()
+	timer := time.NewTimer(time.Millisecond * 16)
+	defer timer.Stop()
 	for {
 		select {
 		case <-s.stop:
 			return
-		case <-tick.C:
-			next := 180 * time.Millisecond
-			mygo.RunOnMain(func() {
-				if h.show == s {
-					s.emit()
-					if s.review != nil {
-						next = 30 * time.Millisecond
-						if s.review.finished && !s.review.paused && s.now()-s.review.origin > s.review.replay.Duration+650 {
-							h.finishShow()
-							return
-						}
-					} else if s.take != nil && s.take.capture != nil && s.take.capture.Complete {
-						h.finishShow()
-						return
-					}
-					if s.leader.Automatic && s.leader.Remaining > 0 && s.leader.Status == "idle" {
-						next = max(18*time.Millisecond, min(next, time.Duration(s.leader.Remaining*1e6)))
-					}
-				}
-			})
-			tick.Reset(next)
+		case <-s.tick:
+		case <-timer.C:
 		}
+		next := time.Millisecond * 140
+		mygo.RunOnMain(func() {
+			if h.show != s {
+				return
+			}
+			s.emit()
+			if s.surface.moving() {
+				next = 16 * time.Millisecond
+			}
+			if s.review != nil {
+				next = 16 * time.Millisecond
+				if s.review.finished && !s.review.paused && s.now()-s.review.origin > s.review.replay.Duration+650 {
+					h.finishShow()
+					return
+				}
+			} else if s.take != nil && s.take.capture != nil && s.take.capture.Complete {
+				h.finishShow()
+				return
+			}
+			if s.leader.Automatic && s.leader.Remaining > 0 && s.leader.Status == "idle" {
+				next = max(16*time.Millisecond, min(next, time.Duration(s.leader.Remaining*1e6)))
+			}
+		})
+		timer.Reset(next)
 	}
 }
+
 func (h *host) speaker() {
 	s := h.show
 	if s == nil || s.review != nil {
@@ -208,16 +226,27 @@ func (h *host) speaker() {
 		}
 		return
 	}
-	config := mygo.WindowOptions{Title: h.prefs.T("presenter"), TitleBarStyle: mygo.TitleBarHidden, HideWindowButtons: true, Width: 1140, Height: 755, MinWidth: 780, MinHeight: 540, BackgroundColor: "#151922", URL: "/?mode=speaker"}
+	config := mygo.WindowOptions{Title: h.prefs.T("presenter"), TitleBarStyle: mygo.TitleBarHidden, HideWindowButtons: true, Width: 1140, Height: 755, MinWidth: 780, MinHeight: 540, Vibrancy: h.prefs.Vibrancy(), Content: ui.View(s.surface.speakerView)}
 	if testWindowOptions != nil {
 		testWindowOptions(&config)
 	}
 	s.speaker = mygo.NewWindow(config)
-	s.speaker.Page().SetPermissionHandler(s.permitMic)
+	s.speaker.SetIcon(icon)
+	s.speaker.OnMaximize(func() { s.surface.maximized.Set(true) })
+	s.speaker.OnUnmaximize(func() { s.surface.maximized.Set(false) })
+	s.surface.maximized.Set(s.speaker.IsMaximized())
+	if s.take != nil && s.take.ready {
+		s.surface.speaker.setup.Set(true)
+	}
+	s.emit()
 	s.speaker.OnClosed(func() {
 		s.speaker = nil
+		s.surface.speaker.setup.Set(false)
+		s.surface.speaker.more.Set(false)
+		s.surface.speaker.grid.Set(false)
+		s.surface.speaker.mapOpen.Set(false)
+		s.stopMic()
 		if h.show == s && s.take != nil {
-			s.take.permission = time.Time{}
 			if s.take.capture != nil {
 				if s.take.voice {
 					s.take.voice = false
@@ -236,6 +265,10 @@ func (h *host) stopShow() {
 	}
 	h.show = nil
 	close(s.stop)
+	s.stopMic()
+	if s.surface != nil {
+		s.surface.media.close()
+	}
 	if s.review != nil {
 		go s.review.closeSound()
 	}
@@ -251,6 +284,7 @@ func (h *host) finishShow() {
 	if s == nil {
 		return
 	}
+	s.stopMic()
 	draft := h.draftCapture(s)
 	review := s.rehearse && s.leader.Rehearsing
 	if review {
@@ -271,18 +305,12 @@ func (h *host) finishShow() {
 	}
 }
 func (s *show) now() float64 {
-	if s.frozen != nil {
-		return s.frozen.Sent
-	}
 	if s.take != nil && s.take.paused != nil {
 		return s.take.paused.Sent
 	}
 	return float64(time.Since(s.start)) / 1e6
 }
 func (s *show) snapshot() presenter.State {
-	if s.frozen != nil {
-		return *s.frozen
-	}
 	if s.review != nil {
 		return s.playbackSnapshot()
 	}
@@ -298,79 +326,13 @@ func (s *show) snapshot() presenter.State {
 	return state
 }
 func (s *show) emit() {
-	if s.surface != nil && s.surface.lost && s.frozen == nil && s.selection.Backend == "mygo" {
-		s.freeze(stage.Reason{Code: "stageSurface"})
-		surfaceLost.EmitPage(s.audiencePage(), true)
-		return
-	}
 	state := s.snapshot()
-	for _, w := range []*mygo.Window{s.audience, s.speaker} {
-		if w != nil && !w.IsDestroyed() {
-			if w == s.audience && s.surface != nil {
-				s.surface.updateInk(state)
-				playback.EmitPage(s.audiencePage(), state)
-			} else {
-				playback.Emit(w, state)
-			}
-		}
+	if s.surface != nil {
+		s.surface.update(state)
 	}
 }
-func (b *Bridge) Sync(ctx context.Context) (O, error) {
-	var data O
-	w := mygo.CallerWindow(ctx)
-	mygo.RunOnMain(func() {
-		if s := b.h.show; s != nil {
-			plan := s.public
-			if w != nil && s.speaker == w {
-				plan = s.leader.Plan
-			}
-			if plan == nil {
-				return
-			}
-			if w != nil && s.audience == w || mygo.CallerPage(ctx) == s.audiencePage() {
-				if s.review != nil {
-					if !s.review.begun {
-						s.review.begun = true
-						s.review.origin = s.now()
-					}
-				} else {
-					s.leader.BeginTiming(s.rehearse, s.now())
-				}
-			}
-			data = O{"plan": plan, "prefs": b.h.prefs, "theme": b.h.prefs.CanvasTheme(), "state": s.snapshot(), "stage": s.selection}
-			if s.review != nil {
-				data["replay"] = O{"voice": s.review.voice, "durationMs": s.review.replay.Duration}
-			}
-			if w != nil && w == s.speaker && !s.rehearse && s.writableBook {
-				data["recorder"] = s.recordingStatus()
-			}
-		}
-	})
-	if data == nil {
-		return nil, fmt.Errorf("no presentation")
-	}
-	return data, nil
-}
-func (b *Bridge) FloatingNote(ctx context.Context, session string) string {
-	w := mygo.CallerWindow(ctx)
-	var note string
-	mygo.RunOnMain(func() {
-		if s := b.h.show; s != nil && w != nil && w == s.audience && s.review == nil && s.leader.Session == session {
-			note = s.leader.FloatingNote()
-		}
-	})
-	return note
-}
-func (b *Bridge) Clock() float64 {
-	var ms float64
-	mygo.RunOnMain(func() {
-		if s := b.h.show; s != nil {
-			ms = s.now()
-		}
-	})
-	return ms
-}
-func (b *Bridge) SaveTimings(visits []presenter.Timing) error {
+
+func (b *editorServices) SaveTimings(visits []presenter.Timing) error {
 	data, err := json.MarshalIndent(O{"format": "deziroslides.timings/1", "visits": visits}, "", "  ")
 	if err != nil {
 		return err
@@ -394,9 +356,7 @@ func (b *Bridge) SaveTimings(visits []presenter.Timing) error {
 	}
 	return store.AtomicWrite(path, data)
 }
-func (b *Bridge) Input(session string, in presenter.Input) {
-	mygo.RunOnMain(func() { b.h.input(session, in) })
-}
+
 func (h *host) input(session string, in presenter.Input) {
 	s := h.show
 	if s == nil || session != s.leader.Session {
@@ -405,7 +365,7 @@ func (h *host) input(session string, in presenter.Input) {
 	if s.review != nil {
 		if in.Type == "exit" {
 			h.finishShow()
-		} else if s.frozen == nil {
+		} else {
 			s.replayInput(in)
 		}
 		return
@@ -414,7 +374,7 @@ func (h *host) input(session string, in presenter.Input) {
 		h.speaker()
 		return
 	}
-	if (s.frozen != nil || s.take != nil && s.take.paused != nil) && in.Type != "exit" {
+	if s.take != nil && s.take.paused != nil && in.Type != "exit" {
 		return
 	}
 	if s.take != nil && s.take.capture != nil {
@@ -433,4 +393,8 @@ func (h *host) input(session string, in presenter.Input) {
 		return
 	}
 	s.emit()
+	select {
+	case s.tick <- struct{}{}:
+	default:
+	}
 }

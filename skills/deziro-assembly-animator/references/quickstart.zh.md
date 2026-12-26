@@ -1,4 +1,4 @@
-# DeziroSlides v0.3.0 快速上手
+# DeziroSlides v0.3.1 快速上手
 
 `dzs mcp --help` 给出客户端配置。用 `dzs mcp talk.dzs --output-dir out` 启动独立会话，`out` 需要预先存在。与作者同屏工作时加 `--gui`。在无窗口模式下，以文稿、场景和对象 ID 定位。升级后重新连接，重新查询能力。示例只在临时目录生成练习文件，不读取个人文稿。
 

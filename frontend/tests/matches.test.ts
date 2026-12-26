@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { suggestions, resolved } from "../editor/motion/matches";
+import { suggestions, resolved } from "../engine/author/matches";
 import { Deck, type State } from "../engine/plan";
-import { planSteps, type Row } from "../editor/motion/stops";
+import { planSteps, type Row } from "../engine/author/stops";
 test("a stable ID is unique at both ends; similar names or geometry only yield suggestions", () => {
   const a = {
     id: "one",

@@ -4,9 +4,9 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
-	"sync"
 
-	"github.com/dop251/goja"
+	"github.com/MoeForge/moejs"
+	"github.com/qiyuanhuakai/deziroslides/internal/jsruntime"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
@@ -16,13 +16,10 @@ var source string
 // Compile a fixed, trusted build artifact once. A new interpreter with no
 // host APIs, timers or I/O belongs to each presenter session. Only the Go
 // leader may advance the clock or commit a completed transaction.
-var program = sync.OnceValue(func() *goja.Program {
-	return goja.MustCompile("session.js", source, true)
-})
+var program = jsruntime.Bundle("session.js", source)
 
 type session struct {
-	vm  *goja.Runtime
-	run goja.Callable
+	run *jsruntime.Instance
 	err error
 }
 
@@ -54,31 +51,13 @@ func schedule(p *store.Plan, main bool) store.O {
 	return store.O{"steps": timeline, "document": store.O{"steps": definitions, "meta": runtime}, "stops": p.Stops}
 }
 func newSession(p *store.Plan, keep bool) *session {
-	s := &session{vm: goja.New()}
-	s.vm.SetMaxCallStackSize(4096)
-	if _, err := s.vm.RunProgram(program()); err != nil {
-		s.err = err
-		return s
-	}
-	bind, ok := goja.AssertFunction(s.vm.Get("SlidesSession").ToObject(s.vm).Get("bind"))
-	if !ok {
-		s.err = fmt.Errorf("session binding missing")
-		return s
-	}
+	s := &session{}
 	spec, err := json.Marshal(store.O{"plan": schedule(p, true), "keep": keep})
 	if err != nil {
 		s.err = err
 		return s
 	}
-	value, err := bind(goja.Undefined(), s.vm.ToValue(string(spec)))
-	if err != nil {
-		s.err = err
-		return s
-	}
-	s.run, ok = goja.AssertFunction(value)
-	if !ok {
-		s.err = fmt.Errorf("session dispatch missing")
-	}
+	s.run, s.err = program.Bind(spec)
 	return s
 }
 func (s *session) step(prev State, input Input) (State, bool, error) {
@@ -93,7 +72,7 @@ func (s *session) step(prev State, input Input) (State, bool, error) {
 	if err != nil {
 		return prev, false, err
 	}
-	value, err := s.run(goja.Undefined(), s.vm.ToValue(string(a)), s.vm.ToValue(string(b)))
+	value, err := s.run.Call(moejs.String(string(a)), moejs.String(string(b)))
 	if err != nil {
 		return prev, false, err
 	}
@@ -104,7 +83,7 @@ func (s *session) step(prev State, input Input) (State, bool, error) {
 		Data json.RawMessage `json:"data"`
 		Exit bool            `json:"exit"`
 	}
-	if err = json.Unmarshal([]byte(value.String()), &result); err != nil {
+	if err = json.Unmarshal(value, &result); err != nil {
 		return prev, false, err
 	}
 	if err = json.Unmarshal(result.Data, &next); err != nil {

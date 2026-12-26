@@ -1,9 +1,11 @@
 package stage
 
 import (
-	"html"
+	"encoding/json"
+	"fmt"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -35,20 +37,46 @@ type layoutKey struct {
 	text, family, align, vertical             string
 	size, weight, line, letter, width, height float32
 	italic, underline                         bool
+	kind, language, marked                    string
+	numbers, fit                              bool
+	ratio                                     float32
 }
 type textLayout struct {
+	parts   []paragraphPart
+	text    string
 	metrics TextMetrics
+	bounds  func(int, int) []ui.Rect
 	draw    func(*ui.Painter, float32, float32, s.Color)
 }
 
 func value(o store.O, k string, d float32) float32 { return float32(store.Num(o[k], float64(d))) }
+
+// FontWeight also accepts the CSS names and numeric strings used by older decks.
+func FontWeight(style store.O) int {
+	raw := style["fontWeight"]
+	weight := int(store.Num(raw, 400))
+	if str := store.Str(raw); str != "" {
+		switch strings.ToLower(strings.TrimSpace(str)) {
+		case "bold", "bolder":
+			return 700
+		case "normal":
+			return 400
+		default:
+			if n, err := strconv.Atoi(strings.TrimSpace(str)); err == nil {
+				weight = n
+			}
+		}
+	}
+	return max(1, min(1000, weight))
+}
+
 func textKey(n *Node, w, h float32) layoutKey {
 	st := n.Style
 	align := store.Str(st["textAlign"])
 	if align == "" && (n.Kind == "shape" || n.Kind == "edge") {
 		align = "center"
 	}
-	family := strings.Trim(strings.TrimSpace(store.Str(st["fontFamily"])), "\"'")
+	family := fontName(store.Str(st["fontFamily"]))
 	if family == "" || family == "system-ui" || family == "sans-serif" {
 		family = ""
 		if runtime.GOOS == "windows" {
@@ -57,12 +85,26 @@ func textKey(n *Node, w, h float32) layoutKey {
 	}
 	size := float32(26)
 	raw := n.Text
+	kind := n.Kind
 	if n.Kind == "edge" {
 		size = 19
-	} else {
-		raw = html.UnescapeString(raw)
 	}
-	return layoutKey{raw, family, align, store.Str(st["verticalAlign"]), value(st, "fontSize", size), value(st, "fontWeight", 400), value(st, "lineHeight", 1.2), value(st, "letterSpacing", 0), w, h, st["italic"] == true, st["underline"] == true}
+	if n.SourceText != "" {
+		raw = n.SourceText
+	}
+	code := ""
+	if n.CodeLines != nil {
+		if v, ok := n.CodeLines.(string); ok {
+			code = v
+		} else {
+			b, _ := json.Marshal(n.CodeLines)
+			code = strings.Trim(fmt.Sprint(string(b)), "[]")
+		}
+	}
+	if kind != "code" && kind != "markdown" && (kind == "edge" || !strings.ContainsAny(raw, "<&")) {
+		kind = ""
+	}
+	return layoutKey{text: raw, family: family, align: align, vertical: store.Str(st["verticalAlign"]), size: max(.1, min(2048, value(st, "fontSize", size))), weight: float32(FontWeight(st)), line: value(st, "lineHeight", 1.2), letter: value(st, "letterSpacing", 0), width: w, height: h, italic: st["italic"] == true, underline: st["underline"] == true, kind: kind, language: n.Language, marked: code, numbers: n.Data["numbers"] != false, fit: n.AutoFit, ratio: 1}
 }
 func shape(k layoutKey) *textLayout {
 	align := s.Start
@@ -72,7 +114,15 @@ func shape(k layoutKey) *textLayout {
 		align = s.End
 	}
 	attrs := s.Of(s.Font(k.family), s.FontSize(k.size), s.FontWeight(s.Weight(k.weight)), s.TextAlign(align), s.LineHeight(k.line), s.Italic(k.italic), s.LetterSpacing(k.letter))
-	src := ui.ShapeText(k.text, attrs, max(1, k.width))
+	var spans []ui.Span
+	plain := k.text
+	if k.kind != "" {
+		spans, plain = spanRows(k)
+	}
+	src := ui.ShapeRichText(spans, attrs, max(1, k.width))
+	if len(spans) == 0 {
+		src = ui.ShapeText(plain, attrs, max(1, k.width))
+	}
 	// ShapeText positions glyphs within their line. The element normally
 	// positions lines in its box. A Painter is not an element. Place each
 	// line explicitly without touching the shared system layout cache.
@@ -117,8 +167,18 @@ func shape(k layoutKey) *textLayout {
 		metrics.Lines = append(metrics.Lines, row)
 	}
 	metrics.Fallback = len(faces) > 1
-	return &textLayout{metrics: metrics, draw: func(p *ui.Painter, x, top float32, color s.Color) {
-		p.Text(l, x, top+y, color)
+	return &textLayout{text: plain, metrics: metrics, bounds: func(start, end int) []ui.Rect {
+		var out []ui.Rect
+		for _, q := range l.Selection(start, end) {
+			out = append(out, ui.Rect{X: q.X, Y: q.Y + y, W: q.W, H: q.H})
+		}
+		return out
+	}, draw: func(p *ui.Painter, x, top float32, color s.Color) {
+		if len(spans) > 0 {
+			p.TextSpans(l, spans, x, top+y, color)
+		} else {
+			p.Text(l, x, top+y, color)
+		}
 		if k.underline {
 			for _, line := range metrics.Lines {
 				base := top + line.Baseline + k.size*.09
@@ -141,10 +201,36 @@ func content(n *Node) ui.Rect {
 
 func (r *Renderer) layout(n *Node, box ui.Rect) *textLayout {
 	k := textKey(n, box.W, box.H)
+	if name := r.fonts[k.family]; name != "" {
+		k.family = name
+	}
 	if row := r.layouts[k]; row != nil {
 		return row
 	}
 	row := shape(k)
+	if k.fit && (row.metrics.Height > k.height+.2 || row.metrics.Width > k.width+.2) {
+		lo, hi := float32(.25), float32(1)
+		for i := 0; i < 7; i++ {
+			v := k
+			ratio := (lo + hi) * .5
+			if i == 0 {
+				ratio = lo
+			}
+			v.ratio = ratio
+			v.size *= ratio
+			next := shape(v)
+			if next.metrics.Height > k.height+.2 || next.metrics.Width > k.width+.2 {
+				if i == 0 {
+					row = next
+					break
+				}
+				hi = ratio
+			} else {
+				row = next
+				lo = ratio
+			}
+		}
+	}
 	if len(r.layouts) >= 1024 {
 		clear(r.layouts)
 	}
@@ -160,5 +246,6 @@ func (r *Renderer) MeasuredText(n *Node) (string, TextMetrics, [4]float64) {
 	if n.Kind == "edge" {
 		rect = ui.Rect{W: 4096, H: 100}
 	}
-	return textKey(n, rect.W, rect.H).text, r.layout(n, rect).metrics, [4]float64{float64(rect.X), float64(rect.Y), float64(n.Width - rect.W - rect.X), float64(n.Height - rect.H - rect.Y)}
+	row := r.layout(n, rect)
+	return row.text, row.metrics, [4]float64{float64(rect.X), float64(rect.Y), float64(n.Width - rect.W - rect.X), float64(n.Height - rect.H - rect.Y)}
 }

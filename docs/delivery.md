@@ -1,4 +1,4 @@
-# 放映与导出 · v0.3.0
+# 放映与导出 · 当前源码
 
 [主页](../README.md) · [CLI](cli.md) · [MCP](mcp.md) · [English](#english)
 
@@ -10,12 +10,14 @@
 | --- | --- | --- |
 | 放映 | 从头或当前位置开始，前进、倒放、跳转、临时访问与返回 | 双击打开，可在窗口和全屏间切换。全屏请求被拒时继续在窗口播放 |
 | 图解 | 数据绑定、相机、变换、多视图比较、控件、关联高亮 | 使用随文件附带的 Web 播放器。保留公开路线的步骤、视角、操作与返回 |
-| 效果与媒体 | 根据整场需求选用 MyGo 原生舞台或 Web 兼容模式 | 使用浏览器的绘制与解码能力。检查字体替代、视频编码和减少动态设置 |
+| 效果与媒体 | MyGo 原生舞台。视频播放依赖系统解码器 | 使用浏览器的绘制与解码能力。检查字体替代、视频编码和减少动态设置 |
 | 演讲者 | 可管理窗口、备注、地图、排练与录制 | 需要允许弹出窗口才能分屏。禁止弹窗时可用单屏。默认不含私有备注 |
 | 阅读 | 编写公开讲解，选择导出范围 | 用目录、滚动和拖动查看图解。切回放映时保留位置 |
 | 创作 | 编辑、审阅、录制管理、CLI、MCP | 观众包不提供编辑和提案功能 |
 
-桌面可以选择自动、原生优先或 Web 兼容。原生优先仍会对需要浏览器的内容使用 Web。这里的选择控制场景渲染，与 GPU 加速开关分开。检查报告里的实际后端、回退原因和未检查范围。字体、画布和浏览器变化都可能影响排版与特效。
+编辑器、观众窗口和演讲者窗口均使用 MyGo。离屏导出和版式检查默认也使用 MyGo，可在没有桌面或浏览器的环境中运行。PDF 用页面位图保留外观，叠加可搜索的文字层，放大时会受位图分辨率限制。
+
+用 `dzs validate talk.dzs --visual --target html` 检查网页呈现，或用 `dzs export talk.dzs talk.pdf --renderer web` 选择浏览器输出。两者均需安装 Chromium、Chrome 或 Edge。字体、媒体解码与特效可能因平台而异，交付时请复核目标环境。
 
 ## 生成观众版
 
@@ -68,7 +70,7 @@ dzs inspect talk.dzs --recordings --json
 
 Keep the editable DZS original. For an audience, export a single offline HTML file or copy the whole folder and open `index.html`. Public reading passages come from the author’s public explanations. Notes are private unless exported explicitly. Test the selected route offline, including branches, return points and fullscreen. `--verify` requires a browser to open the exported file. The player stays at the exported version until you export again.
 
-Desktop playback selects a native MyGo stage or a Web fallback. Web playback preserves the public show, comparison views, controls and navigation. Font availability, media decoding, effects and window permissions can vary. A blocked popup or fullscreen request leaves the show usable in a window.
+The editor and both presentation windows use MyGo. Offscreen checks and exports use MyGo by default. A native PDF contains page images and a searchable text layer. Use `--target html` for browser checks or `--renderer web` for browser rendering. Web playback preserves the public show, comparison views, controls and navigation. Font availability, media decoding, effects and window permissions can vary. A blocked popup or fullscreen request leaves the show usable in a window.
 
 PowerPoint export is experimental. The default is a full-slide image. Choose `editable` for native Office objects with image fallbacks or `motion` for step slides with optional Morph. The editable mode can embed selected animations as MP4 clips. Review per-page conversion results and check the actual presentation in the target Office version. Editable shapes do not provide an underlying data workbook. DZS editing relationships and interactive controls cannot round-trip through PowerPoint.
 

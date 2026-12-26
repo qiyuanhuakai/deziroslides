@@ -9,15 +9,16 @@ delete process.env.DISPLAY;
 delete process.env.WAYLAND_DISPLAY;
 delete process.env.DZS_TEST_GUI;
 delete process.env.MYGO_CLI;
+// A Chromium install on the CI runner must not mask a browser dependency.
+process.env.DZS_BROWSER = resolve(".tmp/missing-chrome");
 const cli = resolve(process.argv[2]);
 const input = resolve("examples/dzs/geometry.dzs");
-function run(args, status = 0, stdin = "", env = {}) {
+function run(args, status = 0, stdin = "") {
   const result = spawnSync(cli, args, {
     encoding: "utf8",
     windowsHide: true,
     input: stdin,
     timeout: 90000,
-    env: { ...process.env, ...env },
   });
   assert.equal(
     result.status,
@@ -35,16 +36,22 @@ assert.doesNotMatch(run(["--help"]), /mcpServers|--mcp/);
 assert.match(run(["mcp", "--help"]), /mcpServers/);
 assert.equal(run(["--mcp", "--help"]), run(["mcp", "--help"]));
 assert.match(run(["help", "apply"]), /--commands/);
-const noBrowser = { DZS_BROWSER: resolve(".tmp/missing-chrome") };
+assert.equal(JSON.parse(run(["validate", input, "--json"])).ok, true);
 assert.equal(
-  JSON.parse(run(["validate", input, "--json"], 0, "", noBrowser)).ok,
-  true,
+  JSON.parse(run(["validate", input, "--layout", "--json"])).layout.renderer,
+  "mygo.offscreen",
 );
 assert.equal(
-  JSON.parse(run(["validate", input, "--layout", "--json"], 1, "", noBrowser))
-    .code,
+  JSON.parse(
+    run(["validate", input, "--layout", "--target", "html", "--json"], 1),
+  ).code,
   "BROWSER_UNAVAILABLE",
 );
+const visual = JSON.parse(
+  run(["validate", input, "--visual", "--pages", "1", "--json"]),
+);
+assert.equal(visual.layout.renderer, "mygo.offscreen");
+assert.equal(visual.layout.sampled, true);
 const edit = {
   type: "update_base_element",
   slide_id: "threshold",
@@ -68,7 +75,7 @@ await session(input, async ({ tool, output }) => {
       patch: { title: "Slide " + i },
     }),
   ).join("\n");
-  const good = JSON.parse(run(cmd, 0, batch, noBrowser));
+  const good = JSON.parse(run(cmd, 0, batch));
   assert.equal(good.applied, 2000);
   assert(good.written);
   const first = readFileSync(dest);
@@ -117,13 +124,18 @@ await session(input, async ({ tool, output }) => {
     step_index: 0,
     timeout_ms: 30000,
   });
-  assert.equal(preview.capture_source, "chromium.headless");
+  assert.equal(preview.capture_source, "mygo.offscreen");
   assert(!preview.automation_window);
   assert(existsSync(preview.capture_target));
   await tool("release_preview", { preview_id: preview.preview_id });
   assert(!existsSync(preview.capture_target));
   const png = resolve(output, "fresh.png");
-  run(["export", dest, png, "--pages", "4", "--headless", "--json"]);
+  assert.equal(
+    JSON.parse(
+      run(["export", dest, png, "--pages", "4", "--headless", "--json"]),
+    ).renderer,
+    "mygo.offscreen",
+  );
   const bytes = readFileSync(png);
   assert.equal(bytes.readUInt32BE(0), 0x89504e47);
   assert.equal(bytes.readUInt32BE(16), 1280);

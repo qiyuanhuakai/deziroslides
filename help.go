@@ -26,8 +26,8 @@ const layoutUsage = `
   --include-hidden        Include hidden pages in reading order.
   --route ID              Select a named route.
   --supplements           Include public supplementary scenes.
-  Automatic selection uses MyGo when supported. HTML, PDF and unsupported
-  scenes need Chromium, Chrome or Edge. Set DZS_BROWSER to select the browser.
+  Both auto and native use MyGo offscreen. Set --target html to test the
+  browser player with Chromium, Chrome or Edge (path via DZS_BROWSER).
   No desktop or running editor is needed.`
 
 type commandInfo struct{ name, usage, summary, details string }
@@ -49,8 +49,7 @@ var commands = []commandInfo{
   Write a new .dzs or .deziro.json without cached previews. Layout locks
   are respected. A failed command or layout check leaves OUTPUT untouched.` + layoutUsage + `
   dzs apply talk.dzs edited.dzs --commands edits.json --layout --json`},
-	{"export", "INPUT OUTPUT", "Export offline HTML, PDF, PNG, PPTX, MP4 or a PNG sequence.", `  --headless              Use offscreen rendering without the editor.
-                          Set DZS_BROWSER to the Chrome, Chromium or Edge path.
+	{"export", "INPUT OUTPUT", "Export offline HTML, PDF, PNG, PPTX, MP4 or a PNG sequence.", `  --headless              Render without an editor. MyGo is the default.
   --progress-json         Emit progress records to stderr. Ctrl+C cancels.
   --preflight             Plan output, timings and warnings without writing files.
   --overwrite             Replace a single destination.
@@ -75,7 +74,8 @@ var commands = []commandInfo{
   --views ID,ID           Comparison views.
   --progress NUMBER       Normalized comparison progress.
   --interactions JSON     Ordered playback actions.
-  --renderer ENGINE       auto, mygo or web. Reports the actual rendering path.
+  --renderer ENGINE       auto and mygo use MyGo. web uses Chromium, Chrome
+                          or Edge. Set DZS_BROWSER to select its executable.
   --pptx-mode MODE        image (default), editable or motion (defaults to all states).
   --pptx-text MODE        editable paragraphs (default) or layout with measured breaks.
   --pptx-native KINDS     text,shape,connector,table,path,image,group or none.
@@ -220,7 +220,8 @@ func mcpHelp() string {
   --package FILE          Grant access to a template or scene. Repeatable.
   --output-dir DIRECTORY  Allow writing inside this existing directory.
   Save changes explicitly before disconnecting. Use stdout only for MCP.
-  Visual tools need a Chromium browser (DZS_BROWSER can specify its path).
+  Visual tools use MyGo offscreen by default. Browser checks use Chromium,
+  Chrome or Edge (optional path in DZS_BROWSER).
 
 MCP client configuration
   {

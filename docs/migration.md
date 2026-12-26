@@ -34,7 +34,7 @@ dzs export traversal.dzs traversal.html
 dzs export traversal.dzs steps.pdf --states all --preflight
 ```
 
-`inspect` 只检查清单与封面。请用 `validate` 检查整个文稿。旧命令 `migrate traversal.deziro.json traversal-v2.deziro.json` 仍可直接生成 v2 JSON。未改动的 v1 JSON 经 `convert` 往返仍是 v1。详见[单文件往返](dzs.md#单文件往返)。默认保护同名目标，命令行不会自动选新名称。静态渲染需要系统 WebView 和图形会话。
+`inspect` 只检查清单与封面。请用 `validate` 检查整个文稿。旧命令 `migrate traversal.deziro.json traversal-v2.deziro.json` 仍可直接生成 v2 JSON。未改动的 v1 JSON 经 `convert` 往返仍是 v1。详见[单文件往返](dzs.md#单文件往返)。默认保护同名目标，命令行不会自动选新名称。默认的静态渲染使用 MyGo，可在无图形会话的环境中运行。
 
 ## 发生冲突或损坏时
 

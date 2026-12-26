@@ -271,7 +271,7 @@ func grid(c O, a box, items []layoutItem, invalid func(string) error) ([]box, er
 }
 
 // Flow computes each line independently. Natural measurements are supplied
-// by the shared WebView measurer. A saved frame is the offline fallback.
+// by the renderer. A saved frame is the offline fallback.
 func flow(c O, a box, items []layoutItem, invalid func(string) error) ([]box, error) {
 	vertical := c["mode"] == "column"
 	axis, cross := "w", "h"

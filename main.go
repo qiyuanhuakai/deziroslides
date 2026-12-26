@@ -1,11 +1,10 @@
-// DeziroSlides is a native MyGo editor with an embedded, offline web renderer.
+// DeziroSlides is a native MyGo editor and presentation player.
 package main
 
 import (
 	"embed"
 	"encoding/json"
 	"fmt"
-	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
@@ -52,6 +51,7 @@ func init() {
 
 type O = store.O
 type host struct {
+	editor       *nativeEditor
 	pendingTake  *takeDraft
 	exportStatus deliveryStatus
 	visualStatus deliveryStatus
@@ -60,8 +60,6 @@ type host struct {
 	connections
 	lastPrefetch      string
 	files             fileState
-	media             canvasMedia
-	mediaFailure      string
 	prefetch          store.Prefetch
 	show              *show
 	doc               *store.Store
@@ -77,7 +75,7 @@ type host struct {
 	update, available string
 	actions           map[string]func() error
 }
-type Bridge struct{ h *host }
+type editorServices struct{ h *host }
 type CanvasView struct {
 	Files     O                   `json:"files,omitempty"`
 	Navigator Navigator           `json:"navigator"`
@@ -92,16 +90,6 @@ type CanvasView struct {
 	Selection []string            `json:"selection"`
 }
 
-var viewEvent = mygo.NewEvent[CanvasView]("view")
-var previewEvent = mygo.NewEvent[bool]("preview")
-
-// MyGo invokes bindings on independent goroutines. Serialize reads of the
-// editor and window state with user input and native signal updates.
-func (b *Bridge) View() CanvasView {
-	var view CanvasView
-	mygo.RunOnMain(func() { view = b.h.canvas() })
-	return view
-}
 func (h *host) canvas() CanvasView {
 	root := h.doc.Visible()
 	r := h.local(root)
@@ -113,26 +101,7 @@ func (h *host) canvas() CanvasView {
 			}
 		}
 	}
-	if h.win != nil && root.Book != nil {
-		var err error
-		r.Plan, err = h.media.plan(h.token, root.Plan, r.Plan)
-		if err != nil {
-			if h.mediaFailure != h.sceneID && h.files.panel == nil {
-				h.mediaFailure = h.sceneID
-				source := root.Origin.Source
-				h.files.panel = &filePanel{token: store.Unique("file"), mode: "diagnostic", path: source, revision: root.Revision,
-					data: O{"problem": store.FileError(err), "canRescue": source != "" && !root.Origin.ReadOnly && !root.Origin.Legacy}, replacements: map[string]O{}}
-			}
-		} else {
-			h.mediaFailure = ""
-		}
-	}
 	return CanvasView{Files: h.fileView(), Navigator: h.navigator(root), Plan: r.Plan, Index: min(h.index, len(r.Steps)), Revision: r.Revision, Prefs: h.prefs, Theme: h.prefs.CanvasTheme(), ReadOnly: h.readonly, Ortho: h.ortho, Scope: h.scope, Selection: slices.Clone(h.selection)}
-}
-func (b *Bridge) Action(name, value string) error {
-	var err error
-	mygo.RunOnMain(func() { err = b.h.act(name, value) })
-	return err
 }
 func (h *host) model() *desktop.Model {
 	root := h.doc.Visible()
@@ -171,6 +140,18 @@ func (h *host) model() *desktop.Model {
 	return m
 }
 func (h *host) refresh() {
+	if s := h.show; s != nil && s.surface != nil && s.surface.prefs != h.prefs {
+		if s.speaker != nil && !s.speaker.IsDestroyed() {
+			s.speaker.SetTitle(h.prefs.T("presenter"))
+			if h.prefs.Vibrancy() != s.surface.prefs.Vibrancy() {
+				s.speaker.SetVibrancy(h.prefs.Vibrancy())
+			}
+		}
+		if s.audience != nil && !s.audience.IsDestroyed() {
+			s.audience.SetTitle(h.prefs.T(s.titleKey))
+		}
+		s.surface.restyle(h.prefs)
+	}
 	snap := h.doc.Visible()
 	h.drafts.Schedule(snap)
 	if h.win != nil && h.lastPrefetch != h.sceneID {
@@ -178,8 +159,8 @@ func (h *host) refresh() {
 		h.lastPrefetch = h.sceneID
 	}
 	h.shell.Model.Set(h.model())
-	if h.win != nil {
-		viewEvent.Emit(h.win, h.canvas())
+	if h.editor != nil {
+		h.editor.refresh(h.canvas())
 	}
 }
 func (h *host) do(k, v string) {
@@ -203,6 +184,12 @@ func (h *host) writePrefs() error {
 	return store.AtomicWrite(prefsPath(), data)
 }
 func (h *host) discard() bool {
+	if h.editor != nil {
+		if e := h.editor.commitText(); e != nil {
+			h.report(e)
+			return false
+		}
+	}
 	if h.show != nil && h.show.take != nil && (h.show.take.capture != nil || h.show.take.ready) {
 		h.speaker()
 		return false
@@ -269,22 +256,17 @@ func runEditor(args []string) {
 	if data, e := os.ReadFile(prefsPath()); e == nil {
 		json.Unmarshal(data, &h.prefs)
 	}
-	frontend, _ := fs.Sub(assets, "frontend/dist")
-	if err := h.media.mount(frontend); err != nil {
-		log.Fatal(err)
-	}
 	mygo.App.SetName("DeziroSlides")
-	mygo.Bind(&Bridge{h})
-	mygo.Bind(printer)
-	if len(args) > 0 && args[0] == "--bindings" {
-		if e := mygo.WriteTypeScript("frontend/generated.ts"); e != nil {
-			log.Fatal(e)
-		}
-		return
-	}
+	mygo.App.SetLanguages("zh-Hans", "en")
+	mygo.App.SetLocale(h.prefs.Locale())
 	mygo.App.WhenReady(func() {
 		h.initRecovery()
 		h.shell = desktop.New(h.model(), h.do)
+		h.editor = newNativeEditor(h)
+		if h.mcpArgs == nil && testWindowOptions == nil {
+			h.editor.drafts.Set(len(h.drafts.List()))
+		}
+		h.shell.Content = h.editor.content
 		h.shell.Logo, _ = ui.DecodeBitmap(icon)
 		// Windows only supports live changes on a window created with a
 		// backdrop. Reserve compositing even when starting in FlatWhite.
@@ -310,7 +292,7 @@ func runEditor(args []string) {
 				e.PreventDefault()
 			}
 		})
-		h.win.OnClosed(func() { h.cancelWrite(); h.drafts.Close(); mygo.App.Quit() })
+		h.win.OnClosed(func() { h.editor.close(); h.cancelWrite(); h.drafts.Close(); mygo.App.Quit() })
 		h.win.OnFileDrop(func(event *mygo.FileDropEvent) {
 			paths := event.Paths
 			if len(paths) > 0 {
@@ -325,16 +307,11 @@ func runEditor(args []string) {
 				}
 			}
 		})
-		web, e := h.win.NewWebView(mygo.WebViewOptions{URL: "/"})
-		if e != nil {
-			log.Fatal(e)
-		}
-		h.shell.Web.Set(web)
 		for _, f := range ready {
 			f(h)
 		}
 		if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
-			if e = h.load("open", args[0]); e != nil {
+			if e := h.load("open", args[0]); e != nil {
 				h.report(e)
 			}
 		}

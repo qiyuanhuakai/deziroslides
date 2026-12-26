@@ -43,7 +43,6 @@ for (const ext of ["dzs", "dzst", "dzss"]) {
       XDG_DATA_HOME: join(home, "data"),
       APPDATA: config,
       LOCALAPPDATA: join(home, "local"),
-      WEBVIEW2_USER_DATA_FOLDER: join(home, "webview-" + ext),
     },
   });
   const done = once(child, "exit");

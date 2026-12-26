@@ -4,7 +4,10 @@ package main
 
 import (
 	"fmt"
+	"io"
+	"log"
 	"os"
+	"slices"
 )
 
 const consoleEntry = true
@@ -14,6 +17,10 @@ func main() {
 	if len(args) == 0 {
 		fmt.Print(commandHelp())
 		return
+	}
+	// Keep structured stdout and stderr free of platform library logs.
+	if slices.Contains(args, "--json") {
+		log.SetOutput(io.Discard)
 	}
 	if handleCommand(args) {
 		return

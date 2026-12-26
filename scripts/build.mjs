@@ -44,6 +44,30 @@ for (const cli of [false, true]) {
   const binary = cli
     ? "build/" + target + "/bin/dzs" + (os === "windows" ? ".exe" : "")
     : output;
+  const tags = [
+    "mygo_nowebview",
+    "mygo_noinspector",
+    cli ? "dzscli" : "mygo_updates",
+  ].join(",");
+  const env = { ...process.env, GOOS: os, GOARCH: arch, CGO_ENABLED: "0" };
+  // Both executables share the renderer. Check the target graph, not the
+  // build machine's graph or the module cache (which includes optional code).
+  const packages = execFileSync("go", ["list", "-deps", "-tags", tags, "."], {
+    env,
+    encoding: "utf8",
+  })
+    .trim()
+    .split(/\r?\n/);
+  const forbidden = packages.filter((p) =>
+    /(^|\/)(webview2?|goja)(\/|$)/i.test(p),
+  );
+  if (forbidden.length || !packages.includes("github.com/MoeForge/moejs"))
+    throw Error(
+      "Expected native MyGo and moejs for " +
+        binary +
+        ". Unexpected packages " +
+        forbidden.join(", "),
+    );
   const ldflags = [...flags];
   if (!cli && os === "windows") ldflags.push("-H windowsgui");
   execFileSync(
@@ -52,7 +76,7 @@ for (const cli of [false, true]) {
       "build",
       "-trimpath",
       "-tags",
-      cli ? "mygo_noinspector,dzscli" : "mygo_noinspector,mygo_updates",
+      tags,
       "-ldflags",
       ldflags.join(" "),
       "-o",
@@ -61,7 +85,7 @@ for (const cli of [false, true]) {
     ],
     {
       stdio: "inherit",
-      env: { ...process.env, GOOS: os, GOARCH: arch, CGO_ENABLED: "0" },
+      env,
     },
   );
   console.log(binary);

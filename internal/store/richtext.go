@@ -119,6 +119,14 @@ func richSize(v string, parent float64) float64 {
 	return parent
 }
 
+// CSSColor normalizes supported slide colors, including rgb() and named colors.
+func CSSColor(color string) string { return textColor(color) }
+
+// CSSFontSize resolves inline font sizes against their parent, in slide pixels.
+func CSSFontSize(v string, parent float64) float64 {
+	return richSize(strings.ToLower(strings.TrimSpace(v)), parent)
+}
+
 func textColor(color string) string {
 	v := strings.ToLower(strings.TrimSpace(color))
 	if c, ok := colornames.Map[v]; ok {

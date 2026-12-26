@@ -6,6 +6,8 @@ frontend/dist/
 internal/exporter/player.html
 internal/presenter/session.js
 internal/stage/frame.js
+internal/stage/math.js
+internal/stage/layout.js
 *.exe
 *.key
 .env*

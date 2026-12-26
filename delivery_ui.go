@@ -12,7 +12,7 @@ import (
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
-func (b *Bridge) Delivery(rev uint64, format, raw string, choose bool) (O, error) {
+func (b *editorServices) Delivery(rev uint64, format, raw string, choose bool) (O, error) {
 	r := b.h.doc.Read()
 	if r.Revision != rev {
 		return nil, fmt.Errorf("CONFLICT")

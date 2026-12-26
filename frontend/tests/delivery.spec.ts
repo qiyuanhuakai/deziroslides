@@ -125,6 +125,27 @@ test("offline reading, moved media folder, timeline handoff and native scrolling
         items.every((i) => (i as HTMLImageElement).naturalWidth > 0),
       ),
   ).toBeTruthy();
+  // Keep this test off the host clipboard. The copy action must see the
+  // selected paragraph after the popup takes keyboard focus.
+  const paragraph = page
+    .locator("#reader section p")
+    .filter({ hasText: "Public explanation" })
+    .first();
+  const selected = await paragraph.evaluate((el) => {
+    const sel = getSelection()!;
+    sel.selectAllChildren(el);
+    const value = sel.toString();
+    document.execCommand = (cmd: string) => {
+      if (cmd === "copy") document.body.dataset.copied = sel.toString();
+      return true;
+    };
+    return value;
+  });
+  await paragraph.dispatchEvent("contextmenu", { clientX: 120, clientY: 140 });
+  await page.locator(".playback-menu [data-op=copy]").click();
+  await expect(page.locator("body")).toHaveAttribute("data-copied", selected);
+  await expect(page.locator("#reader")).toBeVisible();
+  await page.evaluate(() => getSelection()?.removeAllRanges());
   const time = page.locator(".read-tools input").first();
   await time.focus();
   await time.press("Home");
@@ -151,7 +172,15 @@ test("offline reading, moved media folder, timeline handoff and native scrolling
   );
   await page.setViewportSize({ width: 390, height: 820 });
   await expect(page.locator("[data-read=readPrevious]")).toBeEnabled();
-  await page.locator("[data-read=readPrevious]").click();
+  await page.locator("[data-read=readPrevious]").click({ button: "right" });
+  await expect(
+    page.locator(".playback-menu [data-op=readSwitch]"),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".playback-menu")).toHaveCount(0);
+  await expect(page.locator("#reader")).toBeVisible();
+  await page.locator("[data-read=readPrevious]").click({ button: "right" });
+  await page.locator(".playback-menu [data-op=readPrevious]").click();
   await expect(page.locator("#chapter-1")).toHaveAttribute(
     "aria-current",
     "true",

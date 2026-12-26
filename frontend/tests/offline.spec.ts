@@ -47,7 +47,12 @@ for (const lang of ["en", "zh"]) {
       };
       const choose = async (id: string) =>
         menu.locator('[data-op="' + id + '"]').click();
-      await page.locator("[data-cmd=startWindowed]").click();
+      // The launch strip is part of the player even before the first step.
+      await page.locator("[data-cmd=startWindowed]").click({ button: "right" });
+      await expect(menu.locator("[data-op=startWindowed]")).toHaveText(
+        await page.locator("[data-cmd=startWindowed]").innerText(),
+      );
+      await choose("startWindowed");
       await open();
       const row = menu.locator("[data-op=next]");
       await expect(row).toContainText(lang === "zh" ? "下一步" : "Next");
@@ -66,7 +71,25 @@ for (const lang of ["en", "zh"]) {
       await open();
       await choose("menuNavigate");
       await choose("menuJump");
-      await page.locator(".locate-dialog input").fill("0");
+      const input = page.locator(".locate-dialog input");
+      await input.fill("123");
+      await input.click({ button: "right" });
+      await expect(menu.locator("[data-op=selectAll]")).toContainText(
+        lang === "zh" ? "全选" : "Select all",
+      );
+      await expect(menu.locator("[data-op=paste]")).toContainText(
+        lang === "zh" ? "粘贴" : "Paste",
+      );
+      await choose("selectAll");
+      await page.keyboard.type("0");
+      await expect(input).toHaveValue("0");
+      await page
+        .locator(".locate-dialog label")
+        .click({ button: "right", position: { x: 6, y: 4 } });
+      await expect(menu.locator("[data-op=close]")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
+      await expect(input).toBeVisible();
       await page.locator(".locate-dialog button").first().click();
       await expect(frame).toHaveAttribute("data-step-index", "0");
       await open();

@@ -224,6 +224,9 @@ func Apply(dst, patch O) {
 }
 func With(obj, patch O) O {
 	v := maps.Clone(obj)
+	if v == nil && len(patch) > 0 {
+		v = O{}
+	}
 	if Has(patch, "style") && Has(v, "style") {
 		v["style"] = maps.Clone(Obj(v["style"]))
 	}

@@ -17,18 +17,18 @@ cp examples/traversal.deziro.json "$runtime/user.deziro.json"
 deziroslides validate "$runtime/user.deziro.json"
 # Same embedded test document as the desktop smoke test, in an isolated
 # profile on each hosted runner. Never enable this for an external file.
-timeout 150s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node packaging/test-update-start.mjs "build/linux-$arch/DeziroSlides" "$runtime/DeziroSlides"
+timeout 150s xvfb-run -a dbus-run-session -- env GTK_A11Y=none node packaging/test-update-start.mjs "build/linux-$arch/DeziroSlides" "$runtime/DeziroSlides"
 node packaging/baseline.mjs "linux-$arch.deb" 0.1.0
 sudo dpkg -i "./.tmp/upgrade/DeziroSlides-0.1.0-linux-$arch.deb"
 test "$(deziroslides --version)" = "DeziroSlides v0.1.0"
-timeout 150s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node packaging/test-update-start.mjs "build/linux-$arch/DeziroSlides" "$runtime/DeziroSlides" 0.1.0
+timeout 150s xvfb-run -a dbus-run-session -- env GTK_A11Y=none node packaging/test-update-start.mjs "build/linux-$arch/DeziroSlides" "$runtime/DeziroSlides" 0.1.0
 node packaging/baseline.mjs "linux-$arch.deb" 0.1.1
 sudo dpkg -i "./.tmp/upgrade/DeziroSlides-0.1.1-linux-$arch.deb"
 test "$(deziroslides --version)" = "DeziroSlides v0.1.1"
 deziroslides convert "$runtime/user.deziro.json" "$runtime/prior.dzs" --no-previews
 sha256sum "$runtime/prior.dzs" > "$RUNNER_TEMP/prior.sha256"
-timeout 150s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node packaging/test-update-start.mjs "build/linux-$arch/DeziroSlides" "$runtime/DeziroSlides" 0.1.1
-for prior in 0.2.0 0.2.1 0.2.2 0.2.3 0.2.4 0.2.5 0.2.6 0.2.7 0.2.8; do
+timeout 150s xvfb-run -a dbus-run-session -- env GTK_A11Y=none node packaging/test-update-start.mjs "build/linux-$arch/DeziroSlides" "$runtime/DeziroSlides" 0.1.1
+for prior in 0.2.0 0.2.1 0.2.2 0.2.3 0.2.4 0.2.5 0.2.6 0.2.7 0.2.8 0.3.0; do
   node packaging/baseline.mjs "linux-$arch.deb" "$prior"
   sudo dpkg -i "./.tmp/upgrade/DeziroSlides-$prior-linux-$arch.deb"
   test "$(deziroslides --version)" = "DeziroSlides v$prior"
@@ -39,7 +39,7 @@ for prior in 0.2.0 0.2.1 0.2.2 0.2.3 0.2.4 0.2.5 0.2.6 0.2.7 0.2.8; do
   elif [[ -f /usr/bin/dzs ]]; then
     cli=(/usr/bin/dzs)
   fi
-  timeout 150s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node packaging/test-update-start.mjs "build/linux-$arch/DeziroSlides" "$runtime/DeziroSlides" "$prior" "${cli[@]}"
+  timeout 150s xvfb-run -a dbus-run-session -- env GTK_A11Y=none node packaging/test-update-start.mjs "build/linux-$arch/DeziroSlides" "$runtime/DeziroSlides" "$prior" "${cli[@]}"
 done
 export XDG_CONFIG_HOME="$RUNNER_TEMP/test-configuration"
 mkdir -p "$XDG_CONFIG_HOME"
@@ -75,7 +75,7 @@ check_types() {
 }
 check_types
 grep -Fx 'Exec=deziroslides %f' /usr/share/applications/deziroslides.desktop
-timeout 120s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node packaging/test-open.mjs /usr/bin/deziroslides
+timeout 120s xvfb-run -a dbus-run-session -- env GTK_A11Y=none node packaging/test-open.mjs /usr/bin/deziroslides
 deziroslides migrate "$runtime/user.deziro.json" "$runtime/user-v2.deziro.json"
 node -e 'if (require(process.argv[1]).schemaVersion !== "2.0.0") process.exit(1)' "$runtime/user-v2.deziro.json"
 deziroslides validate "$runtime/user-v2.deziro.json"
@@ -118,4 +118,4 @@ test "$(deziroslides --version)" = "DeziroSlides v$version"
 sudo dpkg --purge deziroslides
 test ! -e /usr/bin/deziroslides
 test ! -e /usr/bin/dzs
-echo "Linux $arch setup, v0.0.2, v0.1.0, v0.1.1, v0.2.0, v0.2.1, v0.2.2, v0.2.3, v0.2.4, v0.2.5, v0.2.6, v0.2.7 and v0.2.8 upgrades, migration, export and removal passed"
+echo "Linux $arch setup, v0.0.2, v0.1.0, v0.1.1, v0.2.0, v0.2.1, v0.2.2, v0.2.3, v0.2.4, v0.2.5, v0.2.6, v0.2.7, v0.2.8 and v0.3.0 upgrades, migration, export and removal passed"

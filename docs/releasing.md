@@ -9,13 +9,13 @@
 ```sh
 npm ci --prefix frontend
 npm run build --prefix frontend
-go build -trimpath -o build/dev .
-go run .
+go build -trimpath -tags mygo_nowebview,mygo_noinspector -o build/dev .
+go run -tags mygo_nowebview,mygo_noinspector .
 ```
 
-前端构建生成 `frontend/dist/`、`internal/exporter/player.html` 和 `internal/presenter/session.js`，Go 编译时嵌入。放映会话使用构建期打包的状态求值器。修改 Go 绑定后执行 `go run -trimpath . --bindings`，提交生成的 `frontend/generated.ts`，并再次构建前端。调整第三方依赖后更新锁文件，执行 `go mod download` 和 `node scripts/notices.mjs`，复核许可证声明后重建前端。打包程序和单文件播放器均使用仓库中的 `LICENSE` 与 `THIRD_PARTY_NOTICES.txt`。
+构建会生成 `frontend/dist/` 和独立播放器 `internal/exporter/player.html`，以及 `internal/presenter/session.js` 与 `internal/stage/` 下的 `frame.js`、`math.js`、`layout.js`。Go 编译时嵌入这些文件。桌面应用用 MyGo 绘制窗口和内容，内置的 moejs 只运行构建期打包的代码。修改共享引擎后须重新构建。调整第三方依赖后更新锁文件，执行 `go mod download` 和 `node scripts/notices.mjs`，复核许可证声明后重建前端。打包程序和单文件播放器均使用仓库中的 `LICENSE` 与 `THIRD_PARTY_NOTICES.txt`。
 
-外观由 `ui-native` v0.8.1 的 `themes` 和 `desktop.FromRecipe` 提供。`flat` 对应 `macos`（平白），`glass` 对应 `liquid-glass`。项目使用双许可中的 MITNC-1.0。升级时运行 `go test ./internal/ui`，检查配方标识、明暗模式、窗口模糊、最小窗口尺寸下的菜单交互及未提交备注。
+外观由 `ui-native` v0.8.1 的 `themes` 和 `desktop.FromRecipe` 提供。`flat` 对应 `macos`（平白），`glass` 对应 `liquid-glass`，另有云母和亚克力外观。项目使用双许可中的 MITNC-1.0。升级时运行 `go test -tags mygo_nowebview ./internal/ui`，检查配方标识、明暗模式、窗口模糊、最小窗口尺寸下的菜单交互及未提交备注。
 
 ## 构建安装包
 
@@ -30,13 +30,13 @@ for arch in amd64 arm64; do
 done
 ```
 
-`build/` 存放构建中间文件。`dist/` 生成 Windows 当前用户安装程序和 Linux Debian 包。Windows 使用与更新器相同的应用标识注册卸载信息。Linux 启动器在首次运行时复制程序到用户数据目录，系统包升级时保留较新的应用内更新。只读环境会直接使用系统副本。普通 `go run .` 开发实例关闭应用内安装。正式程序使用 `mygo_noinspector,mygo_updates`，使更新后的首次启动接受 MyGo 的启动检查。只有带 `e2e` 构建标签的调试版可启用 MyGo 自动化接口。
+`build/` 存放构建中间文件。`dist/` 生成 Windows 当前用户安装程序和 Linux Debian 包。Windows 使用与更新器相同的应用标识注册卸载信息。Linux 启动器在首次运行时复制程序到用户数据目录，系统包升级时保留较新的应用内更新。只读环境会直接使用系统副本。开发实例关闭应用内安装。桌面安装版使用 `mygo_nowebview,mygo_noinspector,mygo_updates`，使更新后的首次启动接受 MyGo 的启动检查。CLI 使用 `mygo_nowebview,mygo_noinspector,dzscli`。只有带 `e2e` 构建标签的调试版可启用 MyGo 自动化接口。
 
 ## 发布流程
 
-1. 进入 `frontend` 目录，用 `npm version 0.3.0 --no-git-tag-version` 更新包版本和锁文件，示例版本请替换成目标版本。在 `docs/releases/v0.3.0.md` 写发布说明，并同步 `internal/dzs/types.go` 中的 `Writer`、MCP 创作能力版本和随附指南。打包时构建脚本统一注入应用版本、MyGo 版本和 Windows 资源版本。
-2. 提交并推送到 `main`，检查 Windows 和 Ubuntu 的 [CI](../.github/workflows/ci.yml)。CI 包含 Go 静态检查、测试、Linux 竞争检测、生成绑定差异、原生编辑器、双窗口放映、MCP 和 Playwright 测试。四个安装包由对应架构的执行器测试安装、从真实 v0.0.2、v0.1.0、v0.1.1、v0.2.0、v0.2.1、v0.2.2、v0.2.3、v0.2.4、v0.2.5、v0.2.6、v0.2.7 和 v0.2.8 升级、文件关联、缩略图、迁移副本、导出、卸载和用户文件保留。[文稿启动测试](../packaging/test-open.mjs)从包含中文、空格、`#` 和 `%` 的目录启动程序。Windows 另通过系统默认打开动作检查应用实际读入的路径。[首次启动测试](../packaging/test-update-start.mjs)在临时副本中分别模拟刚完成更新和首次启动被中断，核对实际运行的程序版本、文件摘要和旧稿完整性。
-3. 将已通过 CI 且带有 GitHub 签名的主分支提交 ID 存入 `COMMIT_SHA`。执行 `git tag v0.3.0 "$COMMIT_SHA"` 和 `git push origin refs/tags/v0.3.0`。轻量标签直接指向该提交，标签本身不另签名。[发布工作流](../.github/workflows/release.yml) 再次运行检查，校验标签和包版本，从同一工作流下载测试过的安装包及对应二进制文件。签名阶段不再重新编译应用。
+1. 进入 `frontend` 目录，用 `npm version 0.3.1 --no-git-tag-version` 更新包版本和锁文件，示例版本请替换成目标版本。在 `docs/releases/v0.3.1.md` 写发布说明，并同步 `internal/dzs/types.go` 中的 `Writer`、MCP 创作能力版本和随附指南。打包时构建脚本统一注入应用版本、MyGo 版本和 Windows 资源版本。
+2. 提交并推送到 `main`，检查 Windows 和 Ubuntu 的 [CI](../.github/workflows/ci.yml)。CI 包含 Go 静态检查、测试、Linux 竞争检测、原生依赖检查、原生编辑器、双窗口放映、MCP 和 Playwright 测试。四个安装包由对应架构的执行器测试安装、从真实 v0.0.2、v0.1.0、v0.1.1、v0.2.0、v0.2.1、v0.2.2、v0.2.3、v0.2.4、v0.2.5、v0.2.6、v0.2.7、v0.2.8 和 v0.3.0 升级、文件关联、缩略图、迁移副本、导出、卸载和用户文件保留。[文稿启动测试](../packaging/test-open.mjs)从包含中文、空格、`#` 和 `%` 的目录启动程序。Windows 另通过系统默认打开动作检查应用实际读入的路径。[首次启动测试](../packaging/test-update-start.mjs)在临时副本中分别模拟刚完成更新和首次启动被中断，核对实际运行的程序版本、文件摘要和旧稿完整性。
+3. 将已通过 CI 且带有 GitHub 签名的主分支提交 ID 存入 `COMMIT_SHA`。执行 `git tag v0.3.1 "$COMMIT_SHA"` 和 `git push origin refs/tags/v0.3.1`。轻量标签直接指向该提交，标签本身不另签名。[发布工作流](../.github/workflows/release.yml) 再次运行检查，校验标签和包版本，从同一工作流下载测试过的安装包及对应二进制文件。签名阶段不再重新编译应用。
 4. 签名步骤读取仓库 Actions secret `SLIDES_UPDATE_KEY`。它是 Go Ed25519 私钥的 Base64 编码，须与 [内嵌公钥](../internal/updates/public.key.txt) 匹配。只在签名步骤提供私钥。不要将私钥、日志中的凭据或自定义镜像密钥提交到 Git。
 5. 打包步骤只加入四份公开 JSON、七份 DZS 系列样稿和两份默认移除备注的 HTML。校验脚本检查固定文件列表、四对清单和更新包，并生成 `SHA256SUMS`。额外文件、空文件、缺件和符号链接都会阻止上传。
 6. 将文件上传到草稿，下载后重新校验，并与本次构建的摘要清单逐字节比较。公开后再完整下载并复核。工作流只把通过校验的四份清单通过 [GitHub 签名提交](../packaging/mirror.mjs)写入独立的 `updates` 分支。提交时锁定预期父提交，推送后再拉取核对内容。重跑不会修改已公开的版本，历史版本也不会回退最新清单。
@@ -46,10 +46,10 @@ done
 从 v0.2.0 起，CI 的独立签名任务在两套编辑器检查和四套安装测试全部通过后运行。任务只读取已通过安装测试的两个 `-setup.exe` 和两个 `.deb`，通过 GitHub Actions 签发[构建来源证明](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)。外部拉取请求不运行签名任务。核对时把文件名、完整提交 ID 和来源引用换成本次下载所属的值。
 
 ```sh
-COMMIT_SHA=$(git rev-parse refs/tags/v0.3.0^{commit})
-gh attestation verify DeziroSlides-0.3.0-windows-amd64-setup.exe \
+COMMIT_SHA=$(git rev-parse refs/tags/v0.3.1^{commit})
+gh attestation verify DeziroSlides-0.3.1-windows-amd64-setup.exe \
   --repo qiyuanhuakai/deziroslides \
-  --source-ref refs/tags/v0.3.0 \
+  --source-ref refs/tags/v0.3.1 \
   --source-digest "$COMMIT_SHA"
 gh api "repos/qiyuanhuakai/deziroslides/commits/$COMMIT_SHA" --jq '.commit.verification | {verified,reason}'
 ```
@@ -61,9 +61,9 @@ gh api "repos/qiyuanhuakai/deziroslides/commits/$COMMIT_SHA" --jq '.commit.verif
 在仓库根目录用 [GitHub CLI](https://cli.github.com/) 下载发布资产到新的空目录。以下示例用于 Linux。验证程序应从可信的代码检出构建。脚本对固定列表重新计算摘要，逐个核对签名、文件长度、目标平台和下载地址。
 
 ```sh
-gh release download v0.3.0 --dir .tmp/published-0.3.0
+gh release download v0.3.1 --dir .tmp/published-0.3.1
 go build -o .tmp/package ./cmd/package
-node packaging/release.mjs verify 0.3.0 .tmp/published-0.3.0 .tmp/package
+node packaging/release.mjs verify 0.3.1 .tmp/published-0.3.1 .tmp/package
 ```
 
 Windows 可将两处 `.tmp/package` 改为 `.tmp/package.exe`。在隔离目录用旧版 `--check-feed` 确认发现新版，然后用新版打开旧稿，第一份副本另存为 v2。
@@ -71,7 +71,7 @@ Windows 可将两处 `.tmp/package` 改为 `.tmp/package.exe`。在隔离目录�
 对已发布的包可以执行如下离线验证。将版本号和目标平台替换为实际值。
 
 ```sh
-go run ./cmd/package verify .tmp/published-0.3.0/update-linux-amd64.json .tmp/published-0.3.0/DeziroSlides-0.3.0-linux-amd64.update
+go run ./cmd/package verify .tmp/published-0.3.1/update-linux-amd64.json .tmp/published-0.3.1/DeziroSlides-0.3.1-linux-amd64.update
 ```
 
 ## 更新源

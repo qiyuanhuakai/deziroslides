@@ -2,34 +2,36 @@
 
 # DeziroSlides
 
-[![CI](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml/badge.svg)](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml) · [Download v0.3.0](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.3.0) · [Release notes](releases/v0.3.0.md) · [中文](../README.md)
+[![CI](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml/badge.svg)](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml) · [Download v0.3.1](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.3.1) · [Release notes](releases/v0.3.1.md) · [中文](../README.md)
 
 **DeziroSlides is an AI-first platform for creating advanced interactive presentations. It uses web rendering technology and gives people full editorial control.**
 
 Ask an agent to break a derivation into steps. Adjust the diagrams, labels and timing in the desktop editor. Share one HTML file that your audience can play and explore offline in a browser.
 
-[Download a five-slide report](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.0/DeziroSlides-report.html) · [Download an interactive demo](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.0/DeziroSlides-demo.html) · [Browse editable samples](../examples/dzs)
+[Download a five-slide report](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.1/DeziroSlides-report.html) · [Download an interactive demo](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.1/DeziroSlides-demo.html) · [Browse editable samples](../examples/dzs)
 
 ![The English editor showing the steps, objects and properties of an editable order workflow.](authoring-en.png)
 
-**New in v0.3.0** · Edit a shared component once, override a single instance or ask an agent for a shorter route. Compare the proposal with your current work and accept individual changes. [Try it in three examples](../skills/deziro-assembly-animator/references/quickstart.en.md) · [Playback and export support](delivery.md) · [Test results (Chinese)](acceptance-v0.3.0.md)
+**New in v0.3.1** · MyGo now renders the desktop editor, presentation windows and offscreen previews natively. Layout, animation and navigation run in moejs. Context menus follow the language and theme of the app. Standalone HTML still plays offline in a browser. Re-export existing decks to use the updated player.
+
+[Try three examples](../skills/deziro-assembly-animator/references/quickstart.en.md) · [Playback and exports](delivery.md) · [Native desktop and menu checks (Chinese)](native.md)
 
 ## Install
 
 | | x64 | ARM64 |
 | --- | --- | --- |
-| Windows | [Setup ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.0/DeziroSlides-0.3.0-windows-amd64-setup.exe) | [Setup ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.0/DeziroSlides-0.3.0-windows-arm64-setup.exe) |
-| Ubuntu 24.04 | [.deb ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.0/DeziroSlides-0.3.0-linux-amd64.deb) | [.deb ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.0/DeziroSlides-0.3.0-linux-arm64.deb) |
+| Windows | [Setup ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.1/DeziroSlides-0.3.1-windows-amd64-setup.exe) | [Setup ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.1/DeziroSlides-0.3.1-windows-arm64-setup.exe) |
+| Ubuntu 24.04 | [.deb ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.1/DeziroSlides-0.3.1-linux-amd64.deb) | [.deb ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.1/DeziroSlides-0.3.1-linux-arm64.deb) |
 
-On Windows, run Setup and open a new terminal to use `dzs`. On Ubuntu, run `sudo apt install ./DeziroSlides-0.3.0-linux-amd64.deb` in your downloads directory. Replace `amd64` with `arm64` on ARM64 devices.
+On Windows, run Setup and open a new terminal to use `dzs`. On Ubuntu, run `sudo apt install ./DeziroSlides-0.3.1-linux-amd64.deb` in your downloads directory. Replace `amd64` with `arm64` on ARM64 devices.
 
 In-app updates include the desktop app, CLI, MCP server and skill resources. Restart connected MCP sessions after upgrading. If your Debian package is v0.2.5 or older, install the new package once to switch the system command to the shared launcher.
 
-[SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.0/SHA256SUMS) · [Verify GitHub build provenance](releasing.md#核对构建来源) · Windows installers lack Authenticode signatures.
+[SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.1/SHA256SUMS) · [Verify GitHub build provenance](releasing.md#核对构建来源) · Windows installers lack Authenticode signatures.
 
 ## Create, present and share
 
-1. **Edit.** Start a new deck or open the [sample](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.0/geometry.dzs). Save text, images, data, animation and speaker notes in a `.dzs` file.
+1. **Edit.** Start a new deck or open the [sample](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.1/geometry.dzs). Save text, images, data, animation and speaker notes in a `.dzs` file.
 2. **Animate.** Lay out a slide, then add steps to the objects you want to explain. Preview each step to check its start and end states. [Motion guide](motion.md)
 3. **Present.** Press F5 to start at the beginning or Shift+F5 to start here. Use the arrow keys to step through the talk. Right-click for the overview, pen and laser pointer. Press S for the presenter window. The floating toolbar hides automatically. Move the pointer to the bottom edge or tap there to reveal it.
 4. **Share.** Pick an output below. Check hidden slides, notes and original media before sharing editable files.
@@ -68,7 +70,7 @@ dzs mcp --help
 dzs --skill-path
 ```
 
-`--full` checks structure, references and media. `--layout` renders stops. `--visual` also samples transitions and checks projected text, connectors and controls. Supported scenes can render offscreen through MyGo. HTML checks and Web fallback use Chromium, Chrome or Edge. Review critical transitions and interactions separately.
+`--full` checks structure, references and media. `--layout` renders stops. `--visual` also samples transitions and checks projected text, connectors and controls. MyGo renders offscreen by default. A failed text drawing check returns `TEXT_RENDERER_UNAVAILABLE`. Check the system fonts and, on Linux, Pango and Cairo. Structural validation with `--full` still works. Use `--target html` to check playback in Chromium, Chrome or Edge. Review critical transitions and interactions separately.
 
 `dzs mcp` runs over standard input and output by default. Use `dzs mcp --gui` to share the editor with a person. Run `dzs --skill-path` to locate the bundled skill.
 
@@ -95,7 +97,7 @@ Install the Go toolchain specified in [go.mod](../go.mod) and Node.js 22. From t
 ```sh
 npm ci --prefix frontend
 npm run build --prefix frontend
-go run .
+go run -tags mygo_nowebview,mygo_noinspector .
 ```
 
 [Build and release](releasing.md) · [Document model](../schema/deziro-v2.schema.json) · [Third-party notices](../THIRD_PARTY_NOTICES.txt)

@@ -251,6 +251,12 @@ func (l *Leader) Dispatch(in Input, ms float64) (exit bool) {
 		l.Strokes = []Stroke{}
 	case "reset":
 		l.View = normal
+	case "hold":
+		if l.Status == "playing" {
+			l.Status = "paused"
+		} else if l.Status == "paused" {
+			l.Status = "playing"
+		}
 	case "timer":
 		l.Timer.Running = !l.Timer.Running
 	case "up", "down", "restart":

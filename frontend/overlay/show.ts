@@ -4,7 +4,13 @@ import { Deck, Obj } from "../engine/plan";
 import { Scene } from "../engine/scene";
 import { rich } from "../engine/content";
 import { translate, theme } from "../i18n";
-import { openMenu, type Item } from "./menu";
+import {
+  dialogPicker,
+  editMenu,
+  openMenu,
+  selectionItems,
+  type Item,
+} from "./menu";
 import { Action, State, sampleTime, uid } from "./protocol";
 import { noteAt as readNote } from "./notes";
 import { Movie } from "./movie";
@@ -330,7 +336,9 @@ export class Show {
       if (!this.reading) this.key(e);
     });
     window.addEventListener("contextmenu", (e) => {
-      if (!this.reading) this.context(e);
+      e.preventDefault();
+      if (this.reading) editMenu(e, this.t, (text) => this.tip(text));
+      else this.context(e);
     });
     this.pointing();
     this.navigation();
@@ -599,13 +607,7 @@ export class Show {
           ? 0
           : s.durationMs
         : positionMs;
-    const key = [
-      this.index,
-      s.status,
-      Math.floor(sample),
-      x?.serial,
-      this.current.scene.publish ? JSON.stringify(s.view) : "",
-    ].join("/");
+    const key = [this.index, s.status, Math.floor(sample), x?.serial].join("/");
     if (this.last !== key) {
       const now = performance.now();
       this.current.display.draw(this.index, sample, x, {
@@ -823,12 +825,7 @@ export class Show {
   private context(e: MouseEvent) {
     const s = this.snapshot,
       t = this.t;
-    if (
-      !s ||
-      document.querySelector("dialog[open]") ||
-      (e.target as Element).closest("input:not([type=range]),select,textarea")
-    )
-      return;
+    if (editMenu(e, t, (text) => this.tip(text)) || !s) return;
     this.jump = "";
     $("tip").hidden = true;
     const item = (
@@ -842,7 +839,8 @@ export class Show {
         "F",
         this.toggleFullscreen,
       );
-    const root: Item[] = [];
+    const root: Item[] =
+      s.blackout === "none" ? selectionItems(e, t, (msg) => this.tip(msg)) : [];
     const showMenu = () => openMenu(e, root, t("playbackMenu"));
     if (
       this.toggleFullscreen &&
@@ -1196,23 +1194,6 @@ export class Show {
     }
     const label = make("label", dlg);
     label.textContent = t("graphicsBackend");
-    const select = make("select", label) as HTMLSelectElement;
-    select.dataset.setting = "backend";
-    for (const key of modes) select.add(new Option(t(key), key));
-    select.value = this.prefs.backend || "autoGPU";
-    const selected = this.prefs.selection;
-    if (selected) {
-      const info = make("p", dlg);
-      const names = [
-        selected.backend === "mygo" ? "MyGo" : t("stageWeb"),
-        ...(selected.reasons ?? [])
-          .slice(0, 4)
-          .map((v: Obj) =>
-            [t(v.code), v.scene, v.id, v.detail].filter(Boolean).join(" · "),
-          ),
-      ];
-      info.textContent = t("stageBackend") + "  " + names.join(" / ");
-    }
     const diagnostic = make("p", dlg);
     const status = () => {
       const backends = new Set(
@@ -1227,13 +1208,18 @@ export class Show {
       diagnostic.textContent =
         t("actualBackend") + "  " + ([...backends].join(" + ") || "SVG");
     };
-    select.onchange = () => {
-      this.prefs.backend = select.value;
-      preferBackend(select.value);
+    const backend = dialogPicker(label, t("graphicsBackend"), (id) => {
+      this.prefs.backend = id;
+      preferBackend(id);
       this.last = "";
       this.paint();
       status();
-    };
+    });
+    backend.button.dataset.setting = "backend";
+    backend.update(
+      this.prefs.backend || "autoGPU",
+      modes.map((id) => ({ id, label: t(id) })),
+    );
     more.onclick = () => {
       status();
       dlg.showModal();

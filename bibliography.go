@@ -18,13 +18,13 @@ import (
 
 var validDOI = regexp.MustCompile(`^10\.[0-9]{4,9}/[^\s\x00-\x1f]{1,500}$`)
 
-func (b *Bridge) ImportBibTeX(source string) ([]O, error) {
+func (b *editorServices) ImportBibTeX(source string) ([]O, error) {
 	return store.ParseBibTeX(source)
 }
 
 // Only called by the explicit "Look up DOI" command. The rest of the
 // document is never sent, and a cached record works without a connection.
-func (b *Bridge) LookupDOI(raw string) (O, error) {
+func (b *editorServices) LookupDOI(raw string) (O, error) {
 	doi := store.NormalizeDOI(raw)
 	if !validDOI.MatchString(doi) {
 		return nil, fmt.Errorf("INVALID_DOI")

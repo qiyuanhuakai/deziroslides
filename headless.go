@@ -5,6 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"golang.org/x/image/draw"
+	"image"
+	"image/png"
 	"io/fs"
 	"net"
 	"net/http"
@@ -41,7 +44,7 @@ func staticOrigin() (string, func(), error) {
 
 type renderDelivery func(context.Context, *exporter.Delivery, func(int, []byte) error) ([]any, error)
 
-func browserExport(ctx context.Context, d *exporter.Delivery, write func(int, []byte) error) ([]any, error) {
+func renderExport(ctx context.Context, d *exporter.Delivery, write func(int, []byte) error) ([]any, error) {
 	return runHeadless(ctx, d, 0, write)
 }
 
@@ -173,4 +176,26 @@ func browserCall(method string, arg any) (string, error) {
 		return "", err
 	}
 	return "window." + method + "(JSON.parse(" + string(literal) + "))", nil
+}
+
+func normalizedPNG(raw []byte, width, height int) ([]byte, error) {
+	frame, e := png.Decode(bytes.NewReader(raw))
+	if e != nil {
+		return nil, e
+	}
+	size := frame.Bounds()
+	if size.Dx() == width && size.Dy() == height {
+		return raw, nil
+	}
+	if size.Dx() < 1 || size.Dy() < 1 {
+		return nil, fmt.Errorf("EMPTY_VIEWPORT")
+	}
+	dst := image.NewRGBA(image.Rect(0, 0, width, height))
+	draw.CatmullRom.Scale(dst, dst.Bounds(), frame, size, draw.Src, nil)
+	var buf bytes.Buffer
+	enc := png.Encoder{CompressionLevel: png.BestSpeed}
+	if err := enc.Encode(&buf, dst); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
 }

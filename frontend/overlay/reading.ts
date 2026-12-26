@@ -3,6 +3,7 @@ import type { Leader } from "./protocol";
 import type { Show } from "./show";
 import { translate } from "../i18n";
 import "./reading.css";
+import { openMenu, selectionItems } from "./menu";
 
 type Unit = {
   first: number;
@@ -124,6 +125,19 @@ export function createReader(
     show.current.fit();
   };
   magnify.oninput = resizeImage;
+  document.addEventListener("contextmenu", (e) => {
+    if (!live || document.querySelector("dialog[open]")) return;
+    const rows = selectionItems(e, t, (msg) => show.tip(msg));
+    for (const b of [previous, play, next, enlarge, returnButton])
+      rows.push({
+        id: b.dataset.read!,
+        label: b.textContent ?? "",
+        group: b === returnButton,
+        disabled: b.disabled,
+        run: () => b.click(),
+      });
+    openMenu(e, rows, t("readMode"));
+  });
   const label = append(figure, "figcaption");
   const story = append(main, "article");
   const sections: HTMLElement[] = [],
@@ -437,7 +451,12 @@ export function createReader(
   document.addEventListener(
     "keydown",
     (e) => {
-      if (!live || e.key !== "Escape") return;
+      if (
+        !live ||
+        e.key !== "Escape" ||
+        document.querySelector(".playback-menu,dialog[open]")
+      )
+        return;
       if (contents.open) contents.open = false;
       else if (page.classList.contains("large")) zoom(false);
       else exit();

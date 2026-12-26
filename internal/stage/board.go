@@ -1,0 +1,273 @@
+package stage
+
+import (
+	"cmp"
+	"math"
+	"strings"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	"github.com/qiyuanhuakai/deziroslides/internal/store"
+)
+
+func rect(q [4]float32) ui.Rect { return ui.Rect{X: q[0], Y: q[1], W: q[2], H: q[3]} }
+func inside(b [4]float32, x, y float32) bool {
+	return x >= b[0] && x <= b[0]+b[2] && y >= b[1] && y <= b[1]+b[3]
+}
+
+func (n *Node) Matrix() ui.Matrix {
+	m := n.Transform
+	return ui.Matrix{A: m[0], B: m[1], C: m[2], D: m[3], X: m[4], Y: m[5], G: m[6], H: m[7]}
+}
+
+func (n *Node) Point(x, y float32) (float32, float32) {
+	m := n.Transform
+	z := 1 + m[6]*x + m[7]*y
+	if z == 0 {
+		return 0, 0
+	}
+	return (m[0]*x + m[2]*y + m[4]) / z, (m[1]*x + m[3]*y + m[5]) / z
+}
+
+// Local solves the perspective transform at the pointer. Using an AABB here
+// would make the empty corners of rotated or tilted objects eat clicks.
+func (n *Node) Local(x, y float32) (float32, float32, bool) {
+	m := n.Transform
+	a, b, c, d := m[0]-m[6]*x, m[1]-m[6]*y, m[2]-m[7]*x, m[3]-m[7]*y
+	det := a*d - b*c
+	if det < 1e-8 && det > -1e-8 {
+		return 0, 0, false
+	}
+	x -= m[4]
+	y -= m[5]
+	u, v := (x*d-y*c)/det, (a*y-b*x)/det
+	return u, v, u >= 0 && v >= 0 && u <= n.Width && v <= n.Height
+}
+
+func (n *Node) On(x, y, pad float32) bool {
+	if n.ComparisonOnly || n.Alpha < .005 {
+		return false
+	}
+	b := n.Box
+	if x < b[0]-pad || y < b[1]-pad || x > b[0]+b[2]+pad || y > b[1]+b[3]+pad {
+		return false
+	}
+	if n.Kind == "edge" {
+		a, d := n.Path[0], n.Path[1]
+		for i := 1; i <= 32; i++ {
+			u, v := n.EdgePoint(float32(i) / 32)
+			dx, dy := u-a, v-d
+			t := max(0, min(1, ((x-a)*dx+(y-d)*dy)/max(.001, dx*dx+dy*dy)))
+			if math.Hypot(float64(a+t*dx-x), float64(d+t*dy-y)) <= float64(pad+value(n.Style, "strokeWidth", 3)/2) {
+				return true
+			}
+			a, d = u, v
+		}
+		return false
+	}
+	u, v, ok := n.Local(x, y)
+	if !ok {
+		return false
+	}
+	a, d := float64(2*u/n.Width-1), float64(2*v/n.Height-1)
+	switch {
+	case n.Shape == "diamond" || n.Mask == "diamond":
+		return math.Abs(a)+math.Abs(d) <= 1
+	case n.Shape == "ellipse" || n.Mask == "circle":
+		return a*a+d*d <= 1
+	}
+	return true
+}
+func (n *Node) EdgePoint(t float32) (float32, float32) {
+	a := n.Path
+	u := 1 - t
+	return u*u*a[0] + 2*t*u*a[2] + t*t*a[4], u*u*a[1] + 2*t*u*a[3] + t*t*a[5]
+}
+
+type Hit struct {
+	Frame *Frame
+	Pane  *Pane
+	Node  *Node
+	Head  bool
+	X, Y  float32
+}
+
+func (h Hit) View() string {
+	if h.Pane != nil {
+		return h.Pane.ID
+	}
+	return ""
+}
+func (h Hit) ID() string {
+	if h.Node != nil {
+		return h.Node.ID
+	}
+	return ""
+}
+func (f *Frame) Hit(x, y, pad float32, filter func(*Node) bool) Hit {
+	hit := Hit{Frame: f, X: x, Y: y}
+	for i := len(f.Panes) - 1; i >= 0; i-- {
+		v := f.Panes[i]
+		if v.Opacity < .3 || !inside(v.Box, x, y) {
+			continue
+		}
+		hit.Pane = v
+		head := v.Head
+		if head == 0 {
+			head = min(v.Box[3]*.24, 46*min(f.Width/1280, f.Height/720))
+		}
+		hit.Head = y < v.Box[1]+head || v.Summary > .5 && x < v.Box[0]+v.Box[2]*.24
+		if hit.Head || v.Frame == nil || !inside(v.Clip, x, y) || v.Pose[2] <= 0 {
+			return hit
+		}
+		hit.X = (x - v.Pose[0]) / v.Pose[2]
+		hit.Y = (y - v.Pose[1]) / v.Pose[2]
+		pad /= v.Pose[2]
+		hit.Frame = v.Frame
+		break
+	}
+	for j := len(hit.Frame.Nodes) - 1; j >= 0; j-- {
+		n := hit.Frame.Nodes[j]
+		if !n.Master && (filter == nil || filter(n)) && n.On(hit.X, hit.Y, pad) {
+			hit.Node = n
+			break
+		}
+	}
+	return hit
+}
+
+func (f *Frame) Layout() store.O {
+	result := store.O{}
+	for _, v := range f.Panes {
+		result[v.ID] = store.O{"x": v.Box[0], "y": v.Box[1], "w": v.Box[2], "h": v.Box[3], "opacity": v.Opacity, "summary": v.Summary, "priority": v.Priority}
+	}
+	return result
+}
+
+// Label paints with the same shaping rules as page text. Auto shrink is
+// constrained to the given box and never changes the document.
+func (r *Renderer) Label(p *ui.Painter, box ui.Rect, raw string, size, weight float32, color s.Color, align string) {
+	if box.W <= 0 || box.H <= 0 || raw == "" || color.A == 0 {
+		return
+	}
+	n := &Node{Kind: "label", Text: raw, Style: store.O{"fontSize": float64(size), "fontWeight": float64(weight), "textAlign": align}, Width: box.W, Height: box.H, AutoFit: true}
+	l := r.layout(n, box)
+	p.Clip(box, 0, func() { l.draw(p, box.X, box.Y, color) })
+}
+
+func (r *Renderer) pane(p *ui.Painter, v *Pane, alpha float32, marks []store.O) {
+	cell := rect(v.Box)
+	a := v.Opacity * alpha
+	if a <= 0 || cell.W <= 0 || cell.H <= 0 {
+		return
+	}
+	bg := "#111827"
+	if v.Frame != nil {
+		bg = cmp.Or(v.Frame.Background, bg)
+	}
+	fill := colorOf(bg, "#111827", a)
+	ink, soft := s.RGB(23, 35, 60), s.RGB(65, 80, 104)
+	if int(fill.R)*299+int(fill.G)*587+int(fill.B)*114 < 135000 {
+		ink, soft = s.RGB(238, 245, 255), s.RGB(198, 214, 231)
+	}
+	accent := tint(ink, a)
+	if v.Accent != "" {
+		accent = colorOf(v.Accent, "#2481ee", a)
+	}
+	f := v.FontSize
+	rad := min(cell.H/6, f*.55)
+	p.Clip(cell, rad, func() {
+		p.Fill(cell, fill, rad)
+		if v.Frame != nil && !v.Missing {
+			p.Clip(rect(v.Clip), 0, func() {
+				p.Transform(ui.Matrix{A: v.Pose[2], D: v.Pose[2], X: v.Pose[0], Y: v.Pose[1]}, func() {
+					r.paintFrame(p, v.Frame, a, marks)
+				})
+			})
+		}
+		x, y, w, h := cell.X, cell.Y, cell.W, cell.H
+		if v.Head > 0 || v.Summary > 0 {
+			nameW := w * .48
+			if v.Caption == "" {
+				nameW = w
+			}
+			nameW += (.24*w - nameW) * v.Summary
+			headH := v.Head + (h-v.Head)*v.Summary
+			r.Label(p, ui.Rect{X: x + f*.8, Y: y, W: nameW - 1.25*f, H: headH}, v.Title, f, 700, accent, "left")
+			if v.Summary < .15 {
+				r.Label(p, ui.Rect{X: x + nameW, Y: y, W: w - nameW - f*.8, H: v.Head}, v.Caption, f*.92, 500, tint(soft, a), "right")
+				p.Line(x+f*.55, y+v.Head, x+w-f*.55, y+v.Head, max(.55, f*.04), tint(soft, a*.28))
+			} else {
+				r.Label(p, ui.Rect{X: x + w*.56, Y: y + f*.25, W: w * .42, H: h - .5*f}, v.Description, f, 500, tint(ink, a*v.Summary), "left")
+			}
+		}
+		if v.Missing {
+			r.Label(p, ui.Rect{X: x + f, Y: y + v.Head, W: w - 2*f, H: h - v.Head}, cmp.Or(r.NoStep, "—"), f, 500, tint(soft, a), "center")
+		}
+		if len(v.Roles) > 0 {
+			var title, topic, caption string
+			var body []string
+			for _, item := range v.Roles {
+				switch item[0] {
+				case "Title":
+					title = item[1]
+				case "Heading":
+					topic = item[1]
+				case "Body":
+					body = append(body, item[1])
+				case "Caption":
+					caption = item[1]
+				}
+			}
+			pad := f * .8
+			top := y + v.Head + pad
+			if topic != "" {
+				r.Label(p, ui.Rect{X: x + pad, Y: top, W: w - 2*pad, H: 1.6 * f}, topic, f*.82, 600, accent, "left")
+				top += 1.6 * f
+			}
+			r.Label(p, ui.Rect{X: x + pad, Y: top, W: w - 2*pad, H: v.Clip[1] - top}, title, 1.18*f, 700, tint(ink, a), "left")
+			y0 := v.Clip[1] + v.Clip[3] + pad
+			bottom := y + h - pad
+			if caption != "" {
+				bottom -= 2.8 * f
+				r.Label(p, ui.Rect{X: x + pad, Y: bottom, W: w - 2*pad, H: 2.8 * f}, caption, .8*f, 400, tint(soft, a), "left")
+			}
+			r.Label(p, ui.Rect{X: x + pad, Y: y0, W: w - 2*pad, H: bottom - y0}, strings.Join(body, "\n"), f, 400, tint(ink, a), "left")
+		}
+		p.Border(cell, tint(soft, a*.14), .85, rad)
+	})
+}
+
+func (r *Renderer) paintFrame(p *ui.Painter, f *Frame, alpha float32, marks []store.O) {
+	for _, n := range f.Nodes {
+		if n.ComparisonOnly || n.Alpha <= 0 {
+			continue
+		}
+		q := *n
+		q.Alpha *= alpha
+		if n.Kind == "edge" {
+			r.wire(p, &q)
+			continue
+		}
+		if n.Spawn != nil {
+			r.anchor(f, &q)
+		}
+		p.Transform(q.Matrix(), func() {
+			r.decorate(p, &q)
+			if n.Comparison != nil {
+				r.compare(p, f, &q)
+			}
+			for _, mark := range marks {
+				if mark["sceneId"] == f.Scene && mark["elementId"] == n.ID {
+					b := ui.Rect{X: -4, Y: -4, W: n.Width + 8, H: n.Height + 8}
+					p.Shadow(b, 7, 0, 0, 12, 2, tint(s.RGB(255, 193, 58), alpha*.7))
+					p.Border(b, tint(s.RGB(255, 193, 58), alpha), 3, 7)
+				}
+			}
+		})
+	}
+	r.effects(p, f, alpha)
+	for _, v := range f.Panes {
+		r.pane(p, v, alpha, marks)
+	}
+}

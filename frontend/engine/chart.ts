@@ -1,5 +1,7 @@
 import type { Dataset, Column, Row } from "./data";
 import type { Obj } from "./plan";
+import { curve, staggered } from "./motion/math";
+import { clamp, type MotionFrame } from "./motion/types";
 
 const fallback = [
   "#2257b5",
@@ -11,7 +13,9 @@ const fallback = [
 ];
 function paint(c: unknown, def: string) {
   return typeof c === "string" &&
-    CSS.supports("color", c) &&
+    (typeof CSS !== "undefined"
+      ? CSS.supports("color", c)
+      : /^(?:#[0-9a-f]{3,8}|[a-z]+|rgba?\([\d,. %]+\))$/i.test(c)) &&
     !c.includes("var(")
     ? c
     : def;
@@ -22,19 +26,70 @@ function numberText(n: number) {
     ? n.toExponential(1)
     : String(+n.toPrecision(4));
 }
-function put<K extends keyof SVGElementTagNameMap>(
-  parent: SVGElement | undefined,
-  tag: K,
+// The same chart geometry feeds the standalone player and MyGo. Labels are
+// always plain text. The native SVG adapter never imports user markup.
+type Graphic = { tag: string; attrs: Obj; children: Graphic[]; text?: string };
+function put(
+  parent: Graphic | undefined,
+  tag: string,
   attrs: Obj,
   text?: string,
-) {
-  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
-  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
-  if (text != null) el.textContent = text;
-  parent?.append(el);
-  return el;
+): Graphic {
+  const g: Graphic = { tag, attrs, text, children: [] };
+  parent?.children.push(g);
+  return g;
 }
 export function chart(o: Obj, data: Dataset, config: Obj) {
+  const build = (g: Graphic): SVGElement => {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", g.tag);
+    for (const [k, v] of Object.entries(g.attrs))
+      node.setAttribute(k, String(v));
+    if (g.text != null) node.textContent = g.text;
+    for (const child of g.children) node.append(build(child));
+    return node as SVGElement;
+  };
+  return build(plot(o, data, config)) as SVGSVGElement;
+}
+export function chartSVG(
+  o: Obj,
+  data: Dataset,
+  config: Obj,
+  frames?: MotionFrame[],
+) {
+  const escape = (t: unknown) =>
+    String(t)
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;");
+  const write = (g: Graphic): string => {
+    if (g.tag === "title") return "";
+    const attrs = Object.entries(g.attrs)
+      .filter(
+        ([k]) => !k.startsWith("data-") && k !== "aria-label" && k !== "role",
+      )
+      .map(([k, v]) => " " + k + '="' + escape(v) + '"')
+      .join("");
+    return (
+      "<" +
+      g.tag +
+      attrs +
+      ">" +
+      (g.text == null ? "" : escape(g.text)) +
+      g.children.map(write).join("") +
+      "</" +
+      g.tag +
+      ">"
+    );
+  };
+  const model = plot(o, data, config);
+  if (frames?.length) applyChartMotion(model, frames);
+  model.attrs.xmlns = "http://www.w3.org/2000/svg";
+  model.attrs.width = o.w;
+  model.attrs.height = o.h;
+  return write(model);
+}
+function plot(o: Obj, data: Dataset, config: Obj) {
   const width = o.w,
     height = o.h;
   const root = put(undefined, "svg", {
@@ -106,20 +161,18 @@ export function chart(o: Obj, data: Dataset, config: Obj) {
   const title = (col: Column) =>
     col.title + (col.unit ? " (" + col.unit + ")" : "");
   if (!series.length || !rows.length) return root;
-  const tag = (g: SVGElement, r: Row, c: Column, i: number) => {
-    g.dataset.item = r.id;
-    g.dataset.series = c.id;
-    if (Number.isFinite(value(r, c))) g.dataset.numeric = String(value(r, c));
+  const tag = (g: Graphic, r: Row, c: Column, i: number) => {
+    g.attrs["data-item"] = r.id;
+    g.attrs["data-series"] = c.id;
+    if (Number.isFinite(value(r, c)))
+      g.attrs["data-numeric"] = String(value(r, c));
     const focus = config.emphasis;
-    g.setAttribute(
-      "opacity",
-      String(
-        (config.hidden?.includes(r.id)
-          ? 0
-          : focus?.length && !focus.includes(r.id)
-            ? 0.28
-            : 1) * Math.min(1, Math.max(0, config.itemOpacity?.[r.id] ?? 1)),
-      ),
+    g.attrs.opacity = String(
+      (config.hidden?.includes(r.id)
+        ? 0
+        : focus?.length && !focus.includes(r.id)
+          ? 0.28
+          : 1) * Math.min(1, Math.max(0, config.itemOpacity?.[r.id] ?? 1)),
     );
     put(
       g,
@@ -273,7 +326,7 @@ export function chart(o: Obj, data: Dataset, config: Obj) {
       });
     }
     let segment = "";
-    const pts: SVGElement[] = [];
+    const pts: Graphic[] = [];
     rows.forEach((row, i) => {
       const n = value(row, col),
         cx = x(row, i),
@@ -286,7 +339,7 @@ export function chart(o: Obj, data: Dataset, config: Obj) {
         fill = tag(g, row, col, k);
       pts.push(g);
       if (type === "bar") {
-        g.dataset.zero = String(y(0));
+        g.attrs["data-zero"] = String(y(0));
         const w = (step * 0.73) / series.length;
         put(g, "rect", {
           x: cx - step * 0.365 + k * w,
@@ -335,7 +388,143 @@ export function chart(o: Obj, data: Dataset, config: Obj) {
         fill: "none",
         "stroke-linejoin": "round",
       });
-    root.append(...pts);
+    root.children.push(...pts);
   });
   return root;
+}
+
+// Static SVG viewers cannot run the DOM styles used by paintParts. Bake the
+// sampled pose into the same chart geometry before serializing it for MyGo.
+function applyChartMotion(root: Graphic, frames: MotionFrame[]) {
+  const groups = root.children.filter((g) => g.attrs["data-item"] != null);
+  if (!groups.length) return;
+  const axis = (key: string) =>
+    new Map(
+      [...new Set(groups.map((g) => g.attrs[key]))].map((v, i) => [v, i]),
+    );
+  const rows = axis("data-item"),
+    cols = axis("data-series");
+  for (const { a, r, raw, duration } of frames) {
+    const k = a.kind;
+    if (k === "line") {
+      for (const g of root.children)
+        if (g.tag === "path" && g.attrs.fill === "none") {
+          const d = plotProgress(g.attrs.d, r);
+          if (d) g.attrs.d = d;
+          else g.attrs.opacity = 0;
+        }
+    }
+    if (!["line", "rows", "columns", "rowHighlight", "grow", "max"].includes(k))
+      continue;
+    let peak = -Infinity;
+    if (k === "max") {
+      for (const { attrs: g } of groups)
+        if (
+          Number(g.opacity) !== 0 &&
+          (!a.columnId || a.columnId === g["data-series"])
+        )
+          peak = Math.max(peak, Number(g["data-numeric"]));
+    }
+    for (const [i, g] of groups.entries()) {
+      const item = g.attrs["data-item"],
+        col = g.attrs["data-series"];
+      if ((a.rowId && item !== a.rowId) || (a.columnId && col !== a.columnId))
+        continue;
+      const row = rows.get(item)!,
+        column = cols.get(col)!;
+      const idx = k === "columns" ? column : row;
+      if (a.index != null && a.index !== idx) continue;
+      if (k === "grow" || k === "line") {
+        if (k === "grow" && g.attrs["data-zero"] != null) {
+          const t = curve(
+            a,
+            staggered(raw, duration, i, groups.length, a.staggerMs),
+            true,
+          );
+          const base = Number(g.attrs["data-zero"]);
+          for (const v of g.children) {
+            if (v.tag === "rect") {
+              v.attrs.y = base + (v.attrs.y - base) * t;
+              v.attrs.height *= t;
+              v.attrs.rx = Math.min(v.attrs.rx, v.attrs.height / 2);
+            } else if (v.tag === "text") v.attrs.opacity = t;
+          }
+        } else g.attrs.opacity *= clamp(r * groups.length - i);
+      } else if (k === "max" || k === "rowHighlight") {
+        if (
+          k === "max"
+            ? Number(g.attrs["data-numeric"]) !== peak
+            : !a.rowId && a.index == null && row !== 0
+        )
+          continue;
+        const t = a.hold ? r : Math.sin(Math.PI * r);
+        if (t > 0.001)
+          for (const v of g.children)
+            if (["rect", "path", "circle"].includes(v.tag)) {
+              v.attrs.stroke = paint(
+                a.color,
+                k === "max" ? "#ffb950" : "#ffd265",
+              );
+              v.attrs["stroke-width"] = 3 * t;
+            }
+      } else {
+        const count = k === "columns" ? cols.size : rows.size;
+        const t =
+          a.index != null || a.rowId || a.columnId
+            ? r
+            : curve(
+                a,
+                staggered(
+                  raw,
+                  duration,
+                  idx,
+                  count,
+                  a.staggerMs || Math.round((duration / count) * 0.68),
+                ),
+                true,
+              );
+        g.attrs.opacity *= t;
+      }
+    }
+  }
+}
+
+// Only the M/L segments emitted by plot() occur here. A missing datum
+// starts another subpath and contributes no length to the animation.
+function plotProgress(d: string, r: number) {
+  if (r >= 1) return d;
+  if (r <= 0) return "";
+  const points = Array.from(d.matchAll(/([ML])([^ ]+) +([^ ]+)/g), (m) => ({
+    move: m[1] === "M",
+    x: +m[2],
+    y: +m[3],
+    len: 0,
+  }));
+  let total = 0;
+  for (let i = 1; i < points.length; i++) {
+    const p = points[i],
+      q = points[i - 1];
+    if (!p.move) {
+      p.len = Math.hypot(p.x - q.x, p.y - q.y);
+      total += p.len;
+    }
+  }
+  let left = total * r,
+    path = "";
+  for (const [i, p] of points.entries()) {
+    const prior = points[i - 1];
+    if (left <= 0) break;
+    if (p.move || p.len <= left) {
+      path += (p.move ? "M" : "L") + p.x + " " + p.y + " ";
+      left -= p.len;
+    } else {
+      path +=
+        "L" +
+        (prior.x + ((p.x - prior.x) * left) / p.len) +
+        " " +
+        (prior.y + ((p.y - prior.y) * left) / p.len);
+      break;
+    }
+  }
+  return path.trim();
 }

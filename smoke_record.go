@@ -4,191 +4,155 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/audiocapture"
+	"github.com/qiyuanhuakai/deziroslides/internal/recording"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
-// Synthetic input only. The test never asks the OS for microphone access.
-func testRecording(h *host, until func(*mygo.Page, string), dir string) {
-	check := func(e error) {
-		if e != nil {
-			log.Fatal(e)
-		}
+// Synthetic samples use the real recorder, level meter, and pause logic.
+type testInput struct {
+	audiocapture.Stream
+	unplugged atomic.Bool
+}
+
+func (d *testInput) Read(buf []float32) (int, error) {
+	if d.unplugged.Load() {
+		return 0, errors.New("disconnected")
 	}
-	d, e := store.NewExample("flow", "en", "")
-	check(e)
-	p, e := store.Compile(d)
-	check(e)
-	editor := h.shell.Web.Peek().Page()
-	run := func(page *mygo.Page, js string) {
-		_, err := page.Eval(js)
+	return d.Stream.Read(buf)
+}
+func (r desktopRun) recording() {
+	r.example("flow")
+	run := func(k string, q O) {
+		if q == nil {
+			q = O{}
+		}
+		_, err := r.editor.api.Recordings(r.doc.Read().Revision, k, jsonText(q))
 		if err != nil {
-			log.Fatal(js[:min(100, len(js))], err)
+			log.Fatal("recording ", k, ": ", err)
 		}
 	}
-	wait := func(match func() bool) {
-		for range 180 {
-			ok := false
-			mygo.RunOnMain(func() { ok = match() })
-			if ok {
-				return
-			}
-			time.Sleep(50 * time.Millisecond)
-		}
-		log.Fatal("missing native recording state")
-	}
-	capture := func(name string, fn func() ([]byte, error)) {
-		data, e := fn()
-		check(e)
-		check(os.WriteFile(filepath.Join(dir, name+".png"), data, 0600))
-	}
+	run("start", nil)
+	var s *show
 	mygo.RunOnMain(func() {
-		if !h.openEditor(&store.Project{Plan: p}, false) {
-			log.Fatal("opening recording example")
-		}
+		s = r.show
+		requireDesktop(s.canRecord() && s.surface.speaker.setup.Peek(), "missing private microphone setup")
 	})
-	until(editor, `document.querySelector(".paper .atom")!==null`)
-	mygo.RunOnMain(func() { check(h.act("recordings", "")) })
-	until(editor, `!!document.querySelector(".rec-heading button.primary:enabled")`)
-	run(editor, `document.querySelector(".rec-heading button.primary").click()`)
-	wait(func() bool { return h.show != nil && h.show.speaker != nil })
-	var speaker, audience *mygo.Page
-	mygo.RunOnMain(func() { speaker = h.show.speaker.Page(); audience = h.show.audiencePage() })
-	until(speaker, `!!document.querySelector(".rec-dialog[open] .primary:enabled")`)
-	until(audience, `!!document.querySelector("#screen .frame") && !document.querySelector(".record-bar")`)
-	capture("record-setup", h.show.speaker.CapturePage)
-	run(speaker, `document.querySelector(".rec-dialog .primary").click()`)
-	until(speaker, `!document.querySelector(".rec-dialog[open]") && document.querySelector(".rec-stop")?.hidden===false`)
-	wait(func() bool { return h.show.take.capture != nil && !h.show.take.voice })
-	run(speaker, `document.querySelector(".bottom [data-cmd=next]").click()`)
-	until(audience, `document.querySelector("#screen .frame")?.dataset.stepIndex==="1"`)
-	run(speaker, `document.querySelector(".rec-toggle").click()`)
-	wait(func() bool { return h.show.take.paused != nil })
+	r.capture("record-setup", s.speaker)
+	mygo.RunOnMain(func() {
+		s.recordAction("start", false)
+		requireDesktop(s.take.capture != nil && !s.take.voice, "silent recording did not start")
+		s.surface.command("next")
+	})
+	r.wait("capture first stop", func() bool { return s.surface.current != nil && s.surface.current.Step == 1 })
 	var before float64
-	mygo.RunOnMain(func() { before = h.show.now() })
-	run(speaker, `document.querySelector(".bottom [data-cmd=next]").click()`)
-	time.Sleep(250 * time.Millisecond)
 	mygo.RunOnMain(func() {
-		if h.show.now() != before || h.show.leader.Step == nil || *h.show.leader.Step != h.show.public.ID(1) {
-			log.Fatal("capture pause moved the show")
-		}
+		s.recordAction("pause", false)
+		before = s.now()
+		s.surface.command("next")
 	})
-	capture("record-paused", h.show.speaker.CapturePage)
-	run(speaker, `document.querySelector(".rec-toggle").click()`)
-	wait(func() bool { return h.show.take.paused == nil && h.show.now()-before > 350 })
-	run(speaker, `setTimeout(()=>document.querySelector(".rec-stop").click(),40)`)
-	wait(func() bool { return h.show == nil && h.pendingTake != nil })
-	until(editor, `!!document.querySelector(".rec-list li")&&!!document.querySelector(".editor-dialog footer button.primary:enabled")`)
-	capture("record-draft", h.shell.Web.Peek().CapturePage)
-	run(editor, `document.querySelector(".editor-dialog footer button.primary").click()`)
-	until(editor, `!!document.querySelector(".rec-buttons button:nth-child(2):enabled")`)
-	wait(func() bool { return h.pendingTake == nil && len(store.List(h.doc.Read().Doc["recordings"])) == 1 })
-	capture("record-saved", h.shell.Web.Peek().CapturePage)
-	run(editor, `document.querySelector(".rec-buttons button").click()`)
-	wait(func() bool { return h.show != nil && h.show.review != nil })
+	time.Sleep(245 * time.Millisecond)
+	r.capture("record-paused", s.speaker)
 	mygo.RunOnMain(func() {
-		if h.show.speaker != nil {
-			log.Fatal("replay exposed private views")
-		}
-		audience = h.show.audiencePage()
+		requireDesktop(s.now() == before && s.leader.Step != nil && *s.leader.Step == s.public.ID(1), "pause moved the show")
+		s.recordAction("resume", false)
 	})
-	until(audience, `document.body.classList.contains("recording-replay") && !!document.querySelector("#screen .frame") && !document.querySelector(".record-bar,#console")`)
-	wait(func() bool { return h.show == nil })
-	run(editor, `document.querySelector(".rec-buttons button:nth-child(2)").click()`)
-	wait(func() bool { return h.show != nil && h.show.take != nil && h.show.take.visit != "" })
-	mygo.RunOnMain(func() { speaker = h.show.speaker.Page() })
-	until(speaker, `!!document.querySelector(".rec-dialog[open] .primary:enabled")`)
-	run(speaker, `setTimeout(()=>document.querySelector(".rec-actions button").click(),40)`)
-	wait(func() bool { return h.show == nil && h.pendingTake == nil })
+	r.wait("resume", func() bool { return s.now() > before+400 })
+	save := func() {
+		var draft string
+		mygo.RunOnMain(func() {
+			s.recordAction("stop", false)
+			requireDesktop(r.pendingTake != nil && r.show == nil, "missing draft")
+			draft = r.pendingTake.ID
+		})
+		r.capture("record-draft", r.win)
+		run("save", O{"id": draft, "title": "Test"})
+		mygo.RunOnMain(func() { requireDesktop(r.pendingTake == nil, "draft survived save") })
+	}
+	save()
+	r.actOn("recordings", "")
+	r.capture("record-saved", r.win)
+	take, err := recording.Read(store.Obj(store.List(r.doc.Read().Doc["recordings"])[0]))
+	checkDesktop(err)
+	run("play", O{"id": take.ID})
+	mygo.RunOnMain(func() {
+		requireDesktop(r.show.review != nil && r.show.speaker == nil, "replay exposed private views")
+	})
+	r.wait("replay completed", func() bool { return r.show == nil })
+	q := O{"id": take.ID, "visit": take.Visits[0].ID}
+	run("retake", q)
+	mygo.RunOnMain(func() {
+		requireDesktop(r.show.take.visit != "", "missing retake")
+		r.show.recordAction("discard", false)
+		requireDesktop(r.show == nil && r.pendingTake == nil, "retake did not cancel")
+	})
 	if os.Getenv("SLIDES_TEST_VOICE") != "" {
-		// Use a synthetic MediaStream with a constant signal. Override both
-		// device discovery and permission in this disposable test window.
-		until(editor, `!!document.querySelector(".rec-buttons button:nth-child(2):enabled")`)
-		run(editor, `document.querySelector(".rec-buttons button:nth-child(2)").click()`)
-		wait(func() bool { return h.show != nil && h.show.take != nil && h.show.take.visit != "" })
-		mygo.RunOnMain(func() { speaker = h.show.speaker.Page(); audience = h.show.audiencePage() })
-		until(speaker, `!!document.querySelector(".rec-dialog[open] .primary:enabled")`)
-		run(speaker, `(()=>{
-       window.fakeCalls=0;
-       const fake={enumerateDevices:async()=>[{deviceId:"mock",kind:"audioinput",label:"Test input"}],getUserMedia:async()=>{
-         if(!window.fakeCalls++)throw new DOMException("Test denial","NotAllowedError");
-         const ac=window.mockAudio=new AudioContext({sampleRate:16000});
-         const signal=ac.createConstantSource();signal.offset.value=0.16;
-         const dest=ac.createMediaStreamDestination();signal.connect(dest);signal.start();await ac.resume();
-         window.fakeTrack=dest.stream.getAudioTracks()[0];return dest.stream
-       }};
-       Object.defineProperty(navigator,"mediaDevices",{value:fake,configurable:true});
-       if(navigator.mediaDevices!==fake)throw new Error("mock not active");
-       document.querySelector(".rec-switch input").click()
-    })()`)
-		until(speaker, `window.fakeCalls===0&&document.querySelector(".rec-microphone select")?.options.length===2`)
-		run(speaker, `document.querySelector(".rec-microphone button").click()`)
-		until(speaker, `window.fakeCalls===1&&document.querySelector(".rec-warning")?.textContent.length>0&&!document.querySelector(".rec-actions button:nth-child(2)").hidden`)
-		mygo.RunOnMain(func() {
-			if h.show.take.capture != nil || len(h.show.take.audio) != 0 {
-				log.Fatal("captured without consent")
+		tone := audiocapture.NewToneBackend(440, .16, audiocapture.PresetSpeech, 0, true)
+		devices, err := tone.Devices()
+		checkDesktop(err)
+		var calls atomic.Int32
+		source := &testInput{}
+		microphoneBackend = audiocapture.NewFakeBackend(devices, func(req audiocapture.StreamRequest) (audiocapture.Stream, error) {
+			if calls.Add(1) == 1 {
+				return nil, audiocapture.ErrPermissionDenied
 			}
+			stream, err := tone.Open(req)
+			source.Stream = stream
+			return source, err
 		})
-		run(speaker, `document.querySelector(".rec-microphone button").click()`)
-		until(speaker, `window.fakeCalls===2 && document.querySelector(".rec-microphone meter")?.value>0.05`)
-		capture("record-mic", h.show.speaker.CapturePage)
+		run("retake", q)
 		mygo.RunOnMain(func() {
-			if h.show.take.capture != nil || len(h.show.take.audio) != 0 {
-				log.Fatal("stored level-test samples")
-			}
+			s = r.show
+			requireDesktop(calls.Load() == 0, "device opened before consent")
+			s.startMic("", true)
 		})
-		run(speaker, `document.querySelector(".rec-dialog .primary").click()`)
-		wait(func() bool { return h.show.take.capture != nil && h.show.take.voice && len(h.show.take.audio) >= 10000 })
-		run(speaker, `document.querySelector(".rec-toggle").click()`)
-		until(speaker, `!window.fakeTrack.enabled&&document.querySelector(".record-bar.rec-paused")!=null`)
+		r.wait("denied", func() bool { return s.surface.speaker.problem.Peek() == r.prefs.T("MIC_DENIED") })
+		mygo.RunOnMain(func() {
+			requireDesktop(s.take.capture == nil && len(s.take.audio) == 0, "samples transferred after denial")
+			s.startMic("", true)
+		})
+		r.wait("test signal", func() bool { return s.microphone != nil && s.microphone.rec.Level().PeakDB > -40 })
+		r.capture("record-mic", s.speaker)
+		mygo.RunOnMain(func() {
+			requireDesktop(s.take.capture == nil && len(s.take.audio) == 0, "level check stored samples")
+			s.recordAction("start", true)
+		})
+		r.wait("test voice", func() bool { return s.take.voice && len(s.take.audio) > 10000 })
 		var length int
-		mygo.RunOnMain(func() { length = len(h.show.take.audio) })
-		time.Sleep(300 * time.Millisecond)
+		mygo.RunOnMain(func() { s.recordAction("pause", false); length = len(s.take.audio) })
+		time.Sleep(220 * time.Millisecond)
 		mygo.RunOnMain(func() {
-			if length != len(h.show.take.audio) {
-				log.Fatal("audio advanced while paused")
-			}
+			requireDesktop(length == len(s.take.audio), "voice continued during pause")
+			s.recordAction("resume", false)
 		})
-		run(speaker, `document.querySelector(".rec-toggle").click()`)
-		wait(func() bool { return len(h.show.take.audio) > length+10000 })
-		run(speaker, `window.fakeTrack.dispatchEvent(new Event("ended"))`)
-		wait(func() bool {
-			return !h.show.take.voice && h.show.take.problem == "MIC_DISCONNECTED" && h.show.take.capture != nil
-		})
-		until(speaker, `!document.querySelector(".rec-fault").hidden && window.fakeTrack.readyState==="ended"`)
-		run(speaker, `setTimeout(()=>document.querySelector(".rec-stop").click(),40)`)
-		wait(func() bool { return h.show == nil && h.pendingTake != nil })
-		until(editor, `!!document.querySelector(".editor-dialog footer button.primary:enabled")`)
-		run(editor, `document.querySelector(".editor-dialog footer button.primary").click()`)
-		wait(func() bool {
-			return h.pendingTake == nil && store.RecordingSummaries(h.doc.Read().Doc)[0]["voice"] == true
-		})
-		until(editor, `!!document.querySelector(".rec-heading .check input")`)
-		run(editor, `document.querySelector(".rec-heading .check input").click()`)
-		until(editor, `document.querySelector(".rec-heading .check input").checked`)
-		run(editor, `document.querySelector(".rec-buttons button").click()`)
-		wait(func() bool { return h.show != nil && h.show.review != nil && h.show.review.voice })
-		mygo.RunOnMain(func() { audience = h.show.audiencePage() })
-		until(audience, `document.body.classList.contains("recording-replay")&&document.querySelector(".sound-ready")!=null`)
-		wait(func() bool { return h.show == nil })
-		log.Print("synthetic microphone test, denial, pause, disconnect, replacement and audio replay passed")
+		r.wait("resumed signal", func() bool { return len(s.take.audio) > length+10000 })
+		source.unplugged.Store(true)
+		r.wait("disconnected", func() bool { return !s.take.voice && s.take.problem == "MIC_DISCONNECTED" && s.take.capture != nil })
+		save()
+		requireDesktop(store.RecordingSummaries(r.doc.Read().Doc)[0]["voice"] == true, "retake lost voice")
+		run("play", O{"id": take.ID, "voice": true})
+		var replay *liveReplay
+		mygo.RunOnMain(func() { replay = r.show.review })
+		data, err := replay.sound(0)
+		checkDesktop(err)
+		requireDesktop(len(data) > 0, "replay lost audio")
+		mygo.RunOnMain(r.stopShow)
+		log.Print("Microphone denial, synthetic level, recording, pause, disconnect, replacement and replay passed")
 	}
-	r := h.doc.Read()
-	if len(store.List(r.Doc["recordings"])) != 1 {
-		log.Fatal("cancelled retake changed the recording")
-	}
-	path := filepath.Join(dir, fmt.Sprintf("smoke-record-%d.dzs", time.Now().UnixNano()))
-	check(h.doc.SaveProject(context.Background(), path, store.SaveOptions{}))
-	opened, e := store.OpenProject(path, true)
-	check(e)
-	if store.Obj(store.List(opened.Doc["recordings"])[0])["documentId"] != opened.Origin.ID() {
-		log.Fatal("lost recording identity")
-	}
-	log.Printf("record, pause, resume, preview, retake and save complete: %s", filepath.Base(path))
+	requireDesktop(len(store.List(r.doc.Read().Doc["recordings"])) == 1, "retake duplicated recording")
+	path := filepath.Join(r.dir, fmt.Sprintf("smoke-record-%d.dzs", time.Now().UnixNano()))
+	checkDesktop(r.doc.SaveProject(context.Background(), path, store.SaveOptions{}))
+	opened, err := store.OpenProject(path, true)
+	checkDesktop(err)
+	requireDesktop(store.Obj(store.List(opened.Doc["recordings"])[0])["documentId"] == opened.Origin.ID(), "lost recording identity")
+	log.Print("Record, pause, resume, preview, retake and save passed")
 }

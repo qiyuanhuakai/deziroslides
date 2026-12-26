@@ -58,6 +58,15 @@ export function openMenu(
     panels.push({ menu, trigger });
     trigger?.setAttribute("aria-expanded", "true");
     host.append(menu);
+    // A filtered dialog is a containing block for position:fixed. A manual
+    // popover keeps the same focus scope and uses viewport coordinates.
+    if (
+      host instanceof HTMLDialogElement &&
+      typeof menu.showPopover === "function"
+    ) {
+      menu.popover = "manual";
+      menu.showPopover();
+    }
     menu.onpointerenter = () => clearTimeout(timer);
     menu.onscroll = () => trim(depth + 1);
     for (const item of rows) {
@@ -236,4 +245,236 @@ export function openMenu(
   if (selected) selected.focus();
   else choices[0]?.focus({ preventScroll: true });
   return close;
+}
+
+// Preserve a real DOM selection while the menu owns focus. Ignore any
+// unrelated selection elsewhere in the window (for example, speaker notes).
+export function selectionItems(
+  e: MouseEvent,
+  t: (key: string) => string,
+  notice: (message: string) => void,
+): Item[] {
+  const selection = getSelection();
+  const target = e.target;
+  if (
+    !selection?.rangeCount ||
+    selection.isCollapsed ||
+    !(target instanceof Element)
+  )
+    return [];
+  const range = selection.getRangeAt(0).cloneRange();
+  const text = range.toString();
+  if (
+    !text ||
+    !range.intersectsNode(target) ||
+    target.closest("input,textarea")
+  )
+    return [];
+  const meta = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
+  return [
+    {
+      id: "copy",
+      label: t("copy"),
+      hint: meta + "C",
+      run: async () => {
+        if (
+          !range.commonAncestorContainer.isConnected ||
+          range.toString() !== text
+        )
+          return;
+        selection.removeAllRanges();
+        selection.addRange(range);
+        try {
+          if (document.execCommand("copy")) return;
+          await navigator.clipboard.writeText(text);
+        } catch {
+          notice(t("clipboardShortcut") + " " + meta + "C");
+        }
+      },
+    },
+  ];
+}
+
+export function dialogNotice(dialog: HTMLDialogElement, msg: string) {
+  if (!dialog.open) return;
+  let status = dialog.querySelector<HTMLElement>(".edit-hint");
+  if (!status) {
+    status = document.createElement("p");
+    status.setAttribute("role", "status");
+    status.className = "edit-hint";
+    dialog.append(status);
+    dialog.addEventListener("close", () => status?.remove(), { once: true });
+  }
+  status.textContent = msg;
+}
+
+// A modal is in the browser's top layer. Mount its menu in the dialog, or
+// the menu will be behind the modal and unreachable by keyboard or mouse.
+export function editMenu(
+  e: MouseEvent,
+  t: (key: string) => string,
+  notice: (message: string) => void,
+) {
+  const target = e.target instanceof Element ? e.target : null;
+  const dialog =
+    target?.closest<HTMLDialogElement>("dialog[open]") ??
+    Array.from(document.querySelectorAll<HTMLDialogElement>("dialog[open]")).at(
+      -1,
+    );
+  const host = dialog ?? document.body;
+  const field = target?.closest<HTMLInputElement | HTMLTextAreaElement>(
+    "textarea,input:not([type=range],[type=checkbox],[type=radio],[type=button],[type=submit],[type=file],[type=hidden])",
+  );
+  if (!dialog && !field) return false;
+  const notify = (msg: string) =>
+    dialog ? dialogNotice(dialog, msg) : notice(msg);
+  const items: Item[] = field ? [] : selectionItems(e, t, notify);
+  if (field && !field.disabled) {
+    const { selectionStart: start, selectionEnd: end } = field;
+    const restore = () => {
+      field.focus({ preventScroll: true });
+      if (start !== null && end !== null) field.setSelectionRange(start, end);
+    };
+    const readOnly = field.readOnly;
+    const selected =
+      start === null
+        ? String(getSelection() ?? "")
+        : field.value.substring(start, end ?? start);
+    const meta = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
+    // Clipboard reads occur only on a direct, explicit Paste action. Some
+    // browsers deny them on file: URLs. Leave the field and selection intact.
+    const useKey = (key: string) =>
+      notify(t("clipboardShortcut") + " " + meta + key);
+    const edit = (
+      id: string,
+      key: string,
+      run: () => void,
+      disabled = false,
+    ) => {
+      items.push({
+        id,
+        label: t(id),
+        hint: meta + key,
+        disabled,
+        run: () => {
+          restore();
+          run();
+        },
+      });
+    };
+    if (!readOnly)
+      edit(
+        "cutPage",
+        "X",
+        () => {
+          if (!document.execCommand("cut")) useKey("X");
+        },
+        !selected,
+      );
+    edit(
+      "copy",
+      "C",
+      () => {
+        if (!document.execCommand("copy")) useKey("C");
+      },
+      !selected,
+    );
+    if (!readOnly)
+      edit("paste", "V", async () => {
+        const value = field.value;
+        try {
+          const text = await navigator.clipboard.readText();
+          if (
+            !field.isConnected ||
+            field.value !== value ||
+            document.activeElement !== field ||
+            field.selectionStart !== start ||
+            field.selectionEnd !== end
+          )
+            return;
+          if (!document.execCommand("insertText", false, text)) useKey("V");
+        } catch {
+          useKey("V");
+        }
+      });
+    edit("selectAll", "A", () => field.select(), !field.value);
+  }
+  if (dialog)
+    items.push({
+      id: "close",
+      label: t("close"),
+      hint: "Esc",
+      group: items.length > 0,
+      run: () => dialog.close(),
+    });
+  if (items.length) openMenu(e, items, t("editMenu"), host);
+  else e.preventDefault();
+  return true;
+}
+
+// A native select opens a separate OS popup that the player cannot style or
+// localize. Keep the same menu and focus rules inside a modal as on the bar.
+export function dialogPicker(
+  parent: HTMLElement,
+  label: string,
+  change: (id: string) => void,
+) {
+  type Option = { id: string; label: string };
+  const host = parent.closest("dialog")!;
+  const button = document.createElement("button");
+  button.className = "dialog-picker";
+  button.type = "button";
+  button.setAttribute("aria-haspopup", "menu");
+  button.setAttribute("aria-expanded", "false");
+  const caption = document.createElement("span");
+  button.append(caption);
+  parent.append(button);
+  let options: Option[] = [];
+  let close: (() => void) | undefined;
+  function update(value: string, rows?: Option[]) {
+    if (rows) options = rows;
+    const option = options.find((r) => r.id === value);
+    const text = option?.label || label;
+    button.disabled = !options.length;
+    button.value = option?.id ?? "";
+    caption.textContent = text;
+    button.title = text;
+    button.setAttribute("aria-label", option ? label + " · " + text : label);
+  }
+  function open(event: MouseEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (close) return close();
+    if (!options.length) return;
+    button.focus({ preventScroll: true });
+    button.setAttribute("aria-expanded", "true");
+    close = openMenu(
+      event,
+      options.map(({ id, label }) => ({
+        id,
+        label,
+        checked: id === button.value,
+        run: () => {
+          if (id === button.value) return;
+          update(id);
+          change(id);
+        },
+      })),
+      label,
+      host,
+      button,
+      () => {
+        button.setAttribute("aria-expanded", "false");
+        close = undefined;
+      },
+    );
+  }
+  button.onclick = button.oncontextmenu = open;
+  button.onkeydown = (e) => {
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    e.stopPropagation();
+    e.preventDefault();
+    button.click();
+  };
+  return { button, update };
 }

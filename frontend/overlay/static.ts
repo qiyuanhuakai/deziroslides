@@ -34,8 +34,6 @@ type Job = {
   diagnose?: boolean;
   minFont?: number;
 };
-const notify = (id: string, report: Obj) =>
-  window.mygo!.call("Printer.Ready", id, JSON.stringify(report));
 const wait = (ms: number) =>
   new Promise<void>((done) => window.setTimeout(done, ms));
 async function settle(root: HTMLElement) {
@@ -47,7 +45,7 @@ async function settle(root: HTMLElement) {
     ),
   ]);
   void root.offsetHeight;
-  // Hidden WebView2 windows can withhold requestAnimationFrame.
+  // Background browser tabs can withhold requestAnimationFrame.
   await Promise.race([
     new Promise<void>((done) =>
       requestAnimationFrame(() => requestAnimationFrame(() => done())),
@@ -128,7 +126,7 @@ async function prepare(job: Job, minFont?: number) {
         live.push(display);
         if (!print) {
           // Letterbox against the requested pixels, then compensate for
-          // fractional DPI rounding of the hidden WebView. The native
+          // fractional DPI rounding of the browser viewport. The native
           // encoder resamples its backing surface to the requested size.
           const k = Math.min(
             job.width / local.width,
@@ -233,21 +231,4 @@ export async function headless(job: Job) {
   const frame = await prepare(job, job.diagnose ? job.minFont : undefined);
   Object.assign(window, { dzsFrame: frame });
   return frame(0);
-}
-
-export async function staticRender(id: string) {
-  try {
-    const job = (await window.mygo!.call("Printer.Job", id)) as Job;
-    const frame = await prepare(job);
-    const render = async (n: number) => {
-      await notify(id, await frame(n));
-    };
-    const fail = () => notify(id, { error: "RENDER_FAILED" });
-    Object.assign(window, {
-      renderStill: (n: number) => void render(n).catch(fail),
-    });
-    await render(0);
-  } catch {
-    await notify(id, { error: "RENDER_FAILED" });
-  }
 }

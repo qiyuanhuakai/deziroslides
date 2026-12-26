@@ -139,15 +139,42 @@ function composeText(
   }
   style(face, "visibility", "hidden");
   face.parentElement!.append(parent);
-  for (const node of before) {
+  // Use opposite arcs when words cross on a line. Ignore the whitespace
+  // segments: their logical indices still count for author-supplied pairs.
+  const order = before.map((el) =>
+    el.textContent?.trim() ? Number(el.dataset.match) : NaN,
+  );
+  const crossing = new Set<number>();
+  let high = -1,
+    low = Infinity;
+  for (let i = 0; i < order.length; i++) {
+    const j = order.length - 1 - i;
+    if (order[i] < high) crossing.add(i);
+    if (order[j] > low) crossing.add(j);
+    if (Number.isFinite(order[i])) high = Math.max(high, order[i]);
+    if (Number.isFinite(order[j])) low = Math.min(low, order[j]);
+  }
+  const progress = Math.max(0, Math.min(1, m.r));
+  for (const [i, node] of before.entries()) {
     if (node.dataset.match == null) continue;
     const target = after[Number(node.dataset.match)];
-    node.style.transform =
-      "translate(" +
-      px((target.offsetLeft - node.offsetLeft) * m.r) +
-      "," +
-      px((target.offsetTop - node.offsetTop) * m.r) +
-      ")";
+    const dx = target.offsetLeft - node.offsetLeft,
+      dy = target.offsetTop - node.offsetTop;
+    const arc =
+      crossing.has(i) && Math.abs(dy) < node.offsetHeight * 0.5
+        ? -Math.sign(dx) *
+          Math.min(Math.abs(dx) * 0.36, node.offsetHeight * 1.05) *
+          Math.sin(Math.PI * progress)
+        : 0;
+    const shift = (r: number) =>
+      "translate(" + px(dx * r) + "," + px(dy * r + arc) + ")";
+    node.style.transform = shift(progress);
+    if (node.textContent !== target.textContent) {
+      node.style.opacity = String(1 - progress);
+      target.style.opacity = String(progress);
+      target.style.display = "inline-block";
+      target.style.transform = shift(progress - 1);
+    }
   }
   return parent;
 }

@@ -5,7 +5,7 @@ description: 使用本地 DeziroSlides 与 dzs MCP 创作、接管或审阅可�
 
 # DeziroSlides · DZS 创作与交接
 
-本指南适配 v0.3.0。保留既有入口 `deziro-assembly-animator`。初次连接或处理并发修改时，按工作语言读 [中文示例](references/quickstart.zh.md) 或 [English examples](references/quickstart.en.md)。安装位置可由 `dzs --skill-path` 查询。MCP 配置见 `dzs mcp --help`。
+本指南适配 v0.3.1。保留既有入口 `deziro-assembly-animator`。初次连接或处理并发修改时，按工作语言读 [中文示例](references/quickstart.zh.md) 或 [English examples](references/quickstart.en.md)。安装位置可由 `dzs --skill-path` 查询。MCP 配置见 `dzs mcp --help`。
 
 ## 了解任务与现稿
 

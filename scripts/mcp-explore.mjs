@@ -18,9 +18,7 @@ await session(
         assert.equal(p.revision, start.revision);
         assert.equal(
           p.capture_source,
-          process.env.DZS_TEST_GUI || process.env.MYGO_CLI
-            ? "mygo.CapturePage"
-            : "chromium.headless",
+          "mygo.offscreen",
         );
         const bytes = readFileSync(p.capture_target);
         assert(bytes.length > 10000);

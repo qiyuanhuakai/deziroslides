@@ -213,10 +213,6 @@ body.playback {
   flex: 1 1 0;
   min-width: 0;
 }
-.native-title {
-  --app-region: drag;
-  user-select: none;
-}
 .timers,
 .window-actions {
   --app-region: no-drag;
@@ -806,15 +802,11 @@ body:has(> .bar:not([hidden])) #app > :is(.live-controls, .stage-nav) {
   align-items: center;
   margin: 12px 0;
 }
-.wheel-settings select {
-  padding: 6px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  color: var(--ink);
-  border-radius: var(--radius);
-}
-.wheel-settings button {
+.wheel-settings > button {
   float: right;
+}
+.wheel-settings .dialog-picker {
+  margin-inline-start: auto;
 }
 #app:has(#mask:not([hidden])) > :is(.stage-nav, .live-controls) {
   visibility: hidden;
@@ -874,16 +866,4 @@ body:has(> .bar:not([hidden])) #app > :is(.live-controls, .stage-nav) {
 }
 .live-controls .widget-handle:active {
   cursor: grabbing;
-}
-
-html.native-stage #screen {
-  background: #000;
-}
-html.native-stage .view,
-html.native-stage #app > :is(.live-controls, .stage-nav) {
-  transition: none !important;
-}
-html.native-stage .frame > .ink,
-html.native-stage .frame > .light {
-  visibility: hidden;
 }

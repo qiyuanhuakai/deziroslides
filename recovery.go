@@ -18,8 +18,8 @@ func (h *host) initRecovery() {
 		})
 	}
 }
-func (b *Bridge) Drafts() []store.Draft { return b.h.drafts.List() }
-func (b *Bridge) InspectDraft(id string) (O, error) {
+func (b *editorServices) Drafts() []store.Draft { return b.h.drafts.List() }
+func (b *editorServices) InspectDraft(id string) (O, error) {
 	p, err := b.h.drafts.Read(id)
 	if err != nil {
 		return nil, err
@@ -28,7 +28,7 @@ func (b *Bridge) InspectDraft(id string) (O, error) {
 	v := p.Book.Scenes[first.SceneID()]
 	return O{"title": store.Obj(p.Doc["meta"])["title"], "pages": len(p.Book.Pages), "plan": &store.Plan{Base: v.Base, Steps: []store.Step{}, Doc: O{"meta": v.Doc["meta"], "steps": []any{}}}}, nil
 }
-func (b *Bridge) RecoverDraft(id string, discard bool) (bool, error) {
+func (b *editorServices) RecoverDraft(id string, discard bool) (bool, error) {
 	h := b.h
 	if discard {
 		return true, h.drafts.Forget(id)

@@ -55,7 +55,8 @@ dzs export talk.dzs review.png --pages 3 --states final --headless
 - `--min-font-size` 自动启用版式检查。默认单位为 CSS px，12pt 等于 16px。阈值取富文本和自动缩字后的文本字号，不含视口缩放、相机远近或对象变换。未设置阈值时不作最小字号限制。
 - 缺失字体、内容溢出、图元越界、文本相交、字号过小等问题会使退出码为 1。标准输出中的 `layout.issues` 标出页码、步骤、场景和相关对象。文本相交依据后端实测的文字区域估算，可能包含有意叠印。字体检查不能证明每个字符都有字形。
 - 解析失败、无可用浏览器等执行错误同样返回非零退出码。`--json` 将这些错误写到标准错误流。不要只检查 stdout 是否非空。
-- `--target auto` 在支持的场景使用 MyGo 离屏绘制，遇到不支持的内容会转用浏览器。`--target native` 先尝试原生，`--target html` 直接检查网页。网页路径需要 Chromium、Chrome 或 Edge，`DZS_BROWSER` 可指定可执行文件的绝对路径。无法启动时明确报错。CI 建议固定字体与浏览器版本。
+- 原生版式检查与导出会先试画文字。遇到 `TEXT_RENDERER_UNAVAILABLE`，请检查系统字体。Linux 还需要 Pango 和 Cairo。单独运行 `validate --full` 仍可检查文件结构。
+- `--target auto`（默认）与 `--target native` 都使用 MyGo 离屏绘制，无需图形会话。用 `--target html` 单独检查网页。网页路径需要 Chromium、Chrome 或 Edge，`DZS_BROWSER` 可指定可执行文件的绝对路径。无法启动时明确报错。CI 建议固定字体与浏览器版本。
 - `--visual` 增加过渡的 25%、50%、75%、关键帧、极值和可能碰撞时刻，并抽查全景、聚焦和配对。`--min-projected-size 16` 衡量视口中实际投影后的字号。可用 `--pages 1 --elements title,footer` 限定对象。`--progress-json` 将进度写到标准错误，Ctrl+C 取消。
 - `layout.renderer`、`fallback` 与 `viewport` 标明本次检查条件。`block` 会拦截提交，`review` 需人工判断，`advice` 给出建议。`ignored` 记录作者确认的例外。关注 `samplingLimited`、`manual` 和 `unavailable`，采样通过只覆盖本次检查的画面。
 
@@ -128,4 +129,4 @@ dzs inspect talk.dzs --recordings --json
 
 单独指定 `--hold-ms` 会使用固定停留，配合 `--timing rehearsal` 时只填补缺失的排练用时。
 
-`--preflight` 预估内容、限制和时长。`--detailed` 对可编辑 PPTX 执行对象测量。`--renderer auto|mygo|web` 控制渲染偏好。`--verify` 要求在可用浏览器中验证 HTML 成品。目录输出需使用新目录。MP4 和 PPTX 内嵌视频需要可用的 FFmpeg，PNG 序列无需视频编码器。旁白、激光和批注均需单独选择。`dzs export --help` 列出时间范围、录制片段与后端参数。
+`--preflight` 预估内容、限制和时长。`--detailed` 对可编辑 PPTX 执行对象测量。`--renderer auto`（默认）和 `--renderer mygo` 使用 MyGo。PDF 页面以位图保留外观，另附搜索文本层。用 `--renderer web` 可显式选用外部浏览器渲染。导出 HTML 时会尝试用已安装的浏览器试播，缺少浏览器时报告未验证。加 `--verify` 后试播必须成功。目录输出需使用新目录。MP4 和 PPTX 内嵌视频需要可用的 FFmpeg，PNG 序列无需视频编码器。旁白、激光和批注均需单独选择。`dzs export --help` 列出时间范围、录制片段与后端参数。

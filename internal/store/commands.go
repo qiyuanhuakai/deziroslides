@@ -28,17 +28,23 @@ type Result struct {
 // PreviewCommands compiles a candidate revision without touching the store,
 // undo stack, current selection or page positions.
 func PreviewCommands(source *Plan, scene string, commands []any) (*Plan, error) {
+	p, err := PreviewBook(source, commands)
+	if err != nil {
+		return nil, err
+	}
+	return p.InspectScene(scene)
+}
+
+// PreviewBook keeps page transitions and route-dependent associations for
+// previewing adjacent slides without changing the active document.
+func PreviewBook(source *Plan, commands []any) (*Plan, error) {
 	d := Copy(source.Doc)
 	for i, cmd := range commands {
 		if _, err := executeBook(d, Copy(Obj(cmd)), i, nil, &Result{}); err != nil {
 			return nil, err
 		}
 	}
-	p, err := recompile(d, source)
-	if err != nil {
-		return nil, err
-	}
-	return p.InspectScene(scene)
+	return recompile(d, source)
 }
 
 func (s *Store) Commands(expected uint64, commands []any, respect, check bool) (Result, error) {

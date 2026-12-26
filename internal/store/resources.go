@@ -167,7 +167,7 @@ func checkAsset(a O, path string) error {
 }
 
 // Check complete ISO BMFF box boundaries before handing a movie to the
-// WebView. Codec availability depends on the platform. The original image
+// decoder. Codec availability depends on the platform. The original image
 // remains the poster whenever a movie cannot play.
 func movieContainer(raw []byte) bool {
 	if len(raw) < 16 || string(raw[4:8]) != "ftyp" {

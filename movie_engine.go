@@ -8,7 +8,6 @@ import (
 	"image"
 	"image/draw"
 	"image/png"
-	"os"
 	"slices"
 	"strings"
 
@@ -29,14 +28,18 @@ type movieEngine struct {
 	close     func()
 	omit      []string
 	only      []string
+	clip      movieClip
 }
 
 var errSurface = errors.New("MOVIE_SURFACE_LOST")
 
-func newMovieEngine(ctx context.Context, d *exporter.Delivery, web bool) (*movieEngine, error) {
+func newMovieEngine(ctx context.Context, d *exporter.Delivery) (*movieEngine, error) {
 	m := &movieEngine{doc: d, close: func() {}}
-	if !web && d.Options.Target != "html" && d.Options.Target != "web" && (d.Options.Target != "" || os.Getenv("DZS_BROWSER") == "") {
-		pick, renderer := stage.Select(d.Plan, "stageAuto")
+	if d.Options.Target != "html" && d.Options.Target != "web" {
+		pick, renderer, err := stage.Offscreen(d.Plan)
+		if err != nil {
+			return nil, err
+		}
 		for _, issue := range pick.Reasons {
 			d.Fallback = append(d.Fallback, issue)
 		}
@@ -46,6 +49,8 @@ func newMovieEngine(ctx context.Context, d *exporter.Delivery, web bool) (*movie
 				m.render, m.evaluator = renderer, evaluator
 				if why := m.probe(ctx); why == nil {
 					d.Renderer = "mygo.offscreen"
+					m.close = m.clip.close
+					m.render.Media = m.clip.bitmap
 					return m, nil
 				} else {
 					d.Fallback = append(d.Fallback, *why)
@@ -53,8 +58,11 @@ func newMovieEngine(ctx context.Context, d *exporter.Delivery, web bool) (*movie
 			} else {
 				d.Fallback = append(d.Fallback, stage.Reason{Code: "stageRuntime"})
 			}
-			m.render, m.evaluator = nil, nil
 		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		return nil, fmt.Errorf("MOVIE_RENDER_FAILED: %v", d.Fallback)
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -84,21 +92,9 @@ func newMovieEngine(ctx context.Context, d *exporter.Delivery, web bool) (*movie
 	return m, nil
 }
 func (m *movieEngine) probe(ctx context.Context) *stage.Reason {
-	if m.doc.Timeline.Recording != nil {
-		for _, v := range m.doc.Timeline.Recording.Segments {
-			for _, e := range v.Visit.Events {
-				if e.Pose != nil && e.Pose.Clip != "" {
-					return &stage.Reason{Code: "stageMedia", Scene: v.Visit.SceneID}
-				}
-			}
-		}
-	}
 	for _, segment := range m.doc.Timeline.Segments {
 		if ctx.Err() != nil {
 			break
-		}
-		if segment.Variant != "" || m.doc.Options.Mode != "" {
-			return &stage.Reason{Code: "stageComparison", Scene: segment.Scene}
 		}
 		cursor := &recording.Cursor{}
 		for _, idx := range []int{segment.First - 1, (segment.Last+segment.First)/2 - 1, segment.Last - 1} {
@@ -139,6 +135,9 @@ func (m *movieEngine) paint(ctx context.Context, v exporter.MovieFrame) (img ima
 		frame, e := m.evaluator.Sample(v.Index, *v.Position, frameOptions(d, v.Still))
 		if e != nil || m.render.Check(frame) != nil {
 			return nil, errSurface
+		}
+		if err := m.clip.seek(ctx, d.Plan, v.Runtime); err != nil {
+			return nil, err
 		}
 		if m.only != nil || len(m.omit) > 0 {
 			frame.Nodes = slices.DeleteFunc(frame.Nodes, func(n *stage.Node) bool {

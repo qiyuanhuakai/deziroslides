@@ -195,6 +195,115 @@ function polarPose(
     step,
   };
 }
+// Positions, labels, colors and easing are shared by the HTML and MyGo
+// painters. Rendering never estimates data from projected bar heights.
+export function chartMotion(
+  o: Obj,
+  frames: MotionFrame[],
+  cells?: Map<string, CellPair>,
+) {
+  const shape = frames.findLast((m) => m.a.kind === "dataMorph");
+  if (!shape) return;
+  const { a } = shape,
+    w = o.w,
+    h = o.h;
+  const d = seriesFor(o, a.columnId),
+    domain = chartDomain(d);
+  const n = d.length,
+    ink = o.style?.color ?? "#334155";
+  const from = a.fromForm ?? "cards",
+    form = a.form ?? "bars";
+  const max = frames.findLast((m) => m.a.kind === "max");
+  const highlight = max
+    ? max.a.hold
+      ? max.r
+      : Math.sin(Math.PI * max.raw)
+    : 0;
+  const peak = domain.peak;
+  const selected = o["x-data"]?.colors ?? {};
+  const pos = dataPose(0, n, 0, domain, form, from, shape.r, w, h);
+  const rowHeight = (h * 0.94) / (n + 1),
+    dense =
+      ["table", "summary"].includes(form) ||
+      ["table", "summary"].includes(from);
+  const tableInk = ink;
+  const raw = o["x-dataset"] as Dataset | undefined;
+  const cols = raw?.columns ?? [];
+  const title = cols.find((c) => c.id === o["x-data"]?.x) ?? cols[0];
+  const metric =
+    cols.find((c) => c.id === (a.columnId ?? o["x-data"]?.series?.[0])) ??
+    cols[1];
+
+  const items = d.map((row, i) => {
+    const r = curve(
+      a,
+      staggered(shape.raw, shape.duration, i, n, a.staggerMs ?? 0),
+      true,
+    );
+    const q = dataPose(
+      i,
+      n,
+      row.v,
+      domain,
+      form,
+      from,
+      r,
+      w,
+      h,
+      cells?.get(row.id),
+    );
+    const tabular = q.table + q.summary;
+    const top = Math.min(0, -q.height),
+      len = Math.abs(q.height);
+    const focus = row.v === peak && Number.isFinite(row.v);
+    const color = focus
+      ? (max?.a.color ?? a.endColor ?? "#ffb950")
+      : (selected[row.id] ?? a.color ?? "#2373b9");
+    const present = Number.isFinite(row.v);
+    const size = mix(
+      Math.min(h * mix(0.05763, 0.03898, q.wheel), q.step * 0.28),
+      Math.min(rowHeight * 0.52, h * 0.06),
+      tabular,
+    );
+    const content = present
+      ? (a.precision == null ? row.text : row.v.toFixed(a.precision)) +
+        (a.unit ?? row.unit)
+      : "–";
+
+    return {
+      id: row.id,
+      label: row.label,
+      q,
+      tabular,
+      top,
+      len,
+      focus,
+      color,
+      present,
+      size,
+      content,
+    };
+  });
+  return {
+    d,
+    domain,
+    n,
+    ink,
+    from,
+    form,
+    highlight,
+    pos,
+    rowHeight,
+    dense,
+    tableInk,
+    title,
+    metric,
+    w,
+    h,
+    max,
+    items,
+  };
+}
 const ns = "http://www.w3.org/2000/svg";
 function attr(node: Element, data: Obj) {
   for (const k in data)
@@ -268,37 +377,27 @@ export class DataShape {
     return { g, bar, box, stripe, value, label, start, end };
   }
   draw(o: Obj, frames: MotionFrame[], cells?: Map<string, CellPair>) {
-    const shape = frames.findLast((m) => m.a.kind === "dataMorph");
-    if (!shape) return;
-    const { a } = shape,
-      w = o.w,
-      h = o.h;
-    const d = seriesFor(o, a.columnId),
-      domain = chartDomain(d);
-    const n = d.length,
-      ink = o.style?.color ?? "#334155";
-    const from = a.fromForm ?? "cards",
-      form = a.form ?? "bars";
-    const max = frames.findLast((m) => m.a.kind === "max");
-    const highlight = max
-      ? max.a.hold
-        ? max.r
-        : Math.sin(Math.PI * max.raw)
-      : 0;
-    const peak = domain.peak;
-    const selected = o["x-data"]?.colors ?? {};
-    const pos = dataPose(0, n, 0, domain, form, from, shape.r, w, h);
-    const rowHeight = (h * 0.94) / (n + 1),
-      dense =
-        ["table", "summary"].includes(form) ||
-        ["table", "summary"].includes(from);
-    const tableInk = ink;
-    const raw = o["x-dataset"] as Dataset | undefined;
-    const cols = raw?.columns ?? [];
-    const title = cols.find((c) => c.id === o["x-data"]?.x) ?? cols[0];
-    const metric =
-      cols.find((c) => c.id === (a.columnId ?? o["x-data"]?.series?.[0])) ??
-      cols[1];
+    const model = chartMotion(o, frames, cells);
+    if (!model) return;
+    const {
+      d,
+      domain,
+      n,
+      ink,
+      from,
+      form,
+      highlight,
+      pos,
+      rowHeight,
+      dense,
+      tableInk,
+      title,
+      metric,
+      w,
+      h,
+      max,
+      items,
+    } = model;
     const key = [
       dense,
       !!cells,
@@ -417,36 +516,8 @@ export class DataShape {
         v = this.newValue(row.id);
         this.values.set(row.id, v);
       }
-      const r = curve(
-        a,
-        staggered(shape.raw, shape.duration, i, n, a.staggerMs ?? 0),
-        true,
-      );
-      const q = dataPose(
-        i,
-        n,
-        row.v,
-        domain,
-        form,
-        from,
-        r,
-        w,
-        h,
-        cells?.get(row.id),
-      );
-      const tabular = q.table + q.summary;
-      const top = Math.min(0, -q.height),
-        len = Math.abs(q.height);
-      const focus = row.v === peak && Number.isFinite(row.v);
-      const color = focus
-        ? (max?.a.color ?? a.endColor ?? "#ffb950")
-        : (selected[row.id] ?? a.color ?? "#2373b9");
-      const present = Number.isFinite(row.v);
-      const size = mix(
-        Math.min(h * mix(0.05763, 0.03898, q.wheel), q.step * 0.28),
-        Math.min(rowHeight * 0.52, h * 0.06),
-        tabular,
-      );
+      const { q, tabular, top, len, focus, color, present, size, content } =
+        items[i];
       attr(v.g, { color, "data-numeric": present ? row.v : "missing" });
       attr(v.bar, {
         transform:
@@ -495,10 +566,6 @@ export class DataShape {
         ),
         opacity: Math.max(0, 1 - 3.95 * q.wheel * (1 - q.wheel)),
       });
-      const content = present
-        ? (a.precision == null ? row.text : row.v.toFixed(a.precision)) +
-          (a.unit ?? row.unit)
-        : "–";
       if (v.value.textContent !== content) v.value.textContent = content;
       if (v.label.textContent !== row.label) v.label.textContent = row.label;
       v.value.style.filter =

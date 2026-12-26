@@ -1,51 +1,448 @@
+import { frameMatches, checkCamera } from "./preview";
+import {
+  poseFor,
+  rootSelection,
+  spatialOps,
+  type SpaceOptions,
+} from "./spatial";
 import { subdeck, replay, cameraOverride } from "./replay";
-import { Deck, type Obj } from "./plan";
+import { Deck, type Obj, type Frame } from "./plan";
 import { stageFrame, makeFrame, SCENE_VERSION, type SceneIR } from "./frameIR";
-import { localTimeline, type Exploration } from "./journey";
+import {
+  eventsAt,
+  localTimeline,
+  sceneDef,
+  type Exploration,
+  type Location,
+} from "./journey";
 import { liveFrame } from "./live";
+import { atStageTime, rows, stages, type Column } from "./stages";
+import { geometry, localDelta, type Point } from "./project";
+import {
+  constrain,
+  constraintDrag,
+  freezeLabel,
+  placementOffset,
+} from "./constraints";
+import { detailLevel } from "./semantics";
+import { countText } from "./motion/count";
+import { chartSVG } from "./chart";
+import { chartMotion } from "./motion/data";
+import { layoutPanes } from "./nativePanes";
 
-// Evaluates a single-pane Scene IR in Go's trusted JS VM. No page, clock,
-// previous paint, CSS parser or user-defined program is required.
+// Only data crosses into the painter. All sampling uses the common motion,
+// constraint, layout and interaction engines. Neither side needs a DOM.
+function scene(
+  deck: Deck,
+  sample: Frame,
+  i: number,
+  issues: string[],
+  opts: Obj,
+  scale = 1,
+) {
+  const { width: w, height: h, plan } = deck;
+  if (!sample.constrained)
+    sample = constrain(sample, plan.stops?.[i]?.stepIndex ?? i, w, h);
+  const { frame, settings, quality } = stageFrame(plan, sample, i, !!opts.flat);
+  const geo = geometry(frame, w, h, !!opts.flat, (id): Point => {
+    const track = frame.fx.get(id)!.spawn!;
+    const source = track.anim!.source;
+    const initial = deck.sample(i, track.start, track);
+    const g = geometry(initial, w, h, !!opts.flat).get(source.elementId);
+    return g ? g.point(0.5, 0.5) : [0, 0];
+  });
+  const out = makeFrame(plan, i, frame, w, h, geo, issues);
+  // A relation editor samples the same world transforms and layout as the
+  // visible frame, including constrained and screen-space labels.
+  if (opts.placement) {
+    const { target, source, params, kind } = opts.placement;
+    const state = frame.state;
+    const o = state.elements[target];
+    const fields: Obj = {};
+    if (o) {
+      for (const key of [
+        "x",
+        "y",
+        "visible",
+        "to",
+        "from",
+        "opacity",
+        "w",
+        "h",
+        "text",
+        "content",
+        "label",
+        "style",
+      ])
+        if (o[key] !== undefined) fields[key] = o[key];
+    }
+    Object.assign(out, {
+      placement: {
+        fields,
+        offset: placementOffset(
+          state,
+          target,
+          source,
+          kind === "anchor",
+          w,
+          h,
+          params,
+        ),
+        freeze:
+          o && kind === "anchor" ? freezeLabel(state, target, w, h) : undefined,
+      },
+    });
+  }
+  if (opts.handles) {
+    const dragSpace: Record<string, number[]> = Object.create(null);
+    const cam = frame.state.camera;
+    for (const [id, g] of geo) {
+      const o = frame.state.elements[id];
+      if (!o) continue;
+      const z = o["x-screenFixed"]
+        ? 1
+        : opts.flat
+          ? cam.zoom
+          : (cam.zoom * cam.perspective) /
+            Math.max(100, cam.perspective - g.depth);
+      dragSpace[id] = [
+        ...localDelta(1, 0, o, geo, z || 1),
+        ...localDelta(0, 1, o, geo, z || 1),
+      ];
+    }
+    Object.assign(out, { dragSpace });
+  }
+  const def = sceneDef(plan, out.scene);
+  const stop = plan.stops?.[i]?.stepId ?? plan.document.steps[i - 1]?.id ?? "";
+  const events = eventsAt(def, stop).map((e) => e.on);
+  for (const n of out.nodes) {
+    const o = frame.state.elements[n.id],
+      p = geo.get(n.id);
+    const motion = frame.motion?.get(n.id);
+    Object.assign(n, {
+      ...(opts.preview
+        ? {
+            plane: o["x-planeId"],
+            screenFixed: !!o["x-screenFixed"],
+            continuityId: o["x-continuityId"],
+          }
+        : {}),
+      master: !!o["x-master"] || undefined,
+      role: o["x-role"],
+      autoFit: o["x-autoFit"],
+      type: o.type,
+      appearance: o["x-appearance"],
+      motion: motion?.map((m) => ({
+        ...m.a,
+        r: m.r,
+        raw: m.raw,
+        t: m.t,
+        duration: m.duration,
+        active: m.active,
+        past: m.past,
+        future: m.future,
+      })),
+    });
+    if (!p || n.kind === "edge") continue;
+    const comparison = motion?.findLast(
+      (m) => m.a.kind === "compare" && !m.future,
+    );
+    if (comparison) {
+      const { a, r } = comparison;
+      const key = Array.isArray(a.to) ? a.to[0] : a.to;
+      const target = key && key !== n.id && out.nodes.find((v) => v.id === key);
+      if (target) Object.assign(target, { comparisonOnly: true });
+      Object.assign(n, {
+        comparison: {
+          id: a.id,
+          reference: target ? target.id : undefined,
+          fraction: Math.min(1, Math.max(0, r * (a.pivot ?? 0.5))),
+        },
+      });
+    }
+    if (n.back) {
+      n.kind = o.type;
+    } else {
+      if (o["x-kind"])
+        Object.assign(n, {
+          data: o["x-data"],
+          dataset: o["x-dataset"],
+          chartColors: o["x-chartColors"],
+          sourceText: o["x-source"],
+          caption: o["x-caption"],
+          language: o["x-language"],
+          codeLines: o["x-codeLines"],
+          cropRect: o["x-crop"],
+        });
+      const plot = motion && o["x-dataset"] && chartMotion(o, motion);
+      // Restore the actual table at a table endpoint. This preserves merged
+      // cells, notes and columns that were not used as a numeric series.
+      if (
+        plot &&
+        plot.items.length &&
+        !(n.kind === "table" && plot.pos.table >= 1)
+      ) {
+        const { domain, pos, items, ink, highlight, title, metric } = plot;
+        Object.assign(n, {
+          plot: {
+            domain,
+            pos,
+            items,
+            ink,
+            highlight,
+            keyId: title?.id,
+            valueId: metric?.id,
+            title: title?.title,
+            metric: metric?.title,
+            maxLabel: plot.max?.a.label ?? "MAX",
+          },
+        });
+      } else if (n.kind === "chart" && o["x-dataset"])
+        Object.assign(n, {
+          chart: chartSVG(o, o["x-dataset"], o["x-data"] ?? {}, motion),
+        });
+      const z = o["x-semanticZoom"];
+      const level =
+        z && !opts.flat && detailLevel(Math.max(n.box[2], n.box[3]) * scale, z);
+      if (level && typeof z[level] === "string") n.text = z[level];
+      const counter = motion?.findLast((m) => m.a.kind === "count");
+      if (counter && n.text) n.text = countText(n.text, counter.r, counter);
+    }
+    if (o["x-slice"])
+      n.alpha *=
+        quality >= 3 || settings.transparency === false
+          ? 1 / (o.opacity || 1)
+          : o.opacity === undefined
+            ? 0.56
+            : 1;
+    if (
+      !opts.flat &&
+      !quality &&
+      settings.depthOfField &&
+      !settings.focusIds?.includes(n.id) &&
+      !o["x-screenFixed"] &&
+      (o.type !== "text" ||
+        (o["x-kind"] &&
+          !["markdown", "equation", "code"].includes(o["x-kind"])))
+    ) {
+      Object.assign(n, {
+        blur: Math.min(7, Math.abs(p.depth - (settings.focusZ ?? 0)) / 120),
+      });
+    }
+    const fx = frame.fx.get(n.id);
+    if (fx?.spawn?.anim?.source?.range)
+      Object.assign(n, {
+        spawn: { ...fx.spawn.anim.source, progress: fx.progress },
+      });
+  }
+  out.issues = out.issues.filter(
+    (v) => !v.startsWith("BACK_FACE:") && !v.startsWith("TEXT_ANCHOR:"),
+  );
+  return Object.assign(out, {
+    events,
+    controls: def.controls,
+    cameraState: frame.state.camera,
+    matches: opts.preview ? frameMatches(deck, i) : undefined,
+  });
+}
+
 export function bind(raw: string) {
   const ir: SceneIR = JSON.parse(raw);
   if (ir.version !== SCENE_VERSION) throw Error("SCENE_VERSION");
   const main = new Deck(ir.plan);
   return (index: number, position: number, runtime?: string) => {
     const opts: Obj = runtime ? JSON.parse(runtime) : {};
-    const root = opts.subplan ? subdeck(main, opts.subplan) : main;
-    const state = opts.explore
-      ? undefined
-      : replay(root, index, position, opts);
-    const x: Exploration | undefined = opts.explore ?? state?.explore;
-    const nested = localTimeline(root.plan, x);
-    const deck = nested ? subdeck(root, x!.local.sceneId) : root;
-    const i = nested ? x!.local.step : (x?.index ?? index);
-    const { width: w, height: h } = deck,
-      issues: string[] = [];
-    let sample = deck.sample(i, state?.positionMs ?? position);
-    if (x) sample = liveFrame(root.plan, sample, x.local, x, issues, w, h);
-    const camera = cameraOverride(root, index, opts, x?.local.sceneId);
-    if (camera)
-      sample.state = {
-        ...sample.state,
-        camera: { ...sample.state.camera, ...camera },
+    try {
+      if (opts.preview) checkCamera(main, opts);
+      // Native authoring uses the same camera fit, ancestor filtering and
+      // transform order as live exploration. This branch only returns a draft.
+      if (opts.spatialDraft) {
+        const { id, source, duration, ease, origin } = opts.spatialDraft;
+        const state = main.states[index].S;
+        const settings: SpaceOptions = {
+          ...source,
+          ids: rootSelection(state, source.ids),
+        };
+        const { to, before } = origin
+          ? { to: origin.before, before: origin.to }
+          : poseFor(state, main.width, main.height, settings);
+        const ops = spatialOps(settings, to, duration, ease, id);
+        return JSON.stringify({
+          version: SCENE_VERSION,
+          edits: {
+            ops,
+            recipe: {
+              ...settings,
+              before,
+              to,
+              duration,
+              ease,
+              generated: ops.map((o) => o.op_id),
+            },
+          },
+        });
+      }
+      const root = opts.subplan ? subdeck(main, opts.subplan) : main;
+      const state = opts.explore
+        ? undefined
+        : replay(root, index, position, opts);
+      const x: Exploration | undefined = opts.explore ?? state?.explore;
+      const nested = localTimeline(root.plan, x);
+      const deck = nested ? subdeck(root, x!.local.sceneId) : root;
+      const i = nested ? x!.local.step : (x?.index ?? index);
+      const ms = state?.positionMs ?? position;
+      const hostMs = x?.local.soloClock?.parent.positionMs ?? ms;
+      const sid =
+        x?.local.sceneId ??
+        root.plan.stops?.[index]?.sceneId ??
+        root.plan.document.meta["x-sceneId"] ??
+        "";
+      const info = sceneDef(root.plan, sid);
+      const loc = x?.local.followMs
+        ? atStageTime(root.plan, info, x.local, hostMs)
+        : x?.local;
+      const issues: string[] = [];
+      const camera = cameraOverride(root, index, opts, x?.local.sceneId);
+      let edits: ReturnType<typeof constraintDrag> | undefined;
+      const get = (
+        page: Deck,
+        step: number,
+        time: number,
+        local?: Location | Column,
+      ) => {
+        let sample = page.sample(step, time);
+        if (opts.edit && page === deck) {
+          const start = sample.state;
+          const elements = { ...sample.state.elements };
+          for (const [id, patch] of Object.entries(
+            opts.edit as Record<string, Obj>,
+          )) {
+            if (Object.hasOwn(elements, id))
+              elements[id] = { ...elements[id], ...patch };
+          }
+          sample = {
+            ...sample,
+            state: { ...sample.state, elements },
+            constrained: false,
+          };
+          edits = constraintDrag(start, step, opts.edit, sample.state);
+        }
+        if (x && local)
+          sample = liveFrame(
+            root.plan,
+            sample,
+            local,
+            x,
+            issues,
+            page.width,
+            page.height,
+          );
+        if (camera)
+          sample.state = {
+            ...sample.state,
+            camera: { ...sample.state.camera, ...camera },
+          };
+        if (opts.quality) sample.quality = opts.quality;
+        if (opts.parallax) sample.parallax = opts.parallax;
+        return sample;
       };
-    const { frame } = stageFrame(deck.plan, sample, i, false);
-    const result = makeFrame(deck.plan, i, frame, w, h, undefined, issues);
-    if (opts.preview)
-      return JSON.stringify({
-        ...result,
-        preview: {
-          camera: frame.state.camera,
+      const sample = get(deck, i, hostMs, loc);
+      const result: Obj = scene(deck, sample, i, issues, opts);
+      if (loc && rows(info).length && !opts.noViews) {
+        const stage = stages(info).find((s) => s.id === loc.stageId);
+        const panes = layoutPanes(root, info, loc, sample.layout, opts);
+        if (!info.viewLayout && !loc.override) result.nodes = [];
+        for (const pane of panes) {
+          const c = loc.columns[pane.id],
+            sub = subdeck(root, pane.sceneId);
+          if (!c) continue;
+          pane.missing = !!c.missing;
+          const chapter =
+            pane.adaptive &&
+            (sub.plan.document.steps[c.step - 1]?.title ||
+              Object.values(sub.states[0].S.elements).find(
+                (o) => o["x-role"] === "Title",
+              )?.content);
+          if (pane.showStage)
+            pane.caption = c.missing
+              ? stage?.title
+              : chapter ||
+                (stage?.title ? stage.title + " · " : "") +
+                  c.step +
+                  " / " +
+                  sub.plan.steps.length;
+          if (c.missing) continue;
+          const time =
+            loc.soloClock?.viewId === pane.id ? ms : (c.ms ?? hostMs);
+          const frame = scene(
+            sub,
+            get(sub, c.step, time, c),
+            c.step,
+            [],
+            opts,
+            pane.pose[2],
+          );
+          issues.push(...frame.issues);
+          pane.frame = frame;
+          if (pane.narrow) {
+            const target = get(
+              sub,
+              c.step,
+              sub.plan.steps[c.step - 1]?.durationMs ?? 0,
+              c,
+            );
+            pane.roles = Object.values(target.state.elements)
+              .filter(
+                (o) =>
+                  ["Heading", "Title", "Body", "Caption"].includes(
+                    o["x-role"],
+                  ) &&
+                  o.visible !== false &&
+                  (o.opacity ?? 1) > 0 &&
+                  c.layers?.[o["x-layerId"]] !== false,
+              )
+              .sort((a, b) => a.y - b.y)
+              .map((o) => [
+                o["x-role"],
+                o["x-source"] ?? o.content ?? o.text ?? "",
+              ]);
+          }
+        }
+        result.panes = panes;
+        result.frameMode = loc.mode;
+        result.issues = issues;
+      }
+      if (loc) result.highlights = loc.highlights;
+      if (opts.preview)
+        result.preview = {
+          camera: result.cameraState,
           step_index: i,
-          position_ms: state?.positionMs ?? position,
-          scene_id: x?.local.sceneId ?? result.scene,
-          highlights: x?.local.highlights,
-          tracking: x?.local.tracking,
+          position_ms: ms,
+          scene_id: sid || result.scene,
+          stage: loc?.stageId,
+          progress: loc?.progress,
+          mode: loc?.mode,
+          columns: loc?.columns,
+          selected: loc?.selected,
+          highlights: loc?.highlights,
+          tracking: loc?.tracking,
           interaction_sequence: x?.serial,
+          variables: opts.simulate ? { ...x?.shared, ...loc?.vars } : undefined,
+          stage_id: opts.simulate ? loc?.stageId : undefined,
           stack: x?.stack.map((f) => f.local.sceneId),
-        },
+        };
+      if (edits) result.edits = edits;
+      return JSON.stringify(result);
+    } catch (e) {
+      if (!opts.preview) throw e;
+      const code =
+        e instanceof Error && /^[A-Z_]+$/.test(e.message)
+          ? e.message
+          : "PREVIEW_FAILED";
+      return JSON.stringify({
+        version: SCENE_VERSION,
+        preview: { error: code },
       });
-    return JSON.stringify(result);
+    }
   };
 }

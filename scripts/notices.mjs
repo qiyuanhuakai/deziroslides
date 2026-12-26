@@ -2,39 +2,46 @@ import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 const read = (p) => readFileSync(p, "utf8").trim().replaceAll("\r\n", "\n");
-const fallback = {
-  "@cfcs/core": "NAVER Corp.",
-  "@egjs/component": "NAVER Corp.",
-  "css-styled": "Daybrush",
-  keycon: "Daybrush",
-};
 const notices = [];
-// The application uses MITNC. SPDX MIT dependencies that omit a license
-// file in their npm tarball still need the original MIT grant.
 const go = (...a) => execFileSync("go", a, { encoding: "utf8" }).trim();
-const mit = read("scripts/mit.txt");
-function add(name, dir, author) {
+function add(name, dir) {
   const file = readdirSync(dir).find((p) =>
     /^licen[sc]e(\.md|\.txt|-MIT\.txt)?$/i.test(p),
   );
-  let text = file ? read(join(dir, file)) : "";
-  if (!text && author) text = mit.replace("{author}", author);
+  const text = file ? read(join(dir, file)) : "";
   if (!text) throw Error("Missing license: " + name);
   notices.push(name + "\n" + "=".repeat(name.length) + "\n" + text);
 }
 add("Go " + go("env", "GOVERSION"), go("env", "GOROOT"));
+const required = new Set(
+  JSON.parse(go("mod", "edit", "-json")).Require.map((m) => m.Path),
+);
 for (const entry of JSON.parse(
   "[" + go("list", "-m", "-json", "all").replace(/}\s*\n\s*{/g, "},{") + "]",
 )) {
-  if (!entry.Main && read("go.mod").includes(entry.Path + " "))
-    add(entry.Path + " " + entry.Version, entry.Dir);
+  if (entry.Main || !required.has(entry.Path)) continue;
+  // A host build can leave a dependency for another platform unextracted.
+  // Read its license from the exact version selected by this module graph.
+  const dir =
+    entry.Dir ??
+    JSON.parse(go("mod", "download", "-json", entry.Path + "@" + entry.Version))
+      .Dir;
+  if (!dir)
+    throw Error(
+      "Missing source directory for " + entry.Path + " " + entry.Version,
+    );
+  add(entry.Path + " " + entry.Version, dir);
+  if (entry.Path === "github.com/MoeForge/moejs")
+    notices.push(
+      read(join(dir, "THIRD_PARTY_NOTICES")).replace(/[ \t]+$/gm, ""),
+    );
 }
 for (const [key, p] of Object.entries(
   JSON.parse(read("frontend/package-lock.json")).packages,
 )) {
   if (!key || p.dev) continue;
   const name = key.split("node_modules/").at(-1);
-  add(name + " " + p.version, join("frontend", key), fallback[name]);
+  add(name + " " + p.version, join("frontend", key));
   if (name === "katex") {
     // The formula renderer is MIT. Its typefaces carry separate OFL
     // notices (OpenType name ID 13). Keep these in the offline HTML too.

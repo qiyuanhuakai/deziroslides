@@ -15,15 +15,28 @@ import (
 // Renderer is per show. Bitmap identity and shaped glyph layouts survive
 // scrubbing and camera moves; no pixels persist in the editable document.
 type Renderer struct {
-	composites map[string]*ui.Canvas
-	used       int
-	assets     map[string]*ui.Bitmap
-	layouts    map[layoutKey]*textLayout
-	pixels     int64
+	contours     map[string][]vectorShape
+	blends       map[vectorPair][]vectorBlend
+	rasterized   map[svgKey]*ui.Bitmap
+	rasterPixels int
+	formulas     map[formulaKey]formulaBox
+	resources    store.O
+	fonts        map[string]string
+	vectors      map[string]*ui.SVG
+	charts       map[string]*ui.SVG
+	failed       map[string]error
+	NoStep       string
+	splits       map[[3]string]float32
+	Media        func(string) *ui.Bitmap
+	composites   map[string]*ui.Canvas
+	used         int
+	assets       map[string]*ui.Bitmap
+	layouts      map[layoutKey]*textLayout
+	pixels       int64
 }
 
 func NewRenderer() *Renderer {
-	return &Renderer{assets: map[string]*ui.Bitmap{}, layouts: map[layoutKey]*textLayout{}}
+	return &Renderer{failed: map[string]error{}, vectors: map[string]*ui.SVG{}, charts: map[string]*ui.SVG{}, assets: map[string]*ui.Bitmap{}, layouts: map[layoutKey]*textLayout{}}
 }
 func (r *Renderer) Load(id string, a store.O) error {
 	if r.assets[id] != nil {
@@ -34,17 +47,30 @@ func (r *Renderer) Load(id string, a store.O) error {
 		return err
 	}
 	defer done()
+	if a["mediaType"] == "image/svg+xml" {
+		svg, err := ui.ParseSVG(raw)
+		if err == nil {
+			r.vectors[id] = svg
+		}
+		return err
+	}
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(raw))
 	if err != nil {
 		return err
 	}
 	n := int64(cfg.Width) * int64(cfg.Height)
-	if cfg.Width < 1 || cfg.Height < 1 || cfg.Width > 16384 || cfg.Height > 16384 || n > 32<<20 || n+r.pixels > 64<<20 {
+	if cfg.Width < 1 || cfg.Height < 1 || cfg.Width > 16384 || cfg.Height > 16384 || n > 32<<20 {
 		return errors.New("IMAGE_LIMIT")
 	}
 	img, _, err := image.Decode(bytes.NewReader(raw))
 	if err != nil {
 		return err
+	}
+	if n+r.pixels > 64<<20 {
+		// Draw commands retain the bitmap. Evicting it here cannot blank
+		// the previous page in the middle of a crossfade.
+		clear(r.assets)
+		r.pixels = 0
 	}
 	r.assets[id] = ui.NewBitmap(img)
 	r.pixels += n
@@ -65,7 +91,7 @@ func paintColor(name string) (s.Color, bool) {
 	case "blue":
 		return s.RGB(0, 0, 255), true
 	}
-	c, err := s.ParseHex(name)
+	c, err := s.ParseHex(store.CSSColor(name))
 	return c, err == nil
 }
 func colorOf(v any, def string, a float32) s.Color {
@@ -85,32 +111,14 @@ func outline(w, h float32, kind string) *ui.Path {
 	switch kind {
 	case "diamond":
 		return new(ui.Path).MoveTo(w/2, 0).LineTo(w, h/2).LineTo(w/2, h).LineTo(0, h/2).Close()
-	case "ellipse":
+	case "hexagon":
+		return new(ui.Path).MoveTo(w/4, 0).LineTo(3*w/4, 0).LineTo(w, h/2).LineTo(3*w/4, h).LineTo(w/4, h).LineTo(0, h/2).Close()
+	case "ellipse", "circle":
 		x, y := w/2, h/2
 		a, b := x*.55228475, y*.55228475
 		return new(ui.Path).MoveTo(x, 0).CubeTo(x+a, 0, w, y-b, w, y).CubeTo(w, y+b, x+a, h, x, h).CubeTo(x-a, h, 0, y+b, 0, y).CubeTo(0, y-b, x-a, 0, x, 0).Close()
 	}
 	return nil
-}
-func (r *Renderer) picture(p *ui.Painter, n *Node, box ui.Rect) {
-	img := r.assets[n.Asset]
-	if img == nil {
-		return
-	}
-	w, h := img.Size()
-	src := ui.Rect{W: float32(w), H: float32(h)}
-	dst := box
-	if n.Fit != "stretch" {
-		zoom := min(dst.W/src.W, dst.H/src.H)
-		if n.Fit == "cover" {
-			zoom = max(dst.W/src.W, dst.H/src.H)
-		}
-		dst.W = src.W * zoom
-		dst.H = src.H * zoom
-		dst.X += (box.W - dst.W) / 2
-		dst.Y += (box.H - dst.H) / 2
-	}
-	p.Clip(box, 0, func() { p.ImageRegion(img, src, dst, ui.ImageOptions{Tint: s.RGBA(255, 255, 255, n.Alpha)}) })
 }
 func (r *Renderer) wire(p *ui.Painter, n *Node) {
 	a := n.Path
@@ -126,7 +134,7 @@ func (r *Renderer) wire(p *ui.Painter, n *Node) {
 		path.Trim(0, max(0, n.Draw))
 	}
 	if n.Draw > 0 {
-		p.StrokePath(path, width, color)
+		drawWire(p, n, path, width, color)
 	}
 	if n.Arrow && n.Draw > .9 {
 		angle := float64(a[6])
@@ -152,10 +160,10 @@ func (r *Renderer) draw(p *ui.Painter, n *Node) {
 		fill = st["fill"]
 	}
 	def, radius := "transparent", float32(0)
-	if n.Kind == "shape" {
+	if n.Kind == "shape" || n.Type == "shape" {
 		def, radius = "#e6edff", 14
 	}
-	radius = value(st, "radius", radius)
+	radius = value(n.Appearance, "radius", value(st, "radius", radius))
 	if n.Shape == "pill" {
 		radius = min(n.Width, n.Height) / 2
 	}
@@ -163,57 +171,54 @@ func (r *Renderer) draw(p *ui.Painter, n *Node) {
 	edge := colorOf(st["border"], "transparent", n.Alpha)
 	sw := value(st, "borderWidth", 2)
 	path := outline(n.Width, n.Height, n.Shape)
+	if st["shadow"] != nil && st["shadow"] != false && st["shadow"] != "" && st["shadow"] != "none" {
+		blur, dy := float32(12), float32(4)
+		if st["shadow"] == "lg" {
+			blur, dy = 30, 12
+		}
+		p.Shadow(box, radius, 0, dy, blur, 0, s.RGBA(0, 12, 40, .22*n.Alpha))
+	}
+	gradient := n.Appearance["gradient"] != nil
+	if gradient {
+		start := bg
+		if c := n.Appearance["color"]; c != nil {
+			start = colorOf(c, "transparent", n.Alpha)
+		}
+		g := ui.LinearGradient{From: start, To: colorOf(n.Appearance["gradient"], "transparent", n.Alpha), Angle: value(n.Appearance, "angle", 110)}
+		if path != nil {
+			p.FillPathGradient(path, g)
+		} else {
+			p.FillGradient(box, g, radius)
+		}
+	}
 	if path != nil {
-		if bg.A != 0 {
+		if !gradient && bg.A != 0 {
 			p.FillPath(path, bg)
 		}
 		if edge.A != 0 {
 			p.StrokePath(path, sw, edge)
 		}
 	} else {
-		if bg.A != 0 {
+		if !gradient && bg.A != 0 {
 			p.Fill(box, bg, radius)
 		}
 		if edge.A != 0 {
 			p.Border(box, edge, sw, radius)
 		}
 	}
-	rect := content(n)
-	if n.Kind == "image" {
-		r.picture(p, n, rect)
-		return
-	}
-	if n.Text != "" {
-		l := r.layout(n, rect)
-		draw := func() { l.draw(p, rect.X, rect.Y, colorOf(st["color"], "#17223b", n.Alpha)) }
-		if st["clip"] == true {
-			p.Clip(box, radius, draw)
-		} else {
-			draw()
-		}
+	draw := func() { r.face(p, n, content(n)) }
+	if st["clip"] == true || n.Appearance["radius"] != nil {
+		p.Clip(box, radius, draw)
+	} else {
+		draw()
 	}
 }
 
-// Opacity applies to the entire face. Multiplying glyph and background
-// alpha separately would tint white lettering during a fade.
-func (r *Renderer) layer(p *ui.Painter, n *Node) {
-	st := n.Style
-	if n.Alpha >= 1 || n.Text == "" || n.Kind != "shape" && st["bg"] == nil && st["fill"] == nil && st["border"] == nil {
-		r.draw(p, n)
-		return
-	}
-	pad := float32(4)
-	layout := r.Metrics(n)
-	pad = max(pad, (layout.Width-n.Width)/2+2, (layout.Height-n.Height)/2+2)
-	w, h := int(math.Ceil(float64(n.Width+2*pad))), int(math.Ceil(float64(n.Height+2*pad)))
-	if w > 4096 || h > 4096 || w*h > 4<<20 || w*h+r.used > 16<<20 {
-		r.draw(p, n)
-		return
-	}
+func (r *Renderer) canvas(key string, w, h int) *ui.Canvas {
 	if r.composites == nil {
 		r.composites = map[string]*ui.Canvas{}
 	}
-	canvas := r.composites[n.ID]
+	canvas := r.composites[key]
 	if canvas != nil {
 		if cw, ch := canvas.Size(); cw != w || ch != h {
 			canvas = nil
@@ -221,9 +226,34 @@ func (r *Renderer) layer(p *ui.Painter, n *Node) {
 	}
 	if canvas == nil {
 		canvas = ui.NewCanvas(w, h)
-		r.composites[n.ID] = canvas
+		r.composites[key] = canvas
 	}
 	r.used += w * h
+	return canvas
+}
+
+// Opacity applies to the entire face. Multiplying glyph and background
+// alpha separately would tint white lettering during a fade.
+func (r *Renderer) layer(p *ui.Painter, n *Node) {
+	st := n.Style
+	if n.Alpha >= 1 || n.Kind == "image" && n.Caption == "" || n.Kind == "text" && !strings.ContainsAny(n.Text, "<$") && st["bg"] == nil && st["fill"] == nil && st["border"] == nil {
+		r.draw(p, n)
+		return
+	}
+	pad := float32(4)
+	if n.Text != "" {
+		layout := r.Metrics(n)
+		pad = max(pad, (layout.Width-n.Width)/2+2, (layout.Height-n.Height)/2+2)
+	}
+	if st["shadow"] != nil {
+		pad = max(pad, 52)
+	}
+	w, h := int(math.Ceil(float64(n.Width+2*pad))), int(math.Ceil(float64(n.Height+2*pad)))
+	if w > 4096 || h > 4096 || w*h > 4<<20 || w*h+r.used > 16<<20 {
+		r.draw(p, n)
+		return
+	}
+	canvas := r.canvas(n.Source+"#"+n.ID, w, h)
 	canvas.Draw(p, func(cp *ui.Painter) {
 		full := *n
 		full.Alpha = 1
@@ -270,26 +300,13 @@ func (r *Renderer) paint(p *ui.Painter, box ui.Rect, f *Delta, alpha bool) {
 				p.Fill(stage, colorOf(f.Background, "#fff", 1), 0)
 			}
 			p.Clip(stage, 0, func() {
-				for _, n := range f.Nodes {
-					if n.Alpha <= 0 {
-						continue
-					}
-					if n.Kind == "edge" {
-						r.wire(p, n)
-						continue
-					}
-					x := n.Transform
-					m := ui.Matrix{A: x[0], B: x[1], C: x[2], D: x[3], X: x[4], Y: x[5], G: x[6], H: x[7]}
-					p.Transform(m, func() { r.layer(p, n) })
-				}
+				r.paintFrame(p, &f.Frame, 1, f.Highlights)
 			})
 		})
 	})
 }
 func (r *Renderer) Render(f *Delta, width, height int) *image.RGBA {
-	return ui.Render(func() {
-		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, box ui.Rect) { r.Paint(p, box, f) })
-	}, width, height, 1)
+	return ui.RenderDraw(width, height, 1, func(p *ui.Painter, box ui.Rect) { r.Paint(p, box, f) })
 }
 
 // Offscreen MyGo surfaces have an opaque clear color. Render on two
@@ -297,12 +314,10 @@ func (r *Renderer) Render(f *Delta, width, height int) *image.RGBA {
 // This keeps white glyphs, feathered edges and overlapping translucent fills.
 func transparentStage(w, h int, draw func(*ui.Painter)) *image.RGBA {
 	paint := func(value uint8) *image.RGBA {
-		return ui.Render(func() {
-			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, box ui.Rect) {
-				p.Fill(box, s.RGB(value, value, value), 0)
-				draw(p)
-			})
-		}, w, h, 1)
+		return ui.RenderDraw(w, h, 1, func(p *ui.Painter, box ui.Rect) {
+			p.Fill(box, s.RGB(value, value, value), 0)
+			draw(p)
+		})
 	}
 	dark, light := paint(0), paint(255)
 	for i := 0; i+3 < len(dark.Pix) && i+3 < len(light.Pix); i += 4 {
@@ -337,7 +352,7 @@ func (r *Renderer) RenderMovie(f *Delta, w, h int, transparent bool, overlay fun
 	if transparent {
 		return transparentStage(w, h, func(p *ui.Painter) { paint(p, ui.Rect{W: float32(w), H: float32(h)}) })
 	}
-	return ui.Render(func() { ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(paint) }, w, h, 1)
+	return ui.RenderDraw(w, h, 1, paint)
 }
 func Overlay(w, h int, paint func(*ui.Painter, ui.Rect)) *image.RGBA {
 	return transparentStage(w, h, func(p *ui.Painter) { paint(p, ui.Rect{W: float32(w), H: float32(h)}) })

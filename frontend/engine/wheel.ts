@@ -96,8 +96,8 @@ export class WheelGate {
       };
     if (Math.abs(x) >= Math.abs(y)) return;
     const d = Math.sign(y);
-    // Browser wheel notches are normally 100 px (Chromium), 120 px
-    // (WebView2), 3 lines (Firefox) or a whole page in page mode.
+    // Browser wheel notches often span 100 or 120 pixels, three lines
+    // (Firefox) or a whole page in page mode.
     const notch = e.deltaMode !== 0 || (!x && [100, 120].includes(Math.abs(y)));
     if (this.tail && !(page && notch)) return;
     if (page) {

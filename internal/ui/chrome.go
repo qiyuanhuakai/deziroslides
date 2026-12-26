@@ -10,6 +10,32 @@ import (
 )
 
 var symbols = map[string]string{
+	"pointer":     "M5 3L20 13L13 14L10 21Z",
+	"pen":         "M4 21L5 16L17 4Q19 2 21 5L9 19Z M14 7L18 11",
+	"highlighter": "M6 15L15 4L21 9L11 20Z M6 16L3 20H10 M12 8L17 13",
+	"eraser":      "M3 14L14 3L21 10L10 21H8Z M8 9L15 16 M10 21H21",
+	"laser":       "M4 17L11 10L14 13L7 20Z M14 4V7 M18 7L21 4 M18 11H22 M10 7L8 5 M17 15L19 17",
+	"clear":       "M5 7H19 M10 4H14 M7 7L8 20H16L17 7 M10 10V16 M14 10V16",
+	"black":       "M3 4H21V20H3Z M7 8H17V16H7Z M8 10H16 M8 12H16 M8 14H16",
+	"white":       "M3 4H21V20H3Z",
+	"pause":       "M8 5V19 M16 5V19",
+	"more":        "M5 11V13 M12 11V13 M19 11V13",
+	"map":         "M3 5L9 3L15 5L21 3V19L15 21L9 19L3 21Z M9 3V19 M15 5V21",
+	"grid":        "M3 4H10V11H3Z M14 4H21V11H14Z M3 14H10V21H3Z M14 14H21V21H14Z",
+	"fit":         "M4 10V4H10 M14 4H20V10 M20 14V20H14 M10 20H4V14 M8 9H16V15H8Z",
+	"zoomOut":     "M5 12H19", "zoomIn": "M5 12H19 M12 5V19",
+	"sidebar":    "M3 4H21V20H3Z M9 4V20 M5 8H7 M5 12H7 M5 16H7",
+	"book":       "M2 5Q7 3 12 6Q17 3 22 5V19Q17 17 12 20Q7 17 2 19Z M12 6V20",
+	"exit":       "M11 4H4V20H11 M10 12H21 M16 7L21 12L16 17",
+	"popout":     "M13 4H20V11 M20 4L11 13 M9 5H4V20H19V15",
+	"fullscreen": "M3 9V4H9 M15 4H21V9 M21 15V20H15 M9 20H3V15",
+	"chevron":    "M6 9L12 15L18 9",
+	"pin":        "M8 3H16L15 11L19 15H5L9 11Z M12 15V22",
+	"collapse":   "M15 4L7 12L15 20",
+	"expand":     "M9 4L17 12L9 20",
+	"play":       "M6 3L20 12L6 21Z",
+	"rotate":     "M20 10A8 8 0 1 0 20 16 M20 4V10H14",
+
 	"hideInspector":    "M3 4H21V20H3Z M15 4V20 M7 9L10 12L7 15",
 	"showInspector":    "M3 4H21V20H3Z M15 4V20 M10 9L7 12L10 15",
 	"minWindow":        "M4 12H20",
@@ -100,6 +126,7 @@ func (w *Shell) panelFor(m *Model) panel {
 }
 func (w *Shell) View() {
 	c := ui.Current()
+	c.SetMenuPresentation(ui.PopoverMenus)
 	for key, name := range map[ui.Key]string{ui.KeyS: "save", ui.KeyO: "open", ui.KeyN: "new", ui.KeyZ: "undo", ui.KeyY: "redo", ui.KeyD: "duplicate", ui.KeyG: "group"} {
 		ui.Shortcut(ui.Cmd, key, func() { w.Do(name, "") })
 	}
@@ -111,6 +138,7 @@ func (w *Shell) View() {
 	})
 	ui.Shortcut(0, ui.KeyF5, func() { w.Do("play", "") })
 	ui.Shortcut(ui.Shift, ui.KeyF5, func() { w.Do("current", "") })
+	language := ui.NewMemo(func() string { return w.Model.Get().Language })
 	look := ui.NewMemo(func() *appearance { return w.Model.Get().appearance() })
 	// The MyGo root paints behind the scoped theme. Leave it clear while
 	// the compositor is active so the window tint can show the backdrop.
@@ -122,6 +150,8 @@ func (w *Shell) View() {
 		return s.Background(look.Get().kit.Theme(c).Background)
 	}))
 	ui.Dynamic(func() {
+		// The editor, as well as the chrome, owns menus with localized labels.
+		language.Get()
 		look.Get().window(c).Style(fill).Children(w.content)
 	})
 }
@@ -164,13 +194,10 @@ func (w *Shell) content() {
 	ui.Dynamic(func() { w.panelFor(w.Model.Peek()).toolBar(tools.Get()) })
 	ui.Row().Style(flex, s.Align(s.Stretch)).Children(func() {
 		ui.Column().Style(flex).Children(func() {
-			ui.Dynamic(func() {
-				if v := w.Web.Get(); v != nil {
-					w.Surface = ui.WebView(v).Style(flex)
-				} else {
-					ui.Spacer()
-				}
-			})
+			w.Surface = ui.Column().Style(flex)
+			if w.Content != nil {
+				w.Surface.Children(w.Content)
+			}
 			ui.Divider()
 			bottom := ui.NewMemoFunc(w.Model.Get, sameBottom)
 			ui.Dynamic(func() { w.panelFor(bottom.Get()).bottom() })
@@ -507,22 +534,6 @@ func (p panel) options() {
 		ui.Divider()
 		p.toggle("private", p.Strip)
 		p.toggle("keep", p.Keep)
-		ui.Row().Style(row).Children(func() {
-			current := p.Stage
-			if current == "" {
-				current = "stageAuto"
-			}
-			p.caption("stageBackend")
-			p.choice("stageBackend", []string{"stageAuto", "stageNative", "stageWeb"}, current, func(v string) { p.Do("stage", v) })
-		})
-		ui.Row().Style(row).Children(func() {
-			current := p.Backend
-			if current == "" {
-				current = "autoGPU"
-			}
-			p.caption("graphicsBackend")
-			p.choice("graphicsBackend", []string{"autoGPU", "compatGPU", "forceGPU"}, current, func(v string) { p.Do("backend", v) })
-		})
 		p.toggle("wheelZoom", p.WheelZoom)
 		if !p.WheelZoom {
 			p.toggle("reverseWheel", p.ReverseWheel)

@@ -41,15 +41,15 @@ func (s *deliveryStatus) start() (context.Context, func(), error) {
 func progressDelivery(ctx context.Context, phase string, n, total int) {
 	progress.Report(ctx, phase, n, total)
 }
-func (b *Bridge) DeliveryProgress() O { return b.h.exportStatus.status() }
-func (b *Bridge) VisualProgress() O   { return b.h.visualStatus.status() }
-func (b *Bridge) CancelVisual()       { b.h.visualStatus.stop() }
+func (b *editorServices) DeliveryProgress() O { return b.h.exportStatus.status() }
+func (b *editorServices) VisualProgress() O   { return b.h.visualStatus.status() }
+func (b *editorServices) CancelVisual()       { b.h.visualStatus.stop() }
 func (s *deliveryStatus) status() O {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return O{"done": s.done, "total": s.total, "phase": s.phase, "active": s.cancel != nil}
 }
-func (b *Bridge) CancelDelivery() { b.h.exportStatus.stop() }
+func (b *editorServices) CancelDelivery() { b.h.exportStatus.stop() }
 func (s *deliveryStatus) stop() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -57,7 +57,7 @@ func (s *deliveryStatus) stop() {
 		s.cancel()
 	}
 }
-func (b *Bridge) RevealDelivery() {
+func (b *editorServices) RevealDelivery() {
 	s := &b.h.exportStatus
 	s.mu.Lock()
 	path := s.path

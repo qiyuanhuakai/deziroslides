@@ -97,7 +97,6 @@ export class Scene {
   private contents = new WeakMap<HTMLElement, string>();
   private detail = new Map<string, Detail>();
   private sceneKey = "";
-  publish?: (frame: FrameIR) => boolean;
   capture?: (frame: FrameIR) => void;
   geo = new Map<string, Projection>();
   constructor(
@@ -226,7 +225,7 @@ export class Scene {
       this.detail.set(id, level);
       if (z[level] === false) p.alpha = 0;
     }
-    if (this.publish || this.capture) {
+    if (this.capture) {
       const packet = makeFrame(
         this.deck.plan,
         i,
@@ -235,36 +234,7 @@ export class Scene {
         this.deck.height,
         geo,
       );
-      this.capture?.(packet);
-      if (this.publish?.(packet)) {
-        // Interactive hit regions remain in the control surface. Only MyGo
-        // paints the stage. Never put slide text or images under the overlay.
-        this.stage.style.backgroundColor = "transparent";
-        for (const n of this.nodes.values()) n.style.display = "none";
-        for (const op of packet.nodes) {
-          if (op.kind === "edge") continue;
-          let node = this.nodes.get(op.id);
-          if (!node) {
-            node = document.createElement("div");
-            node.className = "atom";
-            node.dataset.id = op.id;
-            node.append(document.createElement("div"));
-            node.firstElementChild!.className = "face";
-            this.nodes.set(op.id, node);
-            this.stage.append(node);
-          }
-          node.style.display = "";
-
-          Object.assign(node.style, {
-            width: px(op.width!),
-            height: px(op.height!),
-            transform: geo.get(op.id)!.css,
-            zIndex: String(op.z),
-            pointerEvents: elements[op.id]["x-master"] ? "none" : "",
-          });
-        }
-        return;
-      }
+      this.capture(packet);
     }
     for (const id of order) {
       const o = elements[id],

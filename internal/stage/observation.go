@@ -4,6 +4,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/qiyuanhuakai/deziroslides/internal/fontlist"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
@@ -87,7 +88,15 @@ func (r *Renderer) Measure(f *Frame, minimum float64, full bool) (Observation, [
 		rect Box
 	}
 	var lines []line
+	var faces fontlist.Inspector
 	for _, n := range f.Nodes {
+		if n.Alpha > 0 {
+			for _, name := range r.FontFamilies(n) {
+				if absent, _ := faces.Missing(name, "A", 400, false); absent {
+					issues = append(issues, store.O{"id": n.ID, "code": "FONT_MISSING", "family": name, "fallback": "system-ui"})
+				}
+			}
+		}
 		if n.Kind == "edge" && full && n.Alpha >= .12 && n.Draw >= .999 {
 			e := n.Path
 			report.Links = append(report.Links, Connection{ID: n.ID, From: n.From, To: n.To, Ends: [4]float64{float64(e[0]), float64(e[1]), float64(e[4]), float64(e[5])}})
@@ -120,8 +129,8 @@ func (r *Renderer) Measure(f *Frame, minimum float64, full bool) (Observation, [
 			if m.Height > rect.H+1 || m.Width > rect.W+1 || m.Truncated {
 				issues = append(issues, store.O{"code": "CONTENT_OVERFLOW", "id": n.ID, "width": float64(m.Width), "height": float64(m.Height), "box": []any{float64(rect.W), float64(rect.H)}})
 			}
-			if d.Size < minimum {
-				issues = append(issues, store.O{"code": "FONT_TOO_SMALL", "id": n.ID, "sizePx": d.Size, "minPx": minimum})
+			if size := smallestType(n, d.Size); size < minimum {
+				issues = append(issues, store.O{"code": "FONT_TOO_SMALL", "id": n.ID, "sizePx": size, "minPx": minimum})
 			}
 			for _, l := range m.Lines {
 				bounds := n.lineBox(rect.X+l.X, rect.Y+l.Y, l.Width, l.Height)
@@ -169,4 +178,37 @@ func (r *Renderer) Measure(f *Frame, minimum float64, full bool) (Observation, [
 		}
 	}
 	return report, issues
+}
+
+// MeasureScene preserves per-view identity: IDs are local to each scene.
+// Report coordinates in their own viewport and projected sizes on the page.
+func (r *Renderer) MeasureScene(f *Frame, minimum float64, full bool) ([]Observation, []any) {
+	var samples []Observation
+	var issues []any
+	var visit func(*Frame, string, float64)
+	visit = func(frame *Frame, view string, scale float64) {
+		sample, local := r.Measure(frame, minimum, full)
+		sample.View = view
+		if full {
+			for i := range sample.Items {
+				sample.Items[i].Projected *= scale
+			}
+			samples = append(samples, sample)
+		}
+		for _, issue := range local {
+			it := store.Obj(issue)
+			it["scene"] = frame.Scene
+			if view != "" {
+				it["view_id"] = view
+			}
+			issues = append(issues, it)
+		}
+		for _, v := range frame.Panes {
+			if v.Frame != nil && !v.Missing && v.Opacity > 0 && v.Pose[2] > 0 {
+				visit(v.Frame, v.ID, scale*float64(v.Pose[2]))
+			}
+		}
+	}
+	visit(f, "", 1)
+	return samples, issues
 }

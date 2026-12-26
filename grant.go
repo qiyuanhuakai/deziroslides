@@ -19,7 +19,7 @@ func outputName(name string) bool {
 	return name != "" && name != "." && filepath.IsLocal(name) && filepath.Base(name) == name && !strings.ContainsAny(name, "/\\:\x00") && strings.TrimSpace(name) == name && !strings.HasSuffix(name, ".")
 }
 func (h *host) exportGrant(dir string) func(context.Context, store.Snapshot, O) (O, error) {
-	return exportGrant(dir, printer.render)
+	return exportGrant(dir, renderExport)
 }
 func exportGrant(dir string, render renderDelivery) func(context.Context, store.Snapshot, O) (O, error) {
 	return func(ctx context.Context, r store.Snapshot, a O) (O, error) {
@@ -48,7 +48,7 @@ func exportGrant(dir string, render renderDelivery) func(context.Context, store.
 	}
 }
 func deliver(ctx context.Context, dir, name string, plan *store.Plan, opt exporter.Options, lang string, keep, replace bool) (O, error) {
-	return deliverUsing(ctx, dir, name, plan, opt, lang, keep, replace, printer.render)
+	return deliverUsing(ctx, dir, name, plan, opt, lang, keep, replace, renderExport)
 }
 func deliverUsing(ctx context.Context, dir, name string, plan *store.Plan, opt exporter.Options, lang string, keep, replace bool, render renderDelivery) (O, error) {
 	if opt.Language == "" {

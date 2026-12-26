@@ -18,7 +18,7 @@ type visualRequest struct {
 	Commands []any
 }
 
-func (b *Bridge) Visual(raw string) (O, error) {
+func (b *editorServices) Visual(raw string) (O, error) {
 	var a visualRequest
 	if err := json.Unmarshal([]byte(raw), &a); err != nil {
 		return nil, err

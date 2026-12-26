@@ -2,7 +2,7 @@
 
 [初稿、审阅与冲突处理 · Workflows](../scripts/mcp-workflows.mjs) · [运动编排与精确取帧 · Motion API](https://github.com/qiyuanhuakai/deziroslides/blob/main/docs/motion.md#motion-api) · [可执行示例](https://github.com/qiyuanhuakai/deziroslides/blob/main/scripts/mcp-motion.mjs)
 
-`dzs mcp` 通过标准输入输出通信，默认使用独立的内存文稿，不打开编辑器。需要共享窗口时加 `--gui`。启动、读取和批量修改无需浏览器。版式检查和导出可以使用原生后端。Web 预览或要求浏览器的功能按需启动独立的 Chromium、Chrome 或 Edge，可用 `DZS_BROWSER` 指定路径。只连接可信客户端。让客户端启动独立的 `dzs` 程序。用 `dzs mcp --help` 查看包含绝对路径的配置示例。先创建空的输出目录，输入项目可省略。
+`dzs mcp` 通过标准输入输出通信，默认使用独立的内存文稿，不打开编辑器。需要共享窗口时加 `--gui`。启动、批量修改、默认版式检查和预览均无需浏览器。MyGo 在后台绘制画面。若预览返回 `TEXT_RENDERER_UNAVAILABLE`，请检查运行服务器的系统字体和文字库，Linux 需要 Pango 和 Cairo。显式选择网页渲染或试播导出的 HTML 时，才会调用独立的 Chromium、Chrome 或 Edge，可用 `DZS_BROWSER` 指定路径。只连接可信客户端。让客户端启动独立的 `dzs` 程序。用 `dzs mcp --help` 查看包含绝对路径的配置示例。先创建空的输出目录，输入项目可省略。
 
 ```sh
 mkdir output
@@ -11,7 +11,7 @@ dzs mcp geometry.deziro.json --output-dir output
 
 `--output-dir` 授权当前会话在指定目录内创建文件。省略时仍可编辑和预览，导出请求会返回 `OUTPUT_NOT_GRANTED`。项目副本包含原始备注。发送给观众的页面请单独导出 HTML、PDF、PNG、PPTX 或 MP4。请先核对音轨、阅读版与可编辑内容的交付范围。
 
-By default the server owns an in-memory document and exits on stdin EOF. Pass `--gui` to share the editor. Use `save_as` in an authorized output directory before disconnecting. Use a trusted client, an existing output directory and a copy of the [report example](../examples/geometry.deziro.json). Start the client with the command above. Without the output grant, the client can edit and preview but cannot export. [A runnable Node client](../scripts/mcp-guide.mjs) exercises the examples below on a temporary copy.
+By default the server owns an in-memory document and exits on stdin EOF. Pass `--gui` to share the editor. MyGo handles layout checks and previews offscreen by default. For `TEXT_RENDERER_UNAVAILABLE`, check the host fonts and the Pango and Cairo libraries on Linux. Web rendering and exported HTML smoke tests use an external browser. Use `save_as` in an authorized output directory before disconnecting. Use a trusted client, an existing output directory and a copy of the [report example](../examples/geometry.deziro.json). Start the client with the command above. Without the output grant, the client can edit and preview but cannot export. [A runnable Node client](../scripts/mcp-guide.mjs) exercises the examples below on a temporary copy.
 
 ## 1. 确认目标和版本 · Read before editing
 

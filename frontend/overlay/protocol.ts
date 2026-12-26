@@ -1,4 +1,4 @@
-import type { PresenterState, Input } from "../generated";
+import type { PresenterState, Input } from "../engine/protocol";
 import type { Plan, Obj } from "../engine/plan";
 import { Journey } from "../engine/journey";
 import { Pacing, canAdvance } from "../engine/timing";

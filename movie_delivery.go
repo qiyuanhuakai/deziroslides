@@ -64,9 +64,11 @@ func movieDelivery(ctx context.Context, root *os.Root, name string, d *exporter.
 	defer cancel()
 	var result O
 	var err error
-	for pass := 0; pass < 2; pass++ {
-		result, err = encodeMovie(timed, root, name, d, replace, pass > 0)
-		if !errors.Is(err, errSurface) || timed.Err() != nil || d.Renderer != "mygo.offscreen" {
+	// A lost native surface can be recreated once. Only an explicit HTML
+	// target can launch a browser, even during a retry.
+	for pass := range 2 {
+		result, err = encodeMovie(timed, root, name, d, replace)
+		if pass > 0 || !errors.Is(err, errSurface) || timed.Err() != nil || d.Renderer != "mygo.offscreen" {
 			break
 		}
 		d.Fallback = append(d.Fallback, O{"code": "stageSurface", "restarted": true})
@@ -76,14 +78,14 @@ func movieDelivery(ctx context.Context, root *os.Root, name string, d *exporter.
 	}
 	return result, err
 }
-func encodeMovie(parent context.Context, root *os.Root, name string, d *exporter.Delivery, replace, web bool) (O, error) {
+func encodeMovie(parent context.Context, root *os.Root, name string, d *exporter.Delivery, replace bool) (O, error) {
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 	watchdog := time.AfterFunc(3*time.Minute, cancel)
 	defer watchdog.Stop()
 	t := d.Timeline
 	progressDelivery(ctx, "moviePreparing", 0, t.Frames)
-	engine, err := newMovieEngine(ctx, d, web)
+	engine, err := newMovieEngine(ctx, d)
 	if err != nil {
 		return nil, err
 	}

@@ -218,7 +218,7 @@ func setupUpdates(h *host) {
 	if mygo.Updater.RolledBack() != "" {
 		notice("rollback")
 	}
-	if h.prefs.Auto && h.mcpArgs == nil {
+	if h.prefs.Auto && h.mcpArgs == nil && testWindowOptions == nil {
 		_ = check(false)
 	}
 }

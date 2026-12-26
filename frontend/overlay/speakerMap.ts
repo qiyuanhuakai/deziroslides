@@ -7,7 +7,7 @@ import { Scene } from "../engine/scene";
 import { sampleTime, type State } from "./protocol";
 import { translate } from "../i18n";
 import "./speakerMap.css";
-import { openMenu } from "./menu";
+import { dialogPicker, openMenu, dialogNotice, selectionItems } from "./menu";
 
 type MapOptions = {
   deck: Deck;
@@ -76,10 +76,11 @@ export function openPresenterMap(opt: MapOptions) {
     side = append(layout, "aside");
   const preview = append(side, "div", "map-thumb");
   const info = append(side, "strong", "map-name");
-  const route = append(side, "select");
-  route.setAttribute("aria-label", t("mapRouteIndex"));
-  const steps = append(side, "select");
-  steps.setAttribute("aria-label", t("step"));
+  const route = dialogPicker(side, t("mapRouteIndex"), (id) => {
+    select(Number(id));
+    field.locate(stops[Number(id)].slideId);
+  });
+  const steps = dialogPicker(side, t("step"), (id) => select(Number(id)));
   const next = append(side, "div", "map-next");
   const notes = append(side, "article", "map-notes");
   notes.hidden = !presenter;
@@ -108,13 +109,14 @@ export function openPresenterMap(opt: MapOptions) {
   const go = button(bottom, "mapGo", () => jump(false));
   go.classList.add("primary");
   dlg.oncontextmenu = (e) => {
-    if ((e.target as Element).closest("input,select")) return;
+    if ((e.target as Element).closest("input,.dialog-picker")) return;
     const id = (e.target as Element).closest<HTMLElement>("[data-tile]")
       ?.dataset.tile;
     if (id) selectTile(id);
     openMenu(
       e,
       [
+        ...selectionItems(e, t, (msg) => dialogNotice(dlg, msg)),
         {
           id: "mapGo",
           label: t("mapGo"),
@@ -182,28 +184,32 @@ export function openPresenterMap(opt: MapOptions) {
     const stop = stops[i];
     visit.disabled = go.disabled = chapter.disabled = !stop;
     field.update(data.tiles, order, stop ? [stop.slideId] : []);
-    steps.replaceChildren();
     if (!stop) {
+      steps.update("", []);
       info.textContent = t("mapNotFound");
       notes.textContent = "";
       preview.hidden = true;
       return;
     }
     preview.hidden = false;
-    for (const [k, s] of stops.entries())
-      if (s.routeIndex === stop.routeIndex)
-        steps.add(
-          new Option(
-            s.stepIndex
-              ? s.stepIndex +
-                  "   " +
-                  (p.document.steps[k - 1]?.title || t("step"))
-              : t("base"),
-            String(k),
-          ),
-        );
-    steps.value = String(i);
-    route.value = String(data.rows[stop.routeIndex].index);
+    steps.update(
+      String(i),
+      stops.flatMap((s, k) =>
+        s.routeIndex === stop.routeIndex
+          ? [
+              {
+                id: String(k),
+                label: s.stepIndex
+                  ? s.stepIndex +
+                    "   " +
+                    (p.document.steps[k - 1]?.title || t("step"))
+                  : t("base"),
+              },
+            ]
+          : [],
+      ),
+    );
+    route.update(String(data.rows[stop.routeIndex].index));
     info.textContent = stop.number + "  " + stop.title;
     display.still(i);
     display.resize(preview.clientWidth / deck.width);
@@ -213,39 +219,28 @@ export function openPresenterMap(opt: MapOptions) {
   }
   function filter() {
     const key = search.value.trim().toLocaleLowerCase();
-    route.replaceChildren();
     const rows = data.rows.filter((a) =>
       [a.title, a.chapter, String(a.number)].some((s) =>
         s.toLocaleLowerCase().includes(key),
       ),
     );
-    for (const a of rows)
-      route.add(
-        new Option(
-          stops[a.index].routeIndex + 1 + "   " + a.title,
-          String(a.index),
-        ),
-      );
-    if (key) {
-      const i = rows[0]?.index ?? -1;
-      select(i);
-      if (rows.length) field.fitAll(rows);
-    } else {
-      route.value = String(data.rows[stops[cursor].routeIndex].index);
-      select(cursor);
-    }
+    const dest = key ? (rows[0]?.index ?? -1) : cursor;
+    route.update(
+      dest < 0 ? "" : String(data.rows[stops[dest].routeIndex].index),
+      rows.map((a) => ({
+        id: String(a.index),
+        label: stops[a.index].routeIndex + 1 + "   " + a.title,
+      })),
+    );
+    select(dest);
+    if (key && rows.length) field.fitAll(rows);
   }
   search.oninput = filter;
-  route.onchange = () => {
-    select(+route.value);
-    field.locate(stops[+route.value].slideId);
-  };
-  steps.onchange = () => select(+steps.value);
   dlg.addEventListener("keydown", (e) => {
     if (e.isComposing) return;
     if (
       e.key === "Enter" &&
-      !(e.target as HTMLElement)?.closest("select,button:not([data-tile])")
+      !(e.target as HTMLElement)?.closest("button:not([data-tile])")
     ) {
       e.preventDefault();
       e.stopPropagation();

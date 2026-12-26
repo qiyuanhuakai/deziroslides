@@ -14,8 +14,7 @@ import (
 	"github.com/qiyuanhuakai/deziro-ui/packages/ui-native/themes"
 )
 
-// CanvasTheme is resolved next to the native Kit. The embedded editor gets
-// the exact same palette, including the recipe's translucent surface color.
+// The native canvas and the standalone HTML player share the app palette.
 type CanvasTheme struct {
 	Background string            `json:"background"`
 	Surface    string            `json:"surface"`
@@ -103,8 +102,7 @@ func loadAppearances() map[variant]*appearance {
 	return result
 }
 
-// The WebView cannot mount MyGo widgets. Project their state paints from the
-// same bundled desktop recipe, without exposing arbitrary CSS to documents.
+// Project the desktop recipe into CSS variables for the offline player.
 func toolbarVars(t theme.ToolbarAppearance) map[string]string {
 	css := map[string]string{
 		"--tool-size":     fmt.Sprintf("%gpx", t.Button.Width),

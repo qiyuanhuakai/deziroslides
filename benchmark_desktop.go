@@ -3,20 +3,17 @@
 package main
 
 import (
-	_ "embed"
 	"encoding/json"
-	"github.com/egoist/mygo"
-	"log"
+	"fmt"
 	"os"
 	"runtime"
+	"slices"
 	"time"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 )
 
-//go:embed frontend/tests/benchmark-desktop.js
-var desktopBenchmark string
-
-// Only compiled into the test binary. The page, thumbnails and click handlers
-// are those of the editor. No benchmark bridge is exposed to user documents.
 func init() {
 	ready = append(ready, func(h *host) {
 		if os.Getenv("SLIDES_BENCH") != "pages" {
@@ -24,47 +21,107 @@ func init() {
 		}
 		go func() {
 			defer mygo.App.Quit()
-			page := h.shell.Web.Peek().Page()
-			deadline := time.Now().Add(30 * time.Second)
-			active := false
-			var peak uint64
-			for time.Now().Before(deadline) {
-				if !active {
-					ok, _ := page.Eval(`document.readyState==="complete"&&document.querySelectorAll(".slide-list .page").length===100&&!!document.querySelector(".paper [data-id=marker]")`)
-					if ok == true {
-						if _, e := page.Eval(desktopBenchmark); e != nil {
-							log.Fatal(e)
-						}
-						active = true
-						deadline = time.Now().Add(150 * time.Second)
-					}
-					time.Sleep(15 * time.Millisecond)
-					continue
-				}
-				var stats runtime.MemStats
-				runtime.ReadMemStats(&stats)
-				peak = max(peak, stats.HeapAlloc)
-				s, _ := page.Eval(`window.desktopBenchResult || ""`)
-				if raw, ok := s.(string); ok && raw != "" {
-					var report O
-					if e := json.Unmarshal([]byte(raw), &report); e != nil {
-						log.Fatal(e)
-					}
-					if report["error"] != nil {
-						log.Fatal(report["error"])
-					}
-					report["peakGoHeapBytes"] = peak
-					if e := json.NewEncoder(os.Stdout).Encode(report); e != nil {
-						log.Fatal(e)
-					}
-					return
-				}
-				time.Sleep(150 * time.Millisecond)
-			}
-			if !active {
-				log.Fatal("editor failed to load the 100-page fixture")
-			}
-			log.Fatal("desktop benchmark did not settle")
+			r := desktopRun{h, ""}
+			r.wait("100-page fixture", func() bool {
+				v := h.doc.Visible()
+				return v.Book != nil && len(v.Book.Pages) == 100 && h.editor.frame != nil && h.editor.frame.ByID("marker") != nil
+			})
+			checkDesktop(json.NewEncoder(os.Stdout).Encode(r.pageBenchmark()))
 		}()
 	})
+}
+
+// AfterFrame marks the first layout where the canvas and its thumbnail
+// both agree. Also record the round trip including full-window readback
+// and PNG encoding; the hidden window needs a capture to force a frame.
+func (r desktopRun) pageBenchmark() O {
+	var peak uint64
+	thumbs := 0
+	env := O{"renderer": "MyGo", "agent": runtime.GOOS + "/" + runtime.GOARCH + " " + runtime.Version(), "visibility": "hidden", "readback": "PNG"}
+	var ids []string
+	mygo.RunOnMain(func() {
+		for _, p := range r.doc.Visible().Book.Pages {
+			ids = append(ids, p.ID())
+		}
+		w, h := r.win.ContentSize()
+		env["viewport"] = []int{w, h}
+		if screens := mygo.Screen.Displays(); len(screens) > 0 {
+			env["display"] = []int{screens[0].Bounds.Width, screens[0].Bounds.Height}
+			env["ratio"] = screens[0].ScaleFactor
+		}
+	})
+	var requested int
+	var pending, settled time.Time
+	// Install the callback on the editor's own window thread and lifetime.
+	_, err := r.win.CapturePage()
+	checkDesktop(err)
+	installed := make(chan struct{})
+	r.editor.ctx.Post(func() {
+		ui.AfterFrame(func() {
+			if pending.IsZero() || !settled.IsZero() {
+				return
+			}
+			f := r.editor.frame
+			id := ids[requested]
+			e := r.editor.thumbs.entries[id]
+			if r.slideID == id && f != nil && len(f.Nodes) == 21 && f.ByID("marker") != nil && f.ByID("marker").Text == fmt.Sprintf("Page %d", requested+1) && e != nil && e.ready && e.bitmap != nil && e.generation == r.editor.thumbs.generation.Load() {
+				settled = time.Now()
+				thumbs = max(thumbs, len(r.editor.thumbs.order))
+			}
+		})
+		close(installed)
+	})
+	select {
+	case <-installed:
+	case <-time.After(5 * time.Second):
+		requireDesktop(false, "no desktop frame hook")
+	}
+	visit := func(index int) (float64, float64, float64) {
+		start := time.Now()
+		var sampled, ready time.Time
+		mygo.RunOnMain(func() {
+			requested, pending, settled = index, start, time.Time{}
+			r.editor.pickPage(ids[index], false, 0)
+			r.editor.repaint()
+			sampled = time.Now()
+		})
+		for time.Since(start) < 8*time.Second {
+			_, err := r.win.CapturePage()
+			checkDesktop(err)
+			mygo.RunOnMain(func() { ready = settled })
+			if !ready.IsZero() {
+				break
+			}
+		}
+		requireDesktop(!ready.IsZero(), "page did not settle: "+ids[index])
+		finished := time.Now()
+		var stats runtime.MemStats
+		runtime.ReadMemStats(&stats)
+		peak = max(peak, stats.HeapAlloc)
+		millis := func(end time.Time) float64 { return float64(end.Sub(start)) / 1e6 }
+		return millis(sampled), millis(ready), millis(finished)
+	}
+	visit(0)
+	env["coldStartEpochMs"] = time.Now().UnixMilli()
+	rounds := []O{}
+	for round := range 2 {
+		samples, frames, readbacks := []float64{}, []float64{}, []float64{}
+		for i := 1; i <= 100; i++ {
+			s, f, m := visit(i * 37 % 100)
+			samples = append(samples, s)
+			frames = append(frames, f)
+			readbacks = append(readbacks, m)
+		}
+		report := func(data []float64) O {
+			sorted := slices.Clone(data)
+			slices.Sort(sorted)
+			return O{"p50Ms": sorted[49], "p95Ms": sorted[94], "maxMs": sorted[99], "timings": data}
+		}
+		stats := report(frames)
+		stats["warmup"] = round == 0
+		stats["selection"] = report(samples)
+		stats["includingReadback"] = report(readbacks)
+		rounds = append(rounds, stats)
+	}
+	return O{"env": env, "rounds": rounds, "peakGoHeapBytes": peak, "peakThumbnailCount": thumbs}
 }
