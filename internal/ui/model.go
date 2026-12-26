@@ -167,12 +167,15 @@ func (p panel) caption(key string) {
 func (p panel) heading(key string) {
 	ui.Text(p.T(key)).Style(s.FontSize(13), s.FontWeight(s.Bold), s.SingleLine(true))
 }
-func (p panel) menu(name string, keys []string, pick func(string)) ui.Element {
-	items := make([]controls.MenuChoice, len(keys))
+func (p panel) menuChoices(keys []string) []Choice {
+	items := make([]Choice, len(keys))
 	for i, key := range keys {
-		items[i] = controls.MenuChoice{ID: key, Label: p.T(key), Disabled: (key == "save" || key == "saveAs") && p.ReadOnly}
+		items[i] = Choice{ID: key, Label: p.T(key), Disabled: (key == "save" || key == "saveAs") && p.ReadOnly}
 	}
-	return p.Kit.Menu(ui.Current(), ui.NewSignal(false), p.T(name), items, pick)
+	return items
+}
+func (p panel) menu(name string, keys []string, pick func(string)) ui.Element {
+	return p.Kit.Menu(ui.Current(), ui.NewSignal(false), p.T(name), p.menuChoices(keys), pick)
 }
 func (p panel) choice(key string, options []string, cur string, fn func(string)) {
 	label := func(value string) string {
@@ -210,13 +213,6 @@ func (p panel) choice(key string, options []string, cur string, fn func(string))
 		field = inputs.Select(c, v, p.T(key), choices, disabled).OnChange(func() { fn(v.Peek()) })
 	}
 	field.Style(s.Grow(1), s.MinWidth(0), s.Height(31))
-}
-func (p panel) segments(label, cur string, keys []string, fn func(string)) {
-	options := make([]controls.RadioOption, len(keys))
-	for i, key := range keys {
-		options[i] = controls.RadioOption{Value: key, Label: p.T(key), Disabled: label == "scope" && (p.ReadOnly || p.Index == 0 && key != "global")}
-	}
-	p.appearance().form.Choices(ui.Current(), p.T(label), func() string { return cur }, options, true, nil, fn)
 }
 func (p panel) toggle(key string, on bool) {
 	p.appearance().form.Toggle(ui.Current(), ui.NewSignal(on), p.T(key)).
@@ -267,9 +263,80 @@ func (p panel) valueField(label string, initial any, key string, mixed bool) {
 		}
 	}).Style(s.MinWidth(0), s.Grow(1), s.Height(31), s.Padding(4, 8), s.FontSize(13))
 }
+func (p panel) fieldLabel(key string) {
+	ui.Text(p.T(key)).Style(s.Width(78), s.NoShrink(true), s.FontSize(12), s.TextColor(s.Palette.TextMuted)).TooltipTruncated()
+}
+
+// The same field stays mounted when expanded, preserving the selection,
+// input method composition and caret while the surrounding list reflows.
+func (p panel) titleField(label, value, key string) {
+	c := ui.Current()
+	draft := ui.NewSignal(value)
+	ui.Row().Style(row).Children(func() {
+		p.fieldLabel(label)
+		focused := ui.NewSignal(false)
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Width(0), s.Align(s.Stretch)).Children(func() {
+			editor := p.Area(p.T(label), draft, p.ReadOnly, false).Lines(1, 1)
+			editor.Style(s.MinWidth(0), s.Width(s.Fill), s.NoShrink(true), s.MinHeight(31), s.Height(s.Auto), s.Padding(5, 8), s.FontSize(13),
+				s.Dynamic(func() s.Attr {
+					if focused.Get() {
+						return s.TextColor(s.Palette.Text)
+					}
+					return s.TextColor(s.Transparent)
+				})).
+				Tooltip(func() string {
+					if draft.Get() == "" {
+						return p.T("titleHelp")
+					}
+					return draft.Get() + "\n" + p.T("titleHelp")
+				})
+			editor.ScrollbarStyle(p.Scrollbars()).Scrollbars(false)
+			// A true single-line preview avoids the top of the next row
+			// showing through at fractional display scales.
+			ui.Dynamic(func() {
+				if focused.Get() {
+					return
+				}
+				ui.Row().PassThrough(true).Style(s.Position(s.Absolute), s.Left(9), s.Right(9), s.Top(0), s.Bottom(0), s.Align(s.Center), s.Overflow(s.Clip)).Children(func() {
+					ui.Text(func() string { return strings.Join(strings.Fields(draft.Get()), " ") }).Style(flex, s.SingleLine(true), s.FontSize(13)).PassThrough(true)
+				})
+			})
+			editor.OnSubmit(func() {
+				if !editor.Composing() {
+					c.Blur()
+				}
+			})
+			editor.OnTextKey(func(k ui.TextKey) bool {
+				if k.Key != ui.KeyEscape || editor.Composing() {
+					return false
+				}
+				draft.Set(value)
+				c.Blur()
+				return true
+			})
+			editor.OnFocus(func(on bool) {
+				focused.Set(on)
+				editor.Scrollbars(on)
+				if on {
+					editor.Lines(3, 7)
+					return
+				}
+				editor.Lines(1, 1)
+				if p.ReadOnly || draft.Peek() == value {
+					return
+				}
+				m := p.Shell.Model.Peek()
+				if key == "pageTitle" && (m.PageID != p.PageID || m.Subscene != p.Subscene || m.PageTitle != value) || key == "title" && m.Title != value {
+					return
+				}
+				p.Do(key, draft.Peek())
+			})
+		})
+	})
+}
 func (p panel) property(name string, val any, key string) {
 	ui.Row().Style(row).Children(func() {
-		ui.Text(p.T(name)).Style(s.Width(78), s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+		p.fieldLabel(name)
 		p.field(name, val, key)
 	})
 }

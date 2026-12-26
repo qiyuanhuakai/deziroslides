@@ -1859,6 +1859,11 @@
     "页面",
     "Slide"
   ],
+  "playMenu": ["放映选项", "Presentation options"],
+  "alignTools": ["对齐", "Align"],
+  "deckTitle": ["文稿标题", "Deck title"],
+  "titleHelp": ["单击展开，Ctrl+Enter 确认，Esc 取消", "Click to expand, Ctrl+Enter to apply, Esc to cancel"],
+  "sectionActions": ["章节操作", "Section actions"],
   "pageTitle": [
     "页标题",
     "Slide title"

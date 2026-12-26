@@ -258,15 +258,15 @@ func (e *nativeEditor) sidebar() {
 				if !compact {
 					ui.Text(t("pages")).Style(fillRest, s.SingleLine(true), s.FontSize(13), s.FontWeight(s.Bold))
 				}
-				p.Icon("add", t("newSlide"), false, e.state.Get().ReadOnly, func() { e.do("page.add", "") })
+				p.ToolIcon("add", t("newSlide"), false, e.state.Get().ReadOnly, func() { e.do("page.add", "") })
 				if !compact {
-					p.Icon("book", t("newSection"), false, e.cv.ReadOnly, func() { e.do("page.section", "") })
+					p.ToolIcon("book", t("newSection"), false, e.cv.ReadOnly, func() { e.do("page.section", "") })
 				}
 				id, label := "collapse", "collapsePages"
 				if compact {
 					id, label = "expand", "expandPages"
 				}
-				p.Icon(id, t(label), false, false, func() { e.collapsed.Set(!compact) })
+				p.ToolIcon(id, t(label), false, false, func() { e.collapsed.Set(!compact) })
 			})
 		})
 		ui.Divider()
@@ -310,7 +310,7 @@ func (e *nativeEditor) sorter() {
 	ui.Column().Style(fillRest, p.Chrome()).OnKey(e.pageKey).Children(func() {
 		ui.Row().Style(centeredRow, s.Padding(9, 15)).Children(func() {
 			ui.Text(p.T("sorterView")).Style(fillRest, s.FontSize(16), s.FontWeight(s.Bold))
-			p.Icon("add", p.T("newSlide"), false, e.cv.ReadOnly, func() { e.do("page.add", "") })
+			p.ToolIcon("add", p.T("newSlide"), false, e.cv.ReadOnly, func() { e.do("page.add", "") })
 			p.Button(p.T("normalView"), false, false, func() { e.sort.Set(false) })
 		})
 		e.pageList(true)
@@ -331,7 +331,7 @@ func (e *nativeEditor) pageList(sorting bool) {
 	if sorting {
 		bottom = 70
 	}
-	root := ui.Column().Style(fillRest, s.Overflow(s.Scroll), s.Gap(9), s.Padding(7, 7, bottom))
+	root := ui.Column().ScrollbarStyle(p.Scrollbars()).Style(fillRest, s.Overflow(s.Scroll), s.Gap(9), s.Padding(7, 7, bottom))
 	p.ContextMenu(root, nil, func() []desktop.Command {
 		return []desktop.Command{{Label: p.T("newSlide"), Disabled: e.cv.ReadOnly, Run: func() { e.do("page.add", "") }}, {Label: p.T("newSection"), Disabled: e.cv.ReadOnly, Run: func() { e.do("page.section", "") }}}
 	})
@@ -367,7 +367,7 @@ func (e *nativeEditor) sectionRow(ch Section, compact bool) {
 	if title == "" {
 		title = p.T("sectionName")
 	}
-	el := ui.ButtonBase().Style(s.Height(29), s.Width(s.Fill), s.Justify(s.Start), s.NoShrink(true), s.Radius(6), s.Padding(0, 3), s.Dynamic(func() s.Attr {
+	el := ui.ButtonBase().Group().FocusRing(true).Style(s.Height(30), s.Width(s.Fill), s.Justify(s.Start), s.NoShrink(true), s.Radius(6), s.Padding(0, 3), s.Dynamic(func() s.Attr {
 		e.picked.Get()
 		if e.pick.sections && slices.Contains(e.pick.ids, ch.ID) {
 			return s.Background(s.Hex(e.cv.Theme.Selected))
@@ -391,13 +391,29 @@ func (e *nativeEditor) sectionRow(ch Section, compact bool) {
 			if ch.Collapsed {
 				k, label = "expandOp", "expandSection"
 			}
-			p.Icon(k, p.T(label), false, e.cv.ReadOnly, func() {
+			p.ToolIcon(k, p.T(label), false, e.cv.ReadOnly, func() {
 				e.do("page.sectionEdit", jsonText(O{"ids": []string{ch.ID}, "patch": O{"collapsed": !ch.Collapsed}}))
 			}).Style(s.Width(24), s.Height(24), s.NoShrink(true), s.Padding(0), s.Align(s.Center), s.Justify(s.Center))
 			if !compact {
 				ui.Text(title).Style(fillRest, s.SingleLine(true), s.FontSize(12), s.FontWeight(s.Bold))
 			}
 			ui.Text(strconv.Itoa(len(ch.Pages))).Style(smallLabel)
+			if !compact && !e.cv.ReadOnly {
+				actions := e.sectionMenu(ch)
+				choices := make([]desktop.Choice, 0, len(actions))
+				for i, a := range actions {
+					choices = append(choices, desktop.Choice{ID: strconv.Itoa(i), Label: a.Label, Disabled: a.Disabled})
+				}
+				tooltip := p.T("sectionActions") + " · " + title
+				p.ToolMenu("⋯", choices, func(id string) {
+					i, err := strconv.Atoi(id)
+					if err == nil && i >= 0 && i < len(actions) && !actions[i].Disabled {
+						e.selectContext(ch.ID, true)
+						actions[i].Run()
+					}
+				}).Label(tooltip).Tooltip(tooltip).Style(s.Width(24), s.Height(24), s.Padding(0),
+					s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1)), s.FocusVisible(s.Opacity(1)))
+			}
 		})
 	})
 }
@@ -411,11 +427,11 @@ func (e *nativeEditor) thumbnail(page PageInfo, hidden bool, width float32, sort
 	target := ui.ButtonBase().Label(fmt.Sprintf("%d  %s", page.Number, title)).Tooltip(title).FocusRing(true).
 		Style(s.NoShrink(true), s.Radius(9), s.Padding(4), s.BorderWidth(1.6), s.BorderColor(s.Transparent), s.Gap(3), s.Direction(s.Vertical), s.Align(s.Stretch), s.Hover(s.Background(s.Palette.Border)), s.Dynamic(func() s.Attr {
 			e.picked.Get()
-			if !e.pick.sections && slices.Contains(e.pick.ids, id) {
-				return s.Of(s.BorderColor(s.Palette.Accent), s.Background(s.Hex(e.cv.Theme.Selected)))
-			}
 			if e.state.Get().Navigator.Current == id {
 				return s.BorderColor(s.Palette.Accent)
+			}
+			if !e.pick.sections && len(e.pick.ids) > 1 && slices.Contains(e.pick.ids, id) {
+				return s.Of(s.BorderColor(s.Palette.Accent), s.Background(s.Hex(e.cv.Theme.Selected)))
 			}
 			return s.Of()
 		}))
@@ -462,7 +478,12 @@ func (e *nativeEditor) thumbnail(page PageInfo, hidden bool, width float32, sort
 			if hidden || page.Hidden {
 				number += "  ◌"
 			}
-			ui.Text(number).Style(s.FontSize(11), s.FontWeight(s.Bold), s.SingleLine(true))
+			ui.Text(number).Style(s.FontSize(11), s.FontWeight(s.Bold), s.SingleLine(true), s.Dynamic(func() s.Attr {
+				if e.state.Get().Navigator.Current == id {
+					return s.TextColor(s.Palette.Accent)
+				}
+				return s.TextColor(s.Palette.TextMuted)
+			}))
 			if !compact {
 				ui.Text(title).Style(fillRest, s.SingleLine(true), s.FontSize(12))
 				if page.Warning {

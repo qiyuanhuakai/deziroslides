@@ -60,7 +60,7 @@ func (w *Shell) inspectorGrip() {
 
 func (p panel) selectRow(key string, options []string, current string, fn func(string)) {
 	ui.Row().Style(row).Children(func() {
-		ui.Text(p.T(key)).Style(s.Width(78), s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+		p.fieldLabel(key)
 		p.choice(key, options, current, fn)
 	})
 }
@@ -91,6 +91,19 @@ func sameInspector(old, next inspectorView) bool {
 		maps.Equal(a.Labels, b.Labels) && reflect.DeepEqual(a.Camera, b.Camera)
 }
 
+func (p panel) inspectorTabs(hasPage bool) {
+	tabs := []string{"properties", "motion", "layers"}
+	if hasPage {
+		tabs = []string{"properties", "motion", "relationsTab", "layers"}
+	}
+	if !slices.Contains(tabs, p.tab.Peek()) {
+		p.tab.Set("properties")
+	}
+	ui.Column().Style(s.Align(s.Stretch), s.Padding(7, 10), s.NoShrink(true)).Children(func() {
+		p.PanelTabs("inspector", tabs, p.tab, func() { p.inspectorScroll.ScrollTo(0, 0) })
+	})
+	ui.Divider()
+}
 func (p panel) inspector() {
 	tab := p.tab.Get()
 	if tab == "properties" {
@@ -100,18 +113,7 @@ func (p panel) inspector() {
 			p.lastObject = id
 		}
 	}
-	ui.Column().Style(s.Align(s.Stretch), s.Padding(10, 12), s.NoShrink(true)).Children(func() {
-		tabs := []string{"properties", "motion", "layers"}
-		if p.PageID != "" {
-			tabs = []string{"properties", "motion", "relationsTab", "layers"}
-		}
-		p.segments("inspector", tab, tabs, func(key string) {
-			p.inspectorScroll.ScrollTo(0, 0)
-			p.tab.Set(key)
-		})
-	})
-	ui.Divider()
-	ui.ScrollView().TrackScroll(p.inspectorScroll).Style(flex, s.Padding(14), s.Gap(9)).Children(func() {
+	ui.ScrollView().TrackScroll(p.inspectorScroll).ScrollbarStyle(p.Scrollbars()).Style(flex, s.Padding(12, 14), s.Gap(8)).Children(func() {
 		switch tab {
 		case "motion":
 			if p.PageID != "" {
@@ -142,27 +144,34 @@ func (p panel) inspector() {
 			}
 			if p.Subscene {
 				p.heading("subscene")
-				p.property("sceneTitle", p.PageTitle, "pageTitle")
-				p.property("background", p.Background, "background")
+				p.titleField("sceneTitle", p.PageTitle, "pageTitle")
+				p.colorInput("background", "background", p.Background, false)
 				p.button("subsceneLibrary", false, func() { p.Do("author", "subsceneLibrary") }).Disabled(p.ReadOnly)
 			} else if p.PageID != "" {
 				p.heading("page")
+				// Keep the text buffer and IME composition alive across unrelated
+				// model refreshes, but never reuse either on another page.
+				binding := ui.NewMemo(func() [2]string {
+					m := p.Shell.Model.Get()
+					return [2]string{m.PageID, m.PageTitle}
+				})
 				ui.Dynamic(func() {
-					current := p.Shell.panel()
-					current.property("pageTitle", current.PageTitle, "pageTitle")
+					binding.Get()
+					current := p.Shell.panelFor(p.Shell.Model.Peek())
+					current.titleField("pageTitle", current.PageTitle, "pageTitle")
 				})
 				p.selectRow("pageLayout", append(slices.Clone(store.Layouts), p.CustomLayouts...), p.Layout, func(k string) { p.Do("page.layout", k) })
 				for _, id := range p.Unplaced {
 					p.button(p.T("placeAgain")+" · "+id, false, func() { p.Do("page.restore", id) }).Disabled(p.ReadOnly)
 				}
-				p.property("background", p.Background, "background")
+				p.colorInput("background", "background", p.Background, false)
 				p.selectRow("transition", []string{"cut", "fade", "slide", "morph"}, p.Transition, func(k string) { p.Do("transition", k) })
 				if p.Index > 0 {
 					p.property("step", p.Cards[p.Index].Title, "stepTitle")
 				}
 				ui.Divider()
 				p.heading("presentation")
-				p.property("title", p.Title, "title")
+				p.titleField("deckTitle", p.Title, "title")
 				p.selectRow("documentTheme", []string{"academic", "jade", "night", "print"}, cmp.Or(p.ThemeID, "academic"), func(k string) { p.Do("page.theme", k) })
 				if len(p.Routes) > 0 {
 					p.selectRow("route", append([]string{"defaultRoute"}, p.Routes...), cmp.Or(p.RouteID, "defaultRoute"), func(k string) { p.Do("page.route", k) })
@@ -171,7 +180,7 @@ func (p panel) inspector() {
 				p.heading("scene")
 			}
 			if !p.Subscene && p.PageID == "" {
-				p.property("title", p.Title, "title")
+				p.titleField("deckTitle", p.Title, "title")
 			}
 			if p.PageID != "" {
 				p.button(fmt.Sprintf("%s   %.0f × %.0f", p.T("pageSize"), p.Width, p.Height), false, func() { p.Do("author", "pageSize") }).Disabled(p.ReadOnly)
@@ -346,7 +355,7 @@ func (p panel) object(o Object) {
 	}
 	if p.selectedKinds("shape") {
 		ui.Row().Style(row).Children(func() {
-			p.caption("shape")
+			p.fieldLabel("shape")
 			p.choice("shape", []string{"rect", "pill", "ellipse", "diamond"}, cmp.Or(str(o["shape"]), "rect"), func(v string) { p.Do("prop.shape", v) })
 		})
 	}
@@ -395,7 +404,7 @@ func (p panel) typography(o, style Object) {
 	}
 	format := store.TextFormatting(selected)
 	ui.Row().Style(row).Children(func() {
-		p.caption("fontFamily")
+		p.fieldLabel("fontFamily")
 		font := cmp.Or(str(style["fontFamily"]), "Segoe UI")
 		fonts := []string{font}
 		for _, f := range p.Fonts {
@@ -406,7 +415,7 @@ func (p panel) typography(o, style Object) {
 		p.choice("fontFamily", fonts, font, func(v string) { p.Do("style.fontFamily", v) })
 	})
 	ui.Row().Style(row, s.Gap(5)).Children(func() {
-		p.caption("fontSize")
+		p.fieldLabel("fontSize")
 		p.valueField("fontSize", format.Size, "style.fontSize", format.MixedSize)
 		unit := p.SizeUnit()
 		p.button(unit, false, func() {
@@ -426,7 +435,7 @@ func (p panel) typography(o, style Object) {
 		})
 	})
 	ui.Row().Style(row, s.Gap(5)).Children(func() {
-		p.caption("paragraphAlign")
+		p.fieldLabel("paragraphAlign")
 		align := str(style["textAlign"])
 		if align == "" {
 			align = "left"
@@ -446,11 +455,15 @@ func (p panel) colorField(key, label string, style Object) {
 }
 
 func (p panel) colorValue(key, label, val string, mixed bool) {
+	p.colorInput("style."+key, label, val, mixed)
+}
+func (p panel) colorInput(command, label, val string, mixed bool) {
 	c, err := s.ParseHex(val)
 	if err != nil {
 		c = s.Hex(p.palette.Background)
 	}
 	ui.Row().Style(row).Children(func() {
+		p.fieldLabel(label)
 		open := ui.NewSignal(false)
 		chip := ui.ButtonBase().Label(p.T("editColors")+" · "+p.T(label)).Tooltip(p.T("editColors")).Disabled(p.ReadOnly).FocusRing(true).
 			Style(s.Width(26), s.Height(26), s.NoShrink(true), s.Radius(7), s.Background(c), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Cursor(s.CursorPointer)).
@@ -474,13 +487,12 @@ func (p panel) colorValue(key, label, val string, mixed bool) {
 						hex += fmt.Sprintf("%02x", next.A)
 					}
 					if mixed || next != c || val == "" {
-						p.Do("style."+key, hex)
+						p.Do(command, hex)
 					}
 				})
 			})
 		})
-		ui.Text(p.T(label)).Style(s.Width(62), s.FontSize(12), s.TextColor(s.Palette.TextMuted))
-		p.valueField(label, val, "style."+key, mixed)
+		p.valueField(label, val, command, mixed)
 	})
 }
 

@@ -98,12 +98,11 @@ func init() {
 }
 func icon(id string) { ui.Icon(icons[id]).Style(s.Width(17), s.Height(17), s.NoShrink(true)) }
 func (p panel) iconButton(id string, active, disabled bool, fn func()) ui.Element {
-	return p.appearance().toolbar.IconButton(ui.Current(), icons[id], p.T(id), active, disabled).OnClick(fn)
+	return p.ToolIcon(id, p.T(id), active, disabled, fn)
 }
 
 func (p panel) action(id string, disabled bool) ui.Element {
-	return p.appearance().form.Action(ui.Current(), p.T(id), icons[id], disabled).
-		Style(s.Height(32), s.Disabled(s.Opacity(.42))).OnClick(p.run(id))
+	return p.ToolAction(id, p.T(id), disabled, p.run(id))
 }
 
 func (p panel) selectedKinds(kinds ...string) bool {
@@ -180,7 +179,7 @@ func sameBottom(a, b *Model) bool {
 func (p panel) tools() toolState {
 	return toolState{p.Prefs, p.Model.Scope, ordinary(p.Model), p.Index == 0, p.ReadOnly, p.Ortho,
 		len(p.Selected) == 2 && p.selectedKinds("shape", "text"),
-		p.selectedKinds("shape", "text", "group"), len(p.Selected) > 0}
+		len(p.Selected) > 1 && p.selectedKinds("shape", "text", "group"), len(p.Selected) > 0}
 }
 func (w *Shell) content() {
 	menu := ui.NewMemo(func() menuState {
@@ -208,6 +207,8 @@ func (w *Shell) content() {
 			}
 			w.inspectorGrip()
 			ui.Column().Style(s.Dynamic(func() s.Attr { return s.Width(s.Length(w.panelWidth.Get())) }), s.NoShrink(true), s.Align(s.Stretch), w.Model.Peek().appearance().chrome(ui.Current())).Children(func() {
+				page := ui.NewMemo(func() bool { return w.Model.Get().PageID != "" })
+				ui.Dynamic(func() { w.panelFor(w.Model.Peek()).inspectorTabs(page.Get()) })
 				inspector := ui.NewMemoFunc(func() inspectorView {
 					return inspectorView{w.tab.Get(), w.Model.Get()}
 				}, sameInspector)
@@ -223,28 +224,35 @@ func (w *Shell) content() {
 		ui.Dynamic(func() { w.panel().options() })
 	})
 }
+func (p panel) toolDivider() {
+	ui.Box().Style(s.Height(18), s.Width(1), s.Margin(0, 4), s.NoShrink(true), s.Background(s.Palette.Border))
+}
+func (p panel) toolMenu(name string, keys []string, pick func(string)) ui.Element {
+	return p.ToolMenu(p.T(name), p.menuChoices(keys), pick)
+}
+
 func (p panel) header(state toolState, compact bool) {
-	bar := ui.Row().DragWindow().Style(row, s.Height(52), s.Padding(0, 10), s.Gap(5))
+	bar := ui.Row().DragWindow().Style(row, s.Height(46), s.Padding(0, 10), s.Gap(3))
 	bar.Children(func() {
 		if p.Logo != nil {
-			ui.Image(p.Logo).Style(s.Width(32), s.Height(32), s.NoShrink(true))
+			ui.Image(p.Logo).Style(s.Width(27), s.Height(27), s.NoShrink(true))
 		}
 		if !compact {
-			ui.Text("DeziroSlides").Style(s.FontSize(15), s.FontWeight(s.Bold))
+			ui.Text("DeziroSlides").Style(s.FontSize(14), s.FontWeight(s.Bold), s.Padding(0, 6))
 		}
-		p.menu("file", []string{"new", "open", "fileLibrary", "save", "saveAs", "fileShare", "export", "exampleReport", "example", "exampleExplore", "current", "reopen", "recordings", "rehearse", "timings"}, func(k string) {
+		p.toolMenu("file", []string{"new", "open", "fileLibrary", "save", "saveAs", "fileShare", "export", "exampleReport", "example", "exampleExplore", "current", "reopen", "recordings", "rehearse", "timings"}, func(k string) {
 			p.Do(k, "")
 		}).Style(s.Height(30))
 		author := func(k string) { p.Do("author", k) }
-		p.menu("insertMenu", []string{"image", "fileInsert", "table", "chart", "equation", "code", "markdown", "figure", "citation", "reference", "bibliography", "autoAgenda"}, func(k string) {
+		p.toolMenu("insertMenu", []string{"image", "fileInsert", "table", "chart", "equation", "code", "markdown", "figure", "citation", "reference", "bibliography", "autoAgenda"}, func(k string) {
 			if k == "fileInsert" {
 				p.Do(k, "")
 			} else {
 				author(k)
 			}
 		}).Style(s.Height(30))
-		p.menu("designMenu", []string{"masters", "themeEditor", "styleOrigin", "fontsAndAssets", "visualEditor", "layoutProblems", "pageSize", "batchLayout", "savedLayout", "changeTransition", "editRoutes"}, author).Style(s.Height(30))
-		p.menu("arrangeMenu", []string{"alignObjects", "frameOrder", "layoutBox", "copyStyle", "pasteStyle", "lockObject", "editGuide"}, func(k string) {
+		p.toolMenu("designMenu", []string{"masters", "themeEditor", "styleOrigin", "fontsAndAssets", "visualEditor", "layoutProblems", "pageSize", "batchLayout", "savedLayout", "changeTransition", "editRoutes"}, author).Style(s.Height(30))
+		p.toolMenu("arrangeMenu", []string{"alignObjects", "frameOrder", "layoutBox", "copyStyle", "pasteStyle", "lockObject", "editGuide"}, func(k string) {
 			switch k {
 			case "copyStyle", "pasteStyle", "lockObject":
 				p.Do(k, "")
@@ -252,8 +260,8 @@ func (p panel) header(state toolState, compact bool) {
 				author(k)
 			}
 		}).Style(s.Height(30))
-		p.menu("interactionMenu", []string{"eventsEditor", "dataBindings", "subsceneLibrary", "compareEditor", "semanticLinks", "simulateEvents"}, author).Style(s.Height(30))
-		p.menu("motionMenu", []string{"motionEditor", "motionTransition", "motionArrange", "motionStyle", "motionLibrary", "spaceMap", "motionAdvanced", "add", "timeEditor", "spaceMotion", "spacePlanes", "spaceTags", "spaceLayers", "spaceStyle", "pagePreview", "preview", "current"}, func(k string) {
+		p.toolMenu("interactionMenu", []string{"eventsEditor", "dataBindings", "subsceneLibrary", "compareEditor", "semanticLinks", "simulateEvents"}, author).Style(s.Height(30))
+		p.toolMenu("motionMenu", []string{"motionEditor", "motionTransition", "motionArrange", "motionStyle", "motionLibrary", "spaceMap", "motionAdvanced", "add", "timeEditor", "spaceMotion", "spacePlanes", "spaceTags", "spaceLayers", "spaceStyle", "pagePreview", "preview", "current"}, func(k string) {
 			switch k {
 			case "add", "preview", "current":
 				p.Do(k, "")
@@ -261,6 +269,7 @@ func (p panel) header(state toolState, compact bool) {
 				author(k)
 			}
 		}).Style(s.Height(30))
+		p.toolDivider()
 		p.iconButton("save", false, p.ReadOnly, p.run("save")).Tooltip(p.T("save") + "  Ctrl+S")
 		p.iconButton("undo", false, p.ReadOnly || !p.Undo, p.run("undo")).Tooltip(p.T("undo") + "  Ctrl+Z")
 		p.iconButton("redo", false, p.ReadOnly || !p.Redo, p.run("redo")).Tooltip(p.T("redo") + "  Ctrl+Y")
@@ -285,6 +294,7 @@ func (p panel) header(state toolState, compact bool) {
 		}
 		p.iconButton("settings", p.Available != "", false, func() { p.settings.Set(true) })
 		p.iconButton("export", false, false, p.run("export"))
+		p.toolDivider()
 		preview, disabled, from := p.run("preview"), state.base, "current"
 		if state.static {
 			preview, disabled, from = func() { p.Do("author", "pagePreview") }, false, "fromPage"
@@ -293,11 +303,20 @@ func (p panel) header(state toolState, compact bool) {
 			p.iconButton("preview", false, disabled, preview)
 			p.iconButton(from, false, false, p.run("current")).Tooltip(p.T(from) + "  Shift+F5")
 		} else {
-			p.appearance().form.Action(ui.Current(), p.T("preview"), icons["preview"], disabled).Style(s.Height(32)).OnClick(preview)
-			p.appearance().form.Action(ui.Current(), p.T(from), icons[from], false).Style(s.Height(32)).OnClick(p.run("current")).Tooltip("Shift+F5")
+			p.ToolAction("preview", p.T("preview"), disabled, preview)
+			p.ToolAction(from, p.T(from), false, p.run("current")).Tooltip(p.T(from) + "  Shift+F5")
 		}
 		p.button("play", true, p.run("play")).Style(s.FontSize(13), s.FontWeight(s.Bold)).Tooltip(p.T("playStart") + "  F5")
-		ui.Divider().Style(s.Height(22))
+		if compact {
+			p.ToolMenu("﹀", []Choice{
+				{ID: "play", Label: p.T("playStart") + "    F5"},
+				{ID: "current", Label: p.T(from) + "    Shift+F5"},
+				{ID: "reading", Label: p.T("readingView")},
+				{ID: "rehearse", Label: p.T("rehearse")},
+				{ID: "reopen", Label: p.T("presenter")},
+			}, func(id string) { p.Do(id, "") }).Label(p.T("playMenu")).Tooltip(p.T("playMenu")).Style(s.Width(26), s.Padding(0))
+		}
+		p.toolDivider()
 		p.iconButton("minWindow", false, false, func() {
 			if p.Window != nil {
 				p.Window.Minimize()
@@ -323,22 +342,25 @@ func (p panel) header(state toolState, compact bool) {
 	ui.Divider()
 }
 func (p panel) toolBar(state toolState) {
-	ui.Row().Style(row, s.Height(48), s.Padding(0, 14), s.Gap(4), p.appearance().chrome(ui.Current())).Children(func() {
+	ui.Row().Style(row, s.Height(42), s.Padding(0, 12), s.Gap(2), p.appearance().chrome(ui.Current())).Children(func() {
 		blocked := state.readOnly || state.scope == "step-only"
 		p.action("text", blocked)
 		p.action("shape", blocked)
 		static := state.static
 		if static {
 			for _, item := range []struct{ kind, label string }{{"image", "staticImage"}, {"table", "table"}, {"chart", "staticChart"}, {"equation", "equation"}} {
-				p.appearance().form.Action(ui.Current(), p.T(item.label), icons[item.kind], blocked).Style(s.Height(32), s.Disabled(s.Opacity(.42))).Tooltip(p.T(item.kind)).OnClick(func() { p.Do("author", item.kind) })
+				p.ToolAction(item.kind, p.T(item.label), blocked, func() { p.Do("author", item.kind) }).Tooltip(p.T(item.kind))
 			}
 		}
+		p.toolDivider()
 		p.action("edge", blocked || !state.pair).Tooltip(p.T("pair"))
+		p.toolDivider()
 		p.action("group", blocked || !state.group).Tooltip(p.T("group") + "  Ctrl+G")
+		p.ToolAction("alignLeft", p.T("alignTools"), state.readOnly || !state.selected, func() { p.Do("author", "alignObjects") }).Tooltip(p.T("alignObjects"))
 		ui.Spacer()
 		if !static {
 			ui.Column().Style(s.Width(296), s.Align(s.Stretch)).Children(func() {
-				p.segments("scope", state.scope, []string{"global", "from-step", "step-only"}, func(key string) { p.Do("scope", key) })
+				p.scopeControl(state)
 			})
 			ui.Spacer()
 		}
@@ -347,7 +369,7 @@ func (p panel) toolBar(state toolState) {
 			if state.selected || p.Subscene {
 				kind = "motionEditor"
 			}
-			p.appearance().form.Action(ui.Current(), p.T(kind), icons["timeline"], state.readOnly).Style(s.Height(32)).Tooltip(p.T(kind)).OnClick(func() { p.Do("author", kind) })
+			p.ToolAction("timeline", p.T(kind), state.readOnly, func() { p.Do("author", kind) }).Tooltip(p.T(kind))
 		}
 		p.iconButton("ortho", state.ortho, false, p.run("ortho")).Tooltip(p.T("flatHint"))
 		ui.Dynamic(func() {
@@ -407,10 +429,14 @@ func (p panel) bottom() {
 						return fmt.Sprintf("%d / %d", m.PageNumber, m.PageCount)
 					}).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 				} else {
+					if p.PageID != "" {
+						p.caption(fmt.Sprintf("%s  %d / %d", p.T("page"), p.PageNumber, p.PageCount))
+						p.toolDivider()
+					}
 					p.heading("timeline")
 				}
 				if !static && len(p.Cards) > 1 {
-					p.caption(fmt.Sprintf("%d / %d", p.Index, len(p.Cards)-1))
+					p.caption(fmt.Sprintf("%s  %d / %d", p.T("step"), p.Index, len(p.Cards)-1))
 				}
 				if compact {
 					title := p.stepName(p.Index)
@@ -423,10 +449,16 @@ func (p panel) bottom() {
 							ui.Text(title).Style(flex, s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.FontSize(13))
 						})
 					} else {
-						ui.Text(title).Style(flex, s.SingleLine(true), s.FontWeight(s.Bold)).Tooltip(title)
+						ui.ButtonBase().Label(p.T("expandNotes")).Tooltip(title).FocusRing(true).Style(flex, s.Height(32), s.Padding(0, 6), s.Radius(6), s.Hover(s.Background(s.Palette.Border))).OnClick(func() { p.compactTimeline.Set(false) }).Children(func() {
+							ui.Text(title).Style(s.FontSize(13), s.SingleLine(true), s.MinWidth(0), s.FontWeight(s.Bold))
+							if card.Note != "" {
+								ui.Text("  "+card.Note).Style(flex, s.FontSize(12), s.SingleLine(true), s.TextColor(s.Palette.TextMuted))
+							}
+						})
 					}
+				} else {
+					ui.Spacer()
 				}
-				ui.Spacer()
 				if !static && len(p.Cards) > 1 {
 					p.iconButton("timeline", false, p.ReadOnly, func() { p.Do("author", "timeEditor") }).Tooltip(p.T("timeEditor"))
 					p.iconButton("prev", false, p.Index == 0, func() { p.Do("seek", str(p.Index-1)) })
@@ -442,7 +474,7 @@ func (p panel) bottom() {
 				p.notesField(card)
 				return
 			}
-			ui.Row().TrackScroll(p.timeline).Style(flex, s.Overflow(s.ScrollX), s.Gap(9), s.Align(s.Start)).Children(func() {
+			ui.Row().TrackScroll(p.timeline).ScrollbarStyle(p.Scrollbars()).Style(flex, s.Overflow(s.ScrollX), s.Gap(9), s.Align(s.Start)).Children(func() {
 				for i, card := range p.Cards {
 					cur := i == p.Index
 					title := p.stepName(i)

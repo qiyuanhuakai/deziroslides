@@ -371,7 +371,7 @@ func (e *nativeEditor) feedback() {
 		if label == "" {
 			return
 		}
-		ui.Row().Style(centeredRow, s.Position(s.Absolute), s.Bottom(65), s.Right(13), s.MaxWidth(s.Percent(86)), s.BorderColor(s.Palette.Border), s.BorderWidth(1), s.Radius(10), s.Padding(6, 10), p.Chrome()).Children(func() {
+		ui.Row().Style(centeredRow, s.Position(s.Absolute), s.Bottom(65), s.Right(13), s.MaxWidth(s.Percent(86)), s.BorderColor(s.Palette.Border), s.BorderWidth(1), s.Radius(10), s.Padding(6, 10), p.FloatingBar()).Children(func() {
 			ui.Text(label).Style(s.FontSize(13), s.MinWidth(0), s.SingleLine(true)).Tooltip(label)
 			if busy != "" {
 				p.Button(p.T("cancel"), false, busy == "cancellingWrite", func() { e.do("files.cancel", "") })
@@ -385,16 +385,16 @@ func (e *nativeEditor) quickBar() {
 	p, t := e.h.prefs, e.h.prefs.T
 	ui.Dynamic(func() {
 		sorting := e.sort.Get()
-		row := ui.Row().Style(s.Position(s.Absolute), s.Bottom(12), s.Right(12), s.MaxWidth(s.Percent(98)), s.Gap(4), s.Align(s.Center), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Padding(5), s.Radius(12), p.Chrome())
+		row := ui.Row().Style(s.Position(s.Absolute), s.Bottom(12), s.Right(12), s.MaxWidth(s.Percent(98)), s.Gap(2), s.Align(s.Center), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Padding(4), s.Radius(12), p.FloatingBar())
 		options := []desktop.Choice{{ID: "play", Label: t("playStart")}, {ID: "current", Label: t("current")}, {ID: "reading", Label: t("readingView")}, {ID: "rehearse", Label: t("rehearse")}, {ID: "timings", Label: t("timings")}, {ID: "recordings", Label: t("recordings")}, {ID: "reopen", Label: t("presenter")}}
 		run := func(k string) { e.do(k, "") }
 		p.ContextMenu(row, nil, func() []desktop.Command { return actionsFor(options, run) })
 		row.Children(func() {
-			p.Icon("sidebar", t("normalView"), !sorting, false, func() { e.sort.Set(false) })
-			p.Icon("grid", t("sorterView"), sorting, len(e.cv.Navigator.Sections) == 0, func() { e.sort.Set(!sorting) })
-			p.Icon("book", t("readingView"), false, false, func() { run("reading") })
-			p.Icon("play", t("current"), false, false, func() { run("current") })
-			p.Menu(nil, "﹀", options, run).Label(t("showOptions")).Style(s.Width(29), s.Padding(0))
+			p.ToolIcon("sidebar", t("normalView"), !sorting, false, func() { e.sort.Set(false) })
+			p.ToolIcon("grid", t("sorterView"), sorting, len(e.cv.Navigator.Sections) == 0, func() { e.sort.Set(!sorting) })
+			p.ToolIcon("book", t("readingView"), false, false, func() { run("reading") })
+			p.ToolIcon("play", t("current"), false, false, func() { run("current") })
+			p.ToolMenu("﹀", options, run).Label(t("showOptions")).Style(s.Width(29), s.Padding(0))
 			ui.Divider().Style(s.Height(21))
 			resize := func(v float32) {
 				if sorting {
@@ -411,7 +411,7 @@ func (e *nativeEditor) quickBar() {
 					e.setPan(editorZoom{scale: 1})
 				}
 			}
-			p.Icon("zoomOut", t("zoomOut"), false, false, func() { resize(1 / 1.15) })
+			p.ToolIcon("zoomOut", t("zoomOut"), false, false, func() { resize(1 / 1.15) })
 			ui.Dynamic(func() {
 				v := e.thumbSize.Get() / 202
 				one := fit
@@ -426,10 +426,10 @@ func (e *nativeEditor) quickBar() {
 						}
 					}
 				}
-				p.Button(fmt.Sprintf("%.0f%%", v*100), false, false, one).Style(s.MinWidth(53), s.Padding(0, 6)).Label(t("actualSize")).Tooltip(t("actualSize"))
+				p.ToolValue(fmt.Sprintf("%.0f%%", v*100), one).Style(s.MinWidth(53), s.Padding(0, 6)).Label(t("actualSize")).Tooltip(t("actualSize"))
 			})
-			p.Icon("add", t("zoomIn"), false, false, func() { resize(1.15) })
-			p.Icon("fit", t("fit"), false, false, fit)
+			p.ToolIcon("add", t("zoomIn"), false, false, func() { resize(1.15) })
+			p.ToolIcon("fit", t("fit"), false, false, fit)
 		})
 	})
 }
