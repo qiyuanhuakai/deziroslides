@@ -22,7 +22,7 @@ func (w *Shell) inspectorGrip() {
 	label := w.Model.Peek().T("resizeInspector")
 	change := func(v float32) { w.panelWidth.Set(max(284, min(480, v))) }
 	ui.Box().Role(ui.RoleSplitter).Focusable().Label(label).Tooltip(label).
-		Style(s.Width(6), s.NoShrink(true), s.Cursor(s.CursorResizeEW), s.Hover(s.Background(s.Palette.Accent)), s.Justify(s.Center), s.Align(s.Center)).
+		Style(s.Width(w.Model.Peek().Metrics().Splitter), s.NoShrink(true), s.Cursor(s.CursorResizeEW), s.Hover(s.Background(s.Palette.Accent)), s.Justify(s.Center), s.Align(s.Center)).
 		OnPointer(func(e ui.PointerEvent) {
 			switch e.Kind {
 			case ui.PointerPress:
@@ -99,7 +99,7 @@ func (p panel) inspectorTabs(hasPage bool) {
 	if !slices.Contains(tabs, p.tab.Peek()) {
 		p.tab.Set("properties")
 	}
-	ui.Column().Style(s.Align(s.Stretch), s.Padding(7, 10), s.NoShrink(true)).Children(func() {
+	ui.Column().Style(s.Align(s.Stretch), s.Padding(p.Metrics().Padding, 10), s.NoShrink(true)).Children(func() {
 		p.PanelTabs("inspector", tabs, p.tab, func() { p.inspectorScroll.ScrollTo(0, 0) })
 	})
 	ui.Divider()
@@ -113,7 +113,7 @@ func (p panel) inspector() {
 			p.lastObject = id
 		}
 	}
-	ui.ScrollView().TrackScroll(p.inspectorScroll).ScrollbarStyle(p.Scrollbars()).Style(flex, s.Padding(12, 14), s.Gap(8)).Children(func() {
+	ui.ScrollView().TrackScroll(p.inspectorScroll).ScrollbarStyle(p.Scrollbars()).Style(flex, s.Padding(p.Metrics().PanelInset-2, p.Metrics().PanelInset), s.Gap(p.Metrics().Gap)).Children(func() {
 		switch tab {
 		case "motion":
 			if p.PageID != "" {
@@ -209,7 +209,7 @@ func (p panel) inspector() {
 
 func (p panel) disclosure(label string, open *ui.Signal[bool], content func()) {
 	p.appearance().form.Disclosure(ui.Current(), p.T(label), open, func() {
-		ui.Column().Style(s.Align(s.Stretch), s.Gap(9), s.NoShrink(true)).Children(content)
+		ui.Column().Style(s.Align(s.Stretch), s.Gap(p.Metrics().Gap), s.NoShrink(true)).Children(content)
 	})
 }
 
@@ -283,7 +283,7 @@ func (p panel) layers() {
 		id, name := str(o["id"]), layerName(o)
 		active := slices.Contains(p.Selected, id)
 		ui.Row().Style(row, s.Gap(6)).Children(func() {
-			b := ui.ButtonBase().Label(name).Tooltip(name+" · "+id).AccessSelected(active).FocusRing(true).Style(row, flex, s.Height(36), s.Padding(0, 8), s.Radius(7), s.Hover(s.Background(s.Hex(p.palette.Selected)))).OnClick(func() { p.Do("select", id) })
+			b := ui.ButtonBase().Label(name).Tooltip(name+" · "+id).AccessSelected(active).FocusRing(true).Style(row, flex, s.Height(p.Metrics().Layer), s.Padding(0, 8), s.Radius(7), s.Hover(s.Background(s.Hex(p.palette.Selected)))).OnClick(func() { p.Do("select", id) })
 			if p.appearance().recipe != "" {
 				p.Kit.PaintCard(ui.Current(), b, func() bool { return active }, true)
 			}
@@ -340,7 +340,7 @@ func (p panel) object(o Object) {
 		if picture {
 			action = "editImage"
 		}
-		p.appearance().form.Action(ui.Current(), p.T(action), icons[typ], p.ReadOnly).Style(s.Height(32)).OnClick(func() {
+		p.appearance().form.Action(ui.Current(), p.T(action), icons[typ], p.ReadOnly).Style(s.Height(p.Metrics().Control)).OnClick(func() {
 			p.Do("author", "editContent")
 		})
 	}
@@ -424,7 +424,7 @@ func (p panel) typography(o, style Object) {
 			} else {
 				p.Do("fontUnit", "pt")
 			}
-		}).Tooltip(p.T("fontUnit")).Style(s.Width(34), s.Height(31), s.Padding(0, 3), s.NoShrink(true))
+		}).Tooltip(p.T("fontUnit")).Style(s.Width(p.Metrics().Target(34)), s.Height(p.Metrics().Field), s.Padding(0, 3), s.NoShrink(true))
 		bold := store.Num(style["fontWeight"], 400) >= 600 || style["fontWeight"] == "bold"
 		p.iconButton("bold", bold, p.ReadOnly, func() {
 			weight := "700"
@@ -466,7 +466,7 @@ func (p panel) colorInput(command, label, val string, mixed bool) {
 		p.fieldLabel(label)
 		open := ui.NewSignal(false)
 		chip := ui.ButtonBase().Label(p.T("editColors")+" · "+p.T(label)).Tooltip(p.T("editColors")).Disabled(p.ReadOnly).FocusRing(true).
-			Style(s.Width(26), s.Height(26), s.NoShrink(true), s.Radius(7), s.Background(c), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Cursor(s.CursorPointer)).
+			Style(s.Width(p.Metrics().Chip), s.Height(p.Metrics().Chip), s.NoShrink(true), s.Radius(7), s.Background(c), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Cursor(s.CursorPointer)).
 			OnClick(func() { open.Set(true) })
 		if mixed {
 			chip.Tooltip(p.T("mixed")).Style(s.Background(s.Hex(p.palette.Background)), s.Align(s.Center), s.Justify(s.Center))

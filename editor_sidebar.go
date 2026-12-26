@@ -244,18 +244,20 @@ func (e *nativeEditor) dropPages(data pageTransfer, target string, before bool) 
 }
 func (e *nativeEditor) sidebar() {
 	p, t := e.h.prefs, e.h.prefs.T
+	m := p.Metrics()
+	minWidth := max(136, 3*m.Control+42)
 	width := ui.NewMemo(func() float32 {
 		if e.collapsed.Get() {
-			return 78
+			return m.Rail
 		}
-		return e.thumbWidth.Get()
+		return max(e.thumbWidth.Get(), minWidth)
 	})
 	body := ui.Column().Style(s.Dynamic(func() s.Attr { return s.Width(s.Length(width.Get())) }), s.NoShrink(true), p.Chrome(), s.Overflow(s.Clip))
 	body.OnKey(e.pageKey).Children(func() {
 		ui.Dynamic(func() {
 			compact := e.collapsed.Get()
-			ui.Row().Style(centeredRow, s.Padding(6, 7), s.Gap(2), s.Justify(s.Center)).Children(func() {
-				if !compact {
+			ui.Row().Style(centeredRow, s.Padding(m.Padding-1, 5), s.Gap(2), s.Justify(s.Center)).Children(func() {
+				if !compact && width.Get() >= 3*m.Control+66 {
 					ui.Text(t("pages")).Style(fillRest, s.SingleLine(true), s.FontSize(13), s.FontWeight(s.Bold))
 				}
 				p.ToolIcon("add", t("newSlide"), false, e.state.Get().ReadOnly, func() { e.do("page.add", "") })
@@ -273,30 +275,37 @@ func (e *nativeEditor) sidebar() {
 		e.pageList(false)
 	})
 	var start, initial float32
-	ui.Box().Role(ui.RoleSplitter).Label(t("resizePages")).Focusable().Style(s.Width(5), s.NoShrink(true), s.Cursor(s.CursorResizeEW), s.Hover(s.Background(s.Palette.Accent))).
+	var dragging bool
+	ui.Box().Role(ui.RoleSplitter).Label(t("resizePages")).Focusable().Style(s.Width(m.Splitter), s.NoShrink(true), s.Cursor(s.CursorResizeEW), s.Hover(s.Background(s.Palette.Accent))).
 		OnPointer(func(v ui.PointerEvent) {
-			if v.Button != 0 {
+			if v.Kind == ui.PointerCancel || v.Kind == ui.PointerRelease {
+				dragging = false
+				return
+			}
+			if v.Kind == ui.PointerPress && v.Button != 0 {
 				return
 			}
 			if v.Kind == ui.PointerPress {
+				dragging = true
 				start = v.Window.X
 				initial = width.Peek()
 				if v.Clicks == 2 {
+					dragging = false
 					e.thumbWidth.Set(184)
 					e.collapsed.Set(false)
 				}
 			}
-			if v.Kind == ui.PointerMove {
+			if v.Kind == ui.PointerMove && dragging {
 				n := initial + v.Window.X - start
 				e.collapsed.Set(n < 110)
-				e.thumbWidth.Set(max(136, min(380, n)))
+				e.thumbWidth.Set(max(minWidth, min(380, n)))
 			}
 		}).OnKey(func(v ui.KeyEvent) bool {
 		switch v.Key {
 		case ui.KeyLeft:
-			e.thumbWidth.Set(max(136, e.thumbWidth.Peek()-14))
+			e.thumbWidth.Set(max(minWidth, width.Peek()-14))
 		case ui.KeyRight:
-			e.thumbWidth.Set(min(380, e.thumbWidth.Peek()+14))
+			e.thumbWidth.Set(min(380, max(minWidth, e.thumbWidth.Peek())+14))
 		case ui.KeyEnter:
 			e.collapsed.Set(!e.collapsed.Peek())
 		default:
@@ -327,11 +336,13 @@ func (e *nativeEditor) pageList(sorting bool) {
 		v := e.state.Get()
 		return listKey{v.Navigator.Workspace, v.Revision, v.Navigator.Indexing, v.ReadOnly}
 	})
-	bottom := float32(8)
+	m := p.Metrics()
+	bottom, scroll := m.Gap, e.pageScroll
 	if sorting {
-		bottom = 70
+		bottom = m.Control + 38
+		scroll = e.sorterScroll
 	}
-	root := ui.Column().ScrollbarStyle(p.Scrollbars()).Style(fillRest, s.Overflow(s.Scroll), s.Gap(9), s.Padding(7, 7, bottom))
+	root := ui.Column().TrackScroll(scroll).ScrollbarStyle(p.Scrollbars()).Style(fillRest, s.Overflow(s.Scroll), s.Gap(m.Gap+1), s.Padding(m.Padding, m.Padding, bottom))
 	p.ContextMenu(root, nil, func() []desktop.Command {
 		return []desktop.Command{{Label: p.T("newSlide"), Disabled: e.cv.ReadOnly, Run: func() { e.do("page.add", "") }}, {Label: p.T("newSection"), Disabled: e.cv.ReadOnly, Run: func() { e.do("page.section", "") }}}
 	})
@@ -362,12 +373,13 @@ func (e *nativeEditor) pageList(sorting bool) {
 }
 func (e *nativeEditor) sectionRow(ch Section, compact bool) {
 	p := e.h.prefs
+	m := p.Metrics()
 	ctx := e.ctx
 	title := ch.Title
 	if title == "" {
 		title = p.T("sectionName")
 	}
-	el := ui.ButtonBase().Group().FocusRing(true).Style(s.Height(30), s.Width(s.Fill), s.Justify(s.Start), s.NoShrink(true), s.Radius(6), s.Padding(0, 3), s.Dynamic(func() s.Attr {
+	el := ui.ButtonBase().Group().FocusRing(true).Style(s.Height(m.Section), s.Width(s.Fill), s.Justify(s.Start), s.NoShrink(true), s.Radius(6), s.Padding(0, 3), s.Dynamic(func() s.Attr {
 		e.picked.Get()
 		if e.pick.sections && slices.Contains(e.pick.ids, ch.ID) {
 			return s.Background(s.Hex(e.cv.Theme.Selected))
@@ -393,11 +405,13 @@ func (e *nativeEditor) sectionRow(ch Section, compact bool) {
 			}
 			p.ToolIcon(k, p.T(label), false, e.cv.ReadOnly, func() {
 				e.do("page.sectionEdit", jsonText(O{"ids": []string{ch.ID}, "patch": O{"collapsed": !ch.Collapsed}}))
-			}).Style(s.Width(24), s.Height(24), s.NoShrink(true), s.Padding(0), s.Align(s.Center), s.Justify(s.Center))
+			}).Style(s.Width(m.Target(24)), s.Height(m.Target(24)), s.NoShrink(true), s.Padding(0), s.Align(s.Center), s.Justify(s.Center))
 			if !compact {
 				ui.Text(title).Style(fillRest, s.SingleLine(true), s.FontSize(12), s.FontWeight(s.Bold))
 			}
-			ui.Text(strconv.Itoa(len(ch.Pages))).Style(smallLabel)
+			if !m.Touch || compact || e.sort.Peek() {
+				ui.Text(strconv.Itoa(len(ch.Pages))).Style(smallLabel)
+			}
 			if !compact && !e.cv.ReadOnly {
 				actions := e.sectionMenu(ch)
 				choices := make([]desktop.Choice, 0, len(actions))
@@ -405,14 +419,16 @@ func (e *nativeEditor) sectionRow(ch Section, compact bool) {
 					choices = append(choices, desktop.Choice{ID: strconv.Itoa(i), Label: a.Label, Disabled: a.Disabled})
 				}
 				tooltip := p.T("sectionActions") + " · " + title
-				p.ToolMenu("⋯", choices, func(id string) {
+				menu := p.ToolMenu("⋯", choices, func(id string) {
 					i, err := strconv.Atoi(id)
 					if err == nil && i >= 0 && i < len(actions) && !actions[i].Disabled {
 						e.selectContext(ch.ID, true)
 						actions[i].Run()
 					}
-				}).Label(tooltip).Tooltip(tooltip).Style(s.Width(24), s.Height(24), s.Padding(0),
-					s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1)), s.FocusVisible(s.Opacity(1)))
+				}).Label(tooltip).Tooltip(tooltip).Style(s.Width(m.Target(24)), s.Height(m.Target(24)), s.Padding(0))
+				if !m.Touch {
+					menu.Style(s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1)), s.FocusVisible(s.Opacity(1)))
+				}
 			}
 		})
 	})
@@ -462,7 +478,14 @@ func (e *nativeEditor) thumbnail(page PageInfo, hidden bool, width float32, sort
 		})
 	}
 	ui.Effect(func() {
-		if e.state.Get().Navigator.Current == id {
+		// A model refresh, theme switch or density change must not scroll
+		// an independently browsed list back to the active slide.
+		pane := 0
+		if sorting {
+			pane = 1
+		}
+		if e.state.Get().Navigator.Current == id && e.lastRevealed[pane] != id {
+			e.lastRevealed[pane] = id
 			target.ScrollIntoView(ui.ScrollIntoViewOptions{NearestContainer: true})
 		}
 	})

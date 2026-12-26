@@ -1,4 +1,10 @@
 {
+  "editorDensity": ["界面密度", "UI density"],
+  "density.compact": ["紧凑", "Compact"],
+  "density.standard": ["标准", "Standard"],
+  "density.touch": ["触屏", "Touch"],
+  "quickViewMenu": ["视图与缩放", "View and zoom"],
+  "timelineTools": ["步骤操作", "Step actions"],
   "fileError.TEXT_RENDERER_UNAVAILABLE": ["系统文字绘制失败。请检查系统字体和文字库，Linux 需要 Pango 和 Cairo。", "Cannot draw text. Check the system fonts and text libraries. Linux requires Pango and Cairo."],
   "inspectFile": ["文件检查结果", "File inspection"],
   "delayAfter": ["相对上一项结束延迟", "Delay from previous end"],

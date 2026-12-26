@@ -30,6 +30,7 @@ func init() {
 }
 
 type Prefs struct {
+	Density      string `json:"density,omitempty"`
 	FontUnit     string `json:"fontUnit,omitempty"`
 	NoPreviews   bool   `json:"noPreviews,omitempty"`
 	Language     string `json:"language"`
@@ -121,6 +122,8 @@ type Shell struct {
 	Do                         Action
 	tab                        *ui.Signal[string]
 	settings                   *ui.Signal[bool]
+	densityFocus               string
+	optionScroll               *ui.ScrollState
 	spatial, camera            *ui.Signal[bool]
 	compactTimeline            *ui.Signal[bool]
 	timelinePage               string
@@ -140,7 +143,7 @@ func New(m *Model, do Action) *Shell {
 		tab: ui.NewSignal("properties"), settings: ui.NewSignal(false), timeline: ui.NewScrollState(),
 		spatial: ui.NewSignal(false), camera: ui.NewSignal(false), compactTimeline: ui.NewSignal(false),
 		selectedEffects: ui.NewSignal(false), openEffect: ui.NewSignal(""),
-		inspectorScroll: ui.NewScrollState(), lastIndex: -1}
+		optionScroll: ui.NewScrollState(), inspectorScroll: ui.NewScrollState(), lastIndex: -1}
 }
 
 func (w *Shell) PendingNote() (id, value string) {
@@ -159,7 +162,7 @@ type panel struct {
 
 func (p panel) run(key string) func() { return func() { p.Do(key, "") } }
 func (p panel) button(key string, primary bool, fn func()) ui.Element {
-	return p.Kit.Button(ui.Current(), controls.ButtonOptions{Label: p.T(key), Primary: primary}).OnClick(fn).Style(s.Height(32), s.Padding(0, 12))
+	return p.Kit.Button(ui.Current(), controls.ButtonOptions{Label: p.T(key), Primary: primary}).OnClick(fn).Style(s.Height(p.Metrics().Control), s.Padding(0, p.Metrics().ToolInset+3))
 }
 func (p panel) caption(key string) {
 	ui.Text(p.T(key)).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
@@ -175,7 +178,7 @@ func (p panel) menuChoices(keys []string) []Choice {
 	return items
 }
 func (p panel) menu(name string, keys []string, pick func(string)) ui.Element {
-	return p.Kit.Menu(ui.Current(), ui.NewSignal(false), p.T(name), p.menuChoices(keys), pick)
+	return p.Kit.Menu(ui.Current(), ui.NewSignal(false), p.T(name), p.menuChoices(keys), pick).Style(s.Height(p.Metrics().Control))
 }
 func (p panel) choice(key string, options []string, cur string, fn func(string)) {
 	label := func(value string) string {
@@ -212,11 +215,11 @@ func (p panel) choice(key string, options []string, cur string, fn func(string))
 	} else {
 		field = inputs.Select(c, v, p.T(key), choices, disabled).OnChange(func() { fn(v.Peek()) })
 	}
-	field.Style(s.Grow(1), s.MinWidth(0), s.Height(31))
+	field.Style(s.Grow(1), s.MinWidth(0), s.Height(p.Metrics().Field))
 }
 func (p panel) toggle(key string, on bool) {
 	p.appearance().form.Toggle(ui.Current(), ui.NewSignal(on), p.T(key)).
-		Disabled(p.ReadOnly && (key == "lockedLayout" || key == "visible")).OnChange(p.run(key))
+		Disabled(p.ReadOnly && (key == "lockedLayout" || key == "visible")).OnChange(p.run(key)).Style(s.MinHeight(p.Metrics().Target(0)))
 }
 func str(v any) string {
 	if v == nil {
@@ -261,7 +264,7 @@ func (p panel) valueField(label string, initial any, key string, mixed bool) {
 			}
 			p.Do(key, next)
 		}
-	}).Style(s.MinWidth(0), s.Grow(1), s.Height(31), s.Padding(4, 8), s.FontSize(13))
+	}).Style(s.MinWidth(0), s.Grow(1), s.Height(p.Metrics().Field), s.Padding(4, 8), s.FontSize(13))
 }
 func (p panel) fieldLabel(key string) {
 	ui.Text(p.T(key)).Style(s.Width(78), s.NoShrink(true), s.FontSize(12), s.TextColor(s.Palette.TextMuted)).TooltipTruncated()
@@ -277,7 +280,7 @@ func (p panel) titleField(label, value, key string) {
 		focused := ui.NewSignal(false)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Width(0), s.Align(s.Stretch)).Children(func() {
 			editor := p.Area(p.T(label), draft, p.ReadOnly, false).Lines(1, 1)
-			editor.Style(s.MinWidth(0), s.Width(s.Fill), s.NoShrink(true), s.MinHeight(31), s.Height(s.Auto), s.Padding(5, 8), s.FontSize(13),
+			editor.Style(s.MinWidth(0), s.Width(s.Fill), s.NoShrink(true), s.MinHeight(p.Metrics().Field), s.Height(s.Auto), s.Padding(min(5, p.Metrics().Padding-2), 8), s.FontSize(13),
 				s.Dynamic(func() s.Attr {
 					if focused.Get() {
 						return s.TextColor(s.Palette.Text)

@@ -22,6 +22,9 @@ func (tr canvasTransform) local(x, y float32) ui.Point {
 func (tr canvasTransform) rect(b [4]float32) ui.Rect {
 	return ui.Rect{X: tr.x + b[0]*tr.k, Y: tr.y + b[1]*tr.k, W: b[2] * tr.k, H: b[3] * tr.k}
 }
+
+// Keep a fitted slide clear of the zoom strip even on a touch display.
+func (e *nativeEditor) barInset() float32 { return e.h.prefs.Metrics().Control + 21 }
 func (e *nativeEditor) transform(w, h float32) canvasTransform {
 	width, height := float32(1280), float32(720)
 	if f := e.frame; f != nil {
@@ -31,7 +34,7 @@ func (e *nativeEditor) transform(w, h float32) canvasTransform {
 	if e.rulers.Peek() {
 		pad += 14
 	}
-	body := max(60, h-53)
+	body := max(60, h-e.barInset())
 	k := max(.01, min((w-2*pad)/width, (body-2*pad)/height)) * e.pan.scale
 	return canvasTransform{(w-width*k)/2 + e.pan.x, (body-height*k)/2 + e.pan.y, k, width, height}
 }
@@ -41,7 +44,7 @@ func (e *nativeEditor) setPan(v editorZoom) {
 	e.pan = v
 	tr := e.tr()
 	r := e.plane.Bounds()
-	dx, dy := max(0, (tr.w*tr.k-r.W)/2+40), max(0, (tr.h*tr.k-r.H+53)/2+40)
+	dx, dy := max(0, (tr.w*tr.k-r.W)/2+40), max(0, (tr.h*tr.k-r.H+e.barInset())/2+40)
 	v.x = min(dx, max(-dx, v.x))
 	v.y = min(dy, max(-dy, v.y))
 	e.pan = v
@@ -178,8 +181,16 @@ func (e *nativeEditor) handles(tr canvasTransform) (ui.Rect, []grip) {
 	return box, handles(tr, box, node, resize, rotate)
 }
 func (e *nativeEditor) gripAt(x, y float32) grip {
-	_, g := e.handles(e.tr())
-	best := float32(8 * 8)
+	box, g := e.handles(e.tr())
+	radius := float32(8)
+	if e.h.prefs.Metrics().Touch {
+		radius = 18
+		// Leave the center of small objects available for moving.
+		if x > box.X && x < box.X+box.W && y > box.Y && y < box.Y+box.H {
+			radius = min(radius, max(8, min(box.W, box.H)*.33))
+		}
+	}
+	best := radius * radius
 	var match grip
 	for _, pt := range g {
 		if d := (pt.X-x)*(pt.X-x) + (pt.Y-y)*(pt.Y-y); d < best {
@@ -274,6 +285,9 @@ func (e *nativeEditor) paint(p *ui.Painter, r ui.Rect) {
 				size := float32(9)
 				if pt.dir == "turn" {
 					size = 11
+				}
+				if e.h.prefs.Metrics().Touch {
+					size += 4
 				}
 				r := ui.Rect{X: pt.X - size/2, Y: pt.Y - size/2, W: size, H: size}
 				p.Fill(r, s.RGB(255, 255, 255), size/2)

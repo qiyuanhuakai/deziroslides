@@ -47,7 +47,7 @@ func (p Prefs) quiet(button ui.Element, active bool) ui.Element {
 	surface := func(bg s.Color) s.Attr {
 		return s.Of(s.Background(bg), ui.GradientFill(nil), s.Shadow([]s.BoxShadow{}), s.BorderWidth(0))
 	}
-	button.FocusRing(true).Style(s.NoShrink(true), s.Height(32), s.Radius(7), surface(rest),
+	button.FocusRing(true).Style(s.NoShrink(true), s.Height(p.Metrics().Control), s.Radius(7), surface(rest),
 		s.Hover(surface(over)), s.FocusVisible(surface(over)), s.Pressed(surface(down)),
 		s.Disabled(surface(s.Transparent), s.Cursor(s.CursorDefault))).DimDisabled(true)
 	if active {
@@ -58,16 +58,22 @@ func (p Prefs) quiet(button ui.Element, active bool) ui.Element {
 
 func (p Prefs) ToolIcon(id, label string, active, disabled bool, run func()) ui.Element {
 	b := p.Icon(id, label, active, disabled, run)
-	return p.quiet(b, active).Style(s.Width(32), s.Padding(0), s.Align(s.Center), s.Justify(s.Center))
+	return p.quiet(b, active).Style(s.Width(p.Metrics().Control), s.Padding(0), s.Align(s.Center), s.Justify(s.Center))
 }
 func (p Prefs) ToolAction(id, label string, disabled bool, run func()) ui.Element {
 	b := p.appearance().form.Action(ui.Current(), label, icons[id], disabled).OnClick(run)
-	return p.quiet(b, false).Style(s.Padding(0, 9), s.Gap(6))
+	return p.quiet(b, false).Style(s.Padding(0, p.Metrics().ToolInset), s.Gap(p.Metrics().Gap*.75))
 }
 func (p Prefs) ToolMenu(label string, items []Choice, run func(string)) ui.Element {
 	open := ui.NewSignal(false)
 	v := p.workbench()
-	return p.quiet(p.Menu(open, label, items, run), false).Style(s.Padding(0, 8), s.Dynamic(func() s.Attr {
+	var button ui.Element
+	if p.Metrics().Touch && !slices.ContainsFunc(items, func(x Choice) bool { return x.Children != nil }) {
+		button = p.touchMenu(open, label, items, run)
+	} else {
+		button = p.Menu(open, label, items, run)
+	}
+	return p.quiet(button, false).Style(s.Padding(0, min(8, p.Metrics().ToolInset)), s.MinWidth(p.Metrics().Target(0)), s.Dynamic(func() s.Attr {
 		if open.Get() {
 			return s.Background(v.pressed)
 		}
@@ -80,7 +86,11 @@ func (p Prefs) ToolValue(label string, run func()) ui.Element {
 
 func (p Prefs) Scrollbars() ui.ScrollbarStyle {
 	v := p.workbench()
-	return ui.ScrollbarStyle{ThumbWidth: 5, TrackWidth: 10, Thumb: v.thumb, Hover: v.muted, Active: v.active}
+	thumb, track := float32(5), float32(10)
+	if p.Metrics().Touch {
+		thumb, track = 8, 18
+	}
+	return ui.ScrollbarStyle{ThumbWidth: thumb, TrackWidth: track, Thumb: v.thumb, Hover: v.muted, Active: v.active}
 }
 
 // Mount the tab strip independently of its body. A user can move through
@@ -99,7 +109,7 @@ func (p Prefs) PanelTabs(label string, keys []string, current *ui.Signal[string]
 				changed()
 			}
 		}
-	}).Style(s.Gap(2), s.Width(s.Fill), s.Align(s.Stretch), s.Height(32)).Children(func() {
+	}).Style(s.Gap(2), s.Width(s.Fill), s.Align(s.Stretch), s.Height(p.Metrics().Control)).Children(func() {
 		for _, k := range keys {
 			text := p.T(k)
 			p.tabLabel(tabs.Tab(), text, v)
@@ -127,7 +137,7 @@ func (p panel) scopeControl(state toolState) {
 		if !state.readOnly && (!state.base || id == "global") {
 			p.Do("scope", id)
 		}
-	}).Style(s.Padding(2), s.Gap(2), s.Height(34), s.Align(s.Stretch), s.Radius(9), s.Background(v.hover)).Children(func() {
+	}).Style(s.Padding(2), s.Gap(2), s.Height(p.Metrics().Control+4), s.Align(s.Stretch), s.Radius(9), s.Background(v.hover)).Children(func() {
 		for _, key := range keys {
 			b := strip.Segment().Disabled(state.readOnly || state.base && key != "global")
 			p.tabLabel(b, p.T(key), v)

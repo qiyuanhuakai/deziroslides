@@ -11,6 +11,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
+	desktop "github.com/qiyuanhuakai/deziroslides/internal/ui"
 )
 
 func (h *host) flushNote() error {
@@ -59,8 +60,13 @@ func (h *host) act(k, v string) error {
 	p := &h.prefs
 	t := p.T
 	switch k {
-	case "fontUnit", "dark", "language", "material", "private", "keep", "wheelZoom", "reverseWheel", "auto", "autoInstall":
+	case "density", "fontUnit", "dark", "language", "material", "private", "keep", "wheelZoom", "reverseWheel", "auto", "autoInstall":
 		switch k {
+		case "density":
+			if !desktop.ValidDensity(v) {
+				return errors.New("INVALID_DENSITY")
+			}
+			p.Density = v
 		case "fontUnit":
 			if v != "px" && v != "pt" {
 				return errors.New("INVALID_FONT_UNIT")
@@ -76,7 +82,9 @@ func (h *host) act(k, v string) error {
 			mygo.App.SetLocale(p.Locale())
 		case "material":
 			p.Material = v
-			h.win.SetVibrancy(p.Vibrancy())
+			if h.win != nil {
+				h.win.SetVibrancy(p.Vibrancy())
+			}
 		case "private":
 			p.Strip = !p.Strip
 		case "wheelZoom":
