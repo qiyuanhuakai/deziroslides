@@ -19,13 +19,15 @@ import (
 func NativeOffice(f *stage.Frame, r *stage.Renderer, layout bool) *OfficePage {
 	out := &OfficePage{Version: OfficeVersion, Width: float64(f.Width), Height: float64(f.Height), Background: f.Background}
 	for _, n := range f.Nodes {
+		if n.ComparisonOnly {
+			continue
+		}
 		obj := &OfficeObject{Node: *n}
 		out.Objects = append(out.Objects, obj)
 		if n.Text == "" || n.Kind == "image" {
 			continue
 		}
 		text, m, ins := r.MeasuredText(n)
-		style := n.Style
 		if m.Missing {
 			obj.Hints = append(obj.Hints, "GLYPH_MISSING")
 		}
@@ -35,39 +37,28 @@ func NativeOffice(f *stage.Frame, r *stage.Renderer, layout bool) *OfficePage {
 		if n.Kind != "edge" && (m.Truncated || m.Width > n.Width+1 || m.Height > n.Height+1) {
 			obj.Hints = append(obj.Hints, "CONTENT_OVERFLOW")
 		}
-		family := cmp.Or(m.Family, store.Str(style["fontFamily"]), "Segoe UI")
-		size := 26.
-		if n.Kind == "edge" {
-			size = 19
-			ins = [4]float64{}
-		}
-		align := store.Str(style["textAlign"])
-		if align == "" && n.Kind != "text" {
-			align = "center"
-		}
-		run := OfficeRun{Color: cmp.Or(store.Str(style["color"]), "#17223b"), Family: family, Size: store.Num(style["fontSize"], size), Spacing: store.Num(style["letterSpacing"], 0), Bold: store.Num(style["fontWeight"], 400) >= 600, Italic: style["italic"] == true, Underline: style["underline"] == true}
-		block := &OfficeText{Insets: ins, Vertical: store.Str(style["verticalAlign"]), NoWrap: layout}
-		rows := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
-		if layout && len(m.Lines) > len(rows) {
-			raw := []rune(text)
-			wrapped := []string{}
+		obj.Text = nativeOfficeText(n, text, m, ins, layout)
+		if n.Kind == "text" && !m.Truncated && len(m.Lines) > 0 {
+			box := [4]float64{math.Inf(1), math.Inf(1), math.Inf(-1), math.Inf(-1)}
 			for _, line := range m.Lines {
-				a, b := max(0, line.Start), min(line.End, len(raw))
-				if b >= a {
-					wrapped = append(wrapped, strings.TrimRight(string(raw[a:b]), "\n\r"))
-				}
+				box[0] = min(box[0], ins[0]+float64(line.X))
+				box[1] = min(box[1], ins[1]+float64(line.Y))
+				box[2] = max(box[2], ins[0]+float64(line.X+line.Width))
+				box[3] = max(box[3], ins[1]+float64(line.Y+line.Height))
 			}
-			if len(wrapped) > 0 {
-				rows = wrapped
-				obj.Hints = append(obj.Hints, "PPTX_MEASURED_LINES")
-			}
+			obj.TextBounds = &box
 		}
-		for _, s := range rows {
-			next := run
-			next.Text = s
-			block.Paragraphs = append(block.Paragraphs, OfficeParagraph{Runs: []OfficeRun{next}, LineHeight: store.Num(style["lineHeight"], 1.2), Align: align})
+		if layout && len(m.Lines) > len(obj.Text.Paragraphs) {
+			obj.Hints = append(obj.Hints, "PPTX_MEASURED_LINES")
 		}
-		obj.Text = block
+	}
+	for _, pane := range f.Panes {
+		v := OfficePane{Pane: *pane}
+		if pane.Frame != nil && !pane.Missing {
+			child := NativeOffice(pane.Frame, r, layout)
+			v.Background, v.Step, v.Objects = child.Background, pane.Frame.Step, child.Objects
+		}
+		out.Panes = append(out.Panes, v)
 	}
 	return out
 }
@@ -104,6 +95,9 @@ func (d *Delivery) originalImage(n *OfficeObject) bool {
 	return true
 }
 func (d *Delivery) preserve(i int, o *OfficeObject) bool {
+	if o.LocalID != "" && (slices.Contains(d.Options.PPTXRaster, o.viewKey()) || slices.ContainsFunc(o.Node.Parents, func(id string) bool { return slices.Contains(d.Options.PPTXRaster, o.ViewScene+"/"+id) })) {
+		return true
+	}
 	if slices.Contains(d.Options.PPTXRaster, d.officeKey(i, o.Node.ID)) {
 		return true
 	}
@@ -113,6 +107,7 @@ func (d *Delivery) ResolvePage(index int, page *OfficePage, layer OfficeLayer) e
 	if page == nil || page.Version != OfficeVersion || page.Width < 1 || page.Height < 1 || index < 0 || index >= len(d.States) {
 		return fail("INVALID_FRAME", "pptx")
 	}
+	page.expandPanes(d.Options.Language)
 	nodes := page.Objects[:0]
 	for _, o := range page.Objects {
 		n := &o.Node
@@ -193,6 +188,10 @@ func (d *Delivery) ResolvePage(index int, page *OfficePage, layer OfficeLayer) e
 				raw, box, err := layer(o)
 				if err != nil {
 					return err
+				}
+				if len(raw) == 0 && o.Clip != nil {
+					nodes = nodes[:len(nodes)-1]
+					continue
 				}
 				if len(raw) == 0 {
 					return fail("ISOLATION_FAILED", "pptx", o.Key)

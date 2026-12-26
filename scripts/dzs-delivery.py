@@ -60,6 +60,32 @@ def check_office():
             previous = set(keys)
 
 
+def check_comparison():
+    cli("new", "matrix.dzs", "--example", "matrix", "--language", "en")
+    views = ["pane" + letter for letter in "ABCDE"]
+    for mode, order in (("layout", [views]), ("sequential", [[v] for v in views])):
+        path = root / (mode + ".pptx")
+        args = ("export", "matrix.dzs", path, "--renderer", "mygo",
+                "--pptx-mode", "editable", "--pptx-views", mode)
+        preview = cli(*args, "--preflight")
+        assert not path.exists() and preview["pptx"]["estimated"]
+        actual = cli(*args)
+        assert preview["pages"] == actual["pages"] == len(order)
+        with zipfile.ZipFile(path) as archive:
+            assert archive.testzip() is None
+            assert not any(p.startswith("ppt/notesSlides/") for p in archive.namelist())
+            for i, expected in enumerate(order):
+                page = actual["pptx"]["pages"][i]
+                assert not page["wholePage"] and page["nativeText"] > 0
+                for info in (page, preview["pptx"]["pages"][i]):
+                    assert [v["id"] for v in info["panes"]] == expected
+                slide = inspect_slide(archive, i + 1)
+                shapes = {n.get("id") for n in slide.findall(".//{*}sp/{*}nvSpPr/{*}cNvPr")}
+                bars = [o for o in page["objects"] if o.get("localKey", "").endswith("/bar")]
+                assert [o["viewId"] for o in bars] == expected
+                assert all(o["output"] == "shape" and str(o["shapeId"]) in shapes for o in bars)
+
+
 def check_frames():
     folder = root / "frames"
     export(folder, "--sequence", "--transparent", "--fps", "60", *selection)
@@ -122,8 +148,9 @@ if __name__ == "__main__":
         root = Path(folder)
         cli("new", "talk.dzs", "--example", "flow", "--language", "en")
         check_office()
+        check_comparison()
         check_frames()
-        print("Verified editable objects, Morph pairs, PNG numbering and transparency")
+        print("Verified editable objects, comparison layouts, sequential views, Morph pairs, PNG numbering and transparency")
         if settings.video:
             check_video()
             print("Verified actual H.264 frames and two isolated PowerPoint clips")

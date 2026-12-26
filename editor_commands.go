@@ -294,7 +294,7 @@ func (e *nativeEditor) neighbor(dir int) {
 				return
 			}
 			z := e.pan
-			e.pick = pagePick{anchor: pages[n].ID, ids: []string{pages[n].ID}}
+			e.setPick(pagePick{anchor: pages[n].ID, ids: []string{pages[n].ID}})
 			e.do("page.select", pages[n].ID)
 			if e.h.slideID != pages[n].ID {
 				return

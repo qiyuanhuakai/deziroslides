@@ -155,12 +155,26 @@ func (r *Renderer) Label(p *ui.Painter, box ui.Rect, raw string, size, weight fl
 	p.Clip(box, 0, func() { l.draw(p, box.X, box.Y, color) })
 }
 
-func (r *Renderer) pane(p *ui.Painter, v *Pane, alpha float32, marks []store.O) {
+// PaneChrome describes the visible labels and rules in parent coordinates.
+// Both the live painter and editable exports use this layout.
+type PaneChrome struct {
+	Fill, Border, Rule s.Color
+	Radius             float32
+	Divider            ui.Rect
+	Labels             []PaneLabel
+}
+type PaneLabel struct {
+	Kind         string
+	Box          ui.Rect
+	Text         string
+	Size, Weight float32
+	Ink          s.Color
+	Align        string
+}
+
+func (v *Pane) Chrome(alpha float32, noStep string) PaneChrome {
 	cell := rect(v.Box)
 	a := v.Opacity * alpha
-	if a <= 0 || cell.W <= 0 || cell.H <= 0 {
-		return
-	}
 	bg := "#111827"
 	if v.Frame != nil {
 		bg = cmp.Or(v.Frame.Background, bg)
@@ -176,8 +190,78 @@ func (r *Renderer) pane(p *ui.Painter, v *Pane, alpha float32, marks []store.O) 
 	}
 	f := v.FontSize
 	rad := min(cell.H/6, f*.55)
-	p.Clip(cell, rad, func() {
-		p.Fill(cell, fill, rad)
+
+	chrome := PaneChrome{Fill: fill, Border: tint(soft, a*.14), Radius: rad}
+	label := func(kind string, box ui.Rect, text string, size, weight float32, ink s.Color, align string) {
+		if text != "" && box.W > 0 && box.H > 0 && ink.A > 0 {
+			chrome.Labels = append(chrome.Labels, PaneLabel{kind, box, text, size, weight, ink, align})
+		}
+	}
+	x, y, w, h := cell.X, cell.Y, cell.W, cell.H
+	if v.Head > 0 || v.Summary > 0 {
+		nameW := w * .48
+		if v.Caption == "" {
+			nameW = w
+		}
+		nameW += (.24*w - nameW) * v.Summary
+		headH := v.Head + (h-v.Head)*v.Summary
+		label("title", ui.Rect{X: x + f*.8, Y: y, W: nameW - 1.25*f, H: headH}, v.Title, f, 700, accent, "left")
+		if v.Summary < .15 {
+			label("caption", ui.Rect{X: x + nameW, Y: y, W: w - nameW - f*.8, H: v.Head}, v.Caption, f*.92, 500, tint(soft, a), "right")
+			weight := max(float32(.55), f*.04)
+			chrome.Divider = ui.Rect{X: x + f*.55, Y: y + v.Head - weight/2, W: w - f*1.1, H: weight}
+			chrome.Rule = tint(soft, a*.28)
+		} else {
+			label("summary", ui.Rect{X: x + w*.56, Y: y + f*.25, W: w * .42, H: h - .5*f}, v.Description, f, 500, tint(ink, a*v.Summary), "left")
+		}
+	}
+	if v.Missing {
+		label("missing", ui.Rect{X: x + f, Y: y + v.Head, W: w - 2*f, H: h - v.Head}, cmp.Or(noStep, "—"), f, 500, tint(soft, a), "center")
+	}
+	if len(v.Roles) > 0 {
+		var title, topic, caption string
+		var body []string
+		for _, item := range v.Roles {
+			switch item[0] {
+			case "Title":
+				title = item[1]
+			case "Heading":
+				topic = item[1]
+			case "Body":
+				body = append(body, item[1])
+			case "Caption":
+				caption = item[1]
+			}
+		}
+		pad := f * .8
+		top := y + v.Head + pad
+		if topic != "" {
+			label("heading", ui.Rect{X: x + pad, Y: top, W: w - 2*pad, H: 1.6 * f}, topic, f*.82, 600, accent, "left")
+			top += 1.6 * f
+		}
+		label("topic", ui.Rect{X: x + pad, Y: top, W: w - 2*pad, H: v.Clip[1] - top}, title, 1.18*f, 700, tint(ink, a), "left")
+		y0 := v.Clip[1] + v.Clip[3] + pad
+		bottom := y + h - pad
+		if caption != "" {
+			bottom -= 2.8 * f
+			label("foot", ui.Rect{X: x + pad, Y: bottom, W: w - 2*pad, H: 2.8 * f}, caption, .8*f, 400, tint(soft, a), "left")
+		}
+		label("body", ui.Rect{X: x + pad, Y: y0, W: w - 2*pad, H: bottom - y0}, strings.Join(body, "\n"), f, 400, tint(ink, a), "left")
+	}
+
+	return chrome
+}
+
+func (r *Renderer) pane(p *ui.Painter, v *Pane, alpha float32, marks []store.O) {
+	cell := rect(v.Box)
+	a := v.Opacity * alpha
+	if a <= 0 || cell.W <= 0 || cell.H <= 0 {
+		return
+	}
+
+	chrome := v.Chrome(alpha, r.NoStep)
+	p.Clip(cell, chrome.Radius, func() {
+		p.Fill(cell, chrome.Fill, chrome.Radius)
 		if v.Frame != nil && !v.Missing {
 			p.Clip(rect(v.Clip), 0, func() {
 				p.Transform(ui.Matrix{A: v.Pose[2], D: v.Pose[2], X: v.Pose[0], Y: v.Pose[1]}, func() {
@@ -185,56 +269,14 @@ func (r *Renderer) pane(p *ui.Painter, v *Pane, alpha float32, marks []store.O) 
 				})
 			})
 		}
-		x, y, w, h := cell.X, cell.Y, cell.W, cell.H
-		if v.Head > 0 || v.Summary > 0 {
-			nameW := w * .48
-			if v.Caption == "" {
-				nameW = w
-			}
-			nameW += (.24*w - nameW) * v.Summary
-			headH := v.Head + (h-v.Head)*v.Summary
-			r.Label(p, ui.Rect{X: x + f*.8, Y: y, W: nameW - 1.25*f, H: headH}, v.Title, f, 700, accent, "left")
-			if v.Summary < .15 {
-				r.Label(p, ui.Rect{X: x + nameW, Y: y, W: w - nameW - f*.8, H: v.Head}, v.Caption, f*.92, 500, tint(soft, a), "right")
-				p.Line(x+f*.55, y+v.Head, x+w-f*.55, y+v.Head, max(.55, f*.04), tint(soft, a*.28))
-			} else {
-				r.Label(p, ui.Rect{X: x + w*.56, Y: y + f*.25, W: w * .42, H: h - .5*f}, v.Description, f, 500, tint(ink, a*v.Summary), "left")
-			}
+
+		for _, l := range chrome.Labels {
+			r.Label(p, l.Box, l.Text, l.Size, l.Weight, l.Ink, l.Align)
 		}
-		if v.Missing {
-			r.Label(p, ui.Rect{X: x + f, Y: y + v.Head, W: w - 2*f, H: h - v.Head}, cmp.Or(r.NoStep, "—"), f, 500, tint(soft, a), "center")
+		if b := chrome.Divider; b.W > 0 {
+			p.Line(b.X, b.Y+b.H/2, b.X+b.W, b.Y+b.H/2, b.H, chrome.Rule)
 		}
-		if len(v.Roles) > 0 {
-			var title, topic, caption string
-			var body []string
-			for _, item := range v.Roles {
-				switch item[0] {
-				case "Title":
-					title = item[1]
-				case "Heading":
-					topic = item[1]
-				case "Body":
-					body = append(body, item[1])
-				case "Caption":
-					caption = item[1]
-				}
-			}
-			pad := f * .8
-			top := y + v.Head + pad
-			if topic != "" {
-				r.Label(p, ui.Rect{X: x + pad, Y: top, W: w - 2*pad, H: 1.6 * f}, topic, f*.82, 600, accent, "left")
-				top += 1.6 * f
-			}
-			r.Label(p, ui.Rect{X: x + pad, Y: top, W: w - 2*pad, H: v.Clip[1] - top}, title, 1.18*f, 700, tint(ink, a), "left")
-			y0 := v.Clip[1] + v.Clip[3] + pad
-			bottom := y + h - pad
-			if caption != "" {
-				bottom -= 2.8 * f
-				r.Label(p, ui.Rect{X: x + pad, Y: bottom, W: w - 2*pad, H: 2.8 * f}, caption, .8*f, 400, tint(soft, a), "left")
-			}
-			r.Label(p, ui.Rect{X: x + pad, Y: y0, W: w - 2*pad, H: bottom - y0}, strings.Join(body, "\n"), f, 400, tint(ink, a), "left")
-		}
-		p.Border(cell, tint(soft, a*.14), .85, rad)
+		p.Border(cell, chrome.Border, .85, chrome.Radius)
 	})
 }
 

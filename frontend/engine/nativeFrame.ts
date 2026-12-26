@@ -6,7 +6,7 @@ import {
   type SpaceOptions,
 } from "./spatial";
 import { subdeck, replay, cameraOverride } from "./replay";
-import { Deck, type Obj, type Frame } from "./plan";
+import { Deck, emptyFrame, type Obj, type Frame } from "./plan";
 import { stageFrame, makeFrame, SCENE_VERSION, type SceneIR } from "./frameIR";
 import {
   eventsAt,
@@ -310,7 +310,10 @@ export function bind(raw: string) {
         time: number,
         local?: Location | Column,
       ) => {
-        let sample = page.sample(step, time);
+        let sample =
+          opts.contentOnly && page === deck
+            ? emptyFrame(page.states[step].S)
+            : page.sample(step, time);
         if (opts.edit && page === deck) {
           const start = sample.state;
           const elements = { ...sample.state.elements };

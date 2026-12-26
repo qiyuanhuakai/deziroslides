@@ -7,23 +7,78 @@ import (
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
+// A slide with an automatic entrance has its page transition before the
+// first effect, not at the final stop chosen to represent its object tree.
+func (s *officeSlide) pageFade(prev *officeSlide) int {
+	d := s.writer.delivery
+	o := d.Options
+	if o.PPTXMorph == "off" || o.Position != nil || o.Progress != nil || o.PPTXVideo || !slices.Contains([]string{"", "all", "final"}, o.States) {
+		return 0
+	}
+	a, b := d.States[s.n-2], d.States[s.n-1]
+	if a.Subplan || b.Subplan || a.Snapshot != nil || b.Snapshot != nil {
+		return 0
+	}
+	if b.Route == a.Route && a.ViewScene != "" && b.ViewScene != "" && !slices.Equal(a.ViewIDs, b.ViewIDs) && o.PPTXMorph == "auto" {
+		// Switch columns without morphing unrelated objects that share a name.
+		return 180
+	}
+	if b.Route == a.Route && b.Scene == a.Scene && b.Index == a.Index+1 && b.Step == a.Step+1 {
+		// Some complex states require picture fallbacks. Soften
+		// adjacent states without morphing unrelated pixels or adding clicks.
+		if o.PPTXMorph == "auto" && prev.page.Fallback != "" && s.page.Fallback != "" {
+			ms := d.StepAt(b).Duration
+			if ms > 0 {
+				return min(ms, max(100, min(260, ms/3)))
+			}
+		}
+		return 0
+	}
+	if b.Route != a.Route+1 || b.Page != a.Page+1 || a.Index+1 >= len(d.Plan.Stops) {
+		return 0
+	}
+	next := d.Plan.Stops[a.Index+1]
+	if next.Index != 0 || next.SceneID != b.Scene || next.Number != b.Page {
+		return 0
+	}
+	step := d.Plan.At(a.Index + 1)
+	if step.Transition != nil {
+		switch step.Transition.Type {
+		case "fade":
+			return step.Duration
+		case "morph":
+			// matchPrior runs first. Preserve the requested transition when
+			// crossing a board boundary without a shared object to morph.
+			if o.PPTXMorph == "auto" && (prev.page.Fallback != "" || s.page.Fallback != "" || len(prev.page.ViewInfo) > 0 || len(s.page.ViewInfo) > 0) {
+				return min(step.Duration, 350)
+			}
+		}
+	}
+	return 0
+}
+
 func (s *officeSlide) matchPrior(prev *officeSlide) {
 	d := s.writer.delivery
 	if d.Options.PPTXMorph != "auto" || s.page.Fallback != "" || prev.page.Fallback != "" || d.Options.Position != nil {
 		return
 	}
 	a, b := d.States[s.n-2], d.States[s.n-1]
-	if a.Subplan || b.Subplan || b.Index != a.Index+1 {
+	if a.Subplan || b.Subplan {
 		return
 	}
-	same := a.Page == b.Page && a.Scene == b.Scene
-	if same && b.Step != a.Step+1 {
-		return
-	}
-	if !same && (b.Step != 0 || a.Route+1 != b.Route || b.Page != a.Page+1) {
-		return
-	}
+	same := a.Route == b.Route && a.Page == b.Page && a.Scene == b.Scene
 	st := d.StepAt(b)
+	if same && (a.ViewScene != "" || b.ViewScene != "") && !slices.Equal(a.ViewIDs, b.ViewIDs) {
+		return
+	}
+	if same && a.ViewStep != nil && b.ViewStep != nil {
+		if a.ViewScene != b.ViewScene || *b.ViewStep != *a.ViewStep+1 {
+			return
+		}
+		st = d.officeChild(b.ViewScene).At(*b.ViewStep)
+	} else if b.Index != a.Index+1 || same && b.Step != a.Step+1 || !same && (b.Step != 0 || a.Route+1 != b.Route || b.Page != a.Page+1) {
+		return
+	}
 	if len(st.Span) > 0 || !same && (st.Transition == nil || st.Transition.Type == "cut") {
 		return
 	}
@@ -131,6 +186,9 @@ func (s *officeSlide) matchPrior(prev *officeSlide) {
 }
 func (s *officeSlide) transition() string {
 	if s.morph == 0 {
+		if s.fade > 0 {
+			return fmt.Sprintf(`<p:transition xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" spd="fast" p14:dur="%d"><p:fade/></p:transition>`, s.fade)
+		}
 		return ""
 	}
 	return fmt.Sprintf(`<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:p159="http://schemas.microsoft.com/office/powerpoint/2015/09/main" xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main"><mc:Choice Requires="p159"><p:transition p14:dur="%d"><p159:morph option="byObject"/></p:transition></mc:Choice><mc:Fallback><p:transition spd="fast"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>`, s.morph)

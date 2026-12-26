@@ -6,6 +6,8 @@ import (
 	"math"
 	"slices"
 	"strings"
+
+	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
 type officeWriter struct {
@@ -20,12 +22,14 @@ type officeSlide struct {
 	page                                                 *OfficePage
 	n                                                    int
 	nodes                                                map[string]*OfficeObject
+	splitGroups                                          map[string][]string
 	ratio, dx, dy                                        float64
 	next, shapes, texts, pictures, tables, groups, films int
 	targets                                              []string
 	matched                                              int
-	morph                                                int
+	morph, fade                                          int
 	movies                                               []*OfficeObject
+	build                                                officeAnimationReport
 }
 
 func (s *officeSlide) id() int { s.next++; return s.next }
@@ -102,6 +106,9 @@ func (p *PowerPoint) AppendObjects(d *Delivery, index int, page *OfficePage) err
 	slide.checkGroupOrder()
 	if w.prior != nil {
 		slide.matchPrior(w.prior)
+		if slide.morph == 0 {
+			slide.fade = slide.pageFade(w.prior)
+		}
 		if e := w.prior.write(); e != nil {
 			return e
 		}
@@ -117,28 +124,66 @@ func (w *officeWriter) finish() error {
 	e := w.prior.write()
 	w.prior = nil
 	d := w.delivery
-	d.OfficeReport = O{"version": OfficeVersion, "estimated": false, "mode": d.Options.PPTXMode, "text": d.Options.PPTXText, "morph": d.Options.PPTXMorph, "pages": w.pages, "renderer": d.Renderer, "media": len(w.file.mediaFiles), "verified": false, "officeLayoutTested": false}
+	d.OfficeReport = O{"version": OfficeVersion, "estimated": false, "mode": d.Options.PPTXMode, "views": d.Options.PPTXViews, "text": d.Options.PPTXText, "morph": d.Options.PPTXMorph, "pages": w.pages, "renderer": d.Renderer, "media": len(w.file.mediaFiles), "verified": false, "officeLayoutTested": false}
 	return e
 }
 func (s *officeSlide) checkGroupOrder() {
-	// Never collect non-contiguous members if that would change paint order.
-	last, bad := map[string]int{}, map[string]bool{}
+	// PowerPoint silently drops effects addressed to a child of a group.
+	// Only lift independently animated objects and groups to the top level.
+	animated := map[string]bool{}
+	for _, step := range s.buildSteps() {
+		for _, part := range buildSpan(step) {
+			for _, cue := range part.Motion {
+				for _, id := range officeTargets(cue.Spec) {
+					animated[store.Str(id)] = true
+				}
+			}
+		}
+	}
+	last, split := map[string]int{}, map[string]string{}
 	for i, o := range s.page.Objects {
-		for _, parent := range o.Parents {
-			if j, ok := last[parent]; ok && j != i-1 {
-				bad[parent] = true
+		lift := animated[o.Node.ID] || o.MapKind == "video"
+		for j := len(o.Parents) - 1; j >= 0; j-- {
+			parent := o.Parents[j]
+			if lift {
+				split[parent] = "PPTX_GROUP_ANIMATION"
+			}
+			lift = lift || animated[parent]
+			// Never collect non-contiguous members across other shapes.
+			if prev, ok := last[parent]; ok && prev != i-1 {
+				split[parent] = "PPTX_GROUP_ORDER"
 			}
 			last[parent] = i
 		}
 	}
+	if len(split) == 0 {
+		return
+	}
+	s.splitGroups = map[string][]string{}
 	for _, o := range s.page.Objects {
-		for j, k := range o.Parents {
-			if bad[k] {
-				o.Parents = o.Parents[:j]
-				o.Hints = append(o.Hints, "PPTX_GROUP_ORDER")
-				break
+		var parents []string
+		for _, k := range o.Parents {
+			if hint := split[k]; hint != "" {
+				if !slices.Contains(o.Hints, hint) {
+					o.Hints = append(o.Hints, hint)
+				}
+			} else {
+				parents = append(parents, k)
 			}
 		}
+		for _, k := range o.Parents {
+			if split[k] == "" || !animated[k] {
+				continue
+			}
+			id := o.Node.ID
+			if len(parents) != 0 {
+				id = parents[0]
+			}
+			if ids := s.splitGroups[k]; len(ids) == 0 || ids[len(ids)-1] != id {
+				s.splitGroups[k] = append(ids, id)
+			}
+		}
+		o.Parents = parents
 	}
 }
 func (s *officeSlide) group(ref *OfficeObject, inner string) string {
@@ -166,6 +211,7 @@ func (s *officeSlide) tree(objects []*OfficeObject, depth int) string {
 				bottom = max(bottom, box[1]+box[3])
 			}
 			ref := &OfficeObject{ShapeID: s.id(), Key: s.writer.delivery.officeKey(s.n-1, parent), Name: parent, Box: [4]float64{left, top, right - left, bottom - top}}
+			s.nodes[parent] = ref
 			b.WriteString(s.group(ref, s.tree(objects[i:j], depth+1)))
 			i = j
 			continue
@@ -215,7 +261,7 @@ func (s *officeSlide) write() error {
 		bg = "#ffffff"
 	}
 	paper := "<p:bg><p:bgPr>" + solid(bg, 1) + "<a:effectLst/></p:bgPr></p:bg>"
-	p.relationships("ppt/slides/_rels/"+name+".rels", s.targets...)
+	p.slideRels(s.n, s.writer.delivery.officeNotes(s.n-1), s.targets)
 	p.xml("ppt/slides/"+name, "<p:sld"+ns+"><p:cSld>"+paper+"<p:spTree>"+group+tree+"</p:spTree></p:cSld>"+mapping+s.transition()+s.timing()+"</p:sld>")
 	if p.err != nil {
 		return p.err
@@ -244,6 +290,13 @@ func (s *officeSlide) report() O {
 			approx++
 		}
 		line := O{"id": o.Node.ID, "sourceKey": o.Key, "kind": o.Node.Kind, "output": o.MapKind, "shapeId": o.ShapeID, "name": o.Name}
+		if o.ViewID != "" {
+			line["viewId"] = o.ViewID
+			line["viewScene"] = o.ViewScene
+			if o.LocalID != "" {
+				line["localKey"] = o.viewKey()
+			}
+		}
 		if o.Reason != "" {
 			line["reason"] = o.Reason
 		}
@@ -268,5 +321,5 @@ func (s *officeSlide) report() O {
 	if count == 0 {
 		count = len(objects)
 	}
-	return O{"clips": s.page.Clips, "slide": s.n, "page": v.Page, "scene": v.Scene, "step": v.Step, "source": v, "visible": count, "nativeSources": native, "nativeText": s.texts, "nativeShapes": s.shapes, "groups": s.groups, "vectorImages": vector, "pictures": s.pictures, "tables": s.tables, "approximate": approx, "rasterized": raster, "embeddedVideos": video, "wholePage": s.page.Fallback != "", "reason": s.page.Fallback, "ignored": ignored, "warnings": s.page.Warnings, "morph": s.morph > 0, "matched": s.matched, "objects": objects}
+	return O{"panes": s.page.ViewInfo, "animations": s.build, "clips": s.page.Clips, "slide": s.n, "page": v.Page, "scene": v.Scene, "step": v.Step, "source": v, "visible": count, "nativeSources": native, "nativeText": s.texts, "nativeShapes": s.shapes, "groups": s.groups, "vectorImages": vector, "pictures": s.pictures, "tables": s.tables, "approximate": approx, "rasterized": raster, "embeddedVideos": video, "wholePage": s.page.Fallback != "", "reason": s.page.Fallback, "ignored": ignored, "warnings": s.page.Warnings, "fadeMs": s.fade, "morph": s.morph > 0, "matched": s.matched, "objects": objects}
 }

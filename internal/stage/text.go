@@ -28,6 +28,7 @@ type Line struct {
 	Glyphs                        []Cluster
 }
 type TextMetrics struct {
+	Scale                        float32 `json:"-"`
 	Family                       string
 	Width, Height                float32
 	Fallback, Missing, Truncated bool
@@ -151,7 +152,7 @@ func shape(k layoutKey) *textLayout {
 	} else if k.vertical == "bottom" {
 		y = k.height - l.Height
 	}
-	metrics := TextMetrics{Family: k.family, Width: l.Width, Height: l.Height, Truncated: l.Truncated}
+	metrics := TextMetrics{Scale: k.ratio, Family: k.family, Width: l.Width, Height: l.Height, Truncated: l.Truncated}
 	faces := map[any]int{}
 	for _, line := range l.Lines {
 		row := Line{Start: line.Start, End: line.End, X: line.X, Y: y + line.Y, Width: line.Width, Height: line.Height, Baseline: y + line.Baseline}

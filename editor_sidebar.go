@@ -16,6 +16,12 @@ type pageTransfer struct {
 	Sections bool
 }
 
+// Every path that changes the selected pages must notify the old row too.
+// A selected row need not read Navigator.Current to decide its appearance.
+func (e *nativeEditor) setPick(p pagePick) {
+	e.pick = p
+	e.picked.Set(e.picked.Peek() + 1)
+}
 func (e *nativeEditor) pickIDs(id string, section bool) []string {
 	if e.pick.sections == section && slices.Contains(e.pick.ids, id) {
 		return slices.Clone(e.pick.ids)
@@ -53,8 +59,7 @@ func (e *nativeEditor) pickPage(id string, section bool, mods ui.Modifiers) {
 	if mods&ui.Shift != 0 && old.anchor != "" && old.sections == section {
 		anchor = old.anchor
 	}
-	e.pick = pagePick{anchor: anchor, sections: section, ids: ids}
-	e.picked.Set(e.picked.Peek() + 1)
+	e.setPick(pagePick{anchor: anchor, sections: section, ids: ids})
 	if !section && e.h.slideID != id {
 		e.do("page.select", id)
 	}
@@ -73,8 +78,7 @@ func (e *nativeEditor) slideAction(id, k string, sections bool, fields O) {
 }
 func (e *nativeEditor) selectContext(id string, sections bool) {
 	if e.pick.sections != sections || !slices.Contains(e.pick.ids, id) {
-		e.pick = pagePick{anchor: id, sections: sections, ids: []string{id}}
-		e.picked.Set(e.picked.Peek() + 1)
+		e.setPick(pagePick{anchor: id, sections: sections, ids: []string{id}})
 	}
 }
 func (e *nativeEditor) pageMenu(page PageInfo) []desktop.Command {
@@ -314,9 +318,14 @@ func (e *nativeEditor) sorter() {
 }
 func (e *nativeEditor) pageList(sorting bool) {
 	p := e.h.prefs
-	revision := ui.NewMemo(func() string {
+	type listKey struct {
+		workspace          string
+		revision           uint64
+		indexing, readOnly bool
+	}
+	revision := ui.NewMemo(func() listKey {
 		v := e.state.Get()
-		return fmt.Sprint(v.Navigator.Workspace, "/", v.Revision, "/", v.ReadOnly)
+		return listKey{v.Navigator.Workspace, v.Revision, v.Navigator.Indexing, v.ReadOnly}
 	})
 	bottom := float32(8)
 	if sorting {
@@ -384,7 +393,7 @@ func (e *nativeEditor) sectionRow(ch Section, compact bool) {
 			}
 			p.Icon(k, p.T(label), false, e.cv.ReadOnly, func() {
 				e.do("page.sectionEdit", jsonText(O{"ids": []string{ch.ID}, "patch": O{"collapsed": !ch.Collapsed}}))
-			}).Style(s.Width(23), s.Height(23))
+			}).Style(s.Width(24), s.Height(24), s.NoShrink(true), s.Padding(0), s.Align(s.Center), s.Justify(s.Center))
 			if !compact {
 				ui.Text(title).Style(fillRest, s.SingleLine(true), s.FontSize(12), s.FontWeight(s.Bold))
 			}

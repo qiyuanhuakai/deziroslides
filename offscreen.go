@@ -48,6 +48,9 @@ func stopTime(d *exporter.Delivery, v exporter.Still) float64 {
 }
 func frameOptions(d *exporter.Delivery, s exporter.Still) O {
 	opts := O{}
+	if s.Build {
+		opts["contentOnly"] = true
+	}
 	if s.Subplan {
 		opts["subplan"] = s.Scene
 	}
@@ -65,6 +68,9 @@ func frameOptions(d *exporter.Delivery, s exporter.Still) O {
 		if d.Options.Progress != nil {
 			opts["progress"] = *d.Options.Progress
 		}
+	}
+	if s.ViewStep != nil {
+		opts["view_step"] = *s.ViewStep
 	}
 	if s.Variant != "" {
 		opts["mode"] = s.Variant

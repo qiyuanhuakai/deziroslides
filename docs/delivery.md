@@ -36,15 +36,39 @@ dzs export talk.dzs reader --folder --reading --verify --json
 
 | 模式 | 页面和对象 | 适用情况 |
 | --- | --- | --- |
-| `image` | 默认每页终态一张整页图片 | 只需展示，尽量固定版式 |
+| `image` | 每页终态一张整页图片 | 只需展示，尽量固定版式 |
 | `editable` | 标题、段落、常见图形、连接线、图片和表格尽量转换为原生对象 | 继续改字、替换图片或调整对象位置 |
-| `motion` | 默认把初始画面和各步拆成独立页。可靠匹配时尝试 Morph 平滑切换 | 需要逐步讲解，接收方可继续编辑步骤页 |
+| `motion` | 普通页保留页内动画。分步场景按停驻点拆页，可靠匹配时尝试 Morph 平滑切换 | 需要逐步讲解，接收方可继续编辑步骤页 |
 
 ```sh
 dzs export talk.dzs editable.pptx --pptx-mode editable --preflight --detailed --json
 dzs export talk.dzs editable.pptx --pptx-mode editable --pptx-text layout --json
 dzs export talk.dzs steps.pptx --pptx-mode motion --pptx-morph off --json
 ```
+
+普通页上的入场、强调和退场动画共用一张幻灯片。`editable` 和 `motion` 会尽量还原自动播放、单击分组、延迟、错峰、段落和运动路径。即使选择 `--states all`，普通页也只占一页。手工编排的分步场景可以用 `motion` 逐步导出。相邻页会保留原稿的淡入淡出。可用 `--pptx-morph off` 关闭切换。指定 `--states base`、具体步号或 `--position-ms` 时按所选画面静态导出。
+
+### 多视图动画
+
+在导出窗口中选择 PPTX 和可编辑或动画模式。文稿包含多视图页时，可以选择以下两种排法。
+
+| 多视图页面 | 输出方式 | 四栏各有 9 个画面时 |
+| --- | --- | --- |
+| 原布局，保留可编辑对象（`layout`，默认） | 同一步的各栏在一张幻灯片上。各栏的文字、图形和连接线可单独编辑 | 9 页，每页并列 4 栏 |
+| 单栏聚焦，逐栏连续展开（`sequential`） | 按原栏序放大，每栏的步骤播完再换栏。各栏可以有不同的步数 | 36 页，每栏连续 9 页 |
+
+```sh
+dzs export talk.dzs board.pptx --pptx-mode motion --pptx-views layout
+dzs export talk.dzs focus.pptx --pptx-mode motion --pptx-views sequential
+```
+
+默认保留多视图的演示步骤。只需要最后一个画面时选择“每页末态”（`--states final`），原布局导出一页，单栏聚焦每栏导出一页。指定具体步号时按原多视图的步骤定位。单栏聚焦会在同一栏内尝试平滑切换，换栏时淡化。可用 `--pptx-morph off` 关闭切换。单栏聚焦与内嵌视频分开使用。
+
+详细预检和导出报告中的 `pages[].panes` 给出实际导出的栏、场景和步骤。各栏可以有同名对象，`objects[].viewId` 和 `localKey` 可区分来源。`--pptx-raster` 支持 `场景ID/对象ID` 或 `主场景ID/view/栏ID/object/对象ID`。被边界裁切的对象可能保留为局部图片。
+
+### 选项与检查
+
+桌面编辑器默认选择 `editable`。命令行在所选范围有普通页动画时自动选择 `editable`，其他情况默认 `image`。在导出报告的 `pages[].animations` 中可查看效果数、单击次数、近似替代与跳过原因。勾选“包含演讲备注”或加 `--notes` 后，接收者能在 PowerPoint 备注区读取相应的页和步骤备注。
 
 指定 `--states` 可覆盖默认状态。`--pptx-text editable` 保留段落并允许重新排版，`layout` 用实测断行尽量固定文字位置。`--pptx-native` 选择要转换的类型，`--pptx-raster` 可按场景和对象指定保留外观。快速预检是估算，详细预检测量实际对象。逐页查看转换报告，核对局部图片、失去吸附的线条、字体替代和整页回退。
 
@@ -72,6 +96,6 @@ Keep the editable DZS original. For an audience, export a single offline HTML fi
 
 The editor and both presentation windows use MyGo. Offscreen checks and exports use MyGo by default. A native PDF contains page images and a searchable text layer. Use `--target html` for browser checks or `--renderer web` for browser rendering. Web playback preserves the public show, comparison views, controls and navigation. Font availability, media decoding, effects and window permissions can vary. A blocked popup or fullscreen request leaves the show usable in a window.
 
-PowerPoint export is experimental. The default is a full-slide image. Choose `editable` for native Office objects with image fallbacks or `motion` for step slides with optional Morph. The editable mode can embed selected animations as MP4 clips. Review per-page conversion results and check the actual presentation in the target Office version. Editable shapes do not provide an underlying data workbook. DZS editing relationships and interactive controls cannot round-trip through PowerPoint.
+PowerPoint export is experimental. The CLI chooses `editable` for ordinary slide builds and `image` otherwise. The desktop defaults to `editable`. Both `editable` and `motion` keep ordinary builds on one slide, with native effects where possible. Choose `motion` for scripted step slides with optional Morph. Comparison slides keep the editable layout and its steps by default. Select `--pptx-views sequential` for a series of focused slides in view order, with each view following its own timeline. Add `--states final` for just the last state of each view. Explicit snapshots stay static. Use `--notes` only when the recipient may read speaker notes. The editable mode can embed selected animations as MP4 clips. Review per-page conversion results and check the actual presentation in the target Office version. Editable shapes do not provide an underlying data workbook. DZS editing relationships and interactive controls cannot round-trip through PowerPoint.
 
 Record slideshow events and optional narration in the desktop app. Voice, ink and laser overlays require separate export choices. Install FFmpeg with libx264 for MP4 and AAC for voice, or export a silent PNG sequence without an encoder. See [the CLI guide](cli.md) and `dzs export --help` for options.

@@ -189,12 +189,12 @@ func (s *officeSlide) connector(o *OfficeObject) string {
 	st := o.Node.Style
 	color := cmp.Or(store.Str(st["color"]), store.Str(st["stroke"]), "#6981ab")
 	s.shapes++
-	line := s.line("ln", color, store.Num(st["strokeWidth"], 3), float64(o.Node.Alpha), o.Node.Arrow)
+	line := s.line("ln", color, store.Num(st["strokeWidth"], 3)*o.Scale, float64(o.Node.Alpha), o.Node.Arrow)
 	conn := "<p:cxnSp><p:nvCxnSpPr>" + s.nv(o) + "<p:cNvCxnSpPr>" + a + b + "</p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr><p:spPr>" + s.xfrm(o) + wireGeometry(o) + "<a:noFill/>" + line + "</p:spPr></p:cxnSp>"
 	if o.Text == nil {
 		return conn
 	}
-	cx, cy := float64(p[0]+2*p[2]+p[4])/4, float64(p[1]+2*p[3]+p[5])/4-12
+	cx, cy := float64(p[0]+2*p[2]+p[4])/4, float64(p[1]+2*p[3]+p[5])/4-12*o.Scale
 	label := *o
 	label.ShapeID = s.id()
 	label.Name += " label"
@@ -205,6 +205,7 @@ func (s *officeSlide) connector(o *OfficeObject) string {
 	label.Node.Shape = ""
 	label.Node.Style = O{}
 	w := max(62, float64(len([]rune(o.Node.Text)))*store.Num(st["fontSize"], 19)+20)
-	label.Box = [4]float64{cx - w/2, cy - 18, w, 36}
+	w *= o.Scale
+	label.Box = [4]float64{cx - w/2, cy - 18*o.Scale, w, 36 * o.Scale}
 	return conn + s.shape(&label)
 }

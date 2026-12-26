@@ -2,6 +2,26 @@ package store
 
 import "maps"
 
+// OrdinarySlide reports whether the local timeline only schedules effects
+// on persistent objects. Explicit steps and multi-view demonstrations retain
+// their own step-by-step authoring states.
+func (p *Plan) OrdinarySlide() bool {
+	if p == nil || len(p.Stops) != 0 {
+		return false
+	}
+	steps := List(p.Doc["steps"])
+	if len(steps) != len(p.Steps) {
+		return false
+	}
+	for _, raw := range steps {
+		step := Obj(raw)
+		if step["x-autoMotion"] != true || len(List(step["ops"])) != 0 {
+			return false
+		}
+	}
+	return true
+}
+
 // InspectScene is the editor's private preview. Unlike public delivery it is
 // permitted to inspect hidden pages, incomplete layouts and missing media.
 func (p *Plan) InspectScene(id string) (*Plan, error) {

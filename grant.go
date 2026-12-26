@@ -167,7 +167,10 @@ func deliverUsing(ctx context.Context, dir, name string, plan *store.Plan, opt e
 				if err != nil {
 					return err
 				}
-				warnings, err = render(timed, d, func(i int, png []byte) error { progressDelivery(ctx, "exporting", i, count); return ppt.Append(i, png) })
+				warnings, err = render(timed, d, func(i int, png []byte) error {
+					progressDelivery(ctx, "exporting", i, count)
+					return ppt.AppendStill(d, i, png)
+				})
 				if err != nil {
 					return err
 				}

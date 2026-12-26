@@ -149,22 +149,59 @@ func nativeSheets(ctx context.Context, d *exporter.Delivery, r *stage.Renderer) 
 			return officeSource{}, err
 		}
 		sheet := exporter.NativeOffice(frame, r, d.Options.PPTXText == "layout")
-		if len(frame.Panes) > 0 {
-			sheet.Fallback = "PPTX_COMPARISON"
-		}
 		k, x, y := letterbox(d, sheet)
 		_, issues := r.Measure(frame, 0, false)
 		return officeSource{page: sheet, issues: issues, layer: func(o *exporter.OfficeObject) ([]byte, [4]float64, error) {
 			if ctx.Err() != nil {
 				return nil, [4]float64{}, ctx.Err()
 			}
-			layer := r.RenderLayer(&o.Node, d.Width, d.Height, float32(k), float32(x), float32(y))
-			return cropAlpha(layer, k, x, y)
+			return officeObjectLayer(r, o, d, k, x, y)
 		}, full: func() ([]byte, error) {
 			return encodePNG(r.Render(&stage.Delta{Frame: *frame}, d.Width, d.Height))
 		}}, nil
 	}, nil
 }
+
+// Child shapes retain their own local transform. Connector control points
+// are already projected onto the parent and require only stroke scaling.
+func officeObjectLayer(r *stage.Renderer, o *exporter.OfficeObject, d *exporter.Delivery, k, x, y float64) ([]byte, [4]float64, error) {
+	m, dx, dy := k, x, y
+	n := o.Node
+	if o.Clip != nil {
+		m *= float64(o.Pose[2])
+		dx += float64(o.Pose[0]) * k
+		dy += float64(o.Pose[1]) * k
+		if n.Kind == "edge" {
+			for j := 0; j < 6; j += 2 {
+				n.Path[j] = (n.Path[j] - o.Pose[0]) / o.Pose[2]
+				n.Path[j+1] = (n.Path[j+1] - o.Pose[1]) / o.Pose[2]
+			}
+		}
+	}
+	layer := r.RenderLayer(&n, d.Width, d.Height, float32(m), float32(dx), float32(dy))
+	return officeCrop(layer, o, k, x, y)
+}
+
+func officeCrop(img image.Image, o *exporter.OfficeObject, k, x, y float64) ([]byte, [4]float64, error) {
+	if o.Clip == nil {
+		return cropAlpha(img, k, x, y)
+	}
+	l, t, r, b := o.LayerBounds(k, x, y)
+	if r <= l || b <= t {
+		return nil, [4]float64{}, nil
+	}
+	region := image.Rect(l, t, r, b).Intersect(img.Bounds())
+	raw, box, err := cropAlpha(img.(interface {
+		SubImage(image.Rectangle) image.Image
+	}).SubImage(region), k, x, y)
+	if err == errEmptyOfficeLayer {
+		return nil, [4]float64{}, nil
+	}
+	return raw, box, err
+}
+
+var errEmptyOfficeLayer = fmt.Errorf("PPTX_EMPTY_LAYER")
+
 func letterbox(d *exporter.Delivery, s *exporter.OfficePage) (k, x, y float64) {
 	w, h := float64(d.Width), float64(d.Height)
 	k = math.Min(w/s.Width, h/s.Height)
@@ -204,7 +241,7 @@ func cropAlpha(img image.Image, k, x, y float64) ([]byte, [4]float64, error) {
 		}
 	}
 	if r <= l || bt <= t {
-		return nil, [4]float64{}, fmt.Errorf("PPTX_EMPTY_LAYER")
+		return nil, [4]float64{}, errEmptyOfficeLayer
 	}
 	crop := image.Rect(l, t, r, bt).Inset(-1).Intersect(b)
 	raw, err := encodePNG(img.(interface {
@@ -259,6 +296,9 @@ func browserSheets(ctx context.Context, d *exporter.Delivery) (sheetReader, func
 		}
 		k, x, y := letterbox(d, result.Page)
 		return officeSource{page: result.Page, issues: result.Issues, layer: func(o *exporter.OfficeObject) ([]byte, [4]float64, error) {
+			if o.Decoration {
+				return officeObjectLayer(stage.NewRenderer(), o, d, k, x, y)
+			}
 			if err := isolate(o.Node.ID); err != nil {
 				return nil, [4]float64{}, err
 			}
@@ -270,7 +310,7 @@ func browserSheets(ctx context.Context, d *exporter.Delivery) (sheetReader, func
 			if err != nil {
 				return nil, [4]float64{}, err
 			}
-			return cropAlpha(img, k, x, y)
+			return officeCrop(img, o, k, x, y)
 		}, full: func() ([]byte, error) {
 			if err := isolate(""); err != nil {
 				return nil, err

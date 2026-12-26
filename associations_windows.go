@@ -6,7 +6,9 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"unsafe"
 
 	desktop "github.com/qiyuanhuakai/deziroslides/internal/ui"
 	"golang.org/x/sys/windows"
@@ -14,12 +16,14 @@ import (
 )
 
 const (
-	uninstallKey       = `Software\Microsoft\Windows\CurrentVersion\Uninstall\io.github.qiyuanhuakai.deziroslides`
-	classesKey         = `Software\Classes\`
-	explorerExts       = `Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\`
-	capabilitiesKey    = `Software\DeziroSlides\Capabilities`
-	applicationKey     = classesKey + `Applications\DeziroSlides.exe`
-	associationVersion = "1"
+	uninstallKey    = `Software\Microsoft\Windows\CurrentVersion\Uninstall\io.github.qiyuanhuakai.deziroslides`
+	classesKey      = `Software\Classes\`
+	explorerExts    = `Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\`
+	capabilitiesKey = `Software\DeziroSlides\Capabilities`
+	applicationKey  = classesKey + `Applications\DeziroSlides.exe`
+	// Advance this marker when an icon resource or registration changes.
+	// Installed copies keep the same path across in-app upgrades.
+	associationVersion = "2"
 )
 
 // NSIS and the first GUI launch after an in-app update use the same registration.
@@ -47,11 +51,32 @@ func registerInstalledTypes(language string, installer bool) error {
 		return err
 	}
 	changed, err := ensureFileTypes(registry.CURRENT_USER, registry.LOCAL_MACHINE, exe, language, installer)
-	if changed {
-		// SHCNE_ASSOCCHANGED, SHCNF_IDLIST.
-		windows.NewLazySystemDLL("shell32.dll").NewProc("SHChangeNotify").Call(0x08000000, 0, 0, 0)
+	if changed && err == nil {
+		refreshShellIcons(exe)
 	}
 	return err
+}
+
+// Explorer caches both the file class and the link target. The updater
+// replaces the executable in place without recreating the Start menu link.
+func refreshShellIcons(exe string) {
+	notify := windows.NewLazySystemDLL("shell32.dll").NewProc("SHChangeNotify")
+	notify.Call(0x08000000, 0, 0, 0) // SHCNE_ASSOCCHANGED, SHCNF_IDLIST
+	update := func(path string) {
+		if p, err := windows.UTF16PtrFromString(path); err == nil {
+			notify.Call(0x2000, 5, uintptr(unsafe.Pointer(p)), 0) // SHCNE_UPDATEITEM, SHCNF_PATHW
+			runtime.KeepAlive(p)
+		}
+	}
+	update(exe)
+	for _, folder := range []*windows.KNOWNFOLDERID{windows.FOLDERID_Programs, windows.FOLDERID_Desktop} {
+		if dir, err := windows.KnownFolderPath(folder, 0); err == nil {
+			link := filepath.Join(dir, "DeziroSlides.lnk")
+			if _, err := os.Stat(link); err == nil {
+				update(link)
+			}
+		}
+	}
 }
 
 func readAssociationValue(root registry.Key, path, name string) (string, error) {

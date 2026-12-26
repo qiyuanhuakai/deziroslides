@@ -196,25 +196,77 @@ func (d *editDialog) stillOptions(kind string) deliveryFields {
 			break
 		}
 	}
-	var pptx, text, morph, play, clips, native, raster *inputValue
+	var pptx, views, text, morph, play, clips, native, raster *inputValue
 	var video, detail, notes *ui.Signal[bool]
 	if kind == "pptx" {
 		d.hint(d.T("officeConversion"))
 		pptx = d.selectEnum("pptxMode", "editable", "editable=pptxMode_editable motion=pptxMode_motion image=pptxMode_image")
-		d.pair(func() {
-			text = d.selectEnum("pptxText", "editable", "editable=officeTextEditable layout=officeTextLayout")
-		}, func() { morph = d.selectEnum("pptxMorph", "auto", "auto=defaultChoice off=offChoice") })
+		var hasViews bool
+		for _, scene := range store.List(d.deck()["scenes"]) {
+			if len(store.List(store.Obj(scene)["views"])) > 0 {
+				hasViews = true
+				break
+			}
+		}
+		views = ui.NewSignal("layout")
+		ui.Dynamic(func() {
+			if !hasViews || pptx.Get() == "image" {
+				return
+			}
+			d.header("pptxViews")
+			d.Select(d.T("pptxViews"), views.Peek(), []desktop.Choice{
+				{ID: "layout", Label: d.T("pptxViewsLayout")}, {ID: "sequential", Label: d.T("pptxViewsSequential")},
+			}, views.Set).Style(s.Width(s.Fill))
+			ui.Dynamic(func() {
+				if views.Get() == "sequential" {
+					d.hint(d.T("pptxViewsHint"))
+				} else {
+					d.hint(d.T("pptxLayoutHint"))
+				}
+			})
+		})
+		text = ui.NewSignal("editable")
+		morph = ui.NewSignal("auto")
+		ui.Dynamic(func() {
+			if pptx.Get() == "image" {
+				return
+			}
+			d.pair(func() {
+				text = d.selectEnum("pptxText", text.Peek(), "editable=officeTextEditable layout=officeTextLayout")
+			}, func() {
+				ui.Dynamic(func() {
+					if pptx.Get() == "motion" || views.Get() == "sequential" {
+						morph = d.selectEnum("pptxMorph", morph.Peek(), "auto=defaultChoice off=offChoice")
+					}
+				})
+			})
+		})
 		notes = d.flag("exportNotes", false)
 		ui.Dynamic(func() {
 			if notes.Get() {
 				d.hint(d.T("deliveryNotes"))
 			}
 		})
-		video = d.flag("officeClips", false)
-		d.pair(func() { clips = d.field("officeWhichClips", "") }, func() { play = d.selectEnum("pptxPlay", "click", "click=clickToPlay auto=autoPlayClip") })
-		native = d.field("officeNative", "")
-		raster = d.field("officeRaster", "")
-		detail = d.flag("officeDetail", true)
+		ui.Dynamic(func() {
+			if pptx.Get() != "editable" || views.Get() == "sequential" {
+				return
+			}
+			video = d.flag("officeClips", false)
+			ui.Dynamic(func() {
+				if !video.Get() {
+					return
+				}
+				d.pair(func() { clips = d.field("officeWhichClips", "") }, func() { play = d.selectEnum("pptxPlay", "click", "click=clickToPlay auto=autoPlayClip") })
+			})
+		})
+		ui.Dynamic(func() {
+			if pptx.Get() == "image" {
+				return
+			}
+			native = d.field("officeNative", "")
+			raster = d.field("officeRaster", "")
+			detail = d.flag("officeDetail", true)
+		})
 	}
 	return func() (exporter.Options, error) {
 		opt := exporter.Options{Route: route.Peek(), Pages: pages.Peek(), IncludeHidden: hidden.Peek(), Supplements: supplements.Peek()}
@@ -260,13 +312,14 @@ func (d *editDialog) stillOptions(kind string) deliveryFields {
 		if pptx != nil {
 			opt.PPTXMode = pptx.Peek()
 			if opt.PPTXMode != "image" {
+				opt.PPTXViews = views.Peek()
 				opt.PPTXText = text.Peek()
 				opt.PPTXNative = stringsOf(native.Peek())
 				opt.PPTXRaster = stringsOf(raster.Peek())
 				opt.Detailed = detail.Peek()
-				if opt.PPTXMode == "motion" {
+				if opt.PPTXMode == "motion" || opt.PPTXViews == "sequential" {
 					opt.PPTXMorph = morph.Peek()
-				} else if video.Peek() {
+				} else if video != nil && video.Peek() {
 					opt.PPTXVideo = true
 					opt.PPTXClips = stringsOf(clips.Peek())
 					opt.PPTXPlay = play.Peek()

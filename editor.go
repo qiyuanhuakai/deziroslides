@@ -124,7 +124,10 @@ func (e *nativeEditor) refresh(v CanvasView) {
 	prev := e.cv
 	workspace := prev == nil || prev.Navigator.Workspace != v.Navigator.Workspace
 	changed := workspace || prev.Navigator.Scene != v.Navigator.Scene
-	update := changed || prev.Revision != v.Revision || e.eval == nil
+	// Finishing a paged open replaces the provisional plan without an edit.
+	// Its revision stays unchanged, but the page list and evaluator are new.
+	reloaded := workspace || prev.Revision != v.Revision || prev.Navigator.Indexing != v.Navigator.Indexing
+	update := changed || reloaded || e.eval == nil
 	sample := update || prev.Index != v.Index || prev.Ortho != v.Ortho
 	if sample {
 		e.keyMove = nil
@@ -151,7 +154,7 @@ func (e *nativeEditor) refresh(v CanvasView) {
 	}
 	if changed || prev.Navigator.Current != v.Navigator.Current {
 		if !slices.Contains(e.pick.ids, v.Navigator.Current) || e.pick.sections {
-			e.pick = pagePick{anchor: v.Navigator.Current, ids: []string{v.Navigator.Current}}
+			e.setPick(pagePick{anchor: v.Navigator.Current, ids: []string{v.Navigator.Current}})
 		}
 	}
 	e.cv = &v
@@ -161,7 +164,7 @@ func (e *nativeEditor) refresh(v CanvasView) {
 		e.drag = nil
 		if update {
 			// Changing the current page alone keeps every rendered thumbnail valid.
-			if workspace || prev.Revision != v.Revision {
+			if reloaded {
 				e.thumbs.sync(&v)
 			}
 			e.renderer.Bind(v.Plan)
@@ -190,6 +193,11 @@ func (e *nativeEditor) sample(ms float64, patches map[string]O) {
 		return
 	}
 	opts := O{"handles": true}
+	// Resting on an ordinary slide always exposes its authored objects.
+	// Finite samples are a deliberate animation preview.
+	if math.IsInf(ms, 1) && len(e.cv.Plan.Steps) > 0 && e.cv.Plan.OrdinarySlide() {
+		opts["contentOnly"] = true
+	}
 	if e.cv.Ortho {
 		opts["flat"] = true
 	}
@@ -260,6 +268,9 @@ func (e *nativeEditor) preview() {
 		e.sample(ms, nil)
 		if ms >= duration {
 			e.cancelPreview()
+			if e.cv.Plan.OrdinarySlide() {
+				e.sample(math.Inf(1), nil)
+			}
 			return
 		}
 		e.stopPreview = e.ctx.After(16*time.Millisecond, next)

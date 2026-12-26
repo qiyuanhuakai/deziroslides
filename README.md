@@ -2,17 +2,17 @@
 
 # DeziroSlides
 
-[![CI](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml/badge.svg)](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml) · [下载 v0.3.1](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.3.1) · [发行说明](docs/releases/v0.3.1.md) · [English](docs/en.md)
+[![CI](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml/badge.svg)](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml) · [下载 v0.3.2](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.3.2) · [发行说明](docs/releases/v0.3.2.md) · [English](docs/en.md)
 
 **DeziroSlides 是一个 AI 优先、人类拥有完整编辑权、基于 Web 渲染技术的高级交互式演示创作平台。**
 
 你可以让 AI 把一段推导拆成几步，在桌面编辑器里亲手调整每个图形、标注和动画，再把整场演示导出为一个 HTML 文件。听众用浏览器就能离线播放、切换视角、比较不同状态。
 
-[下载五页汇报示例](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.1/DeziroSlides-report.html) · [下载交互演示](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.1/DeziroSlides-demo.html) · [打开示例源文件目录](examples/dzs)
+[下载五页汇报示例](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.2/DeziroSlides-report.html) · [下载交互演示](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.2/DeziroSlides-demo.html) · [打开示例源文件目录](examples/dzs)
 
 ![原生编辑器正显示订单交接的第二步。画布上选中“分拣”，右侧可改属性，下方是分步时间轴。](docs/authoring-zh.png)
 
-**v0.3.1 新功能**　编辑、放映和离屏预览已全部改用原生 MyGo。moejs 负责布局、动画和导航。右键菜单跟随应用语言和主题。独立 HTML 仍可在浏览器中离线播放。请重新导出旧稿以使用新版播放器。
+**v0.3.2**　打开旧稿后，左侧列表会自动显示所有页面。编辑普通页时，带入场或退场动画的文字和图片也能直接选中。导出 PPTX 时，普通页保留为一张幻灯片，可还原常用动画，也可选择附上演讲备注。多视图动画可保留四格等原布局，也可按栏依次放大导出，文字和图形可继续编辑。
 
 [试用三个示例](skills/deziro-assembly-animator/references/quickstart.zh.md) · [放映和导出能力](docs/delivery.md) · [原生桌面与菜单验证](docs/native.md)
 
@@ -20,18 +20,18 @@
 
 | | x64 | ARM64 |
 | --- | --- | --- |
-| Windows | [Setup ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.1/DeziroSlides-0.3.1-windows-amd64-setup.exe) | [Setup ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.1/DeziroSlides-0.3.1-windows-arm64-setup.exe) |
-| Ubuntu 24.04 | [.deb ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.1/DeziroSlides-0.3.1-linux-amd64.deb) | [.deb ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.1/DeziroSlides-0.3.1-linux-arm64.deb) |
+| Windows | [Setup ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.2/DeziroSlides-0.3.2-windows-amd64-setup.exe) | [Setup ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.2/DeziroSlides-0.3.2-windows-arm64-setup.exe) |
+| Ubuntu 24.04 | [.deb ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.2/DeziroSlides-0.3.2-linux-amd64.deb) | [.deb ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.2/DeziroSlides-0.3.2-linux-arm64.deb) |
 
-Windows 运行安装程序，安装后重新打开终端即可使用 `dzs`。Ubuntu 在下载目录执行 `sudo apt install ./DeziroSlides-0.3.1-linux-amd64.deb`，ARM64 设备将文件名中的 `amd64` 换成 `arm64`。
+Windows 运行安装程序，安装后重新打开终端即可使用 `dzs`。Ubuntu 在下载目录执行 `sudo apt install ./DeziroSlides-0.3.2-linux-amd64.deb`，ARM64 设备将文件名中的 `amd64` 换成 `arm64`。
 
 应用内更新同步升级桌面应用、`dzs`、MCP 服务和配套技能。升级后请重启已连接的 MCP 服务。仍在使用 v0.2.5 或更早版本 Debian 包的用户需安装一次新版 Debian 包，才能让系统命令跟随应用更新。
 
-[校验文件摘要](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.1/SHA256SUMS) · [验证 GitHub 构建来源](docs/releasing.md#核对构建来源) · Windows 安装程序未签署 Authenticode。
+[校验文件摘要](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.2/SHA256SUMS) · [验证 GitHub 构建来源](docs/releasing.md#核对构建来源) · Windows 安装程序未签署 Authenticode。
 
 ## 从编辑到放映
 
-1. **编辑**　在桌面应用中新建文稿，或打开[示例](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.1/geometry.dzs)。用 `.dzs` 保存文字、图片、数据、动画和演讲备注。
+1. **编辑**　在桌面应用中新建文稿，或打开[示例](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.2/geometry.dzs)。用 `.dzs` 保存文字、图片、数据、动画和演讲备注。
 2. **编排**　先排好页面，再为需要讲解的对象添加步骤。试播时检查每一步的起点和终点。[动画指南](docs/motion.md)
 3. **放映**　按 F5 从头开始，Shift+F5 从当前页开始。左右方向键切换步骤。右键菜单可打开总览、切换画笔或使用激光笔。按 S 打开演讲者窗口。放映底栏会自动隐藏，将鼠标移到屏幕底边或轻点触屏底边即可唤出。
 4. **分享**　按用途选择交付格式。分发源文件前检查隐藏页、备注和原始媒体。
@@ -41,7 +41,7 @@ Windows 运行安装程序，安装后重新打开终端即可使用 `dzs`。Ubu
 | 继续创作 | `.dzs` 文稿、`.dzst` 模板、`.dzss` 场景 | 可编辑对象、关系、动画和资源 |
 | 浏览器放映 | 单文件 HTML 或文件夹 | 动画、交互、可选滚动阅读。默认移除备注，按 F 切换全屏 |
 | 讲义与插图 | PDF、PNG | 指定页面或步骤的静态画面 |
-| 与 PowerPoint 用户协作 | PPTX（实验性） | 默认整页图片。可选可编辑对象、局部图层回退、按步拆页和嵌入视频 |
+| 与 PowerPoint 用户协作 | PPTX（实验性） | 普通页可保留页内动画，分步演示可按步拆页。可选可编辑对象、整页图片、嵌入视频和演讲备注 |
 | 录制与回放 | MP4、PNG 序列 | 按路线或演讲记录输出连续画面。MP4 可选旁白 |
 
 PPTX 仅支持单向导出。请保留 DZS 源稿并附上 HTML，复杂稿需在目标设备上试放。视频编码需要本机可用的 FFmpeg。

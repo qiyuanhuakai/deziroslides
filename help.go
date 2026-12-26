@@ -62,7 +62,7 @@ var commands = []commandInfo{
   --folder                OUTPUT is a new offline directory with index.html.
   --reading               Open in scrollable reading mode. Switch modes anytime.
   --verify                Require an installed browser for the HTML smoke check.
-  --notes                 Include notes. Anyone receiving the HTML can read them.
+  --notes                 Include speaker notes in HTML or PPTX. Off by default.
   --language en|zh        Playback label language.
   --scale NUMBER          PNG or PPTX pixel scale.
   --width PX --height PX  Output pixel dimensions.
@@ -76,11 +76,17 @@ var commands = []commandInfo{
   --interactions JSON     Ordered playback actions.
   --renderer ENGINE       auto and mygo use MyGo. web uses Chromium, Chrome
                           or Edge. Set DZS_BROWSER to select its executable.
-  --pptx-mode MODE        image (default), editable or motion (defaults to all states).
+  --pptx-mode MODE        image, editable or motion. Ordinary builds stay on one
+                          slide in editable and motion modes. Motion expands
+                          scripted steps. The CLI picks editable for ordinary
+                          builds and image otherwise. Explicit snapshots stay static.
   --pptx-text MODE        editable paragraphs (default) or layout with measured breaks.
   --pptx-native KINDS     text,shape,connector,table,path,image,group or none.
   --pptx-raster LIST      Keep appearance of scene/id objects or groups as layers.
-  --pptx-morph auto|off   Motion mode only. Never links unrelated slides by name.
+  --pptx-views MODE       layout (default) keeps each comparison editable.
+                          sequential focuses one view at a time in order,
+                          including its own steps. Use editable or motion.
+  --pptx-morph auto|off   Morph adjacent steps in motion or sequential exports.
   --pptx-video            Embed selected continuous clips in editable mode.
   --pptx-clips PAGE.STEP  Comma-separated selection. Uses selected states if omitted.
   --pptx-play click|auto  Embedded media playback, default click.

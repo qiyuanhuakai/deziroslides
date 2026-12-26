@@ -97,6 +97,15 @@ func TestFileAssociationLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	run(exe, false, false)
+	// v0.2 installs already had associations. After replacing the icon
+	// resources these installs need exactly one refresh, too.
+	if err := setAssociationValue(user, uninstallKey, "FileAssociationVersion", "1"); err != nil {
+		t.Fatal(err)
+	}
+	run(exe, false, true)
+	require(uninstallKey, "FileAssociationVersion", associationVersion)
+	require(classesKey+".dzs", "", "Foreign.Reader")
+	run(exe, false, false)
 	run(exe, true, true)
 	require(classesKey+".dzs", "", "Foreign.Reader")
 }

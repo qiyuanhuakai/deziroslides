@@ -2,7 +2,7 @@ import { subdeck, replay, cameraOverride } from "./replay";
 export { subdeck, replay, cameraOverride } from "./replay";
 import { clamp, ease5, mix } from "./motion/types";
 import { LayoutPlayer, resolveLayout, type Layout } from "./motion/layout";
-import { Deck, type Frame, type Obj, type State } from "./plan";
+import { Deck, emptyFrame, type Frame, type Obj, type State } from "./plan";
 import { Scene } from "./scene";
 import { liveFrame, bindState } from "./live";
 import { get } from "./expressions";
@@ -12,7 +12,7 @@ import { translate } from "../i18n";
 import { ColumnText, styleColumn } from "./column";
 import "./display.css";
 
-type Pane = {
+export type Pane = {
   scene: Scene;
   id: string;
   sid: string;
@@ -35,6 +35,7 @@ type Pane = {
 };
 export type Painted = Pane & { state: State; step: number; events: Obj[] };
 export type DrawOptions = {
+  contentOnly?: boolean;
   camera?: Obj;
   continuous?: boolean;
   quality?: number;
@@ -54,6 +55,11 @@ export class Display {
   private key?: string;
   private group?: HTMLElement;
   private panes: Pane[] = [];
+  // The list of drawn scenes omits gaps. Office also needs visible gap
+  // cells so an unmapped stage cannot shift the remaining columns.
+  get comparisonCells(): readonly Pane[] {
+    return this.panes;
+  }
   private t;
   painted: Painted[] = [];
   issues: string[] = [];
@@ -495,7 +501,10 @@ export class Display {
       }
       if (pane.dynamic?.hide && !options.interactive) continue;
       const time = solo && id === solo.viewId ? ms : (col?.ms ?? hostMs);
-      let frame: Frame = deck.sample(step, time);
+      let frame: Frame =
+        options.contentOnly && deck === this.deck
+          ? emptyFrame(deck.states[step].S)
+          : deck.sample(step, time);
       if (x && current)
         frame = liveFrame(
           plan,
@@ -680,6 +689,7 @@ export class Display {
       snapshot?.positionMs ?? ms,
       snapshot?.explore,
       {
+        contentOnly: options.contentOnly,
         interactive: options.visual === true,
         camera: cameraOverride(
           this.deck,

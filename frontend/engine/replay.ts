@@ -104,5 +104,20 @@ export function replay(
   const l = s.explore.local;
   if (l.followMs)
     s.explore.local = atStageTime(p, sceneDef(p, l.sceneId), l, s.positionMs);
+  // A sequential Office export follows a column's own timeline. Preserve
+  // its layout, zoom, layer visibility and the host's shared context.
+  if (options.view_step != null) {
+    const step = options.view_step;
+    const column = l.columns[l.active[0]];
+    if (!column || l.mode !== "single") throw Error("DANGLING_VIEW");
+    const sub = localPlan(p, column.sceneId);
+    if (!Number.isInteger(step) || step < 0 || step > sub.steps.length)
+      throw Error("INVALID_STATES");
+    delete l.followMs;
+    delete l.soloClock;
+    column.missing = false;
+    column.step = step;
+    column.ms = sub.steps[step - 1]?.durationMs ?? 0;
+  }
   return s;
 }

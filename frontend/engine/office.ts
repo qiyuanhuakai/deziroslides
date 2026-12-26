@@ -1,7 +1,7 @@
 import type { FrameIR, PaintNode } from "./frameIR";
 import type { Obj } from "./plan";
 import type { Scene } from "./scene";
-import type { Painted } from "./display";
+import type { Pane } from "./display";
 import {
   officeText,
   officeTable,
@@ -110,11 +110,27 @@ function mapObject(n: PaintNode, scene: Scene, layout: boolean) {
       obj.node.style = {
         ...n.style,
         bg: st.backgroundColor,
-        border: st.borderTopColor,
+        border: parseFloat(st.borderTopWidth) > 0 ? st.borderTopColor : "none",
         borderWidth: parseFloat(st.borderTopWidth),
       };
       if (obj.node.text.length) {
         obj.text = officeText(content, box, layout);
+        if (
+          n.kind === "text" &&
+          content.scrollWidth <= content.clientWidth + 1 &&
+          content.scrollHeight <= box.clientHeight + 1
+        ) {
+          const range = document.createRange();
+          range.selectNodeContents(content);
+          const a = range.getBoundingClientRect(),
+            b = box.getBoundingClientRect();
+          obj.textBounds = [
+            a.left - b.left,
+            a.top - b.top,
+            a.right - b.left,
+            a.bottom - b.top,
+          ];
+        }
         if (
           layout &&
           obj.text.paragraphs.some((p: Obj) => p.runs.some((r: Obj) => r.break))
@@ -134,7 +150,7 @@ function mapObject(n: PaintNode, scene: Scene, layout: boolean) {
 
 export function officeSheet(
   holder: HTMLElement,
-  panes: Painted[],
+  panes: readonly Pane[],
   frames: Map<Scene, FrameIR>,
   layout: boolean,
 ) {
@@ -154,31 +170,39 @@ export function officeSheet(
     objects,
     sourceCount: 0,
   };
-  let count = 0;
-  if (main && !primary) out.fallback = "PPTX_UNMEASURED";
-  if (primary && main) {
-    for (const n of primary.nodes) {
+  function collect(scene: Scene, frame: FrameIR, prefix: string) {
+    const collected: Obj[] = [];
+    for (const n of frame.nodes) {
       const atom =
-        n.kind === "edge"
-          ? main.scene.lines.get(n.id)
-          : main.scene.nodes.get(n.id);
+        n.kind === "edge" ? scene.lines.get(n.id) : scene.nodes.get(n.id);
       if (!atom || !atom.isConnected) continue;
       if (
         getComputedStyle(atom).mixBlendMode !== "normal" ||
         getComputedStyle(atom).backdropFilter !== "none"
       )
         out.fallback = "PPTX_BACKDROP_DEPENDENCY";
-      targets.set(n.id, atom);
+      targets.set(prefix + n.id, atom);
       try {
-        objects.push(mapObject(n, main.scene, layout));
+        collected.push(mapObject(n, scene, layout));
       } catch {
-        objects.push({ node: n, reason: "PPTX_MEASUREMENT_FAILED" });
+        collected.push({ node: n, reason: "PPTX_MEASUREMENT_FAILED" });
       }
-      count++;
     }
+    return collected;
   }
+  if (main && !primary) out.fallback = "PPTX_UNMEASURED";
+  if (primary && main) objects.push(...collect(main.scene, primary, ""));
   const holderBox = holder.getBoundingClientRect(),
     k = holderBox.width / width;
+  const box = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    return [
+      (r.left - holderBox.left) / k,
+      (r.top - holderBox.top) / k,
+      r.width / k,
+      r.height / k,
+    ];
+  };
   const panels = panes
     .filter((p) => p.id)
     .map((p) => {
@@ -186,42 +210,72 @@ export function officeSheet(
       return { cell, p, z: cell ? Number(cell.style.zIndex) || 0 : 0 };
     })
     .sort((a, b) => a.z - b.z);
-  for (const { cell, p, z } of panels) {
+  out.panes = [];
+  for (const { cell, p } of panels) {
     if (!cell) {
       out.fallback = "PPTX_VIEW_DEPENDENCY";
       continue;
     }
-    if (
-      cell.hidden ||
-      cell.getBoundingClientRect().width === 0 ||
-      Number(getComputedStyle(cell).opacity) === 0
-    )
+    const style = getComputedStyle(cell);
+    const opacity = Number(style.opacity);
+    if (cell.hidden || !cell.getBoundingClientRect().width || !opacity)
       continue;
     const frame = frames.get(p.scene);
-    const rect = cell.getBoundingClientRect();
-    const bbox = [
-      (rect.left - holderBox.left) / k,
-      (rect.top - holderBox.top) / k,
-      rect.width / k,
-      rect.height / k,
-    ];
-    const id = "view/" + p.id;
-    targets.set(id, cell);
-    count += frame?.nodes.length || 1;
-    objects.push({
-      node: {
-        id,
-        kind: "panel",
-        name: cell.querySelector(".compare-name")?.textContent || p.id,
-        alpha: 1,
-        z,
-        box: bbox,
+    const gap = !!p.missing && !p.missing.hidden;
+    const canvas = p.scene.stage.parentElement;
+    if ((!frame && !gap) || !canvas) {
+      out.fallback = "PPTX_VIEW_DEPENDENCY";
+      continue;
+    }
+    const pos = box(p.scene.stage),
+      bounds = box(cell);
+    const bar = cell.querySelector<HTMLElement>(".compare-head");
+    const visible = (el?: HTMLElement) =>
+      el &&
+      !el.hidden &&
+      el.offsetWidth &&
+      Number(getComputedStyle(el).opacity) > 0 &&
+      getComputedStyle(el).visibility !== "hidden"
+        ? el.textContent || ""
+        : "";
+    const roles: string[][] = [];
+    for (const [role, cls] of [
+      ["Heading", "topic"],
+      ["Title", "title"],
+      ["Body", "line"],
+      ["Caption", "caption"],
+    ]) {
+      for (const node of cell.querySelectorAll<HTMLElement>(".column-" + cls)) {
+        const text = visible(node);
+        if (text) roles.push([role, text]);
+      }
+    }
+    out.panes.push({
+      pane: {
+        id: p.id,
+        sceneId: p.sid,
+        title: p.name?.textContent || p.id,
+        caption: visible(p.caption),
+        accent: style.getPropertyValue("--lane").trim(),
+        description: visible(p.dynamic?.line),
+        box: bounds,
+        clip: box(canvas),
+        pose: [pos[0], pos[1], pos[2] / p.scene.deck.width],
+        head: bar && !bar.classList.contains("custom-head") ? box(bar)[3] : 0,
+        fontSize: parseFloat(style.fontSize),
+        opacity,
+        summary: p.dynamic?.line && visible(p.dynamic.line) ? 1 : 0,
+        missing: gap,
+        roles,
       },
-      reason: "PPTX_VIEW_COMPOSITE",
-      covers: frame?.nodes.map((n) => p.sid + "/" + n.id),
+      step: frame?.step ?? 0,
+      background: frame?.background || style.backgroundColor,
+      objects:
+        frame && !gap
+          ? collect(p.scene, frame, "view/" + p.id + "/object/")
+          : [],
     });
   }
-  out.sourceCount = count;
   // Switch visibility only. Removing siblings would change responsive layout
   // or cause image/font reflow while we isolate a transparent dependency.
   const sheet = document.createElement("style");

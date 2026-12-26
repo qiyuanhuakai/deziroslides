@@ -106,6 +106,9 @@ func VerifyPowerPoint(ctx context.Context, r io.ReaderAt, size int64, expected i
 		}
 		ids, names := map[string]bool{}, map[string]bool{}
 		connectors := []string{}
+		timeIDs, topLevel := map[string]bool{}, map[string]bool{}
+		treeDepth := 0
+		var timeRefs []string
 		slideIDs := map[string]bool{}
 		decoder := xml.NewDecoder(input)
 		depth, roots := 0, 0
@@ -167,6 +170,8 @@ func VerifyPowerPoint(ctx context.Context, r io.ReaderAt, size int64, expected i
 				}
 				slideIDs[attrs["id"]] = true
 				order = append(order, attrs["r:id"])
+			case "spTree":
+				treeDepth = depth
 			case "cNvPr":
 				id, label := attrs["id"], attrs["name"]
 				n, e := strconv.Atoi(id)
@@ -175,15 +180,38 @@ func VerifyPowerPoint(ctx context.Context, r io.ReaderAt, size int64, expected i
 					return bad(name)
 				}
 				ids[id], names[label] = true, true
+				// The timing target must be a shape in the slide's own
+				// spTree, not a member of an intervening grpSp.
+				if treeDepth > 0 && depth == treeDepth+3 {
+					topLevel[id] = true
+				}
 			case "stCxn", "endCxn":
 				connectors = append(connectors, attrs["id"])
-			case "spTgt":
-				connectors = append(connectors, attrs["spid"])
+			case "cTn":
+				id := attrs["id"]
+				n, e := strconv.Atoi(id)
+				if e != nil || n <= 0 || timeIDs[id] {
+					input.Close()
+					return bad(name)
+				}
+				timeIDs[id] = true
+			case "tn":
+				timeRefs = append(timeRefs, attrs["val"])
+			case "spTgt", "bldP":
+				if !topLevel[attrs["spid"]] {
+					input.Close()
+					return bad(name)
+				}
 			}
 		}
 		input.Close()
 		if roots != 1 || depth != 0 {
 			return bad(name)
+		}
+		for _, id := range timeRefs {
+			if !timeIDs[id] {
+				return bad(name)
+			}
 		}
 		for _, id := range connectors {
 			if !ids[id] {

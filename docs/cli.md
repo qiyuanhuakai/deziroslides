@@ -122,10 +122,16 @@ dzs export talk.dzs site --folder --reading --verify --json
 dzs export talk.dzs review.pptx --pptx-mode editable --preflight --detailed --json
 dzs export talk.dzs review.pptx --pptx-mode editable --headless --json
 dzs export talk.dzs steps.pptx --pptx-mode motion --pptx-morph off --json
+dzs export talk.dzs board.pptx --pptx-mode editable --pptx-views layout --json
+dzs export talk.dzs focus.pptx --pptx-mode motion --pptx-views sequential --json
 dzs export talk.dzs clip.mp4 --resolution 1080p --fps 30 --hold-ms 1500
 dzs export talk.dzs frames --sequence --transparent --fps 60
 dzs inspect talk.dzs --recordings --json
 ```
+
+导出 PPTX 时，普通页的多次单击会保留在同一页，`--pptx-mode motion` 会把分步场景展开。命令行对含普通页动画的文稿默认使用 `editable`，其他情况使用 `image`。若只需画面，指定 `--pptx-mode image`。HTML 和 PPTX 默认省略演讲备注，加 `--notes` 才会包含。
+
+多视图页在 `editable` 和 `motion` 下默认保留原布局和步骤。`--pptx-views sequential` 按栏依次导出各自的完整步骤。配合 `--states final` 可只导出每栏末态。显式指定 `--pptx-views` 时，未指定的模式默认为 `editable`。在 MCP 中使用 `pptx_views`，可取 `layout` 或 `sequential`。
 
 单独指定 `--hold-ms` 会使用固定停留，配合 `--timing rehearsal` 时只填补缺失的排练用时。
 

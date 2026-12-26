@@ -32,6 +32,7 @@ type Options struct {
 
 	PPTXMode   string   `json:"pptx_mode,omitempty"`
 	PPTXText   string   `json:"pptx_text,omitempty"`
+	PPTXViews  string   `json:"pptx_views,omitempty"`
 	PPTXMorph  string   `json:"pptx_morph,omitempty"`
 	PPTXNative []string `json:"pptx_native,omitempty"`
 	PPTXRaster []string `json:"pptx_raster,omitempty"`
@@ -69,16 +70,19 @@ type Options struct {
 	Language      string    `json:"language,omitempty"`
 }
 type Still struct {
-	Position *float64 `json:"position_ms,omitempty"`
-	Variant  string   `json:"variant,omitempty"`
-	ViewIDs  []string `json:"view_ids,omitempty"`
-	Snapshot store.O  `json:"snapshot,omitempty"`
-	Index    int      `json:"index"`
-	Page     int      `json:"page"`
-	Route    int      `json:"route"`
-	Step     int      `json:"step"`
-	Scene    string   `json:"scene,omitempty"`
-	Subplan  bool     `json:"subplan,omitempty"`
+	Build     bool     `json:"build,omitempty"`
+	Position  *float64 `json:"position_ms,omitempty"`
+	Variant   string   `json:"variant,omitempty"`
+	ViewIDs   []string `json:"view_ids,omitempty"`
+	ViewScene string   `json:"view_scene,omitempty"`
+	ViewStep  *int     `json:"view_step,omitempty"`
+	Snapshot  store.O  `json:"snapshot,omitempty"`
+	Index     int      `json:"index"`
+	Page      int      `json:"page"`
+	Route     int      `json:"route"`
+	Step      int      `json:"step"`
+	Scene     string   `json:"scene,omitempty"`
+	Subplan   bool     `json:"subplan,omitempty"`
 }
 type Delivery struct {
 	Timeline     *Timeline   `json:"-"`
@@ -195,9 +199,6 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 	default:
 		return nil, fail("UNSUPPORTED_FORMAT", "filename")
 	}
-	if err := o.checkOffice(format); err != nil {
-		return nil, err
-	}
 	if format != "html" && (o.Folder || o.Reading || o.Verify) {
 		return nil, fail("HTML_ONLY", "format")
 	}
@@ -232,6 +233,18 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 	if err != nil {
 		return nil, err
 	}
+	// Preserve explicit snapshots and the opt-in image mode. Only ordinary
+	// slide builds have a single authored object tree for all click groups.
+	var builds map[string]bool
+	if format == "pptx" && o.PPTXMode != "image" && o.Position == nil && o.Stage == "" && o.Mode == "" && len(o.Interactions) == 0 && (o.States == "" || o.States == "all" || o.States == "final") {
+		builds = officeBuildScenes(route, o.SceneID)
+		if len(builds) > 0 && o.PPTXMode == "" {
+			o.PPTXMode = "editable"
+		}
+	}
+	if err := o.checkOffice(format); err != nil {
+		return nil, err
+	}
 	d := &Delivery{Options: o, Format: format, SourceBook: p.Book}
 	d.Width, d.Height, err = dimensions(p.Doc, o)
 	if err != nil {
@@ -254,7 +267,7 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 			return nil, fail("INVALID_CAMERA", "camera", k)
 		}
 	}
-	d.Plan, err = route.Playback(o.Notes && format == "html")
+	d.Plan, err = route.Playback(o.Notes && (format == "html" || format == "pptx" && route.Book == nil))
 	if err != nil {
 		return nil, err
 	}
@@ -342,7 +355,12 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 			}
 			include = include || hit
 		}
-		if !include {
+		// A timed comparison should keep all of its boards by default.
+		// Explicit snapshots and other scenes retain their own selection.
+		if d.Editable() && o.States == "" && o.Position == nil && o.Stage == "" && o.Mode == "" && !o.PPTXVideo && len(o.Interactions) == 0 && len(d.officeViews(stop.SceneID)) > 0 {
+			include = !(stop.Index == 0 && i < len(route.Steps) && route.Steps[i].Enter)
+		}
+		if !include || builds[stop.SceneID] && i+1 < len(stops) && stops[i+1].SlideID == stop.SlideID {
 			continue
 		}
 		if o.Position != nil && *o.Position > float64(route.At(i).Duration) {
@@ -355,7 +373,7 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 				warned[stop.SceneID] = true
 			}
 		}
-		d.States = append(d.States, Still{Index: i, Page: stop.Number, Route: stop.Route + 1, Step: stop.Index, Scene: stop.SceneID})
+		d.States = append(d.States, Still{Build: builds[stop.SceneID], Index: i, Page: stop.Number, Route: stop.Route + 1, Step: stop.Index, Scene: stop.SceneID})
 	}
 	if o.Supplements && p.Book != nil && format != "html" {
 		meta := store.Obj(d.Plan.Doc["meta"])
@@ -422,6 +440,11 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 			continue
 		}
 		d.Warnings = append(d.Warnings, store.Problem{Code: use.Code, Path: "/scenes/" + use.Scene + "/elements/" + use.ID + "/style/fontFamily", IDs: []string{use.Scene, use.ID, use.Family}})
+	}
+	if o.PPTXViews == "sequential" {
+		if err := d.sequenceOfficeViews(); err != nil {
+			return nil, err
+		}
 	}
 	if err := d.CheckOfficeSelection(); err != nil {
 		return nil, err

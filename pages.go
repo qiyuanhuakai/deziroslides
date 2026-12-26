@@ -30,6 +30,7 @@ type workspace struct {
 }
 type Navigator struct {
 	Workspace string          `json:"workspace"`
+	Indexing  bool            `json:"indexing,omitempty"`
 	Current   string          `json:"current"`
 	Scene     string          `json:"scene"`
 	Sections  []Section       `json:"sections"`
@@ -155,7 +156,7 @@ func (h *host) navigator(r store.Snapshot) Navigator {
 	if b == nil {
 		return Navigator{}
 	}
-	nav := Navigator{Workspace: h.token, Current: h.slideID, Scene: h.sceneID, Warnings: b.Warnings}
+	nav := Navigator{Workspace: h.token, Indexing: r.Origin.Indexing(), Current: h.slideID, Scene: h.sceneID, Warnings: b.Warnings}
 	nav.Trail = sceneTrail(b, h.slideID, h.sceneID)
 	if h.starterRevision == r.Revision && (h.starterSlide == "" || h.starterSlide == h.slideID) && len(nav.Trail) == 0 && !h.readonly {
 		nav.Welcome = h.starterSlide == ""

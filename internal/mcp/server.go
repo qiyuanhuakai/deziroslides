@@ -109,6 +109,7 @@ func (s *Service) Server(version string) *server.MCPServer {
 			}
 			props["target"] = O{"enum": []string{"auto", "mygo", "web"}}
 			props["pptx_mode"] = O{"enum": []string{"image", "editable", "motion"}}
+			props["pptx_views"] = O{"enum": []string{"layout", "sequential"}}
 			props["pptx_text"] = O{"enum": []string{"editable", "layout"}}
 			props["pptx_morph"] = O{"enum": []string{"auto", "off"}}
 			props["pptx_play"] = O{"enum": []string{"click", "auto"}}

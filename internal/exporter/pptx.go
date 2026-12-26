@@ -12,9 +12,10 @@ import (
 )
 
 // Picture slides preserve the renderer's composition. Stream one frame at a
-// time into an OPC package. No source assets, links or notes are embedded.
+// time into an OPC package. Notes are included only by explicit request.
 type PowerPoint struct {
 	office        *officeWriter
+	notes         []int
 	mediaFiles    map[string]string
 	z             *zip.Writer
 	width, height int
@@ -80,6 +81,9 @@ func (p *PowerPoint) relationships(path string, targets ...string) {
 	p.xml(path, b.String()+"</Relationships>")
 }
 func (p *PowerPoint) Append(index int, frame []byte) error {
+	return p.appendImage(index, frame, "")
+}
+func (p *PowerPoint) appendImage(index int, frame []byte, notes string) error {
 	cfg, err := png.DecodeConfig(bytes.NewReader(frame))
 	if err != nil || cfg.Width != p.width || cfg.Height != p.height || index != p.count {
 		return fmt.Errorf("INVALID_FRAME")
@@ -89,7 +93,7 @@ func (p *PowerPoint) Append(index int, frame []byte) error {
 	name := fmt.Sprintf("slide%d.xml", n)
 	image := fmt.Sprintf("media/image%d.png", n)
 	p.part("ppt/"+image, frame, zip.Store)
-	p.relationships("ppt/slides/_rels/"+name+".rels", "slideLayout:../slideLayouts/slideLayout1.xml", "image:../"+image)
+	p.slideRels(n, notes, []string{"slideLayout:../slideLayouts/slideLayout1.xml", "image:../" + image})
 	p.xml("ppt/slides/"+name, fmt.Sprintf(`<p:sld%s><p:cSld><p:spTree>%s<p:pic>
  <p:nvPicPr><p:cNvPr id="2" name="DeziroSlides %d"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>
  <p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>
@@ -136,10 +140,20 @@ func (p *PowerPoint) Close() error {
 		override(name, "slide")
 		fmt.Fprintf(&ids, `<p:sldId id="%d" r:id="rId%d"/>`, 255+i, i+1)
 	}
+	notesID := ""
+	if len(p.notes) > 0 {
+		p.notesMaster()
+		rels = append(rels, "notesMaster:notesMasters/notesMaster1.xml")
+		override("notesMasters/notesMaster1.xml", "notesMaster")
+		for _, n := range p.notes {
+			override(fmt.Sprintf("notesSlides/notesSlide%d.xml", n), "notesSlide")
+		}
+		notesID = fmt.Sprintf(`<p:notesMasterIdLst><p:notesMasterId r:id="rId%d"/></p:notesMasterIdLst>`, len(rels))
+	}
 	p.xml("[Content_Types].xml", types.String()+"</Types>")
 	p.relationships("ppt/_rels/presentation.xml.rels", rels...)
-	p.xml("ppt/presentation.xml", fmt.Sprintf(`<p:presentation%s><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>
- <p:sldIdLst>%s</p:sldIdLst><p:sldSz cx="%d" cy="%d" type="custom"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>`, ns, ids.String(), p.cx, p.cy))
+	p.xml("ppt/presentation.xml", fmt.Sprintf(`<p:presentation%s><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>%s
+ <p:sldIdLst>%s</p:sldIdLst><p:sldSz cx="%d" cy="%d" type="custom"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>`, ns, notesID, ids.String(), p.cx, p.cy))
 	if p.err != nil {
 		return p.err
 	}

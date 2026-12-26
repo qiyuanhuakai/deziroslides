@@ -19,8 +19,10 @@ type Stop = {
   step: number;
   scene?: string;
   subplan?: boolean;
+  build?: boolean;
   variant?: string;
   view_ids?: string[];
+  view_step?: number;
   position_ms?: number;
   snapshot?: Obj;
 };
@@ -145,6 +147,8 @@ async function prepare(job: Job, minFont?: number) {
             ? display.draw(j, still.position_ms ?? 0, still.snapshot.explore)
             : display.still(j, {
                 ...options,
+                contentOnly: still.build,
+                view_step: still.view_step,
                 ...(still.variant
                   ? { mode: still.variant, view_ids: still.view_ids }
                   : {}),
@@ -197,7 +201,7 @@ async function prepare(job: Job, minFont?: number) {
       if (editable)
         office = officeSheet(
           holder,
-          display.painted,
+          display.comparisonCells,
           frames,
           options.pptx_text === "layout",
         );
