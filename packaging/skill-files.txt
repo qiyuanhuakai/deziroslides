@@ -1,9 +1,15 @@
 docs/cli.md
 docs/mcp.md
+examples/dzs/geometry.dzs
+examples/dzs/minimal.dzss
+examples/dzs/minimal.dzst
 examples/explore.deziro.json
 examples/geometry.deziro.json
 scripts/mcp-client.mjs
 scripts/mcp-explore.mjs
 scripts/mcp-guide.mjs
+scripts/mcp-workflows.mjs
 skills/deziro-assembly-animator/SKILL.md
 skills/deziro-assembly-animator/agents/openai.yaml
+skills/deziro-assembly-animator/references/quickstart.en.md
+skills/deziro-assembly-animator/references/quickstart.zh.md

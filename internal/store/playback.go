@@ -24,6 +24,7 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 			defs = append(defs, o)
 		}
 		out.Doc = O{"meta": meta, "steps": defs}
+		out.filterLists(nil, "", nil, nil)
 		return &out, nil
 	}
 	if len(p.Stops) == 0 {
@@ -44,6 +45,7 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 	var add func(string, bool) error
 	add = func(id string, child bool) error {
 		scene := book.Get("scenes", id)
+
 		if scene == nil || IsPrivate(scene) {
 			return issue("PRIVATE_SCENE", "/scenes", id)
 		}
@@ -51,6 +53,13 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 			return issue("EXCLUDED_TARGET", "/scenes", id)
 		}
 		local := book.Scenes[id]
+		if len(List(scene["relations"]))+len(List(scene["instances"]))+len(List(scene["occurrences"])) > 0 {
+			for _, elem := range allObjects(local.Doc) {
+				if IsPrivate(elem) {
+					return issue("PRIVATE_CONTENT", "/scenes", id, Str(elem["id"]))
+				}
+			}
+		}
 		if runtime[id] == nil {
 			if err := book.checkPublic(id); err != nil {
 				return err
@@ -82,7 +91,7 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 			}
 		}
 		runtimeLayout(scene, info)
-		for _, k := range []string{"events", "bindings"} {
+		for _, k := range []string{"events", "controls", "bindings"} {
 			if err := book.fieldAccess(info[k], scene, tables, false); err != nil {
 				return err
 			}
@@ -168,6 +177,24 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 			return nil, &w
 		}
 	}
+	refs := usedVariables(runtime)
+	for _, entry := range runtime {
+		info := Obj(entry)
+		if Has(info, "variables") {
+			localRefs := usedVariables(O{"scene": info})
+			var visible []any
+			for _, variable := range List(info["variables"]) {
+				if localRefs[Str(Obj(variable)["id"])] {
+					visible = append(visible, variable)
+				}
+			}
+			if len(visible) == 0 {
+				delete(info, "variables")
+			} else {
+				info["variables"] = visible
+			}
+		}
+	}
 	for _, key := range []string{"links", "variables"} {
 		var public []any
 		for _, v := range List(p.Doc[key]) {
@@ -176,7 +203,7 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 					if data := runtimeLink(Obj(v), runtime); data != nil {
 						public = append(public, data)
 					}
-				} else {
+				} else if refs[Str(Obj(v)["id"])] {
 					public = append(public, publicInfo(v))
 				}
 			}
@@ -206,10 +233,15 @@ func (p *Plan) filterLists(book *Book, sid string, allowed, cited map[string]boo
 	object := func(o O) O {
 		v, changed := pruneAnnotations(o)
 		data := Obj(o["x-data"])
-		if o["x-kind"] == "reference" && (data["variant"] == "agenda" || data["variant"] == "bibliography") {
+		if book != nil && o["x-kind"] == "reference" && (data["variant"] == "agenda" || data["variant"] == "bibliography") {
 			out := maps.Clone(Obj(v))
 			out["content"] = book.listText(sid, data, allowed, cited)
 			return out
+		}
+		if data := Obj(o["x-dataset"]); data != nil {
+			trimmed := maps.Clone(Obj(v))
+			trimmed["x-dataset"] = runtimeDataset(Obj(trimmed["x-dataset"]))
+			return trimmed
 		}
 		if changed {
 			return Obj(v)
@@ -218,6 +250,9 @@ func (p *Plan) filterLists(book *Book, sid string, allowed, cited map[string]boo
 	}
 	filter := func(s State) State {
 		replaced := false
+		if v, changed := pruneAnnotations(s.Camera); changed {
+			s.Camera = Obj(v)
+		}
 		for id, o := range s.Elements {
 			if c := object(o); c != nil {
 				if !replaced {
@@ -235,6 +270,11 @@ func (p *Plan) filterLists(book *Book, sid string, allowed, cited map[string]boo
 		step := &p.Steps[i]
 		if len(p.Stops) > i+1 {
 			sid = p.Stops[i+1].SceneID
+		}
+		if len(step.Span) > 0 {
+			sub := &Plan{Steps: step.Span}
+			sub.filterLists(book, sid, allowed, cited)
+			step.Span = sub.Steps
 		}
 		if len(step.Motion) > 0 {
 			step.Motion = append([]MotionTrack{}, step.Motion...)
@@ -255,13 +295,19 @@ func (p *Plan) filterLists(book *Book, sid string, allowed, cited map[string]boo
 		}
 		replaced := false
 		for j, track := range step.Tracks {
-			if c := object(track.Patch); c != nil {
+			v, changed := pruneAnnotations(track.Anim)
+			if c := object(track.Patch); c != nil || changed {
 				if !replaced {
 					step.Tracks = append([]*Track{}, step.Tracks...)
 					replaced = true
 				}
 				tr := *track
-				tr.Patch = c
+				if c != nil {
+					tr.Patch = c
+				}
+				if changed {
+					tr.Anim = Obj(v)
+				}
 				step.Tracks[j] = &tr
 			}
 		}

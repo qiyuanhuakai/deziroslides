@@ -257,6 +257,9 @@ func (s *Service) fileCall(ctx context.Context, name string, r store.Snapshot, a
 	case "list_assets":
 		list := []O{}
 		for _, v := range store.List(p.Doc["assets"]) {
+			if store.RecordingMedia(store.Obj(v)) {
+				continue
+			}
 			record := maps.Clone(store.Obj(v))
 			delete(record, "data")
 			record["byte_length"] = assetSize(store.Obj(v))
@@ -266,7 +269,7 @@ func (s *Service) fileCall(ctx context.Context, name string, r store.Snapshot, a
 	case "read_asset_chunk":
 		id := store.Str(a["asset_id"])
 		rec := p.Book.Get("assets", id)
-		if rec == nil {
+		if rec == nil || store.RecordingMedia(rec) {
 			return nil, invalid("asset_id")
 		}
 		start := int64(store.Num(a["offset"], 0))
@@ -317,7 +320,7 @@ func (s *Service) fileCall(ctx context.Context, name string, r store.Snapshot, a
 		if opt.SlideID == "" && opt.SceneID != "" {
 			opt.SlideID = store.Str(r.Book.Roots[opt.SceneID]["id"])
 		}
-		result, e := s.Store.InsertPackage(r.Revision, preview, source, opt)
+		result, e := s.Store.AgentInsert(r.Revision, preview, source, opt)
 		if e != nil {
 			if preview && result.Review.Kind != "" {
 				result.Review.Issues = append(result.Review.Issues, *store.FileError(e))

@@ -6,10 +6,8 @@ import (
 	"bytes"
 	_ "embed"
 	"encoding/base64"
-	"encoding/json"
 	"fmt"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
-	desktop "github.com/qiyuanhuakai/deziroslides/internal/ui"
 	"golang.org/x/net/html"
 	"strings"
 )
@@ -30,7 +28,12 @@ func Export(p *store.Plan, strip bool, language string, keep bool) ([]byte, erro
 	if err := checkResources(p, out); err != nil {
 		return nil, err
 	}
-	return HTML(out, language, keep)
+	store.Obj(out.Doc["meta"])["x-reading"] = readingUnits(p, "")
+	pack, e := BuildHTML(&Delivery{Plan: out, Format: "html", Options: Options{Language: language, Notes: !strip}}, keep)
+	if e != nil {
+		return nil, e
+	}
+	return pack.Index, nil
 }
 func checkResources(p, out *store.Plan) error {
 	if p.Book == nil {
@@ -47,15 +50,11 @@ func checkResources(p, out *store.Plan) error {
 	return nil
 }
 func HTML(out *store.Plan, language string, keep bool) ([]byte, error) {
-	if bytes.Count(player, []byte(marker)) != 1 {
-		return nil, fmt.Errorf("invalid player template")
-	}
-	// encoding/json escapes '<', '>' and '&', including </script>.
-	raw, e := json.Marshal(store.O{"plan": out, "prefs": store.O{"language": language, "keep": keep, "menuTheme": desktop.Prefs{Material: "flat"}.CanvasTheme()}})
+	pack, e := BuildHTML(&Delivery{Plan: out, Format: "html", Options: Options{Language: language}}, keep)
 	if e != nil {
 		return nil, e
 	}
-	return bytes.Replace(player, []byte(marker), raw, 1), nil
+	return pack.Index, nil
 }
 func check(v any, path string) error {
 	switch x := v.(type) {

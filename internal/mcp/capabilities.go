@@ -12,7 +12,13 @@ import (
 // The schema exposed through tools/list and get_capabilities is built from
 // the same command set as the transaction executor. Optional fields use ?.
 var arguments = map[string]string{
-	"replace_asset":       "id replacement scene_id? element_id?",
+	"sync_members":       "scene_id members ?anchor_id ?columns ?gap ?row_gap ?remove_ids ?step_id ?stagger_ms",
+	"duplicate_instance": "scene_id instance_id ?step_id ?copy_data",
+	"derive_route":       "scene_id target_route stops ?source_route ?title ?preserve_source",
+	"replace_object":     "scene_id element_id element", "set_parameter": "scene_id instance_id ?parameter_id ?value ?reset ?pinned",
+	"detach_instance": "scene_id instance_id", "upgrade_instances": "scene_id component_id instance_ids ?mapping",
+	"split_entity": "scene_id occurrence_id new_entity_id ?name", "set_brief": "brief", "set_outline": "outline",
+	"replace_asset":       "id replacement ?scene_id ?element_id ?only_instance",
 	"replace_font":        "family replacement",
 	"detach_references":   "element_id",
 	"create_base_element": "element", "delete_base_element": "element_id", "update_base_element": "element_id patch",
@@ -35,7 +41,9 @@ var arguments = map[string]string{
 func commandSchema() O {
 	variants := []O{}
 	for _, name := range store.CommandNames() {
-		props := O{"type": O{"const": name}, "scene_id": O{"type": "string"}, "slide_id": O{"type": "string"}}
+		props := O{"type": O{"const": name},
+			"depends_on": O{"type": "array", "uniqueItems": true, "items": O{"type": "integer", "minimum": 0}},
+			"required":   O{"type": "boolean"}, "scene_id": O{"type": "string"}, "slide_id": O{"type": "string"}}
 		required := []string{"type"}
 		for _, param := range strings.Fields(arguments[name]) {
 			k := strings.TrimPrefix(param, "?")
@@ -44,24 +52,34 @@ func commandSchema() O {
 			}
 			rule := O{"type": "string", "minLength": 1}
 			switch k {
-			case "element", "step", "op", "slide", "scene", "section", "patch", "record":
+			case "value":
+				rule = O{}
+			case "brief", "mapping", "element", "step", "op", "slide", "scene", "section", "patch", "record":
 				rule = O{"type": "object"}
 			case "target":
 				rule = O{"enum": []string{"base", "step"}}
 			case "after_step_id", "after_op_id", "after_slide_id", "after_section_id":
 				rule = O{"type": []string{"string", "null"}}
-			case "steps":
+			case "members":
+				rule = O{"type": "array", "minItems": 1, "maxItems": 512, "items": O{"type": "object", "required": []string{"id"}, "properties": O{"id": O{"type": "string", "minLength": 1}, "copy_from": O{"type": "string", "minLength": 1}}}}
+			case "columns":
+				rule = O{"type": "integer", "minimum": 1, "maximum": 512}
+			case "gap", "row_gap":
+				rule = O{"type": "number", "minimum": 0}
+			case "stagger_ms":
+				rule = O{"type": "integer", "minimum": 0, "maximum": 1000}
+			case "outline", "steps":
 				rule = O{"type": "array", "items": O{"type": "object"}}
-			case "delete_slides", "continuity", "replace":
+			case "only_instance", "copy_data", "pinned", "reset", "preserve_source", "delete_slides", "continuity", "replace":
 				rule = O{"type": "boolean"}
 			case "width", "height":
 				rule = O{"type": "number", "exclusiveMinimum": 0}
-			case "step_ids", "element_ids", "unset":
+			case "remove_ids", "stops", "instance_ids", "step_ids", "element_ids", "unset":
 				rule = O{"type": "array", "uniqueItems": true, "items": O{"type": "string"}}
 			case "collection":
-				values := "scenes themes masters layouts assets datasets references routes variables links"
+				values := "scenes themes masters layouts assets datasets references routes variables links entities components outline"
 				if strings.HasSuffix(name, "scene_item") {
-					values = "events views stages layers planes variables containers namedViews"
+					values = "events views stages layers planes variables containers namedViews occurrences relations beats overrides instances controls"
 				}
 				rule = O{"enum": strings.Fields(values)}
 			}
@@ -72,10 +90,12 @@ func commandSchema() O {
 	return O{"type": "object", "oneOf": variants}
 }
 func (s *Service) capabilities() O {
-	return O{"schema_version": store.PresentationVersion, "command_names": store.CommandNames(), "command_schema": commandSchema(),
+	return O{"authoring": s.authorCapabilities(), "schema_version": store.PresentationVersion, "command_names": store.CommandNames(), "command_schema": commandSchema(),
 		"document_schema": json.RawMessage(contract.Presentation), "motion_schema": json.RawMessage(contract.Motion), "motion_version": 1, "legacy_schema": json.RawMessage(contract.Document),
 		"layouts": store.Layouts, "content_types": strings.Fields("shape group text edge markdown image svg code equation table chart figure citation reference"),
-		"selectors": strings.Fields("slide_id scene_id view_id step_id step_index stop route"), "export_enabled": s.Export != nil}
+		"selectors": strings.Fields("slide_id scene_id view_id step_id step_index stop route"), "export_enabled": s.Export != nil,
+		"export": O{"formats": strings.Fields("html pdf png pptx mp4 sequence"), "movie": O{"timing": strings.Fields("animation fixed rehearsal recording"), "fps": []int{30, 60}, "resolution": strings.Fields("720p 1080p 4k"), "quality": strings.Fields("standard high"), "sequence": true, "opts": strings.Fields("from to hold_ms recording_id visits narration laser annotations background transparent"), "microphone": false}, "preflight": true, "detailed": true, "renderer": strings.Fields("auto mygo web"), "pptx": O{
+			"modes": strings.Fields("image editable motion"), "default": "image", "text": strings.Fields("editable layout"), "morph": strings.Fields("auto off"), "video": true, "play": strings.Fields("click auto"), "clips": "page.step[]", "native": strings.Fields("text shape connector table path image group none"), "raster": "scene/id[]", "motion_default_states": "all", "report": "pptx.pages"}}}
 }
 func hasSelector(a O) bool {
 	return store.Has(a, "slide_id") || store.Has(a, "scene_id") || store.Has(a, "view_id") || store.Has(a, "stop")

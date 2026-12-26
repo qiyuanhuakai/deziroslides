@@ -50,6 +50,25 @@ func recompile(d O, old *Plan) (*Plan, error) {
 	if err := Validate(d); err != nil {
 		return nil, err
 	}
+	// The numeric program is generated after validation. Never execute an
+	// untrusted extension of the same name from an input document.
+	sites := List(d["scenes"])
+	if d["schemaVersion"] != PresentationVersion {
+		sites = []any{d}
+	}
+	for _, v := range sites {
+		sc := Obj(v)
+		if Has(Obj(Obj(sc["base"])["camera"]), "x-constraints") {
+			return nil, issue("RESERVED_EXTENSION", "/base/camera/x-constraints")
+		}
+		for _, step := range List(sc["steps"]) {
+			for _, item := range List(Obj(step)["ops"]) {
+				if Has(Obj(Obj(item)["set"]), "x-constraints") {
+					return nil, issue("RESERVED_EXTENSION", "/steps/ops/set/x-constraints")
+				}
+			}
+		}
+	}
 	if d["schemaVersion"] == PresentationVersion {
 		return compileBook(d, old)
 	}

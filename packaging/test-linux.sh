@@ -28,7 +28,7 @@ test "$(deziroslides --version)" = "DeziroSlides v0.1.1"
 deziroslides convert "$runtime/user.deziro.json" "$runtime/prior.dzs" --no-previews
 sha256sum "$runtime/prior.dzs" > "$RUNNER_TEMP/prior.sha256"
 timeout 150s xvfb-run -a dbus-run-session -- env GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 node packaging/test-update-start.mjs "build/linux-$arch/DeziroSlides" "$runtime/DeziroSlides" 0.1.1
-for prior in 0.2.0 0.2.1 0.2.2 0.2.3 0.2.4 0.2.5 0.2.6 0.2.7; do
+for prior in 0.2.0 0.2.1 0.2.2 0.2.3 0.2.4 0.2.5 0.2.6 0.2.7 0.2.8; do
   node packaging/baseline.mjs "linux-$arch.deb" "$prior"
   sudo dpkg -i "./.tmp/upgrade/DeziroSlides-$prior-linux-$arch.deb"
   test "$(deziroslides --version)" = "DeziroSlides v$prior"
@@ -47,7 +47,9 @@ printf '[Default Applications]\napplication/x-deziroslides-template=other.deskto
 sha256sum "$XDG_CONFIG_HOME/mimeapps.list" > "$RUNNER_TEMP/default.sha256"
 sudo dpkg -i "$deb"
 desktop-file-validate /usr/share/applications/deziroslides.desktop
-test -f /usr/share/icons/hicolor/256x256/apps/deziroslides.png
+for size in 16 20 24 32 40 48 64 96 128 256; do
+    test -s "/usr/share/icons/hicolor/${size}x${size}/apps/deziroslides.png"
+done
 test "$(deziroslides --version)" = "DeziroSlides v$version"
 cmp "$runtime/DeziroSlides" "build/linux-$arch/DeziroSlides"
 cmp "$runtime/DeziroSlides-NOTICES.txt" THIRD_PARTY_NOTICES.txt
@@ -116,4 +118,4 @@ test "$(deziroslides --version)" = "DeziroSlides v$version"
 sudo dpkg --purge deziroslides
 test ! -e /usr/bin/deziroslides
 test ! -e /usr/bin/dzs
-echo "Linux $arch setup, v0.0.2, v0.1.0, v0.1.1, v0.2.0, v0.2.1, v0.2.2, v0.2.3, v0.2.4, v0.2.5, v0.2.6 and v0.2.7 upgrades, migration, export and removal passed"
+echo "Linux $arch setup, v0.0.2, v0.1.0, v0.1.1, v0.2.0, v0.2.1, v0.2.2, v0.2.3, v0.2.4, v0.2.5, v0.2.6, v0.2.7 and v0.2.8 upgrades, migration, export and removal passed"

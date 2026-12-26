@@ -9,10 +9,45 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/qiyuanhuakai/deziroslides/internal/stage"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
 type Options struct {
+	Sequence    bool     `json:"sequence,omitempty"`
+	Timing      string   `json:"timing,omitempty"`
+	FPS         int      `json:"fps,omitempty"`
+	Resolution  string   `json:"resolution,omitempty"`
+	Quality     string   `json:"quality,omitempty"`
+	HoldMS      *float64 `json:"hold_ms,omitempty"`
+	RecordingID string   `json:"recording_id,omitempty"`
+	Visits      string   `json:"visits,omitempty"`
+	Narration   bool     `json:"narration,omitempty"`
+	Ink         bool     `json:"annotations,omitempty"`
+	Laser       bool     `json:"laser,omitempty"`
+	Transparent bool     `json:"transparent,omitempty"`
+	Background  string   `json:"background,omitempty"`
+	From        string   `json:"from,omitempty"`
+	To          string   `json:"to,omitempty"`
+
+	PPTXMode   string   `json:"pptx_mode,omitempty"`
+	PPTXText   string   `json:"pptx_text,omitempty"`
+	PPTXMorph  string   `json:"pptx_morph,omitempty"`
+	PPTXNative []string `json:"pptx_native,omitempty"`
+	PPTXRaster []string `json:"pptx_raster,omitempty"`
+	PPTXVideo  bool     `json:"pptx_video,omitempty"`
+	PPTXClips  []string `json:"pptx_clips,omitempty"`
+	PPTXPlay   string   `json:"pptx_play,omitempty"`
+	Detailed   bool     `json:"detailed,omitempty"`
+
+	Verify        bool      `json:"verify,omitempty"`
+	Folder        bool      `json:"folder,omitempty"`
+	Reading       bool      `json:"reading,omitempty"`
+	Revision      uint64    `json:"-"`
+	Target        string    `json:"target,omitempty"`
+	Visual        bool      `json:"visual,omitempty"`
+	Elements      []string  `json:"element_ids,omitempty"`
+	MinProjected  float64   `json:"min_projected_px,omitempty"`
 	Pages         string    `json:"pages,omitempty"`
 	States        string    `json:"states,omitempty"`
 	Route         string    `json:"route,omitempty"`
@@ -34,21 +69,32 @@ type Options struct {
 	Language      string    `json:"language,omitempty"`
 }
 type Still struct {
-	Index   int    `json:"index"`
-	Page    int    `json:"page"`
-	Route   int    `json:"route"`
-	Step    int    `json:"step"`
-	Scene   string `json:"scene,omitempty"`
-	Subplan bool   `json:"subplan,omitempty"`
+	Position *float64 `json:"position_ms,omitempty"`
+	Variant  string   `json:"variant,omitempty"`
+	ViewIDs  []string `json:"view_ids,omitempty"`
+	Snapshot store.O  `json:"snapshot,omitempty"`
+	Index    int      `json:"index"`
+	Page     int      `json:"page"`
+	Route    int      `json:"route"`
+	Step     int      `json:"step"`
+	Scene    string   `json:"scene,omitempty"`
+	Subplan  bool     `json:"subplan,omitempty"`
 }
 type Delivery struct {
-	Plan     *store.Plan     `json:"plan"`
-	Options  Options         `json:"options"`
-	States   []Still         `json:"states"`
-	Format   string          `json:"format"`
-	Width    int             `json:"width"`
-	Height   int             `json:"height"`
-	Warnings []store.Problem `json:"warnings,omitempty"`
+	Timeline     *Timeline   `json:"-"`
+	OfficeReport store.O     `json:"-"`
+	SourceBook   *store.Book `json:"-"`
+
+	Renderer     string              `json:"renderer,omitempty"`
+	Fallback     []any               `json:"fallback,omitempty"`
+	Observations []stage.Observation `json:"-"`
+	Plan         *store.Plan         `json:"plan"`
+	Options      Options             `json:"options"`
+	States       []Still             `json:"states"`
+	Format       string              `json:"format"`
+	Width        int                 `json:"width"`
+	Height       int                 `json:"height"`
+	Warnings     []store.Problem     `json:"warnings,omitempty"`
 }
 
 func fail(code, key string, ids ...string) error {
@@ -105,9 +151,12 @@ func selectRoute(p *store.Plan, o Options) (*store.Plan, error) {
 	if len(order) == 0 {
 		return nil, fail("EMPTY_ROUTE", "pages")
 	}
-	return p.ForPages(order), nil
+	return p.ForRoutePages(order, o.Route), nil
 }
 
+// ViewportSize shares the same aspect ratio, dimension and area limits
+// between isolated candidate captures and the corresponding layout gate.
+func ViewportSize(doc store.O, o Options) (int, int, error) { return dimensions(doc, o) }
 func dimensions(doc store.O, o Options) (int, int, error) {
 	w, h := store.Viewport(doc)
 	scale := o.Scale
@@ -135,10 +184,25 @@ func dimensions(doc store.O, o Options) (int, int, error) {
 
 func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error) {
 	format := strings.ToLower(strings.TrimPrefix(extension, "."))
+	if format == "mp4" || format == "sequence" || o.Sequence {
+		return planMovie(p, format, o)
+	}
+	if o.movieOptions() {
+		return nil, fail("MOVIE_ONLY", "format")
+	}
 	switch format {
 	case "html", "pdf", "png", "pptx":
 	default:
 		return nil, fail("UNSUPPORTED_FORMAT", "filename")
+	}
+	if err := o.checkOffice(format); err != nil {
+		return nil, err
+	}
+	if format != "html" && (o.Folder || o.Reading || o.Verify) {
+		return nil, fail("HTML_ONLY", "format")
+	}
+	if !slices.Contains([]string{"", "auto", "html", "web", "native", "mygo"}, o.Target) {
+		return nil, fail("INVALID_RENDERER", "target")
 	}
 	if o.Language == "" {
 		o.Language = "zh"
@@ -168,7 +232,7 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 	if err != nil {
 		return nil, err
 	}
-	d := &Delivery{Options: o, Format: format}
+	d := &Delivery{Options: o, Format: format, SourceBook: p.Book}
 	d.Width, d.Height, err = dimensions(p.Doc, o)
 	if err != nil {
 		return nil, err
@@ -196,6 +260,9 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 	}
 	if err = checkResources(route, d.Plan); err != nil {
 		return nil, err
+	}
+	if format == "html" {
+		store.Obj(d.Plan.Doc["meta"])["x-reading"] = readingUnits(route, o.Route)
 	}
 	if format != "html" {
 		assets := store.Obj(store.Obj(d.Plan.Doc["meta"])["x-assets"])
@@ -264,7 +331,7 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 			// Automatic entrances are part of page arrival. Their raw starting
 			// pose is addressable explicitly but is not a second speaker stop.
 			entering := stop.Index == 0 && i < len(route.Steps) && route.Steps[i].Enter
-			hit := key == "all" && !entering || key == "base" && stop.Index == 0 || key == "final" && stop.Index == stop.Count
+			hit := key == "all" && !entering || key == "base" && stop.Index == 0 || key == "final" && (i+1 == len(stops) || stops[i+1].SlideID != stop.SlideID)
 			if key != "all" && key != "base" && key != "final" {
 				hit = key == strconv.Itoa(stop.Index) || key == fmt.Sprintf("%d.%d", stop.Number, stop.Index) || key == stop.StepID
 				if hit {
@@ -319,6 +386,13 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 				aux[id] = extra
 			}
 			n := len(p.Book.Scenes[id].Steps)
+			if states == "all" && o.SceneID == id {
+				for j := 0; j <= n; j++ {
+					d.States = append(d.States, Still{Scene: id, Index: j, Step: j, Subplan: true, Route: 1})
+				}
+				matched[states] = true
+				continue
+			}
 			if states == "base" {
 				n = 0
 			}
@@ -348,6 +422,9 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 			continue
 		}
 		d.Warnings = append(d.Warnings, store.Problem{Code: use.Code, Path: "/scenes/" + use.Scene + "/elements/" + use.ID + "/style/fontFamily", IDs: []string{use.Scene, use.ID, use.Family}})
+	}
+	if err := d.CheckOfficeSelection(); err != nil {
+		return nil, err
 	}
 	return d, nil
 }

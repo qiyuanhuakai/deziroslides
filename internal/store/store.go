@@ -9,6 +9,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/google/uuid"
 	"github.com/qiyuanhuakai/deziroslides/internal/dzs"
 )
 
@@ -35,7 +36,7 @@ func New(d O, path string) (*Store, error) {
 	if e != nil {
 		return nil, e
 	}
-	return &Store{origin: &Origin{}, current: p, saved: p, path: path, revision: serial.Add(1)}, nil
+	return &Store{origin: &Origin{sessionID: uuid.NewString()}, current: p, saved: p, path: path, revision: serial.Add(1)}, nil
 }
 
 // PreviewBaseline returns only the immutable snapshot corresponding to the
@@ -67,7 +68,7 @@ func (s *Store) Load(d O, path string) error {
 		s.origin.pending.cancel()
 	}
 	s.current, s.saved, s.path = p, p, path
-	s.origin = &Origin{}
+	s.origin = &Origin{sessionID: uuid.NewString()}
 	s.revision = serial.Add(1)
 	s.undo, s.redo = nil, nil
 	return nil
@@ -75,7 +76,22 @@ func (s *Store) Load(d O, path string) error {
 func (s *Store) Change(rev uint64, preview bool, edit func(O, *Plan) error) (uint64, error) {
 	return s.change(rev, preview, edit, nil)
 }
+
+// Arrange is reserved for the local automatic layout command. The actor
+// comes from the operation itself, never from a field in a document.
+func (s *Store) Arrange(rev uint64, scene string, edit func(O, *Plan) error) (uint64, error) {
+	return s.changeAs(rev, false, "layout", func(d O, p *Plan) error {
+		local, err := p.Local("", scene)
+		if err != nil {
+			return err
+		}
+		return EditLocal(d, "", scene, func(o O) error { return edit(o, local) })
+	}, nil)
+}
 func (s *Store) change(rev uint64, preview bool, edit func(O, *Plan) error, check func(*Plan, *Plan) error) (uint64, error) {
+	return s.changeAs(rev, preview, "human", edit, check)
+}
+func (s *Store) changeAs(rev uint64, preview bool, source string, edit func(O, *Plan) error, check func(*Plan, *Plan) error) (uint64, error) {
 	r := s.Read()
 	if r.Revision != rev {
 		return r.Revision, issue("CONFLICT", "/expected_revision")
@@ -87,8 +103,14 @@ func (s *Store) change(rev uint64, preview bool, edit func(O, *Plan) error, chec
 	if err := edit(d, r.Plan); err != nil {
 		return rev, err
 	}
+	if source == "ai" && d["schemaVersion"] == PresentationVersion {
+		retainOrigins(r.Doc, d)
+	}
 	if reflect.DeepEqual(d, r.Doc) {
 		return rev, nil
+	}
+	if source != "" && d["schemaVersion"] == PresentationVersion {
+		markOrigins(d, Differences(r.Doc, d), source)
 	}
 	p, err := recompile(d, r.Plan)
 	if err != nil {
@@ -125,6 +147,16 @@ func (s *Store) HistoryAt(rev uint64, redo bool) (uint64, error) {
 	defer s.mu.Unlock()
 	if rev != s.revision {
 		return s.revision, issue("CONFLICT", "/expected_revision")
+	}
+	stack := s.undo
+	if redo {
+		stack = s.redo
+	}
+	if len(stack) > 0 {
+		next := stack[len(stack)-1]
+		if err := enforceFields(s.current, next, Differences(s.current.Doc, next.Doc), Task{}, nil); err != nil {
+			return s.revision, err
+		}
 	}
 	s.history(redo)
 	return s.revision, nil

@@ -115,7 +115,7 @@ func TestTimelineAndEffects(t *testing.T) {
 	if len(effects()) != 1 {
 		t.Fatal(effects())
 	}
-	click("Properties")
+	click(h.model().T("properties"))
 	click("Transform")
 	if !a.HasText("Rotate X (°)") || !a.HasText("Depth Z") {
 		t.Fatal(a.Texts())

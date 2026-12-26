@@ -12,24 +12,30 @@ import (
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
+	"github.com/qiyuanhuakai/deziroslides/internal/progress"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 	"golang.org/x/net/html"
 )
 
 type O = store.O
 type Service struct {
-	CheckLayout func(context.Context, store.Snapshot, O) (O, error)
-	receipts    receipts
-	Store       *store.Store
-	Files       *Files
-	Current     func() int
-	Active      func() string
-	Edited      func()
-	Layout      func(context.Context, O) ([]O, error)
-	Preview     func(context.Context, store.Snapshot, int, O) (O, error)
-	Export      func(context.Context, store.Snapshot, O) (O, error)
-	Release     func(string)
-	ReadOnly    func() bool
+	author        taskState
+	AuthorPolicy  func() store.Task
+	Reviews       *store.ReviewCache
+	Selection     func() O
+	ReviewChanged func()
+	CheckLayout   func(context.Context, store.Snapshot, O) (O, error)
+	receipts      receipts
+	Store         *store.Store
+	Files         *Files
+	Current       func() int
+	Active        func() string
+	Edited        func()
+	Layout        func(context.Context, O) ([]O, error)
+	Preview       func(context.Context, store.Snapshot, int, O) (O, error)
+	Export        func(context.Context, store.Snapshot, O) (O, error)
+	Release       func(string)
+	ReadOnly      func() bool
 }
 
 func (s *Service) Server(version string) *server.MCPServer {
@@ -37,7 +43,8 @@ func (s *Service) Server(version string) *server.MCPServer {
 	str := O{"type": "string", "minLength": 1}
 	list := O{"type": "array", "items": str, "uniqueItems": true}
 	descriptions := map[string]string{
-		"get_document":           "Read the complete editable document and current revision.",
+		"get_document":           "Read editable content and revision. Private recordings are omitted.",
+		"list_recordings":        "List recording IDs and visit durations for explicit export. No stream events or samples.",
 		"get_capabilities":       "Read command and file schemas, selectors, layouts, content types and export availability.",
 		"export_document":        "Export a revision to a new file inside the operator's --output-dir. Pass a basename with extension.",
 		"history":                "Undo or redo one complete transaction against expected_revision.",
@@ -55,12 +62,13 @@ func (s *Service) Server(version string) *server.MCPServer {
 	}
 	maps.Copy(descriptions, fileTools)
 	maps.Copy(descriptions, motionTools)
+	maps.Copy(descriptions, authorTools)
 	for name, desc := range descriptions {
 		props := O{}
 		required := []string{}
 		schema := O{"type": "object", "properties": props, "additionalProperties": false}
 		switch name {
-		case "get_document":
+		case "get_document", "list_recordings":
 		case "get_motion_catalog", "get_motion_targets", "preflight_motion", "apply_motion":
 			required = motionArgs(name, props)
 		case "get_capabilities":
@@ -70,6 +78,13 @@ func (s *Service) Server(version string) *server.MCPServer {
 			props["direction"] = O{"enum": []string{"undo", "redo"}}
 			required = []string{"expected_revision", "direction"}
 		case "validate_layout":
+			for _, key := range []string{"width", "height"} {
+				props[key] = O{"type": "integer", "minimum": 1, "maximum": 16384}
+			}
+			props["visual"] = O{"type": "boolean"}
+			props["target"] = O{"enum": []string{"auto", "native", "html", "web", "mygo"}}
+			props["element_ids"] = O{"type": "array", "items": str}
+			props["min_projected_px"] = O{"type": "number", "exclusiveMinimum": 0}
 			props["expected_revision"] = O{"type": "integer", "minimum": 0}
 			props["min_font_px"] = O{"type": "number", "exclusiveMinimum": 0}
 			for _, k := range []string{"pages", "states", "route"} {
@@ -81,12 +96,34 @@ func (s *Service) Server(version string) *server.MCPServer {
 		case "export_document":
 			props["expected_revision"] = O{"type": "integer", "minimum": 0}
 			props["filename"] = str
+			props["fps"] = O{"enum": []int{30, 60}}
+			props["resolution"] = O{"enum": strings.Fields("720p 1080p 4k")}
+			props["quality"] = O{"enum": strings.Fields("standard high")}
+			props["timing"] = O{"enum": strings.Fields("animation fixed rehearsal recording")}
+			props["hold_ms"] = O{"type": "number", "minimum": 0}
+			for _, key := range strings.Fields("from to recording_id visits background") {
+				props[key] = str
+			}
+			for _, key := range strings.Fields("sequence narration laser annotations transparent") {
+				props[key] = O{"type": "boolean"}
+			}
+			props["target"] = O{"enum": []string{"auto", "mygo", "web"}}
+			props["pptx_mode"] = O{"enum": []string{"image", "editable", "motion"}}
+			props["pptx_text"] = O{"enum": []string{"editable", "layout"}}
+			props["pptx_morph"] = O{"enum": []string{"auto", "off"}}
+			props["pptx_play"] = O{"enum": []string{"click", "auto"}}
+			for _, key := range []string{"pptx_native", "pptx_raster", "pptx_clips"} {
+				props[key] = list
+			}
+			for _, key := range []string{"preflight", "detailed", "pptx_video"} {
+				props[key] = O{"type": "boolean"}
+			}
 			props["language"] = O{"enum": []string{"en", "zh"}}
 			required = []string{"expected_revision", "filename"}
 			for _, k := range []string{"pages", "states", "route", "stage", "scene_id", "named_view"} {
 				props[k] = str
 			}
-			for _, k := range []string{"notes", "include_hidden", "supplements"} {
+			for _, k := range []string{"notes", "include_hidden", "supplements", "folder", "reading", "verify"} {
 				props[k] = O{"type": "boolean", "default": false}
 			}
 			for _, k := range []string{"scale", "width", "height", "position_ms", "progress"} {
@@ -105,6 +142,10 @@ func (s *Service) Server(version string) *server.MCPServer {
 			props["preview_id"] = str
 			required = []string{"preview_id"}
 		default:
+			if authorTools[name] != "" {
+				required = authorArgs(name, props)
+				break
+			}
 			if fileTools[name] != "" {
 				required = fileArgs(name, props)
 				break
@@ -132,7 +173,7 @@ func (s *Service) Server(version string) *server.MCPServer {
 				props["timeout_ms"] = O{"type": "integer", "minimum": 1, "maximum": 60000, "default": 5000}
 			}
 		}
-		if fileTools[name] == "" && (props["step_index"] != nil || props["commands"] != nil) {
+		if fileTools[name] == "" && authorTools[name] == "" && (props["step_index"] != nil || props["commands"] != nil) {
 			for _, k := range []string{"scene_id", "slide_id", "view_id"} {
 				props[k] = str
 			}
@@ -145,6 +186,21 @@ func (s *Service) Server(version string) *server.MCPServer {
 		schema["required"] = required
 		b, _ := json.Marshal(schema)
 		srv.AddTool(mcp.NewToolWithRawSchema(name, desc, b), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			if meta := req.Params.Meta; meta != nil && meta.ProgressToken != nil {
+				callCtx := ctx
+				sent := -1.
+				ctx = progress.With(ctx, func(phase string, n, total int) {
+					if total <= 0 {
+						return
+					}
+					pct := float64(n) * 100 / float64(total)
+					if pct <= sent {
+						return
+					}
+					sent = pct
+					_ = srv.SendProgressNotificationToClient(callCtx, mcp.ProgressNotification{Params: mcp.ProgressNotificationParams{ProgressToken: meta.ProgressToken, Progress: pct, Total: 100, Message: phase}})
+				})
+			}
 			out, err := s.Call(ctx, name, req.GetArguments())
 			if err != nil {
 				var data O
@@ -167,6 +223,7 @@ func (s *Service) Server(version string) *server.MCPServer {
 						data["summary"] = O{"stops": r.Stops, "warnings": r.Book.Warnings}
 					}
 				}
+				describeError(data)
 				payload, _ := json.Marshal(data)
 				return mcp.NewToolResultError(string(payload)), nil
 			}
@@ -176,12 +233,11 @@ func (s *Service) Server(version string) *server.MCPServer {
 	return srv
 }
 func invalid(field string) error { return &store.Problem{Code: "INVALID_ARGUMENT", Path: "/" + field} }
-func (s *Service) Call(ctx context.Context, name string, a O) (O, error) {
+func (s *Service) call(ctx context.Context, name string, a O, r store.Snapshot) (O, error) {
 	if motionTools[name] != "" {
 		return s.motionCall(name, a)
 	}
-	r := s.Store.Read()
-	out := O{"revision": r.Revision}
+	out := O{"revision": r.Revision, "document_id": r.DocumentID()}
 	if store.Has(a, "expected_revision") || name == "history" || name == "export_document" {
 		v := store.Num(a["expected_revision"], -1)
 		if v < 0 || v != float64(uint64(v)) {
@@ -231,8 +287,11 @@ func (s *Service) Call(ctx context.Context, name string, a O) (O, error) {
 		}
 		out["revision"] = rev
 		return out, nil
+	case "list_recordings":
+		out["recordings"] = store.RecordingSummaries(r.Doc)
+		return out, nil
 	case "get_document":
-		out["document"] = r.Doc
+		out["document"] = store.WithoutRecordings(r.Doc)
 		out["stops"] = r.Stops
 		if r.Book != nil {
 			out["warnings"] = r.Book.Warnings
@@ -263,14 +322,14 @@ func (s *Service) Call(ctx context.Context, name string, a O) (O, error) {
 		if e != nil {
 			return nil, e
 		}
-		res, err := s.Store.Commands(uint64(rev), cmds, a["respect_user_layout"] != false, name == "validate_commands")
+		res, err := s.Store.CommandsFor(uint64(rev), cmds, true, name == "validate_commands", s.author.guard)
 		if err != nil {
 			return nil, err
 		}
 		if name == "mutate_scene" && res.Revision != r.Revision && s.Edited != nil {
 			s.Edited()
 		}
-		return O{"applied": res.Applied, "skipped": res.Skipped, "revision": res.Revision, "affected": res.Affected, "warnings": res.Warnings}, nil
+		return O{"applied": res.Applied, "skipped": res.Skipped, "revision": res.Revision, "affected": res.Affected, "warnings": res.Warnings, "preferred": res.Preferred}, nil
 	}
 	root := r
 	var err error

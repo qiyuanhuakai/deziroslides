@@ -26,15 +26,17 @@ type preview struct {
 	file   string
 }
 type connections struct {
-	previews map[string]*preview
-	layouts  map[string]chan string
+	mcpCancel    context.CancelFunc
+	authorPolicy store.Task
+	previews     map[string]*preview
+	layouts      map[string]chan string
 }
 
 var layoutRequest = mygo.NewEvent[O]("layout")
 
 func init() {
 	ready = append(ready, func(h *host) {
-		h.connections = connections{map[string]*preview{}, map[string]chan string{}}
+		h.connections = connections{previews: map[string]*preview{}, layouts: map[string]chan string{}}
 		h.actions["layout"] = func() error {
 			r := h.local(h.doc.Read())
 			sceneID := h.sceneID
@@ -70,7 +72,7 @@ func init() {
 						h.report(err)
 						return
 					}
-					_, e := h.changeScene(r.Revision, sceneID, func(d O, p *store.Plan) error {
+					_, e := h.doc.Arrange(r.Revision, sceneID, func(d O, p *store.Plan) error {
 						ed := store.Edit{Doc: d, Plan: p, I: i, Scope: scope}
 						for _, pos := range coords {
 							id := store.Str(pos["id"])
@@ -128,16 +130,40 @@ func init() {
 			return previews, e
 		}
 		svc := agent.Service{CheckLayout: checkSnapshot, Files: files, Store: h.doc, Current: func() (i int) { mygo.RunOnMain(func() { i = h.index }); return }, ReadOnly: func() (v bool) { mygo.RunOnMain(func() { v = h.readonly }); return }, Edited: func() { mygo.RunOnMain(h.refresh) }, Layout: h.layout, Preview: h.preview, Release: h.release}
+		captures := new(captures)
+		svc.Preview = func(ctx context.Context, r store.Snapshot, i int, a O) (O, error) {
+			if store.Str(a["capture_backend"]) != "" {
+				return captures.render(ctx, r, i, a)
+			}
+			return h.preview(ctx, r, i, a)
+		}
+		svc.Release = func(id string) { captures.release(id); h.release(id) }
+		svc.Selection = func() (o O) {
+			mygo.RunOnMain(func() {
+				o = O{"scene_id": h.sceneID, "slide_id": h.slideID, "element_ids": append([]string{}, h.selection...), "step_index": h.index}
+			})
+			return
+		}
+		svc.AuthorPolicy = func() (t store.Task) { mygo.RunOnMain(func() { t = h.authorPolicy }); return }
+		svc.ReviewChanged = func() { mygo.RunOnMain(func() { reviewEvent.Emit(h.win, O{"pending": true}) }) }
 		svc.Active = func() (id string) { mygo.RunOnMain(func() { id = h.sceneID }); return }
 		if dir != "" {
 			svc.Export = h.exportGrant(dir)
 		}
+		ctx, cancel := context.WithCancel(context.Background())
+		h.mcpCancel = cancel
+		h.win.OnClosed(cancel)
 		go func() {
-			err := server.NewStdioServer(svc.Server(version)).Listen(context.Background(), os.Stdin, os.Stdout)
+			defer captures.close()
+			err := server.NewStdioServer(svc.Server(version)).Listen(ctx, os.Stdin, os.Stdout)
 			if err != nil {
 				log.Print(err)
 			}
 			mygo.RunOnMain(func() {
+				if ctx.Err() != nil {
+					return
+				}
+				h.mcpCancel = nil
 				if !h.doc.Read().Dirty {
 					mygo.App.Quit()
 				}

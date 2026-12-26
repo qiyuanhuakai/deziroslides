@@ -1,3 +1,4 @@
+import { constrain } from "./constraints";
 import { fork, type Frame, type State, type Obj, type Plan } from "./plan";
 import {
   bindingKey,
@@ -132,6 +133,8 @@ export function liveFrame(
   h: number,
 ) {
   let s = bindState(plan, frame.state, local, x.shared, issues, w, h);
+  if (s !== frame.state || !frame.constrained)
+    s = constrain({ ...frame, state: s }, local.step, w, h).state;
   const info = sceneDef(plan, local.sceneId);
   const effects: Obj[] = [...(local.effects ?? [])];
   if (local.fan)

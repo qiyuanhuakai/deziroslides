@@ -1,31 +1,35 @@
+<img align="right" alt="DeziroSlides" src="icon.png" width="80" height="80">
+
 # DeziroSlides
 
-[![CI](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml/badge.svg)](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml) · [Download v0.2.8](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.2.8) · [Release notes](releases/v0.2.8.md) · [中文](../README.md)
+[![CI](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml/badge.svg)](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml) · [Download v0.3.0](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.3.0) · [Release notes](releases/v0.3.0.md) · [中文](../README.md)
 
 **DeziroSlides is an AI-first platform for creating advanced interactive presentations. It uses web rendering technology and gives people full editorial control.**
 
 Ask an agent to break a derivation into steps. Adjust the diagrams, labels and timing in the desktop editor. Share one HTML file that your audience can play and explore offline in a browser.
 
-[Download a five-slide report](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.8/DeziroSlides-report.html) · [Download an interactive demo](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.8/DeziroSlides-demo.html) · [Browse editable samples](../examples/dzs)
+[Download a five-slide report](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.0/DeziroSlides-report.html) · [Download an interactive demo](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.0/DeziroSlides-demo.html) · [Browse editable samples](../examples/dzs)
 
-![The English editor with the first animation step selected. The sample content is in Chinese.](liquid-glass.png)
+![The English editor showing the steps, objects and properties of an editable order workflow.](authoring-en.png)
+
+**New in v0.3.0** · Edit a shared component once, override a single instance or ask an agent for a shorter route. Compare the proposal with your current work and accept individual changes. [Try it in three examples](../skills/deziro-assembly-animator/references/quickstart.en.md) · [Playback and export support](delivery.md) · [Test results (Chinese)](acceptance-v0.3.0.md)
 
 ## Install
 
 | | x64 | ARM64 |
 | --- | --- | --- |
-| Windows | [Setup ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.8/DeziroSlides-0.2.8-windows-amd64-setup.exe) | [Setup ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.8/DeziroSlides-0.2.8-windows-arm64-setup.exe) |
-| Ubuntu 24.04 | [.deb ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.8/DeziroSlides-0.2.8-linux-amd64.deb) | [.deb ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.8/DeziroSlides-0.2.8-linux-arm64.deb) |
+| Windows | [Setup ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.0/DeziroSlides-0.3.0-windows-amd64-setup.exe) | [Setup ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.0/DeziroSlides-0.3.0-windows-arm64-setup.exe) |
+| Ubuntu 24.04 | [.deb ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.0/DeziroSlides-0.3.0-linux-amd64.deb) | [.deb ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.0/DeziroSlides-0.3.0-linux-arm64.deb) |
 
-On Windows, run Setup and open a new terminal to use `dzs`. On Ubuntu, run `sudo apt install ./DeziroSlides-0.2.8-linux-amd64.deb` in your downloads directory. Replace `amd64` with `arm64` on ARM64 devices.
+On Windows, run Setup and open a new terminal to use `dzs`. On Ubuntu, run `sudo apt install ./DeziroSlides-0.3.0-linux-amd64.deb` in your downloads directory. Replace `amd64` with `arm64` on ARM64 devices.
 
 In-app updates include the desktop app, CLI, MCP server and skill resources. Restart connected MCP sessions after upgrading. If your Debian package is v0.2.5 or older, install the new package once to switch the system command to the shared launcher.
 
-[SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.8/SHA256SUMS) · [Verify GitHub build provenance](releasing.md#核对构建来源) · Windows installers lack Authenticode signatures.
+[SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.0/SHA256SUMS) · [Verify GitHub build provenance](releasing.md#核对构建来源) · Windows installers lack Authenticode signatures.
 
 ## Create, present and share
 
-1. **Edit.** Start a new deck or open the [sample](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.8/geometry.dzs). Save text, images, data, animation and speaker notes in a `.dzs` file.
+1. **Edit.** Start a new deck or open the [sample](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.0/geometry.dzs). Save text, images, data, animation and speaker notes in a `.dzs` file.
 2. **Animate.** Lay out a slide, then add steps to the objects you want to explain. Preview each step to check its start and end states. [Motion guide](motion.md)
 3. **Present.** Press F5 to start at the beginning or Shift+F5 to start here. Use the arrow keys to step through the talk. Right-click for the overview, pen and laser pointer. Press S for the presenter window. The floating toolbar hides automatically. Move the pointer to the bottom edge or tap there to reveal it.
 4. **Share.** Pick an output below. Check hidden slides, notes and original media before sharing editable files.
@@ -33,9 +37,12 @@ In-app updates include the desktop app, CLI, MCP server and skill resources. Res
 | Purpose | Format | What travels with the file |
 | --- | --- | --- |
 | Further editing | `.dzs` presentation, `.dzst` template, `.dzss` scene | Objects, relationships, animations and assets |
-| Browser playback | Standalone HTML | Animation and interaction. Speaker notes are removed by default. Press F for fullscreen |
+| Browser playback | Single HTML file or folder | Interactive playback, optional scrolling reader and F for fullscreen. Notes stay private by default |
 | Handouts and illustrations | PDF, PNG | Static views of pages or steps |
-| PowerPoint playback | Experimental PPTX | One full-slide image per slide or step. Text and shapes are flattened. Animations, interactions and notes are omitted |
+| Office collaboration | Experimental PPTX | Image slides by default, or editable objects with transparent image layers, step slides and optional embedded clips |
+| Recorded presentation | MP4 or PNG sequence | Selected route or recorded timings. Narration is opt-in for MP4 |
+
+Keep the DZS source and include the HTML when sharing a PowerPoint copy. Conversion is one-way. Test complex slides on the target machine. Video encoding requires a compatible local FFmpeg installation.
 
 ## Track a presentation in Git
 
@@ -54,14 +61,14 @@ For a self-contained JSON file, run `dzs convert talk.dzs talk.deziro.json`. Rev
 ## AI and automation
 
 ```sh
-dzs validate talk.dzs --layout --min-font-size 12pt --json
+dzs validate talk.dzs --visual --min-font-size 12pt --json
 dzs apply talk.dzs revised.dzs --commands edits.json --layout
-dzs export revised.dzs show.html
+dzs export revised.dzs show.html --reading --verify
 dzs mcp --help
 dzs --skill-path
 ```
 
-Use `--full` to check structure, references and media. Use `--layout` to render with Chrome, Chromium or Edge and return a nonzero status on layout problems. Use `dzs locate` for scene-specific IDs and references.
+`--full` checks structure, references and media. `--layout` renders stops. `--visual` also samples transitions and checks projected text, connectors and controls. Supported scenes can render offscreen through MyGo. HTML checks and Web fallback use Chromium, Chrome or Edge. Review critical transitions and interactions separately.
 
 `dzs mcp` runs over standard input and output by default. Use `dzs mcp --gui` to share the editor with a person. Run `dzs --skill-path` to locate the bundled skill.
 

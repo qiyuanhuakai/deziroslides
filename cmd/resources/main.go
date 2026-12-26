@@ -1,19 +1,16 @@
 // Command resources creates our icon and Windows version resources during
-// packaging. The geometry matches the slide stack on the native toolbar.
+// packaging. The same artwork is used on the native toolbar.
 package main
 
 import (
 	"fmt"
 	"image"
-	"image/color"
 	"image/png"
 	"log"
-	"math"
 	"os"
 
 	"github.com/tc-hib/winres"
 	"github.com/tc-hib/winres/version"
-	"golang.org/x/image/draw"
 )
 
 func must(e error) {
@@ -21,36 +18,8 @@ func must(e error) {
 		log.Fatal(e)
 	}
 }
-func logo() image.Image {
-	img := image.NewRGBA(image.Rect(0, 0, 1024, 1024))
-	for i := range 1024 {
-		for j := range 1024 {
-			x, y := (float64(i)+.5)/1024, (float64(j)+.5)/1024
-			if math.Hypot(max(0, math.Abs(x-.5)-.25), max(0, math.Abs(y-.5)-.25)) > .224 {
-				continue
-			}
-			c := color.RGBA{uint8(65 + 35*x - 30*y), uint8(109 - 48*y), uint8(245 - 24*y), 255}
-			dx := math.Abs(x - .5)
-			if dx <= .32 {
-				if math.Abs(y-.327)+dx*.464 < .149 {
-					c = color.RGBA{255, 255, 255, 255}
-				}
-				if math.Abs(y-.612+dx*.464) < .038 {
-					c = color.RGBA{202, 230, 255, 255}
-				}
-				if math.Abs(y-.772+dx*.464) < .038 {
-					c = color.RGBA{141, 246, 234, 255}
-				}
-			}
-			img.SetRGBA(i, j, c)
-		}
-	}
-	out := image.NewRGBA(image.Rect(0, 0, 256, 256))
-	draw.CatmullRom.Scale(out, out.Bounds(), img, img.Bounds(), draw.Src, nil)
-	return out
-}
 func main() {
-	art := logo()
+	art := logo(256)
 	if len(os.Args) == 1 {
 		f, e := os.Create("docs/icon.png")
 		must(e)
@@ -63,9 +32,21 @@ func main() {
 	_, e := fmt.Sscanf(tag, "%d.%d.%d", &n[0], &n[1], &n[2])
 	must(e)
 	rs := winres.ResourceSet{}
-	icon, e := winres.NewIconFromResizedImage(art, nil)
-	must(e)
 	must(os.MkdirAll("build", 0755))
+	var images []image.Image
+	for _, size := range logoSizes {
+		im := art
+		if size != 256 {
+			im = logo(size)
+		}
+		images = append(images, im)
+		f, err := os.Create(fmt.Sprintf("build/icon-%d.png", size))
+		must(err)
+		must(png.Encode(f, im))
+		must(f.Close())
+	}
+	icon, e := winres.NewIconFromImages(images)
+	must(e)
 	ico, e := os.Create("build/DeziroSlides.ico")
 	must(e)
 	must(icon.SaveICO(ico))

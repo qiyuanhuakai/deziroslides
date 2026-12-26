@@ -20,6 +20,7 @@ import (
 // Origin stays with the workspace, not in the editable model. A copy carries
 // all unknown extension records, but never acquires the template's save path.
 type Origin struct {
+	sessionID      string
 	pending        *pendingOpen
 	Container      dzs.Package
 	Source         string
@@ -179,7 +180,7 @@ func OpenProjectMode(path string, full, inspectMismatch bool) (*Project, error) 
 		if e != nil {
 			return nil, e
 		}
-		if gitSource && stamp.Digest != dzs.Sum(raw) {
+		if stamp.Digest != dzs.Sum(raw) {
 			return nil, issue("CONFLICT", "/file")
 		}
 		return &Project{p, Origin{Legacy: !gitSource, GitSource: gitSource, Container: container, V1: wasV1, Source: path, Fingerprint: stamp, Protected: []string{path}}}, nil
@@ -272,7 +273,8 @@ func (p *Project) Instance() (*Project, error) {
 	c.Kind = dzs.Presentation
 	c.Created = dzs.Writer
 	c.Entry = O{"slideId": c.Entry["slideId"]}
-	d := Copy(p.Doc)
+	d := Copy(WithoutRecordings(p.Doc))
+	d["origins"] = O{"/": "template"}
 	plan, e := Compile(d)
 	if e != nil {
 		return nil, e
@@ -405,13 +407,33 @@ func (s *Store) Adopt(p *Project) {
 	s.current, s.saved = p.Plan, p.Plan
 	s.path = p.Origin.Path()
 	o := p.Origin
+	if o.ID() == "" {
+		o.sessionID = uuid.NewString()
+	}
 	s.origin = &o
 	s.revision = serial.Add(1)
 	s.undo = nil
 	s.redo = nil
 }
 
+// CheckSource binds a file-based batch to the snapshot that was validated.
+// Interactive Save As deliberately remains able to rescue an old copy.
+func (o Origin) CheckSource(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	stamp, err := dzs.Baseline(o.Source)
+	if err != nil || !stamp.Exists() || !stamp.Equal(o.Fingerprint) {
+		return issue("CONFLICT", "/source")
+	}
+	if o.GitSource {
+		return o.Container.CheckGitSource(ctx, o.Source)
+	}
+	return nil
+}
+
 type SaveOptions struct {
+	VerifySource    bool
 	Revision        uint64
 	Overwrite, Copy bool
 	Previews        map[string][]byte
@@ -454,7 +476,9 @@ func (s *Store) SaveSnapshot(ctx context.Context, path string, r Snapshot, opt S
 	if c.Kind != dzs.Presentation && !r.Origin.SourceMode {
 		return issue("READ_ONLY", "/kind")
 	}
-	if !same && (opt.Copy || r.Path != "") {
+	if r.Origin.ID() == "" && r.Origin.sessionID != "" {
+		c.ID = r.Origin.sessionID
+	} else if !same && (opt.Copy || r.Path != "") {
 		c.ID = uuid.NewString()
 		c.Created = dzs.Writer
 	}
@@ -477,6 +501,11 @@ func (s *Store) SaveSnapshot(ctx context.Context, path string, r Snapshot, opt S
 	t.Commit = func(swap func() (dzs.Fingerprint, error)) error {
 		if opt.BeforeCommit != nil {
 			opt.BeforeCommit()
+		}
+		if opt.VerifySource {
+			if err := r.Origin.CheckSource(ctx); err != nil {
+				return err
+			}
 		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
@@ -501,6 +530,36 @@ func (s *Store) SaveSnapshot(ctx context.Context, path string, r Snapshot, opt S
 		}
 		s.path = path
 		s.saved = r.Plan
+		if r.DocumentID() != c.ID {
+			copies := map[*Plan]*Plan{}
+			rebind := func(plan *Plan) *Plan {
+				if plan == nil || len(List(plan.Doc["recordings"])) == 0 {
+					return plan
+				}
+				if rebound := copies[plan]; rebound != nil {
+					return rebound
+				}
+				doc := recordingDomain(plan.Doc, c.ID)
+				next := *plan
+				next.Doc = doc
+				if plan.Book != nil {
+					book := *plan.Book
+					book.Collections = maps.Clone(book.Collections)
+					book.Collections["recordings"], _ = indexCollection(List(doc["recordings"]), "/recordings")
+					next.Book = &book
+				}
+				copies[plan] = &next
+				return &next
+			}
+			s.current = rebind(s.current)
+			s.saved = rebind(s.saved)
+			for i, p := range s.undo {
+				s.undo[i] = rebind(p)
+			}
+			for i, p := range s.redo {
+				s.redo[i] = rebind(p)
+			}
+		}
 		s.origin = &Origin{GitSource: gitSave, Container: c, Source: path, Fingerprint: stamp, SourceMode: r.Origin.SourceMode, Protected: r.Origin.Protected, RecoverySource: r.Origin.RecoverySource}
 		return nil
 	}
@@ -510,7 +569,9 @@ func (s *Store) SaveSnapshot(ctx context.Context, path string, r Snapshot, opt S
 		}
 		return c.SaveGit(ctx, t, r.Doc)
 	}
-	return WriteProject(ctx, t, r.Doc, c)
+	// A Save As forks the package identity. Reassociate private recordings
+	// in the destination without mutating a snapshot still used by a reader.
+	return WriteProject(ctx, t, recordingDomain(r.Doc, c.ID), c)
 }
 
 // Kind-aware codes cross IPC without carrying user text or absolute paths.

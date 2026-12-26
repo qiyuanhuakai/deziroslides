@@ -55,6 +55,18 @@
     #eef2f7 16px
   );
 }
+.stage .atom[data-handle] {
+  cursor: grab;
+  touch-action: none;
+}
+.stage .atom[data-handle]:active {
+  cursor: grabbing;
+}
+.stage .atom[data-handle]:is(:hover, :focus-visible) {
+  outline: 3px solid #217cf2;
+  outline-offset: 5px;
+  box-shadow: 0 0 0 5px #fff9;
+}
 .stage .atom[role="button"] {
   cursor: pointer;
 }

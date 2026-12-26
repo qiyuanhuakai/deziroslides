@@ -2,11 +2,13 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"sync"
 	"time"
 
@@ -113,8 +115,18 @@ func (c *captures) render(ctx context.Context, r store.Snapshot, i int, opts O) 
 		r.Plan = plan
 	}
 	w, h := store.Viewport(r.Doc)
-	scale := min(1., 1280/w, 900/h)
-	tab, closeTab, err := openBrowser(ctx, max(100, int(w*scale)), max(100, int(h*scale)))
+	size := exporter.Options{Width: int(store.Num(opts["width"], 0)), Height: int(store.Num(opts["height"], 0))}
+	if opts["capture_backend"] == nil {
+		size.Scale = min(1., 1280/w, 900/h)
+	}
+	width, height, err := exporter.ViewportSize(r.Doc, size)
+	if err != nil {
+		return nil, err
+	}
+	if opts["capture_backend"] == "mygo.offscreen" {
+		return c.nativePreview(ctx, r.Plan, i, width, height, opts)
+	}
+	tab, closeTab, err := openBrowser(ctx, width, height)
 	if err != nil {
 		return nil, err
 	}
@@ -135,6 +147,13 @@ func (c *captures) render(ctx context.Context, r store.Snapshot, i int, opts O) 
 	if err != nil || len(shot) < 100 {
 		return nil, fmt.Errorf("CAPTURE_UNAVAILABLE")
 	}
+	return c.keep(ctx, out, shot, "chromium.headless")
+}
+
+func (c *captures) keep(ctx context.Context, out O, shot []byte, source string) (O, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	f, err := os.CreateTemp("", "dzs-preview-*.png")
 	if err != nil {
 		return nil, fmt.Errorf("CAPTURE_UNAVAILABLE")
@@ -148,12 +167,38 @@ func (c *captures) render(ctx context.Context, r store.Snapshot, i int, opts O) 
 	c.paths.Store(id, f.Name())
 	time.AfterFunc(time.Minute, func() { c.release(id) })
 	out["ready"], out["preview_id"] = true, id
-	out["capture_target"], out["capture_source"] = filepath.Clean(f.Name()), "chromium.headless"
+	out["capture_target"], out["capture_source"] = filepath.Clean(f.Name()), source
 	return out, nil
 }
 
 func checkSnapshot(ctx context.Context, r store.Snapshot, a O) (O, error) {
 	opts := exporter.Options{Language: "zh"}
+	raw, _ := json.Marshal(a)
+	if err := json.Unmarshal(raw, &opts); err != nil {
+		return nil, &store.Problem{Code: "INVALID_ARGUMENT", Path: "/options"}
+	}
+	if a["motion"] == true || opts.MinProjected > 0 {
+		opts.Visual = true
+	}
+	if key := store.Str(a["backend"]); key != "" && opts.Target != "html" {
+		opts.Target = key
+	}
+	if opts.Target == "desktop" {
+		opts.Target = "auto"
+	}
+	if id := store.Str(a["step_id"]); id != "" && opts.States == "" {
+		opts.States = id
+	}
+	if store.Has(a, "step_index") {
+		v := store.Num(a["step_index"], -1)
+		if opts.States != "" || v < 0 || float64(int(v)) != v {
+			return nil, &store.Problem{Code: "INVALID_ARGUMENT", Path: "/step_index"}
+		}
+		opts.States = strconv.Itoa(int(v))
+		if page, err := strconv.Atoi(opts.Pages); err == nil && page > 0 {
+			opts.States = opts.Pages + "." + opts.States
+		}
+	}
 	for k, target := range map[string]*string{"pages": &opts.Pages, "states": &opts.States, "route": &opts.Route} {
 		if store.Has(a, k) {
 			*target = store.Str(a[k])

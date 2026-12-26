@@ -153,3 +153,43 @@
 .preview-card .stage {
   transform-origin: 0 0;
 }
+
+.office-list {
+  max-height: 230px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: 5px;
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.office-entry {
+  display: grid;
+  grid-template-columns: minmax(84px, 1fr) 2fr;
+  gap: 10px;
+  align-items: center;
+  margin-block: 5px;
+  font-size: 13px;
+}
+.office-entry button {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.office-report {
+  min-width: 0;
+  max-width: 100%;
+}
+.office-list summary {
+  cursor: pointer;
+  padding: 5px 0;
+}
+
+.fields .file-types {
+  flex-wrap: wrap;
+  display: flex;
+  gap: 6px;
+}
+.fields .file-types button {
+  flex: 1 0 27%;
+}

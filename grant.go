@@ -32,6 +32,18 @@ func exportGrant(dir string, render renderDelivery) func(context.Context, store.
 		if err != nil || json.Unmarshal(b, &opt) != nil {
 			return nil, outputProblem("INVALID_OPTIONS")
 		}
+		opt.Revision = r.Revision
+		if a["preflight"] == true {
+			ext := filepath.Ext(name)
+			if opt.Folder {
+				ext = ".html"
+			}
+			d, err := exporter.PlanDelivery(r.Plan, ext, opt)
+			if err != nil {
+				return nil, err
+			}
+			return previewDeliveryPlan(ctx, d, name)
+		}
 		return deliverUsing(ctx, dir, name, r.Plan, opt, "zh", false, false, render)
 	}
 }
@@ -54,8 +66,12 @@ func deliverUsing(ctx context.Context, dir, name string, plan *store.Plan, opt e
 	defer root.Close()
 	names := []string{name}
 	var d *exporter.Delivery
-	if !strings.HasSuffix(strings.ToLower(name), ".deziro.json") {
-		d, err = exporter.PlanDelivery(plan, filepath.Ext(name), opt)
+	if opt.Sequence || opt.Folder || !strings.HasSuffix(strings.ToLower(name), ".deziro.json") {
+		ext := filepath.Ext(name)
+		if opt.Folder {
+			ext = ".html"
+		}
+		d, err = exporter.PlanDelivery(plan, ext, opt)
 		if err != nil {
 			return nil, err
 		}
@@ -66,12 +82,18 @@ func deliverUsing(ctx context.Context, dir, name string, plan *store.Plan, opt e
 			return nil, outputProblem("INVALID_OUTPUT_NAME")
 		}
 		if st, err := root.Lstat(target); err == nil {
-			if !replace || len(names) > 1 || !st.Mode().IsRegular() {
+			if opt.Sequence || opt.Folder || !replace || len(names) > 1 || !st.Mode().IsRegular() {
 				return nil, &store.Problem{Code: "OUTPUT_EXISTS", Path: "/filename", IDs: []string{target}}
 			}
 		} else if !os.IsNotExist(err) {
 			return nil, outputProblem("OUTPUT_FAILED")
 		}
+	}
+	if d != nil && d.Timeline != nil {
+		return movieDelivery(ctx, root, name, d, replace)
+	}
+	if d != nil && d.Format == "html" {
+		return htmlDelivery(ctx, root, name, d, keep, replace)
 	}
 	// Stage the whole batch. Interrupted rendering leaves neither partial
 	// PNGs nor an overwritten destination. Grants never replace existing files.
@@ -89,7 +111,7 @@ func deliverUsing(ctx context.Context, dir, name string, plan *store.Plan, opt e
 			return err
 		}
 		tmp := store.Unique(".slides") + ".tmp"
-		f, e := root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+		f, e := root.OpenFile(tmp, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0600)
 		if e != nil {
 			return outputProblem("OUTPUT_FAILED")
 		}
@@ -102,6 +124,13 @@ func deliverUsing(ctx context.Context, dir, name string, plan *store.Plan, opt e
 			info, e = f.Stat()
 			if e == nil {
 				bytes += int(info.Size())
+				if d != nil && d.Format == "pptx" {
+					progressDelivery(ctx, "verifyingOutput", len(d.States), len(d.States))
+					e = exporter.VerifyPowerPoint(ctx, f, info.Size(), len(d.States))
+					if e == nil {
+						d.OfficeReport["verified"] = true
+					}
+				}
 			}
 		}
 		if closeErr := f.Close(); e == nil {
@@ -110,18 +139,14 @@ func deliverUsing(ctx context.Context, dir, name string, plan *store.Plan, opt e
 		return e
 	}
 	write := func(i int, raw []byte) error {
+		progressDelivery(ctx, "exporting", i, len(names))
 		return stage(i, func(f *os.File) error { _, err := f.Write(raw); return err })
 	}
 	var warnings []any
 	count := 1
-	if d == nil || d.Format == "html" {
+	if d == nil {
 		var data []byte
-		if d == nil {
-			data, err = json.Marshal(plan.Doc)
-		} else {
-			data, err = exporter.HTML(d.Plan, lang, keep)
-			count = len(d.States)
-		}
+		data, err = json.Marshal(plan.Doc)
 		if err == nil {
 			err = write(0, data)
 		}
@@ -131,11 +156,18 @@ func deliverUsing(ctx context.Context, dir, name string, plan *store.Plan, opt e
 		defer cancel()
 		if d.Format == "pptx" {
 			err = stage(0, func(f *os.File) error {
+				if d.Editable() {
+					var e error
+					warnings, e = writeEditable(timed, d, f)
+					return e
+				}
+				d.OfficeReport = d.OfficeForecast()
+				d.OfficeReport["officeLayoutTested"] = false
 				ppt, err := exporter.NewPowerPoint(f, d.Width, d.Height)
 				if err != nil {
 					return err
 				}
-				warnings, err = render(timed, d, ppt.Append)
+				warnings, err = render(timed, d, func(i int, png []byte) error { progressDelivery(ctx, "exporting", i, count); return ppt.Append(i, png) })
 				if err != nil {
 					return err
 				}
@@ -167,7 +199,15 @@ func deliverUsing(ctx context.Context, dir, name string, plan *store.Plan, opt e
 			return nil, outputProblem("OUTPUT_FAILED")
 		}
 	}
-	return O{"files": names, "bytes": bytes, "pages": count, "warnings": warnings}, nil
+	result := O{"files": names, "bytes": bytes, "pages": count, "warnings": warnings}
+	if d != nil && d.OfficeReport != nil {
+		result["pptx"] = d.OfficeReport
+	}
+	if d != nil && d.Renderer != "" {
+		result["renderer"] = d.Renderer
+		result["fallback"] = d.Fallback
+	}
+	return result, nil
 }
 func publishNew(root *os.Root, src, dst string) error {
 	err := root.Link(src, dst)

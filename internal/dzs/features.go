@@ -7,17 +7,22 @@ import (
 )
 
 const (
-	Timeline   = "motion.timeline.v1"
-	Geometry   = "motion.geometry.v1"
-	SpaceMap   = "space.map.v1"
-	Layout     = "views.layout.v1"
-	Decoration = "motion.decoration.v1"
+	Semantics   = "authoring.semantics.v1"
+	Components  = "authoring.components.v1"
+	Protections = "authoring.protection.v1"
+	Controls    = "authoring.controls.v1"
+	Recording   = "recording.v1"
+	Timeline    = "motion.timeline.v1"
+	Geometry    = "motion.geometry.v1"
+	SpaceMap    = "space.map.v1"
+	Layout      = "views.layout.v1"
+	Decoration  = "motion.decoration.v1"
 )
 
 func Supported(features []any) bool {
 	for _, v := range features {
 		switch v {
-		case Timeline, Geometry, SpaceMap, Layout, Decoration:
+		case Semantics, Components, Protections, Controls, Recording, Timeline, Geometry, SpaceMap, Layout, Decoration:
 		default:
 			return false
 		}
@@ -34,8 +39,21 @@ func Features(d Object) ([]any, []any) {
 	visit = func(value any) {
 		switch o := value.(type) {
 		case Object:
+			for k, feature := range map[string]string{"entities": Semantics, "relations": Semantics, "occurrences": Semantics, "overrides": Semantics, "beats": Semantics, "components": Components, "instances": Components, "controls": Controls, "protections": Protections, "recordings": Recording} {
+				if len(array(o[k])) > 0 {
+					req[feature] = true
+				}
+			}
+			for _, raw := range array(o["routes"]) {
+				if len(obj(obj(raw)["stops"])) > 0 {
+					req[Semantics] = true
+				}
+			}
 			if len(obj(o["appearance"])) > 0 {
 				opt[Decoration] = true
+			}
+			if len(array(o["initialViewIds"])) > 0 || o["mode"] == "focus" {
+				req[Semantics] = true
 			}
 			if len(obj(o["viewLayout"])) > 0 || len(obj(o["sync"])) > 0 {
 				req[Layout] = true

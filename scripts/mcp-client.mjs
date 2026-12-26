@@ -36,7 +36,7 @@ export async function session(project, run, packages = []) {
     throw Error("MCP session timeout");
   }, 120000);
   let id = 0;
-  async function request(method, params, notify = false) {
+  async function request(method, params, notify = false, progress) {
     const msg = { jsonrpc: "2.0", method, params };
     if (!notify) msg.id = ++id;
     proc.stdin.write(JSON.stringify(msg) + "\n");
@@ -45,13 +45,24 @@ export async function session(project, run, packages = []) {
       const { done, value } = await lines.next();
       if (done) throw Error("MCP disconnected");
       const response = JSON.parse(value);
+      if (response.method === "notifications/progress")
+        progress?.(response.params);
       if (response.id !== id) continue;
       if (response.error) throw Error(JSON.stringify(response.error));
       return response.result;
     }
   }
-  async function tool(name, args = {}) {
-    const r = await request("tools/call", { name, arguments: args });
+  async function tool(name, args = {}, progress) {
+    const r = await request(
+      "tools/call",
+      {
+        name,
+        arguments: args,
+        ...(progress ? { _meta: { progressToken: "test-progress" } } : {}),
+      },
+      false,
+      progress,
+    );
     if (r.isError) throw Error(r.content[0].text);
     return JSON.parse(r.content[0].text);
   }

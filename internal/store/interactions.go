@@ -2,39 +2,9 @@ package store
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 )
 
-// Cycle diagnostics include the complete offending path, not just one node.
-func cycles(edges map[string][]string, roots []string, code, path string) error {
-	done := map[string]bool{}
-	var stack []string
-	var visit func(string) error
-	visit = func(id string) error {
-		if done[id] {
-			return nil
-		}
-		if j := slices.Index(stack, id); j >= 0 {
-			return issue(code, path, append(slices.Clone(stack[j:]), id)...)
-		}
-		stack = append(stack, id)
-		for _, dep := range edges[id] {
-			if err := visit(dep); err != nil {
-				return err
-			}
-		}
-		stack = stack[:len(stack)-1]
-		done[id] = true
-		return nil
-	}
-	for _, id := range roots {
-		if err := visit(id); err != nil {
-			return err
-		}
-	}
-	return nil
-}
 func (b *Book) validateInteractions(d O) error {
 	for i, variable := range List(d["variables"]) {
 		if err := checkVariable(Obj(variable), fmt.Sprintf("/variables/%d", i)); err != nil {
@@ -61,8 +31,13 @@ func (b *Book) validateInteractions(d O) error {
 		if e != nil {
 			return e
 		}
-		if len(List(s["views"])) > 4 {
+		if len(List(s["views"])) > 12 {
 			return issue("INVALID_COMPARISON", where+"/views", id)
+		}
+		for _, key := range List(s["initialViewIds"]) {
+			if Find(s, "views", Str(key)) == nil {
+				return issue("DANGLING_VIEW", where+"/initialViewIds", Str(key))
+			}
 		}
 		ordered := map[string]bool{}
 		for i, raw := range List(s["stages"]) {

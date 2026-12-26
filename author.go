@@ -61,11 +61,18 @@ func (b *Bridge) Authoring(scene string, revision uint64) (O, error) {
 		return nil, fmt.Errorf("NOT_FOUND")
 	}
 	data := maps.Clone(r.Doc)
+	data["documentId"] = r.DocumentID()
+	mygo.RunOnMain(func() { data["connected"] = b.h.mcpCancel != nil; data["activeTask"] = b.h.authorPolicy })
 	delete(data, "scenes")
+	delete(data, "recordings")
+	data["takes"] = store.RecordingSummaries(r.Doc)
 	data["scene"] = r.Book.Get("scenes", scene)
 	data["assets"] = []any{}
 	summaries := []O{}
 	for _, v := range store.List(r.Doc["assets"]) {
+		if store.RecordingMedia(store.Obj(v)) {
+			continue
+		}
 		o := maps.Clone(store.Obj(v))
 		delete(o, "data")
 		data["assets"] = append(store.List(data["assets"]), o)
@@ -97,7 +104,7 @@ func (b *Bridge) Authoring(scene string, revision uint64) (O, error) {
 				}
 			}
 		}
-		summaries = append(summaries, O{"id": sc["id"], "frame": sc["frame"], "namedViews": sc["namedViews"], "title": sc["title"], "steps": steps, "elements": ids, "slideId": r.Book.Roots[sid]["id"], "layers": sc["layers"], "stages": sc["stages"], "views": sc["views"], "opens": opens, "supplement": sc["supplement"]})
+		summaries = append(summaries, O{"id": sc["id"], "frame": sc["frame"], "namedViews": sc["namedViews"], "title": sc["title"], "steps": steps, "elements": ids, "slideId": r.Book.Roots[sid]["id"], "layers": sc["layers"], "stages": sc["stages"], "views": sc["views"], "instances": sc["instances"], "occurrences": sc["occurrences"], "relations": sc["relations"], "beats": sc["beats"], "opens": opens, "supplement": sc["supplement"]})
 	}
 	data["scenes"] = summaries
 	data["cited"] = r.Book.Cited()

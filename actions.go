@@ -53,7 +53,7 @@ func (h *host) act(k, v string) error {
 	p := &h.prefs
 	t := p.T
 	switch k {
-	case "fontUnit", "dark", "language", "material", "private", "keep", "wheelZoom", "reverseWheel", "backend", "auto", "autoInstall":
+	case "fontUnit", "dark", "language", "material", "private", "keep", "wheelZoom", "reverseWheel", "stage", "backend", "auto", "autoInstall":
 		switch k {
 		case "fontUnit":
 			if v != "px" && v != "pt" {
@@ -72,6 +72,10 @@ func (h *host) act(k, v string) error {
 			h.win.SetVibrancy(p.Vibrancy())
 		case "private":
 			p.Strip = !p.Strip
+		case "stage":
+			if v == "stageAuto" || v == "stageNative" || v == "stageWeb" {
+				p.Stage = v
+			}
 		case "backend":
 			if v == "autoGPU" || v == "compatGPU" || v == "forceGPU" {
 				p.Backend = v
@@ -334,13 +338,25 @@ func (h *host) act(k, v string) error {
 			var data struct {
 				Revision uint64
 				Patches  map[string]O
-				Lock     bool
+				Offsets  map[string]O
 			}
 			if e := json.Unmarshal([]byte(v), &data); e != nil {
 				return e
 			}
 			if data.Revision != r.Revision {
 				return errors.New("CONFLICT")
+			}
+			for id, delta := range data.Offsets {
+				rel := store.Find(d, "relations", id)
+				if rel == nil || rel["disabled"] == true || scene.Elements[store.Str(rel["targetId"])]["x-locked"] == true {
+					return errors.New(t("invalid"))
+				}
+				for axis, val := range delta {
+					if axis != "dx" && axis != "dy" {
+						return errors.New(t("invalid"))
+					}
+					store.Ensure(rel, "params")[axis] = val
+				}
 			}
 			for id, patch := range data.Patches {
 				if scene.Elements[id]["x-locked"] == true {
@@ -351,7 +367,7 @@ func (h *host) act(k, v string) error {
 						return errors.New(t("invalid"))
 					}
 				}
-				if e := ed.Patch(id, patch, data.Lock); e != nil {
+				if e := ed.Patch(id, patch, false); e != nil {
 					return e
 				}
 			}
@@ -424,7 +440,7 @@ func (h *host) act(k, v string) error {
 						patch = O{"style": patch}
 						ed.FormatText(id, key, patch)
 					}
-					if e := ed.Patch(id, patch, store.Geometric(key)); e != nil {
+					if e := ed.Patch(id, patch, false); e != nil {
 						return e
 					}
 				}

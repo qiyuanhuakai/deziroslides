@@ -7,8 +7,8 @@ import (
 )
 
 var dependencyFields = map[string]string{
-	"videoAssetId": "assets",
-	"assetId":      "assets", "logoId": "assets", "datasetId": "datasets", "themeId": "themes", "masterId": "masters", "layoutId": "layouts", "referenceId": "references", "citationIds": "references", "var": "variables", "variableId": "variables",
+	"audioAssetId": "assets", "videoAssetId": "assets", "entityId": "entities", "entityIds": "entities", "componentId": "components",
+	"assetId": "assets", "logoId": "assets", "datasetId": "datasets", "themeId": "themes", "masterId": "masters", "layoutId": "layouts", "referenceId": "references", "citationIds": "references", "var": "variables", "variableId": "variables",
 }
 
 func walkFields(x any, fn func(O, string, string)) {
@@ -117,6 +117,9 @@ func CopyPages(p *Plan, ids []any) (O, error) {
 			clip["externalLabels"] = append(List(clip["externalLabels"]), O{"scene": sid, "object": id, "text": text})
 		}
 	}
+	copyRules(p.Doc, clip)
+	copyParameters(p, clip)
+	discardClipRoutes(clip)
 	return clip, nil
 }
 
@@ -244,7 +247,7 @@ func importRecords(d, clip O, pages bool) (map[string]map[string]string, error) 
 }
 func importWithPolicy(d, clip O, pages, isolate bool) (map[string]map[string]string, error) {
 	rename := map[string]map[string]string{}
-	kinds := []string{"assets", "references", "datasets"}
+	kinds := []string{"assets", "references", "datasets", "entities", "components"}
 	if pages {
 		kinds = append(kinds, "variables", "themes", "masters", "layouts", "slides", "scenes", "links")
 	}
@@ -283,6 +286,10 @@ func importWithPolicy(d, clip O, pages, isolate bool) (map[string]map[string]str
 			}
 		}
 	})
+	remapParameters(clip, rename)
+	if pages {
+		remapRuleIDs(d, clip, rename)
+	}
 	for kind := range rename {
 		if kind == "slides" {
 			continue

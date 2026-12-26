@@ -1,3 +1,4 @@
+import { mediaURL } from "../engine/media";
 import type { Obj } from "../engine/plan";
 import type { State } from "./protocol";
 
@@ -73,7 +74,7 @@ export class Movie {
       v.onended = () => delete host.dataset.running;
       v.onloadedmetadata = () => this.align();
       host.append(v);
-      v.src = "data:video/mp4;base64," + this.assets[s.clipId].data;
+      v.src = mediaURL(this.assets[s.clipId]);
     }
     this.align();
   }

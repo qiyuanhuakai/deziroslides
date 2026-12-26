@@ -72,7 +72,12 @@ func TestTemplateInstance(t *testing.T) {
 			t.Fatal("bad identity")
 		}
 		Find(a.Doc, "themes", "academic")["title"] = "changed"
-		if !bytes.Equal(raw, asJSON(t, other.Doc)) || !bytes.Equal(raw, asJSON(t, pr.Doc)) || !bytes.Equal(readDisk(t, src), orig) {
+		instance := Copy(other.Doc)
+		if SourceOf(instance, "/themes/@academic/title") != "template" || !reflect.DeepEqual(instance["origins"], O{"/": "template"}) {
+			t.Fatal("missing template provenance")
+		}
+		delete(instance, "origins")
+		if !bytes.Equal(raw, asJSON(t, instance)) || !bytes.Equal(raw, asJSON(t, pr.Doc)) || !bytes.Equal(readDisk(t, src), orig) {
 			t.Fatal("aliased templates")
 		}
 		if e = os.Remove(src); e != nil {

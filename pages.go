@@ -490,7 +490,7 @@ func (h *host) pageAction(k, v string) error {
 		return errors.New("INVALID_COMMAND")
 	}
 	if len(commands) > 0 {
-		if _, err := h.doc.Commands(r.Revision, commands, false, false); err != nil {
+		if _, err := h.doc.ManualCommands(r.Revision, commands, false); err != nil {
 			if (k == "page.delete" || k == "page.cut" || k == "page.sectionDelete" || k == "page.sectionCut") && strings.HasPrefix(err.Error(), "DANGLING_REFERENCE /scenes/referenceKey") {
 				return h.author("unlink", O{"commands": append(b.UnlinkPages(ids), commands...), "focus": next})
 			}

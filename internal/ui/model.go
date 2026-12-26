@@ -38,6 +38,7 @@ type Prefs struct {
 	Auto         bool   `json:"auto"`
 	AutoInstall  bool   `json:"autoInstall"`
 	Keep         bool   `json:"keep"`
+	Stage        string `json:"stage,omitempty"`
 	Backend      string `json:"backend,omitempty"`
 	WheelZoom    bool   `json:"wheelZoom,omitempty"`
 	ReverseWheel bool   `json:"reverseWheel,omitempty"`
@@ -103,6 +104,7 @@ type Model struct {
 }
 type Action func(name, value string)
 type Shell struct {
+	Logo                       *ui.Bitmap
 	Window                     *mygo.Window
 	Maximized, inspectorHidden *ui.Signal[bool]
 	panelWidth                 *ui.Signal[float32]

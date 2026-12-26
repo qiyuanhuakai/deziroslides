@@ -24,7 +24,9 @@ install -Dm644 LICENSE "$app/DeziroSlides-LICENSE.txt"
 install -Dm644 THIRD_PARTY_NOTICES.txt "$app/DeziroSlides-NOTICES.txt"
 printf '%s\n' "$version" > "$app/version"
 install -Dm755 packaging/launcher.sh "$root/usr/bin/deziroslides"
-install -Dm644 docs/icon.png "$root/usr/share/icons/hicolor/256x256/apps/deziroslides.png"
+for size in 16 20 24 32 40 48 64 96 128 256; do
+  install -Dm644 "build/icon-$size.png" "$root/usr/share/icons/hicolor/${size}x${size}/apps/deziroslides.png"
+done
 install -Dm644 packaging/deziroslides.xml "$root/usr/share/mime/packages/deziroslides.xml"
 install -Dm644 packaging/deziroslides.thumbnailer "$root/usr/share/thumbnailers/deziroslides.thumbnailer"
 for entry in "dzs:deziroslides" "dzst:deziroslides-template" "dzss:deziroslides-scene"; do

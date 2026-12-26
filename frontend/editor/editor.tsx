@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { preferBackend } from "../engine/motion/effects";
 import { WheelGate, ownsWheel, paperInset, paperLimit } from "../engine/wheel";
+import { constrain, constraintDrag } from "../engine/constraints";
 import { Deck, Obj, emptyFrame, fork } from "../engine/plan";
 import { localDelta, Box } from "../engine/project";
 import { Scene } from "../engine/scene";
@@ -152,7 +153,16 @@ function Workspace({ view: v }: { view: View }) {
     edit(id);
   }
   const deck = useMemo(() => new Deck(v.plan), [revision, sceneId]),
-    s = deck.states[index].S;
+    s = useMemo(
+      () =>
+        constrain(
+          emptyFrame(deck.states[index].S),
+          index,
+          deck.width,
+          deck.height,
+        ).state,
+      [deck, index],
+    );
   const simpleMotion =
     !!v.navigator &&
     !comparison &&
@@ -456,6 +466,7 @@ function Workspace({ view: v }: { view: View }) {
         state.elements[id] = { ...s.elements[id], ...patch };
       }
       draft.current = dx || dy ? patches : {};
+      constraintDrag(s, index, patches, state);
       surface.current?.draw(emptyFrame(state), index);
       changed((n) => n + 1);
       return;
@@ -588,6 +599,7 @@ function Workspace({ view: v }: { view: View }) {
       patches[id] = patch;
     }
     draft.current = patches;
+    constraintDrag(s, index, patches, state);
     scene.draw(emptyFrame(state), index);
     if (kind === "size") {
       for (const e of events) {
@@ -604,8 +616,8 @@ function Workspace({ view: v }: { view: View }) {
       }
     }
   }
-  const commit = (patches: Record<string, Obj>, lock = false) =>
-    send("patch", { revision, patches, lock });
+  const commit = (patches: Record<string, Obj>) =>
+    send("patch", { revision, ...constraintDrag(s, index, patches) });
   function finish() {
     const patches = draft.current;
     draft.current = {};
@@ -655,7 +667,7 @@ function Workspace({ view: v }: { view: View }) {
         return;
       }
     }
-    commit(patches, !moves.some((k) => s.elements[k]["x-containerId"]));
+    commit(patches);
   }
   const menuClose = useRef<(() => void) | undefined>(undefined);
   useEffect(
@@ -1385,6 +1397,12 @@ function Workspace({ view: v }: { view: View }) {
                           group: true,
                           disabled: !!readOnly,
                           run: () => presentFrom("rehearse"),
+                        },
+                        {
+                          id: "recordings",
+                          label: t("recordings"),
+                          disabled: !!readOnly,
+                          run: () => presentFrom("recordings"),
                         },
                       ],
                       t("showOptions"),

@@ -4,9 +4,26 @@
 
 一个文件包含可编辑内容、资源和可选预览。`.dzs`、`.dzst`、`.dzss` 共用 ZIP 与 MessagePack 编码。文稿按 [v2 Schema](../schema/deziro-v2.schema.json) 解释。容器不加密，没有口令、脚本运行时或作者认证。SHA-256 用于检测字节损坏。向观众分发时，请使用默认移除备注的离线 HTML。
 
-## v0.2 的能力协商
+## v0.3 的能力协商
 
-容器仍为 1.0，文档仍为 2.0.0。[动作 Schema](../schema/motion.schema.json) 定义动作版本、目标、参数与五套风格。写入时按照实际内容推导必需能力。时间线使用 `motion.timeline.v1`，几何变换使用 `motion.geometry.v1`，命名视角和空间地图使用 `space.map.v1`，动态布局使用 `views.layout.v1`。有静态回退的装饰可以只声明可选能力 `motion.decoration.v1`。GPU 后端由放映端选择。
+容器仍为 1.0，模型仍为 2.0.0。播放器的 Scene IR 和 Frame IR 只在运行时生成。将源文档中的普通可编辑对象、组件依赖与元数据一并保留，避免把求值后的单帧写回正文。
+
+| 必需能力 | 内容 |
+| --- | --- |
+| `authoring.semantics.v1` | 实体与呈现、约束关系、局部覆盖、讲解单元、精简路线的停驻映射和多视图初选 |
+| `authoring.components.v1` | 组件定义与版本、实例和参数 |
+| `authoring.controls.v1` | 按钮、开关、滑块、选项与拖动手柄 |
+| `authoring.protection.v1` | 作者明确设置的优先保留和锁定规则 |
+| `recording.v1` | 演讲记录、访问片段和旁白资源 |
+
+- `origins` 记录最近的真实修改来源。它本身不要求保护能力。缺失时按未知来源处理，手动编辑不会自动加锁。提案、临时任务约束、回执与预览存放在本机，源文件不含完整审阅历史。
+- 实体和定义在文稿内共享。呈现、图元、操作和步骤按所属场景定位。数据按行键和列键引用。仅修改一个实例时保留其他实例与默认值。精简路线复用底层步骤，跳过的停驻不会额外触发手动交互。
+- `dzs locate src/project.deziro.json --entity ID` 可定位实体。另可查 `--occurrence`、`--control`、`--route`、`--visit`。录制按访问拆分，音频按内容去重。修改备注或替换旁白时，未变且有效的视觉预览可以复用。
+- 观众导出仅使用公开播放所需的数据。DZS、可读 JSON 和 Git 源树仍是创作材料，可能含讲稿与录音。请按原始材料管理访问权限。单文件 JSON 和 Git 源树均保留未知的可选扩展。
+
+### 沿用的运动与空间能力
+
+[动作 Schema](../schema/motion.schema.json) 定义动作版本、目标、参数与五套风格。写入时按照实际内容推导必需能力。时间线使用 `motion.timeline.v1`，几何变换使用 `motion.geometry.v1`，命名视角和空间地图使用 `space.map.v1`，动态布局使用 `views.layout.v1`。有静态回退的装饰可以只声明可选能力 `motion.decoration.v1`。GPU 后端由放映端选择。
 
 遇到不理解的必需能力，请保留原包并换用兼容的编辑器。默认离线 HTML 适合分享给只需要观看的人。另存 JSON 会保留动作字段，旧版播放器可能忽略它们。参阅[动画与交付指南](motion.md)。
 

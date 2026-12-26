@@ -1,3 +1,4 @@
+import { Affine } from "./matrix";
 import { emptyFrame, fork, type Obj, type State } from "./plan";
 import { geometry } from "./project";
 
@@ -51,7 +52,7 @@ export function rootSelection(s: State, ids: string[]) {
 }
 const degrees = 180 / Math.PI;
 function rotation(c: Obj) {
-  return new DOMMatrix()
+  return new Affine()
     .rotateSelf(0, 0, -c.roll)
     .rotateSelf(c.tiltX, 0, 0)
     .rotateSelf(0, c.tiltY, 0);
@@ -81,7 +82,7 @@ export function fitCamera(
   );
   const cam = { ...state.camera };
   const pad = limit(opts.padding ?? 48, 0, Math.min(width, height) * 0.45);
-  const points: DOMPoint[] = [];
+  const points: { x: number; y: number; z: number }[] = [];
   for (const id of ids) {
     const m = geo.get(id)!.world,
       { w, h } = state.elements[id];

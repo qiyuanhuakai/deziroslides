@@ -262,7 +262,7 @@ function cameraFor(
       if (k === "camera.orbit")
         Object.assign(dest, { tiltY: a.angle ?? -26, tiltX: a.tilt ?? 16 });
       const ids = a.targets.filter((id) => s.elements[id] !== undefined);
-      if (ids.length && typeof DOMMatrix !== "undefined") {
+      if (ids.length) {
         const pad = a.padding ?? 56;
         const fit = fitCamera({ ...s, camera: dest }, w, h, {
           ids,

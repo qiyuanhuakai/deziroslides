@@ -4,7 +4,15 @@ import { Journey } from "../engine/journey";
 import { Pacing, canAdvance } from "../engine/timing";
 export type Action = Partial<Input> & { type: string };
 export type State = PresenterState;
-export type Session = { plan: Plan; prefs: Obj; state: State; theme?: Obj };
+export type Session = {
+  plan: Plan;
+  prefs: Obj;
+  state: State;
+  recorder?: Obj;
+  replay?: Obj;
+  stage?: Obj;
+  theme?: Obj;
+};
 export const uid = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
     b.toString(16).padStart(2, "0"),

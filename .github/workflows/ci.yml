@@ -36,7 +36,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libgtk-4-1 libwebkitgtk-6.0-4 xvfb xauth dbus-x11 libvulkan1 mesa-vulkan-drivers fonts-noto-cjk poppler-utils python3-msgpack
+          sudo apt-get install -y --no-install-recommends libgtk-4-1 libwebkitgtk-6.0-4 xvfb xauth dbus-x11 libvulkan1 mesa-vulkan-drivers fonts-noto-cjk poppler-utils python3-msgpack ffmpeg
       - run: npm ci --prefix frontend --no-fund --no-audit
       - name: Check bundled dependency licenses
         run: |
@@ -76,6 +76,21 @@ jobs:
             node scripts/mcp-dzs.mjs .tmp/dev.exe
             node scripts/mcp-motion.mjs .tmp/dev.exe
           fi
+      - name: Check component previews, partial review, recording and replay
+        env:
+          DZS_TEST_GUI: 1
+          SLIDES_SMOKE: .tmp
+        run: |
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            export XDG_CONFIG_HOME="$PWD/.tmp/author-profile"
+            for kind in AUTHOR RECORDING; do
+              timeout 180s xvfb-run -a -s "-screen 0 1920x1080x24" dbus-run-session -- env "SLIDES_ONLY_$kind=1" GTK_A11Y=none WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 .tmp/dev
+            done
+          else
+            export APPDATA="$(cygpath -am .tmp/author-profile)"
+            SLIDES_ONLY_AUTHOR=1 .tmp/dev.exe
+            SLIDES_ONLY_RECORDING=1 SLIDES_TEST_VOICE=1 .tmp/dev.exe
+          fi
       - name: Headless CLI, layout gate and stdio MCP without a desktop
         run: |
           cli=".tmp/dzs$(go env GOEXE)"
@@ -84,6 +99,13 @@ jobs:
             export DZS_BROWSER="$(command -v google-chrome)"
           fi
           node scripts/headless.mjs "$cli"
+          node scripts/mcp-authoring.mjs "$cli"
+          node scripts/mcp-workflows.mjs "$cli"
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            /usr/bin/python3 scripts/dzs-delivery.py "$cli" --video
+          else
+            python scripts/dzs-delivery.py "$cli"
+          fi
       - name: Verify static delivery, vector text and uncropped PNG edges
         run: |
           if [[ "$RUNNER_OS" == "Linux" ]]; then
@@ -106,6 +128,8 @@ jobs:
         with:
           name: editor-${{ runner.os }}
           path: |
+            .tmp/author-*.png
+            .tmp/record-*.png
             .tmp/editor.png
             .tmp/welcome.png
             .tmp/welcome-glass.png

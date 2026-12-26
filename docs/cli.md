@@ -2,6 +2,17 @@
 
 运行 `dzs --help` 查看命令列表，`dzs apply --help` 和 `dzs mcp --help` 分别显示批处理参数与 MCP 配置。安装后请重新打开终端。
 
+## 从可编辑示例开始
+
+```sh
+dzs new talk.dzs --example flow --language zh
+dzs inspect talk.dzs --json
+dzs validate talk.dzs --visual --width 1920 --height 1080 --json
+dzs export talk.dzs show.html --reading --verify --json
+```
+
+`--example` 可选 `flow`、`comparison`、`curve`、`matrix`、`camera` 或 `summary`。`--language en` 创建英文内容。示例数据仅用于教学。运行 `dzs --skill-path` 找到配套指南与中英文示例。
+
 ## 用 Git 管理可编辑源文件
 
 图片较多或动画较长时，建议用 `--git`。以下命令从一个容器创建新的编辑目录，查找操作和图元，再从目录生成交付文件。
@@ -40,11 +51,35 @@ dzs export talk.dzs review.png --pages 3 --states final --headless
 ```
 
 - `--full` 检查结构、引用与媒体。只做结构校验时不启动浏览器。
-- `--layout` 在独立的无头浏览器里重新排版。默认检查当前公开路线上的各个演示停顿，包括每次点击后的稳定画面。可指定 `--route`、`--pages`、`--states`、`--include-hidden` 或 `--supplements`。按停顿检查无法覆盖动画途中的每一帧。可用 `export --position-ms` 另取关键帧。
+- `--layout` 对当前内容重新求值与排版。默认检查当前公开路线上的各个演示停顿，包括每次点击后的稳定画面。可指定 `--route`、`--pages`、`--states`、`--include-hidden` 或 `--supplements`。按停顿检查无法覆盖动画途中的每一帧。可用 `export --position-ms` 另取关键帧。
 - `--min-font-size` 自动启用版式检查。默认单位为 CSS px，12pt 等于 16px。阈值取富文本和自动缩字后的文本字号，不含视口缩放、相机远近或对象变换。未设置阈值时不作最小字号限制。
-- 缺失字体、内容溢出、图元越界、文本相交、字号过小等问题会使退出码为 1。标准输出中的 `layout.issues` 标出页码、步骤、场景和相关对象。文本相交依据浏览器文字矩形估算，可能包含有意叠印。字体检查不能证明每个字符都有字形。
+- 缺失字体、内容溢出、图元越界、文本相交、字号过小等问题会使退出码为 1。标准输出中的 `layout.issues` 标出页码、步骤、场景和相关对象。文本相交依据后端实测的文字区域估算，可能包含有意叠印。字体检查不能证明每个字符都有字形。
 - 解析失败、无可用浏览器等执行错误同样返回非零退出码。`--json` 将这些错误写到标准错误流。不要只检查 stdout 是否非空。
-- `--layout` 与 `export --headless` 使用 Chromium、Chrome 或 Edge。可通过环境变量 `DZS_BROWSER` 指定可执行文件的绝对路径。无需启动桌面、Xvfb、Node 或编辑器。浏览器需要能正常启动并访问本机回环地址。没有浏览器时校验会失败，不会改用旧缩略图。CI 应固定浏览器版本和字体。相同文字在不同系统上可能有不同的宽度。
+- `--target auto` 在支持的场景使用 MyGo 离屏绘制，遇到不支持的内容会转用浏览器。`--target native` 先尝试原生，`--target html` 直接检查网页。网页路径需要 Chromium、Chrome 或 Edge，`DZS_BROWSER` 可指定可执行文件的绝对路径。无法启动时明确报错。CI 建议固定字体与浏览器版本。
+- `--visual` 增加过渡的 25%、50%、75%、关键帧、极值和可能碰撞时刻，并抽查全景、聚焦和配对。`--min-projected-size 16` 衡量视口中实际投影后的字号。可用 `--pages 1 --elements title,footer` 限定对象。`--progress-json` 将进度写到标准错误，Ctrl+C 取消。
+- `layout.renderer`、`fallback` 与 `viewport` 标明本次检查条件。`block` 会拦截提交，`review` 需人工判断，`advice` 给出建议。`ignored` 记录作者确认的例外。关注 `samplingLimited`、`manual` 和 `unavailable`，采样通过只覆盖本次检查的画面。
+
+## 任务范围与审阅
+
+```sh
+dzs apply talk.dzs --commands changes.json --mode suggest --visual --json
+dzs apply talk.dzs --commands changes.json --mode proposal --task task.json --json
+dzs apply talk.dzs revised.dzs --commands changes.json --mode direct --task task.json --visual --json
+```
+
+三行是独立示例。`changes.json` 和 `task.json` 可以分别采用以下内容。
+
+```json
+[{"type":"update_base_element","scene_id":"scene","element_id":"footer","patch":{"content":"每次交接都需要确认。"}}]
+```
+
+```json
+{"scope":{"scene_ids":["scene"],"element_ids":["footer"],"properties":["text"]},"task_constraints":{"preserve_layout":true},"reason":"说明交接要求"}
+```
+
+`suggest` 只分析。`proposal` 创建可在同一用户环境的桌面应用中续审的本地提案。两者都省略输出路径。`direct` 写入新的文稿。无任务的旧式批处理默认直接编辑。绑定任务而未指定模式时，跨范围重构可能转为待审。以 `mode`、`written` 和 `proposal_id` 判断结果。`--dry-run` 不创建文件或持久提案。
+
+人工编辑记录来源，只有作者明确设置的保护才会限制后续修改。`preferred` 集中说明调整过的优先保留项。检查 `applied` 和 `skipped`，跳过项含字段路径和影响链。命令可以用 `required:true` 标记必需，或用 `depends_on:[0]` 指定依赖的前置命令。前置项失败时整批回滚。输入快照或 Git 源树被其他写入改变后，请合并差异再重试。
 
 ## 用脚本生成命令
 
@@ -77,4 +112,20 @@ print(report["applied"], report["skipped"])
 
 ## 选择 MCP 会话
 
-需要持续读取、校验修订或撤销时，使用 [dzs mcp](mcp.md)。默认会话只在内存中编辑。调用 `validate_commands` 预检，再用相同修订号一次 `mutate_scene` 提交一批相关修改。调用 `validate_layout` 检查当前修订，核对 `ok` 和 `layout.issues` 后再保存。需要共享窗口时显式指定 `--gui`。
+需要持续读取、校验修订或撤销时，使用 [dzs mcp](mcp.md)。默认会话在内存中编辑。先查 `get_capabilities` 和 `get_authoring_context`，再用 `preflight_changes`、`inspect_visuals`、`apply_changes` 或 `create_proposal`。已有 `validate_commands`、`mutate_scene` 与 `validate_layout` 客户端可以继续工作。需要共享窗口时显式指定 `--gui`。
+
+## 导出与录制
+
+```sh
+dzs export talk.dzs site --folder --reading --verify --json
+dzs export talk.dzs review.pptx --pptx-mode editable --preflight --detailed --json
+dzs export talk.dzs review.pptx --pptx-mode editable --headless --json
+dzs export talk.dzs steps.pptx --pptx-mode motion --pptx-morph off --json
+dzs export talk.dzs clip.mp4 --resolution 1080p --fps 30 --hold-ms 1500
+dzs export talk.dzs frames --sequence --transparent --fps 60
+dzs inspect talk.dzs --recordings --json
+```
+
+单独指定 `--hold-ms` 会使用固定停留，配合 `--timing rehearsal` 时只填补缺失的排练用时。
+
+`--preflight` 预估内容、限制和时长。`--detailed` 对可编辑 PPTX 执行对象测量。`--renderer auto|mygo|web` 控制渲染偏好。`--verify` 要求在可用浏览器中验证 HTML 成品。目录输出需使用新目录。MP4 和 PPTX 内嵌视频需要可用的 FFmpeg，PNG 序列无需视频编码器。旁白、激光和批注均需单独选择。`dzs export --help` 列出时间范围、录制片段与后端参数。

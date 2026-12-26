@@ -29,6 +29,7 @@ type Laser struct {
 	Active bool    `json:"active"`
 }
 type State struct {
+	ClockHold   bool     `json:"clockHold,omitempty"`
 	Session     string   `json:"sessionId"`
 	Revision    uint64   `json:"revision"`
 	Sequence    uint64   `json:"sequence"`

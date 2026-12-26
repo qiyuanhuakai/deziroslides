@@ -75,13 +75,18 @@ export function places(
         ? n
         : summary || layout === "single"
           ? 1
-          : Math.min(2, n);
+          : layout !== "pair" && n > 4
+            ? Math.ceil(Math.sqrt(n))
+            : Math.min(2, n);
     const rows =
       layout === "single" || layout === "pair" ? 1 : Math.ceil(n / cols);
     const cw = Math.max(1, (w - (cols - 1) * gap) / cols),
       ch = Math.max(1, (h - (rows - 1) * gap) / rows);
     cells.set(id, {
-      x: x + (i % cols) * (cw + gap),
+      x:
+        x +
+        ((i % cols) + (i >= n - (n % cols) ? (cols - (n % cols)) / 2 : 0)) *
+          (cw + gap),
       y: y + Math.floor(i / cols) * (ch + gap),
       w: cw,
       h: ch,
@@ -163,7 +168,10 @@ export function resolveLayout(
       ? loc.mode === "four"
         ? (def.arrangement ?? "grid")
         : loc.mode
-      : base;
+      : loc.mode === "focus" ||
+          (def.initialViewIds?.length && ["single", "pair"].includes(loc.mode))
+        ? loc.mode
+        : base;
     return places(def, w, h, layout, loc.active);
   }
   const start = places(

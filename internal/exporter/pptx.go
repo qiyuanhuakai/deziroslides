@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"fmt"
+	"hash/crc32"
 	"image/png"
 	"io"
 	"math"
@@ -13,6 +14,8 @@ import (
 // Picture slides preserve the renderer's composition. Stream one frame at a
 // time into an OPC package. No source assets, links or notes are embedded.
 type PowerPoint struct {
+	office        *officeWriter
+	mediaFiles    map[string]string
 	z             *zip.Writer
 	width, height int
 	cx, cy        int64
@@ -49,7 +52,13 @@ func (p *PowerPoint) part(path string, data []byte, method uint16) {
 		return
 	}
 	var w io.Writer
-	w, p.err = p.z.CreateHeader(&zip.FileHeader{Name: path, Method: method})
+	if method == zip.Store {
+		// Some readers probe the first entry before parsing the central
+		// directory. Supply the stored size and CRC in its local header.
+		w, p.err = p.z.CreateRaw(&zip.FileHeader{Name: path, Method: method, ReaderVersion: 20, CreatorVersion: 20, CRC32: crc32.ChecksumIEEE(data), CompressedSize64: uint64(len(data)), UncompressedSize64: uint64(len(data))})
+	} else {
+		w, p.err = p.z.CreateHeader(&zip.FileHeader{Name: path, Method: method})
+	}
 	if p.err == nil {
 		_, p.err = w.Write(data)
 	}
@@ -62,7 +71,11 @@ func (p *PowerPoint) relationships(path string, targets ...string) {
 	b.WriteString(`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`)
 	for i, target := range targets {
 		kind, file, _ := strings.Cut(target, ":")
-		fmt.Fprintf(&b, `<Relationship Id="rId%d" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/%s" Target="%s"/>`, i+1, kind, file)
+		scheme := "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
+		if kind == "media" {
+			scheme = "http://schemas.microsoft.com/office/2007/relationships/"
+		}
+		fmt.Fprintf(&b, `<Relationship Id="rId%d" Type="%s%s" Target="%s"/>`, i+1, scheme, kind, file)
 	}
 	p.xml(path, b.String()+"</Relationships>")
 }
@@ -85,6 +98,11 @@ func (p *PowerPoint) Append(index int, frame []byte) error {
 	return p.err
 }
 func (p *PowerPoint) Close() error {
+	if p.office != nil {
+		if err := p.office.finish(); err != nil {
+			return err
+		}
+	}
 	if p.count == 0 {
 		return fmt.Errorf("EMPTY_ROUTE")
 	}
@@ -101,6 +119,9 @@ func (p *PowerPoint) Close() error {
  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
  <Default Extension="xml" ContentType="application/xml"/>
  <Default Extension="png" ContentType="image/png"/>
+ <Default Extension="jpg" ContentType="image/jpeg"/>
+ <Default Extension="svg" ContentType="image/svg+xml"/>
+ <Default Extension="mp4" ContentType="video/mp4"/>
  <Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>`)
 	override := func(path, kind string) {
 		fmt.Fprintf(&types, `<Override PartName="/ppt/%s" ContentType="application/vnd.openxmlformats-officedocument.presentationml.%s+xml"/>`, path, kind)

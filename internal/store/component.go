@@ -110,6 +110,25 @@ func component(p *Plan, sid string, local *Plan, opt Selection) (O, O, []Problem
 					include(dep(b, "expr"), true)
 				}
 			}
+			for _, item := range List(scene["relations"]) {
+				rel := Obj(item)
+				if selected[Str(rel["targetId"])] {
+					for _, src := range relationSources(rel) {
+						include(src, true)
+					}
+				}
+			}
+			for _, item := range List(scene["instances"]) {
+				slots := Obj(Obj(item)["slots"])
+				for _, val := range slots {
+					if selected[Str(val)] {
+						for _, src := range slots {
+							include(Str(src), true)
+						}
+						break
+					}
+				}
+			}
 			for id := range containers {
 				if selected[id] {
 					include(id, true)
@@ -234,6 +253,11 @@ func component(p *Plan, sid string, local *Plan, opt Selection) (O, O, []Problem
 			return true
 		})
 		return len(List(ev["actions"])) > 0
+	})
+	subsetSemantics(scene, scene, selected, false)
+	delete(scene, "beats")
+	filter(scene, "controls", func(v O) bool {
+		return selected[Str(v["elementId"])] && (!Has(v, "eventId") || Find(scene, "events", Str(v["eventId"])) != nil)
 	})
 	filter(scene, "planes", func(o O) bool { return planes[Str(o["id"])] })
 	filter(scene, "layers", func(o O) bool { return layers[Str(o["id"])] })

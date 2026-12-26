@@ -75,7 +75,7 @@ export function comparison(scene: Obj): Comparison {
       time: scene.sync?.time !== false,
       highlight: scene.sync?.highlight !== false,
     },
-    active: modes(scene, mode, []),
+    active: modes(scene, mode, scene.initialViewIds ?? []),
     columns: dict<Column>(),
   };
 }

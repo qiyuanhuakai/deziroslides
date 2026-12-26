@@ -52,7 +52,10 @@ func init() {
 
 type O = store.O
 type host struct {
-	mcpArgs []string
+	pendingTake  *takeDraft
+	exportStatus deliveryStatus
+	visualStatus deliveryStatus
+	mcpArgs      []string
 	workspace
 	connections
 	lastPrefetch      string
@@ -200,6 +203,16 @@ func (h *host) writePrefs() error {
 	return store.AtomicWrite(prefsPath(), data)
 }
 func (h *host) discard() bool {
+	if h.show != nil && h.show.take != nil && (h.show.take.capture != nil || h.show.take.ready) {
+		h.speaker()
+		return false
+	}
+	if h.pendingTake != nil {
+		if err := h.author("recordings", O{"pending": true}); err != nil {
+			h.report(err)
+		}
+		return false
+	}
 	if e := h.flushNote(); e != nil {
 		h.report(e)
 		return false
@@ -242,6 +255,8 @@ func handleCommand(args []string) bool {
 	return false
 }
 
+var testWindowOptions func(*mygo.WindowOptions)
+
 func runEditor(args []string) {
 	doc, err := store.New(store.NewPresentation(), "")
 	if err != nil {
@@ -270,13 +285,18 @@ func runEditor(args []string) {
 	mygo.App.WhenReady(func() {
 		h.initRecovery()
 		h.shell = desktop.New(h.model(), h.do)
+		h.shell.Logo, _ = ui.DecodeBitmap(icon)
 		// Windows only supports live changes on a window created with a
 		// backdrop. Reserve compositing even when starting in FlatWhite.
 		backdrop := h.prefs.Vibrancy()
 		if runtime.GOOS == "windows" && backdrop == mygo.VibrancyNone {
 			backdrop = mygo.VibrancyGlass
 		}
-		h.win = mygo.NewWindow(mygo.WindowOptions{Title: "DeziroSlides", TitleBarStyle: mygo.TitleBarHidden, HideWindowButtons: true, Width: 1380, Height: 874, MinWidth: 1090, MinHeight: 670, Vibrancy: backdrop, Content: ui.View(h.shell.View)})
+		opts := mygo.WindowOptions{Title: "DeziroSlides", TitleBarStyle: mygo.TitleBarHidden, HideWindowButtons: true, Width: 1380, Height: 874, MinWidth: 1090, MinHeight: 670, Vibrancy: backdrop, Content: ui.View(h.shell.View)}
+		if testWindowOptions != nil {
+			testWindowOptions(&opts)
+		}
+		h.win = mygo.NewWindow(opts)
 		if backdrop != h.prefs.Vibrancy() {
 			h.win.SetVibrancy(h.prefs.Vibrancy())
 		}

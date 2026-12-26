@@ -25,7 +25,6 @@ var symbols = map[string]string{
 	"figure":           "M3 3H10V10H3Z M14 3H21V10H14Z M3 14H10V21H3Z M14 14H21V21H14Z",
 	"citation":         "M4 6H10V13L6 18H4L7 13H4Z M14 6H20V13L16 18H14L17 13H14Z",
 	"reference":        "M10 14L14 10 M9 7L7 7Q2 7 2 12Q2 17 7 17H10 M14 7H17Q22 7 22 12Q22 17 17 17H15",
-	"brand":            "M3 5L12 1L21 5L12 9Z M3 11L12 15L21 11 M3 17L12 21L21 17",
 	"undo":             "M9 5L3 11L9 17 M3 11H14C18 11 21 13 21 19",
 	"redo":             "M15 5L21 11L15 17 M21 11H10C6 11 3 13 3 19",
 	"save":             "M4 3H16L21 8V21H3V3Z M8 3V9H15V3 M7 21V14H17V21",
@@ -200,11 +199,13 @@ func (w *Shell) content() {
 func (p panel) header(state toolState, compact bool) {
 	bar := ui.Row().DragWindow().Style(row, s.Height(52), s.Padding(0, 10), s.Gap(5))
 	bar.Children(func() {
-		ui.Box().Style(s.Width(30), s.Height(30), s.Radius(9), s.Align(s.Center), s.Justify(s.Center), s.TextColor(s.Hex("#ffffff")), s.Background(s.Hex("#3d5be0"))).Children(func() { icon("brand") })
+		if p.Logo != nil {
+			ui.Image(p.Logo).Style(s.Width(32), s.Height(32), s.NoShrink(true))
+		}
 		if !compact {
 			ui.Text("DeziroSlides").Style(s.FontSize(15), s.FontWeight(s.Bold))
 		}
-		p.menu("file", []string{"new", "open", "fileLibrary", "save", "saveAs", "fileShare", "export", "exampleReport", "example", "exampleExplore", "current", "reopen", "rehearse", "timings"}, func(k string) {
+		p.menu("file", []string{"new", "open", "fileLibrary", "save", "saveAs", "fileShare", "export", "exampleReport", "example", "exampleExplore", "current", "reopen", "recordings", "rehearse", "timings"}, func(k string) {
 			p.Do(k, "")
 		}).Style(s.Height(30))
 		author := func(k string) { p.Do("author", k) }
@@ -215,7 +216,7 @@ func (p panel) header(state toolState, compact bool) {
 				author(k)
 			}
 		}).Style(s.Height(30))
-		p.menu("designMenu", []string{"masters", "themeEditor", "styleOrigin", "fontsAndAssets", "layoutProblems", "pageSize", "batchLayout", "savedLayout", "changeTransition", "editRoutes"}, author).Style(s.Height(30))
+		p.menu("designMenu", []string{"masters", "themeEditor", "styleOrigin", "fontsAndAssets", "visualEditor", "layoutProblems", "pageSize", "batchLayout", "savedLayout", "changeTransition", "editRoutes"}, author).Style(s.Height(30))
 		p.menu("arrangeMenu", []string{"alignObjects", "frameOrder", "layoutBox", "copyStyle", "pasteStyle", "lockObject", "editGuide"}, func(k string) {
 			switch k {
 			case "copyStyle", "pasteStyle", "lockObject":
@@ -506,6 +507,14 @@ func (p panel) options() {
 		ui.Divider()
 		p.toggle("private", p.Strip)
 		p.toggle("keep", p.Keep)
+		ui.Row().Style(row).Children(func() {
+			current := p.Stage
+			if current == "" {
+				current = "stageAuto"
+			}
+			p.caption("stageBackend")
+			p.choice("stageBackend", []string{"stageAuto", "stageNative", "stageWeb"}, current, func(v string) { p.Do("stage", v) })
+		})
 		ui.Row().Style(row).Children(func() {
 			current := p.Backend
 			if current == "" {

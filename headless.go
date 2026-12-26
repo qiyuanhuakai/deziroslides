@@ -15,6 +15,7 @@ import (
 	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
 	"github.com/qiyuanhuakai/deziroslides/internal/exporter"
+	"github.com/qiyuanhuakai/deziroslides/internal/stage"
 )
 
 // This server exposes only the compiled application. The document travels
@@ -46,7 +47,7 @@ func browserExport(ctx context.Context, d *exporter.Delivery, write func(int, []
 
 // A nil writer requests diagnostics only. Reuse the same browser and plan,
 // replacing the previous stop's DOM before materialising the next one.
-func runHeadless(ctx context.Context, d *exporter.Delivery, minFont float64, write func(int, []byte) error) ([]any, error) {
+func runBrowser(ctx context.Context, d *exporter.Delivery, minFont float64, write func(int, []byte) error) ([]any, error) {
 	browser, closeBrowser, err := openBrowser(ctx, d.Width, d.Height)
 	if err != nil {
 		return nil, err
@@ -62,14 +63,21 @@ func runHeadless(ctx context.Context, d *exporter.Delivery, minFont float64, wri
 	}
 	issues := []any{}
 	for i := range d.States {
+		if write == nil {
+			progressDelivery(ctx, "visualBusy", i, len(d.States))
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		expr := start
 		if i > 0 {
 			expr = fmt.Sprintf("window.dzsFrame(%d)", i)
 		}
 		report, err := chromedp.Run(browser, chromedp.Evaluate[struct {
-			Index  int   `json:"index"`
-			Count  int   `json:"count"`
-			Issues []any `json:"issues"`
+			Observations []stage.Observation `json:"observations"`
+			Index        int                 `json:"index"`
+			Count        int                 `json:"count"`
+			Issues       []any               `json:"issues"`
 		}](expr, chromedp.EvalAwaitPromise))
 		start = ""
 		if err != nil || report.Index != i || report.Count != expected {
@@ -77,6 +85,15 @@ func runHeadless(ctx context.Context, d *exporter.Delivery, minFont float64, wri
 				return nil, fmt.Errorf("RENDER_TIMEOUT")
 			}
 			return nil, fmt.Errorf("RENDER_FAILED")
+		}
+		for _, o := range report.Observations {
+			o.Sample = i
+			d.Observations = append(d.Observations, o)
+		}
+		for _, a := range report.Issues {
+			if o, ok := a.(map[string]any); ok {
+				o["sample"] = i
+			}
 		}
 		issues = append(issues, report.Issues...)
 		if write == nil {

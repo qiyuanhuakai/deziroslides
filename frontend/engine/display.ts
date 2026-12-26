@@ -1,24 +1,13 @@
+import { subdeck, replay, cameraOverride } from "./replay";
+export { subdeck, replay, cameraOverride } from "./replay";
 import { clamp, ease5, mix } from "./motion/types";
 import { LayoutPlayer, resolveLayout, type Layout } from "./motion/layout";
 import { Deck, type Frame, type Obj, type State } from "./plan";
 import { Scene } from "./scene";
 import { liveFrame, bindState } from "./live";
 import { get } from "./expressions";
-import {
-  Journey,
-  localTimeline,
-  sceneDef,
-  eventsAt,
-  type Exploration,
-} from "./journey";
-import {
-  rows,
-  stages,
-  localPlan,
-  duration,
-  atStageTime,
-  type Column,
-} from "./stages";
+import { localTimeline, sceneDef, eventsAt, type Exploration } from "./journey";
+import { rows, stages, duration, atStageTime, type Column } from "./stages";
 import { translate } from "../i18n";
 import { ColumnText, styleColumn } from "./column";
 import "./display.css";
@@ -60,111 +49,6 @@ const create = (parent: HTMLElement, cls: string) => {
   return el;
 };
 const pixels = (n: number) => n + "px";
-const sources = new WeakMap<Deck, Map<string, Deck>>();
-export function subdeck(root: Deck, sid: string) {
-  const plan = root.plan;
-  const sub = localPlan(plan, sid);
-  if (sub === plan) return root;
-  let cache = sources.get(root);
-  if (!cache) {
-    cache = new Map();
-    sources.set(root, cache);
-  }
-  const hit = cache.get(sid);
-  if (hit) return hit;
-  const meta = plan.document.meta;
-  const local = new Deck({
-    ...sub,
-    document: {
-      ...sub.document,
-      meta: {
-        ...sub.document.meta,
-        "x-assets": meta["x-assets"] ?? sub.document.meta["x-assets"],
-        "x-sceneId": sid,
-        "x-scenes": meta["x-scenes"],
-        "x-tables": meta["x-tables"],
-        "x-variables": meta["x-variables"],
-        "x-links": meta["x-links"],
-        "x-subplans": meta["x-subplans"],
-      },
-    },
-  });
-  cache.set(sid, local);
-  return local;
-}
-
-export function cameraOverride(
-  deck: Deck,
-  index: number,
-  options: Obj,
-  sid?: string,
-) {
-  if (!options.named_view) return options.camera;
-  const key =
-    sid ??
-    deck.plan.stops?.[index]?.sceneId ??
-    deck.plan.document.meta["x-sceneId"];
-  const views =
-    sceneDef(deck.plan, key).namedViews ??
-    deck.plan.document.meta["x-namedViews"] ??
-    [];
-  const view = views.find((v: Obj) => v.id === options.named_view);
-  if (!view || view.private || options.camera)
-    throw Error("UNKNOWN_CAMERA_VIEW");
-  const { x, y, zoom, tiltX, tiltY, roll, perspective } = view.camera;
-  return Object.fromEntries(
-    Object.entries({ x, y, zoom, tiltX, tiltY, roll, perspective }).filter(
-      ([, v]) => v != null,
-    ),
-  );
-}
-// Replay the same public controls for print, MCP screenshots and simulation.
-// No wall clock, browser focus or interactive editor is involved.
-export function replay(
-  deck: Deck,
-  index: number,
-  ms: number,
-  options: Obj = {},
-) {
-  const p = deck.plan;
-  if (!p.document.meta["x-scenes"]) return;
-  const journey = new Journey(p);
-  let s = journey.run({}, { type: "start", value: index, static: true }).data;
-  if (s.explore.problem) throw Error(s.explore.problem);
-  if (ms < s.durationMs) {
-    s.positionMs = ms;
-    s.status = "paused";
-  }
-  const list: Obj[] = [...(options.interactions ?? [])];
-  if (options.stage || options.stage_id)
-    list.unshift({
-      type: "setStage",
-      stageId: options.stage ?? options.stage_id,
-      progress: options.progress ?? 1,
-    });
-  if (options.mode)
-    list.push({
-      type: "compare",
-      mode: options.mode,
-      ids: options.view_ids ?? [],
-    });
-  for (const a of list) {
-    if (a.type === "seekMs") {
-      if (typeof a.value !== "number" || a.value < 0 || a.value > s.durationMs)
-        throw Error("INVALID_POSITION");
-      s.positionMs = a.value;
-      s.status = "paused";
-      continue;
-    }
-    const direct = ["next", "prev", "jump", "reset", "settle"].includes(a.type);
-    s = journey.run(s, direct ? a : { type: "event", event: a }).data;
-    if (s.explore.problem) throw Error(s.explore.problem);
-  }
-  const l = s.explore.local;
-  if (l.followMs)
-    s.explore.local = atStageTime(p, sceneDef(p, l.sceneId), l, s.positionMs);
-  return s;
-}
 export class Display {
   private director?: LayoutPlayer;
   private key?: string;
@@ -259,7 +143,7 @@ export class Display {
     const size = Math.min(w / 1280, h / 720);
     const n = active.length,
       grid = loc?.mode === "overview" || def.arrangement === "grid";
-    const cols = grid && n > 2 ? 2 : n,
+    const cols = grid && n > 2 ? Math.ceil(Math.sqrt(n)) : n,
       count = Math.ceil(n / cols);
     const gap = 14 * size,
       pad = 22 * size,
@@ -274,7 +158,8 @@ export class Display {
       const v = views.find((item) => item.id === id);
       if (!v) continue;
       const sub = subdeck(deck, v.sceneId);
-      const left = pad + (i % cols) * (width + gap),
+      const rowSize = Math.min(cols, n - Math.floor(i / cols) * cols);
+      const left = pad + ((i % cols) + (cols - rowSize) / 2) * (width + gap),
         top = pad + Math.floor(i / cols) * (height + gap);
       const cell = create(group, "compare-cell");
       if (v.adaptive && v.region)
@@ -285,7 +170,7 @@ export class Display {
         top: pixels(top),
         width: pixels(width),
         height: pixels(height),
-        fontSize: pixels(20 * size),
+        fontSize: pixels(Math.max(14, Math.min(20, width / size / 20)) * size),
       });
       const bar = create(cell, "compare-head");
       bar.style.height = pixels(head);
@@ -631,6 +516,10 @@ export class Display {
       frame.parallax = options.parallax;
       frame.viewportScale = pane.scale;
       scene.flat = !!options.flat;
+      if (!views.length && scene !== this.scene) {
+        scene.publish = this.scene.publish;
+        scene.capture = this.scene.capture;
+      }
       scene.draw(frame, step);
       if (pane.summary && col && x) {
         // Keep the accompanying text at a readable stop while the illustration
@@ -654,6 +543,10 @@ export class Display {
       const events = eventsAt(def, stepId);
       this.painted.push({ ...pane, state: frame.state, step, events });
       if (!x || !local) continue;
+      const handles = new Map<string, Obj>();
+      for (const c of def.controls ?? []) {
+        if (c.kind === "handle" && c.elementId) handles.set(c.elementId, c);
+      }
       const marks = new Set(
         local.highlights
           .filter((p) => p.sceneId === pane.sid)
@@ -662,6 +555,7 @@ export class Display {
       const links: Obj[] = plan.document.meta["x-links"] ?? [];
       if (
         !events.length &&
+        !handles.size &&
         !marks.size &&
         !views.length &&
         !links.length &&
@@ -708,12 +602,14 @@ export class Display {
             box[1] + box[3] <= r.y ||
             box[0] >= r.x + r.w ||
             box[1] >= r.y + r.h);
+        const handle = handles.get(key);
         const active =
           options.interactive &&
           !clipped &&
           node.style.display !== "none" &&
           node.style.pointerEvents !== "none" &&
           (views.length > 0 ||
+            !!handle ||
             actions.has(key) ||
             events.some((e) => e.on.type === "selection" && !e.on.elementId) ||
             links.some((link) =>
@@ -721,7 +617,41 @@ export class Display {
                 (v: Obj) => v.sceneId === pane.sid && v.elementId === key,
               ),
             ));
-        if (active) {
+        if ((!handle || !active) && node.hasAttribute("data-handle")) {
+          for (const attr of [
+            "data-handle",
+            "role",
+            "aria-valuemin",
+            "aria-valuemax",
+            "aria-valuenow",
+            "aria-orientation",
+            "aria-label",
+            "tabindex",
+          ])
+            node.removeAttribute(attr);
+        }
+        if (active && handle) {
+          node.tabIndex = 0;
+          node.setAttribute("role", "slider");
+          node.dataset.handle = handle.id;
+          node.setAttribute("aria-label", handle.label);
+          node.setAttribute(
+            "aria-orientation",
+            ["up", "down"].includes(handle.axis) ? "vertical" : "horizontal",
+          );
+          node.setAttribute("aria-valuemin", String(handle.min ?? 0));
+          node.setAttribute("aria-valuemax", String(handle.max ?? 100));
+          const pose = pane.id ? local.columns[pane.id] : local;
+          node.setAttribute(
+            "aria-valuenow",
+            String(
+              pose?.vars[handle.variableId] ??
+                x.shared[handle.variableId] ??
+                handle.min ??
+                0,
+            ),
+          );
+        } else if (active) {
           if (!node.hasAttribute("role")) {
             node.setAttribute("role", "button");
             node.tabIndex = 0;
@@ -751,6 +681,7 @@ export class Display {
       snapshot?.positionMs ?? ms,
       snapshot?.explore,
       {
+        interactive: options.visual === true,
         camera: cameraOverride(
           this.deck,
           index,

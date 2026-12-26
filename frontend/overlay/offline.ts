@@ -1,3 +1,5 @@
+import { createReader } from "./reading";
+import { ensureFonts, mediaURL } from "../engine/media";
 import { Deck, Plan, Obj } from "../engine/plan";
 import { Show } from "./show";
 import { Leader, uid, validInput, validState, Action } from "./protocol";
@@ -5,7 +7,16 @@ import { translate } from "../i18n";
 import { report } from "./timingReport";
 const data = JSON.parse(
   document.getElementById("deziro-data")!.textContent!,
-) as { plan: Plan; prefs: Obj };
+) as { plan: Plan; prefs: Obj; delivery?: Obj };
+const assets = Object.values(
+  data.plan.document.meta["x-assets"] ?? {},
+) as Obj[];
+for (const asset of assets)
+  if (asset.packed) {
+    asset.data = (window as unknown as Obj).__dzsMedia?.[asset.packed];
+  }
+delete (window as unknown as Obj).__dzsMedia;
+let reader: ReturnType<typeof createReader>;
 const { plan, prefs } = data,
   t = translate(prefs.language);
 document.title = plan.document.meta.title || "DeziroSlides";
@@ -63,7 +74,19 @@ function input(a: Action) {
     openSpeaker();
     return;
   }
-  if (!started && a.type !== "exit") start();
+  if (reader?.active && a.type === "exit") {
+    reader.exit();
+    return;
+  }
+  if (reader?.active && (a.type === "prev" || a.type === "next")) return;
+  // Allow parameter exploration before starting playback. Hiding the
+  // launch bar mid-drag changes the viewport and moves the grab point.
+  const adjusting =
+    a.type === "event" &&
+    ((a.event?.type === "widget" && a.event.value !== undefined) ||
+      a.event?.type === "resetControls" ||
+      a.event?.type === "undo");
+  if (!started && !reader?.active && a.type !== "exit" && !adjusting) start();
   if (leader!.dispatch(a) === "exit") {
     const visits = leader!.pacing.finish(leader!.state);
     if (peer && !peer.closed && connected) peer.close();
@@ -205,9 +228,17 @@ if (child) {
       tip.hidden = true;
   });
   document.body.append(bar);
+  reader = createReader(leader!, show, prefs, sync, () => {
+    if (!started) start();
+    else {
+      leader!.state.timer.running = true;
+      leader!.state.sentAt = performance.now();
+    }
+  });
   for (const [k, fn] of [
     ["start", toggleFullscreen],
     ["startWindowed", () => start()],
+    ["readMode", () => reader?.open()],
     ["rehearse", () => start(true)],
     [
       "presenter",
@@ -219,7 +250,11 @@ if (child) {
     ["grid", () => show.command("grid")],
     ["notes", () => show.command("notes")],
   ] as const) {
-    if (k === "rehearse" && !plan.stops?.length) continue;
+    if (
+      (k === "rehearse" && !plan.stops?.length) ||
+      (k === "readMode" && !reader)
+    )
+      continue;
     const button = document.createElement("button");
     button.textContent = t(k);
     button.dataset.cmd = k;
@@ -242,6 +277,53 @@ if (child) {
   }
   sync();
   show.current.fit();
+  if (data.delivery?.reading || /^chapter-\d+$/.test(hash)) {
+    const ordinal = Number(hash.split("-")[1]);
+    reader?.open(Number.isFinite(ordinal) ? ordinal - 1 : 0);
+  }
+  // A generated package is opened in an isolated browser before publication.
+  // The check has no access to local paths, files or authoring commands.
+  (window as unknown as Obj).dzsCheckDelivery = async () => {
+    const fonts = await ensureFonts(plan.document.meta);
+    await document.fonts.ready;
+    let count = 0;
+    for (const asset of assets) {
+      if (asset.mediaType?.startsWith("image/")) {
+        const image = new Image();
+        image.src = mediaURL(asset);
+        await image.decode();
+        count++;
+      }
+    }
+    const original = leader!.index;
+    const indices = [
+      ...new Set([0, Math.floor(plan.steps.length / 2), plan.steps.length]),
+    ];
+    for (const i of indices) {
+      leader!.seek(i, true);
+      sync();
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+      if (
+        !show.current.frame.getBoundingClientRect().width ||
+        document.querySelector("#screen [data-missing-asset]")
+      )
+        throw Error("RESOURCE_MISSING");
+    }
+    leader!.seek(original, true);
+    sync();
+    if (assets.some((a) => a.packed && !a.data) || fonts.includes(false))
+      throw Error("RESOURCE_MISSING");
+    return {
+      status: "passed",
+      sampled: indices,
+      images: count,
+      fonts: fonts.length,
+      reading: !!reader,
+      version: data.delivery?.playerVersion,
+    };
+  };
   let last = 0;
   const tick = (now: number) => {
     const s = leader!.state;

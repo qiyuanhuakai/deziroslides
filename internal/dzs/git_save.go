@@ -134,6 +134,24 @@ func (p *Package) SaveGit(ctx context.Context, t Transaction, d Object) error {
 	return old.commit(ctx, t, dir, changes)
 }
 
+// CheckGitSource compares every tracked input with the tree read at open.
+// The entry point alone does not change on most page and asset edits.
+func (p Package) CheckGitSource(ctx context.Context, entry string) error {
+	if p.git == nil {
+		return Fail("CONFLICT", "/tree")
+	}
+	dir, err := gitDirectory(entry)
+	if err != nil {
+		return err
+	}
+	root, err := treeRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	return p.git.verify(ctx, root)
+}
+
 func (g *gitBaseline) verify(ctx context.Context, root *os.Root) error {
 	info, e := root.Stat(".")
 	if e != nil || !os.SameFile(info, g.dir) {

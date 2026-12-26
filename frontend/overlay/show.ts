@@ -167,6 +167,7 @@ const toolbar = [
   "reset",
 ];
 export class Show {
+  reading = false;
   private movie: Movie;
   private controls: Controls;
   private predictor: Journey;
@@ -325,8 +326,12 @@ export class Show {
       if (!b.textContent) b.textContent = t(k === "restart" ? "reset" : k);
       b.onclick = () => this.command(k);
     }
-    window.addEventListener("keydown", (e) => this.key(e));
-    window.addEventListener("contextmenu", (e) => this.context(e));
+    window.addEventListener("keydown", (e) => {
+      if (!this.reading) this.key(e);
+    });
+    window.addEventListener("contextmenu", (e) => {
+      if (!this.reading) this.context(e);
+    });
     this.pointing();
     this.navigation();
     requestAnimationFrame(this.draw);
@@ -575,6 +580,10 @@ export class Show {
       parallax: this.reduced.matches ? [0, 0] : undefined,
     });
   }
+  repaintStage() {
+    this.last = "";
+    this.paint();
+  }
   private paint() {
     const s = this.snapshot;
     if (!s) return;
@@ -590,7 +599,13 @@ export class Show {
           ? 0
           : s.durationMs
         : positionMs;
-    const key = [this.index, s.status, Math.floor(sample), x?.serial].join("/");
+    const key = [
+      this.index,
+      s.status,
+      Math.floor(sample),
+      x?.serial,
+      this.current.scene.publish ? JSON.stringify(s.view) : "",
+    ].join("/");
     if (this.last !== key) {
       const now = performance.now();
       this.current.display.draw(this.index, sample, x, {
@@ -1185,6 +1200,19 @@ export class Show {
     select.dataset.setting = "backend";
     for (const key of modes) select.add(new Option(t(key), key));
     select.value = this.prefs.backend || "autoGPU";
+    const selected = this.prefs.selection;
+    if (selected) {
+      const info = make("p", dlg);
+      const names = [
+        selected.backend === "mygo" ? "MyGo" : t("stageWeb"),
+        ...(selected.reasons ?? [])
+          .slice(0, 4)
+          .map((v: Obj) =>
+            [t(v.code), v.scene, v.id, v.detail].filter(Boolean).join(" · "),
+          ),
+      ];
+      info.textContent = t("stageBackend") + "  " + names.join(" / ");
+    }
     const diagnostic = make("p", dlg);
     const status = () => {
       const backends = new Set(
@@ -1238,6 +1266,7 @@ export class Show {
         "pointerdown",
         (e) => {
           if (
+            this.reading ||
             e.pointerType !== "touch" ||
             !e.isPrimary ||
             this.snapshot?.tool !== "pointer" ||
@@ -1338,7 +1367,7 @@ export class Show {
     f.addEventListener(
       "wheel",
       (e) => {
-        if (!ownsWheel(e, f)) return;
+        if (this.reading || !ownsWheel(e, f)) return;
         const xy = point(e),
           s = this.snapshot;
         if (!xy || !s) return;

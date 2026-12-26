@@ -40,17 +40,47 @@ func parseExport(args []string) (exporter.Options, bool, bool, error) {
 	f := flag.NewFlagSet("export", flag.ContinueOnError)
 	f.SetOutput(io.Discard)
 	f.StringVar(&o.Pages, "pages", "", "page numbers or ranges (1,3-5)")
-	f.StringVar(&o.States, "states", "final", "base, final, all, step ID, or page.step")
+	f.StringVar(&o.States, "states", "", "base, final, all, step ID, or page.step")
 	f.StringVar(&o.Route, "route", "", "route ID")
 	f.StringVar(&o.Stage, "stage", "", "comparison stage ID")
 	f.StringVar(&o.Mode, "mode", "", "single, pair, four, focus, row, summary or overview")
 	f.StringVar(&o.NamedView, "named-view", "", "saved camera view ID for static output")
 	f.Func("views", "comma-separated view IDs", func(s string) error { o.ViewIDs = strings.Split(s, ","); return nil })
 	f.Func("interactions", "JSON array of playback actions", func(s string) error { return json.Unmarshal([]byte(s), &o.Interactions) })
+	f.StringVar(&o.Target, "renderer", "", "auto, mygo or web for headless output")
 	f.StringVar(&o.Language, "language", "", "language for playback labels (en or zh)")
 	f.StringVar(&o.SceneID, "scene", "", "scene ID")
 	f.BoolVar(&o.IncludeHidden, "include-hidden", false, "include hidden pages in reading order")
 	f.BoolVar(&o.Supplements, "supplements", false, "append public supplementary scenes")
+	f.BoolVar(&o.Sequence, "sequence", false, "write a PNG sequence folder")
+	f.BoolVar(&o.Sequence, "png-sequence", false, "write a PNG sequence folder")
+	f.IntVar(&o.FPS, "fps", 0, "30 or 60")
+	f.StringVar(&o.Resolution, "resolution", "", "720p, 1080p or 4k")
+	f.StringVar(&o.Quality, "quality", "", "standard or high")
+	f.StringVar(&o.Timing, "timing", "", "animation, fixed, rehearsal or recording")
+	f.Func("hold-ms", "hold in milliseconds", func(s string) error { n, e := strconv.ParseFloat(s, 64); o.HoldMS = &n; return e })
+	f.StringVar(&o.Background, "background", "", "source, #RRGGBB or transparent")
+	f.BoolVar(&o.Transparent, "transparent", false, "PNG sequence without slide backgrounds")
+	f.StringVar(&o.RecordingID, "recording", "", "recording ID")
+	f.StringVar(&o.Visits, "visits", "", "visit ID or contiguous range")
+	f.BoolVar(&o.Narration, "narration", false, "include recorded voice")
+	f.BoolVar(&o.Laser, "laser", false, "include recorded laser")
+	f.BoolVar(&o.Ink, "annotations", false, "include recorded ink")
+	f.StringVar(&o.From, "from", "", "first included stop")
+	f.StringVar(&o.To, "to", "", "last included stop")
+	f.StringVar(&o.PPTXMode, "pptx-mode", "", "image, editable or motion")
+	f.StringVar(&o.PPTXText, "pptx-text", "", "editable or layout")
+	f.StringVar(&o.PPTXMorph, "pptx-morph", "", "auto or off")
+	f.BoolVar(&o.PPTXVideo, "pptx-video", false, "embed selected complex motion as MP4")
+	f.BoolVar(&o.PPTXVideo, "pptx-embed-mp4", false, "alias for --pptx-video")
+	f.StringVar(&o.PPTXPlay, "pptx-play", "", "click or auto")
+	f.BoolVar(&o.Detailed, "detailed", false, "measure objects during preflight")
+	for key, ptr := range map[string]*[]string{"pptx-native": &o.PPTXNative, "pptx-raster": &o.PPTXRaster, "pptx-clips": &o.PPTXClips} {
+		f.Func(key, "comma-separated values", func(v string) error { *ptr = strings.Split(v, ","); return nil })
+	}
+	f.BoolVar(&o.Folder, "folder", false, "write an offline directory with index.html and relative media")
+	f.BoolVar(&o.Reading, "reading", false, "open HTML in reading mode")
+	f.BoolVar(&o.Verify, "verify", false, "require a successful browser check before publishing HTML")
 	f.BoolVar(&o.Notes, "notes", false, "include notes in HTML")
 	f.Float64Var(&o.Scale, "scale", 1, "PNG or PPTX pixel scale")
 	f.IntVar(&o.Width, "width", 0, "PNG width")
@@ -114,10 +144,10 @@ func exportCLI(args []string) error {
 		return err
 	}
 	extension := strings.ToLower(filepath.Ext(path))
-	if extension != ".html" && extension != ".png" && extension != ".pdf" && extension != ".pptx" {
-		return outputProblem("UNSUPPORTED_FORMAT")
-	}
 	flags := args[3:]
+	ctx, cancel := cliContext(slices.Contains(flags, "--progress-json"))
+	defer cancel()
+	flags = slices.DeleteFunc(flags, func(s string) bool { return s == "--progress-json" })
 	headless := slices.Contains(flags, "--headless")
 	if headless {
 		flags = slices.DeleteFunc(flags, func(a string) bool { return a == "--headless" })
@@ -126,28 +156,46 @@ func exportCLI(args []string) error {
 	if err != nil {
 		return err
 	}
+	if opt.Folder && opt.Sequence {
+		return outputProblem("MOVIE_CONFLICT")
+	}
+	switch {
+	case opt.Folder:
+		extension = ".html"
+	case opt.Sequence:
+		if extension == ".mp4" {
+			return outputProblem("MOVIE_CONFLICT")
+		}
+		extension = ".sequence"
+	case !slices.Contains([]string{".html", ".png", ".pdf", ".pptx", ".mp4"}, extension):
+		return outputProblem("UNSUPPORTED_FORMAT")
+	}
 	if preview {
 		d, e := exporter.PlanDelivery(plan, extension, opt)
 		if e != nil {
 			return e
 		}
-		return json.NewEncoder(os.Stdout).Encode(O{"pages": len(d.States), "width": d.Width, "height": d.Height, "states": d.States, "warnings": d.Warnings, "files": d.Names(filepath.Base(path))})
+		info, e := previewDeliveryPlan(ctx, d, filepath.Base(path))
+		if e != nil {
+			return e
+		}
+		return json.NewEncoder(os.Stdout).Encode(info)
 	}
 	render := printer.render
 	if headless {
 		render = browserExport
 	}
 	run := func() error {
-		result, err := deliverUsing(context.Background(), filepath.Dir(path), filepath.Base(path), plan, opt, "zh", false, overwrite, render)
+		result, err := deliverUsing(ctx, filepath.Dir(path), filepath.Base(path), plan, opt, "zh", false, overwrite, render)
 		if err != nil {
 			return err
 		}
-		if extension != ".html" || jsonOutput {
+		if extension != ".html" || jsonOutput || opt.Folder || opt.Verify || opt.Reading {
 			return json.NewEncoder(os.Stdout).Encode(result)
 		}
 		return nil
 	}
-	if extension == ".html" || headless {
+	if extension == ".mp4" || opt.Sequence || extension == ".html" || headless || extension == ".pptx" && opt.PPTXMode != "" && opt.PPTXMode != "image" {
 		return run()
 	}
 	return runWithRenderer(run)
@@ -178,4 +226,21 @@ func runWithRenderer(run func() error) error {
 	default:
 		return fmt.Errorf("RENDER_INTERRUPTED")
 	}
+}
+
+func previewDeliveryPlan(ctx context.Context, d *exporter.Delivery, name string) (O, error) {
+	info := O{"pages": len(d.States), "width": d.Width, "height": d.Height, "states": d.States, "warnings": d.Warnings, "files": d.Names(name)}
+	if d.Format == "html" {
+		pack, e := exporter.BuildHTML(d, false)
+		if e != nil {
+			return nil, e
+		}
+		info["delivery"] = pack.Report
+	}
+
+	previewMovie(ctx, d, info)
+	if err := preflightOffice(ctx, d, info); err != nil {
+		return nil, err
+	}
+	return info, nil
 }

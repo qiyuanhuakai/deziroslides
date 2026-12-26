@@ -2,6 +2,8 @@ import { currentWindow } from "mygo-runtime";
 import { translate } from "../i18n";
 import { Bridge, events } from "../generated";
 import { Deck } from "../engine/plan";
+import { mountStage } from "./stage";
+import { mountRecorder, mountReplay } from "./record";
 import { Show } from "./show";
 import type { Session } from "./protocol";
 export async function native(speaker: boolean) {
@@ -15,6 +17,9 @@ export async function native(speaker: boolean) {
     speaker ? undefined : () => Bridge.floatingNote(init.state.sessionId),
   );
   if (speaker) titleBar(init.prefs.language);
+  const recorder = speaker && init.recorder ? mountRecorder(init) : undefined;
+  const replay = !speaker && init.replay ? mountReplay(init) : undefined;
+  let held = !!init.state.clockHold;
   let best = Infinity;
   async function probe() {
     const start = performance.now(),
@@ -25,6 +30,10 @@ export async function native(speaker: boolean) {
       best = end - start;
     }
   }
+  mountStage(show, init, async () => {
+    best = Infinity;
+    await probe();
+  });
   events.playback.on((s) => {
     if (
       s.revision !== init.state.revision ||
@@ -33,7 +42,15 @@ export async function native(speaker: boolean) {
       location.reload();
       return;
     }
+    if (held && !s.clockHold) {
+      show.offset = s.sentAt - performance.now();
+      best = Infinity;
+      void probe();
+    }
+    held = !!s.clockHold;
     show.accept(s);
+    void recorder?.(s);
+    replay?.(s, show.offset);
   });
   await probe();
   show.accept(init.state);

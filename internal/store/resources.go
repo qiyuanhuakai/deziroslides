@@ -135,6 +135,10 @@ func checkAsset(a O, path string) error {
 		return issue("CORRUPT_ASSET", path+"/digest", id)
 	}
 	switch typ := Str(a["mediaType"]); typ {
+	case VoiceType:
+		if len(data) <= 44 || len(data)%2 != 0 || !bytes.Equal(data[:44], VoiceHeader((len(data)-44)/2)) {
+			return issue("CORRUPT_ASSET", path, id)
+		}
 	case "image/png", "image/jpeg", "image/webp", "image/gif":
 		size, format, err := image.DecodeConfig(bytes.NewReader(data))
 		if err != nil || "image/"+format != typ || size.Width <= 0 || size.Height <= 0 || max(size.Width, size.Height) > 32768 || int64(size.Width) > dzs.Desktop().Pixels/int64(size.Height) {
@@ -494,6 +498,9 @@ func AssetUses(d O) map[string][]O {
 		})
 	}
 	collect(d["meta"], "meta", "", "")
+	for _, row := range List(d["recordings"]) {
+		collect(row, "recordings", Str(Obj(row)["id"]), "")
+	}
 	for _, k := range collections {
 		if k == "assets" {
 			continue
@@ -522,4 +529,25 @@ func AssetUses(d O) map[string][]O {
 		}
 	}
 	return result
+}
+
+// RenderBytes opens the same vetted resource supplied to the public player.
+// Keep the backing blob pinned while a decoder is reading the slice.
+func RenderBytes(a O) ([]byte, func(), error) {
+	if wrapped, ok := a["data"].(renderAsset); ok {
+		a = wrapped.record
+		if e := checkAsset(a, "/assets"); e != nil {
+			return nil, nil, e
+		}
+	}
+	raw, release, e := dzs.AssetBytes(a)
+	if e != nil {
+		return nil, nil, e
+	}
+	if a["mediaType"] == "image/svg+xml" {
+		defer release()
+		safe, e := SafeSVG(raw)
+		return safe, func() {}, e
+	}
+	return raw, release, nil
 }

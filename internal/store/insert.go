@@ -100,7 +100,7 @@ func isolateElements(clip O) {
 			if id := Str(o["sceneId"]); byScene[id] != nil {
 				n = byScene[id]
 			}
-			for _, k := range []string{"targetId", "parentId", "elementId", "x-elementId", "x-targetId"} {
+			for _, k := range []string{"targetId", "sourceId", "parentId", "elementId", "x-elementId", "x-targetId"} {
 				sub(o, k, n)
 			}
 			for i, v := range List(o["targets"]) {
@@ -119,6 +119,7 @@ func isolateElements(clip O) {
 			sub(o, "var", locals)
 			sub(o, "variableId", locals)
 		})
+		remapSemantics(sc, names)
 		for _, v := range List(sc["containers"]) {
 			for i, child := range List(Obj(v)["children"]) {
 				if id := names[Str(child)]; id != "" {
@@ -126,6 +127,10 @@ func isolateElements(clip O) {
 				}
 			}
 		}
+	}
+	for _, v := range List(clip["protections"]) {
+		r := Obj(v)
+		sub(r, "elementId", byScene[Str(r["sceneId"])])
 	}
 	for _, raw := range List(clip["slides"]) {
 		slide := Obj(raw)
@@ -168,11 +173,17 @@ func materializeStyle(doc O, source *Project) {
 }
 
 func (s *Store) InsertPackage(rev uint64, preview bool, source *Project, opt InsertOptions) (InsertResult, error) {
+	return s.insertPackage(rev, preview, source, opt, "human")
+}
+func (s *Store) AgentInsert(rev uint64, preview bool, source *Project, opt InsertOptions) (InsertResult, error) {
+	return s.insertPackage(rev, preview, source, opt, "ai")
+}
+func (s *Store) insertPackage(rev uint64, preview bool, source *Project, opt InsertOptions, actor string) (InsertResult, error) {
 	out := InsertResult{}
 	if source == nil || source.Book == nil || source.Origin.Kind() != dzs.Scene || len(source.Book.Pages) != 1 || source.Origin.ReadOnly {
 		return out, issue("KIND_MISMATCH", "/kind", dzs.Scene)
 	}
-	current, err := s.change(rev, preview, func(d O, p *Plan) error {
+	current, err := s.changeAs(rev, preview, actor, func(d O, p *Plan) error {
 		if p.Book == nil {
 			return issue("INVALID_SCHEMA", "/slides")
 		}
@@ -256,7 +267,11 @@ func (s *Store) InsertPackage(rev uint64, preview bool, source *Project, opt Ins
 			}
 			ed := Edit{Doc: target, Scope: "global"}
 			var e error
-			out.IDs, e = ed.pasteMapped(items, src.SceneID(), sid, true)
+			names := map[string]string{}
+			out.IDs, e = ed.pasteMapped(items, src.SceneID(), sid, true, names)
+			if e == nil {
+				pasteSemantics(d, clip, target, sc, names)
+			}
 			out.SceneID = sid
 			out.SlideID = page.ID()
 			return e
@@ -303,7 +318,14 @@ func (s *Store) InsertPackage(rev uint64, preview bool, source *Project, opt Ins
 		out.SceneID = sid
 		out.IDs = []string{entry}
 		return nil
-	}, func(_, next *Plan) error { return ValidateReferences(next) })
+	}, func(prev, next *Plan) error {
+		if actor == "ai" {
+			if err := enforceFields(prev, next, Differences(prev.Doc, next.Doc), Task{}, nil); err != nil {
+				return err
+			}
+		}
+		return ValidateReferences(next)
+	})
 	out.Revision = current
 	if err != nil || preview {
 		out.SlideID = ""

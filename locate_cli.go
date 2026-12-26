@@ -16,7 +16,7 @@ import (
 // they address the logical v2 model.
 func locateSource(p *store.Project, f fileFlags) (O, error) {
 	kind, id := "", ""
-	for _, key := range []string{"element", "op", "asset"} {
+	for _, key := range strings.Fields("element op asset entity component instance relation recording visit occurrence control route beat dataset variable") {
 		if f[key] == "" {
 			continue
 		}
@@ -27,6 +27,10 @@ func locateSource(p *store.Project, f fileFlags) (O, error) {
 	}
 	if id == "" {
 		return nil, outputProblem("INVALID_ARGUMENT")
+	}
+	plural := kind + "s"
+	if kind == "entity" {
+		plural = "entities"
 	}
 	matches := []O{}
 	refs := 0
@@ -60,6 +64,9 @@ func locateSource(p *store.Project, f fileFlags) (O, error) {
 				scan(x, file, path+"/"+strconv.Itoa(i), scene, step)
 			}
 		case O:
+			if kind != "element" && kind != "op" && kind != "asset" && o["id"] == id && (strings.HasSuffix(filepath.ToSlash(filepath.Dir(path)), "/"+plural) || kind == "dataset" && path == "" && git) {
+				add(file, path, scene, step, "definition")
+			}
 			if kind == "op" && o["op_id"] == id {
 				add(file, path, scene, step, "definition")
 			}
@@ -69,7 +76,15 @@ func locateSource(p *store.Project, f fileFlags) (O, error) {
 			for _, k := range slices.Sorted(maps.Keys(o)) {
 				child := path + "/" + strings.ReplaceAll(strings.ReplaceAll(k, "~", "~0"), "/", "~1")
 				key := strings.TrimPrefix(k, "x-")
-				if o[k] == id && (kind == "asset" && (key == "assetId" || key == "logoId") || kind == "element" && key == "targetId") {
+				isRef := key == kind+"Id" || kind == "variable" && key == "var" || kind == "asset" && (key == "logoId" || key == "audioAssetId") || kind == "element" && (slices.Contains(strings.Fields("targetId sourceId parentId from to"), key) || strings.HasSuffix(path, "/slots"))
+				if key == kind+"Ids" || kind == "element" && slices.Contains(strings.Fields("sourceIds targets children"), key) {
+					for i, v := range store.List(o[k]) {
+						if v == id {
+							add(file, child+"/"+strconv.Itoa(i), scene, step, "reference")
+						}
+					}
+				}
+				if o[k] == id && isRef {
 					add(file, child, scene, step, "reference")
 				}
 				scan(o[k], file, child, scene, step)
@@ -98,7 +113,7 @@ func locateSource(p *store.Project, f fileFlags) (O, error) {
 			scan(x, prefix+dzs.GitStep(scene, step), pointer, scene, step)
 		}
 	}
-	if kind == "asset" && f["scene"] == "" {
+	if kind != "op" && f["scene"] == "" {
 		header := maps.Clone(p.Doc)
 		for _, k := range []string{"assets", "scenes", "slides", "datasets"} {
 			delete(header, k)
@@ -106,6 +121,29 @@ func locateSource(p *store.Project, f fileFlags) (O, error) {
 		base := ""
 		if git {
 			base = "/document/header"
+		}
+		if git && len(store.List(header["recordings"])) > 0 {
+			delete(header, "recordings")
+			for i, r := range store.List(p.Doc["recordings"]) {
+				take := maps.Clone(store.Obj(r))
+				pointer := base + "/recordings/" + strconv.Itoa(i)
+				takeID := store.Str(take["id"])
+				for j, raw := range store.List(take["visits"]) {
+					rec := store.Obj(raw)
+					vid := store.Str(rec["id"])
+					file, here := entry, pointer+"/visits/"+strconv.Itoa(j)
+					if p.Origin.Container.HasGitVisit(takeID, vid) {
+						file = prefix + dzs.GitVisit(takeID, vid)
+						here = ""
+						if kind == "visit" && vid == id {
+							add(file, here, store.Str(rec["sceneId"]), "", "definition")
+						}
+					}
+					scan(raw, file, here, store.Str(rec["sceneId"]), "")
+				}
+				delete(take, "visits")
+				scan(take, entry, pointer, "", "")
+			}
 		}
 		scan(header, entry, base, "", "")
 		for _, k := range []string{"slides", "datasets"} {
@@ -119,7 +157,7 @@ func locateSource(p *store.Project, f fileFlags) (O, error) {
 		}
 		for i, x := range store.List(p.Doc["assets"]) {
 			rec := store.Obj(x)
-			if rec["id"] != id {
+			if kind != "asset" || rec["id"] != id {
 				continue
 			}
 			path := "/assets/" + strconv.Itoa(i)

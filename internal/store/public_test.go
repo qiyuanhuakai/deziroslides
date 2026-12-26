@@ -9,7 +9,7 @@ import (
 // selected cell, even if other cells in the same row are private.
 func TestPublicTableAndFieldPrivacy(t *testing.T) {
 	d := sampleBook()
-	row := O{"id": "row", "values": O{"note": "KEEP-VALUE", "y": "HIDDEN-CELL"}}
+	row := O{"id": "row", "connection": "HIDDEN-DETAILS", "values": O{"note": "KEEP-VALUE", "y": "HIDDEN-CELL"}}
 	column := O{"id": "y", "x-private": true}
 	table := O{"id": "sheet", "columns": []any{O{"id": "note"}, column}, "rows": []any{row}, "x-comments": []any{"HIDDEN-COMMENT"}}
 	d["datasets"] = []any{table}
@@ -51,7 +51,7 @@ func TestPublicTableAndFieldPrivacy(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw := asJSON(t, wire)
-	if bytes.Contains(raw, []byte("HIDDEN-COMMENT")) || bytes.Contains(raw, []byte("HIDDEN-NOTE")) || !bytes.Contains(raw, []byte("KEEP-VALUE")) || !Has(table, "x-comments") || !Has(chart, "x-note") {
+	if bytes.Contains(raw, []byte("HIDDEN-DETAILS")) || bytes.Contains(raw, []byte("HIDDEN-COMMENT")) || bytes.Contains(raw, []byte("HIDDEN-NOTE")) || !bytes.Contains(raw, []byte("KEEP-VALUE")) || !Has(table, "x-comments") || !Has(chart, "x-note") {
 		t.Fatal("stripped a value, leaked an annotation or mutated source")
 	}
 	b, err := MakeTemplate(p, true, "en")
@@ -100,5 +100,13 @@ func TestPublicDesignAndCitation(t *testing.T) {
 	}
 	if _, err = p.Playback(false); err == nil || FileError(err).Code != "PRIVATE_CITATION" {
 		t.Fatal(err)
+	}
+}
+
+func TestPublicExtensionProjection(t *testing.T) {
+	stage := O{"id": "test", "stages": O{"note": O{"step": "s", "x-trace": "gone"}, "x-hop": O{"step": "next"}}, "x-draft": "gone", "x-layerId": "keep", "values": O{"x-score": 2., "token": "yes", "note": "ok"}}
+	v := Obj(publicInfo(stage))
+	if v["x-layerId"] != "keep" || v["x-draft"] != nil || len(Obj(v["values"])) != 3 || len(Obj(v["stages"])) != 2 || len(Obj(Obj(v["stages"])["note"])) != 1 || stage["x-draft"] != "gone" {
+		t.Fatal(v)
 	}
 }

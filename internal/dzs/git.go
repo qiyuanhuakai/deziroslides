@@ -20,7 +20,7 @@ const (
 )
 
 var gitID = regexp.MustCompile(`^[a-z0-9_-][a-z0-9._-]{0,63}$`)
-var gitPath = regexp.MustCompile(`^((slides|datasets)/[a-z0-9_~.-]+|scenes/[a-z0-9_~.-]+/(scene|steps/[a-z0-9_~.-]+))\.json$`)
+var gitPath = regexp.MustCompile(`^(recordings/[a-z0-9_~.-]+/visits/[a-z0-9_~.-]+|(slides|datasets)/[a-z0-9_~.-]+|scenes/[a-z0-9_~.-]+/(scene|steps/[a-z0-9_~.-]+))\.json$`)
 
 // Do not make case, normalization, separators or device names part of a
 // filesystem identity. Keep simple IDs readable, qualify the rest by hash.
@@ -43,6 +43,44 @@ func GitRecord(kind, id string) string {
 func GitStep(scene, id string) string {
 	return "scenes/" + gitKey(scene) + "/steps/" + gitKey(id) + ".json"
 }
+func GitVisit(recording, visit string) string {
+	return "recordings/" + gitKey(recording) + "/visits/" + gitKey(visit) + ".json"
+}
+
+func (p Package) HasGitVisit(recording, visit string) bool {
+	return p.git != nil && p.git.raw[GitVisit(recording, visit)] != ""
+}
+
+// Keep one recorded visit per file, so replacing narration or laser events
+// in one visit never regenerates the event stream of a different visit.
+func joinVisits(header Object, read func(string) (Object, error)) error {
+	for _, raw := range array(header["recordings"]) {
+		take := obj(raw)
+		id := str(take["id"])
+		for j, v := range array(take["visits"]) {
+			link := obj(v)
+			// Early Git sources may contain an inline visit.
+			if has(link, "events") {
+				continue
+			}
+			vid := str(link["id"])
+			name := GitVisit(id, vid)
+			if vid == "" || id == "" || link["path"] != name || len(link) != 2 {
+				return invalid("/recordings/visits")
+			}
+			record, err := read(name)
+			if err != nil {
+				return err
+			}
+			if record["id"] != vid || !has(record, "events") {
+				return invalid(name)
+			}
+			array(take["visits"])[j] = record
+		}
+	}
+	return nil
+}
+
 func treeName(name string, git bool) bool {
 	if !git {
 		return safeName(binaryName(name)) && name == textName(binaryName(name))
@@ -228,7 +266,23 @@ func splitGit(meta, index Object, load func(Object) (Object, error), emit func(s
 		m["entries"] = extra
 	}
 	tree := maps.Clone(index)
-	tree["header"] = encodeRich(obj(index["header"]))
+	header := encodeRich(obj(index["header"]))
+	tree["header"] = header
+	for _, raw := range array(header["recordings"]) {
+		take := obj(raw)
+		id := str(take["id"])
+		for j, v := range array(take["visits"]) {
+			vid := str(obj(v)["id"])
+			if id == "" || vid == "" {
+				return nil, invalid("/recordings/visits")
+			}
+			path := GitVisit(id, vid)
+			if err := emit(path, obj(v)); err != nil {
+				return nil, err
+			}
+			array(take["visits"])[j] = Object{"id": vid, "path": path}
+		}
+	}
 	storage := Object{}
 	for _, kind := range records {
 		if !has(index, kind) {

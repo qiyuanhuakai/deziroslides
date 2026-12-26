@@ -46,6 +46,7 @@ func NewPresentation() O {
 // Book indexes the original, immutable v2 presentation. Each scene has a
 // separate v1-compatible compiled plan; equal local IDs never alias.
 type Book struct {
+	Semantics   *SemanticIndex
 	Collections map[string]map[string]O
 	Pages       []Page
 	Scenes      map[string]*Plan
@@ -81,7 +82,7 @@ func Find(d O, collection, id string) O {
 	return nil
 }
 
-var collections = strings.Fields("sections slides scenes themes masters layouts assets datasets references routes variables links")
+var collections = strings.Fields("sections slides scenes themes masters layouts assets datasets references routes variables links entities components outline")
 
 func indexCollection(data []any, path string) (map[string]O, error) {
 	m := make(map[string]O, len(data))
@@ -107,6 +108,12 @@ func compileBook(d O, old *Plan) (*Plan, error) {
 			return nil, err
 		}
 		b.Collections[kind] = index
+	}
+	if err := b.indexRecordings(d); err != nil {
+		return nil, err
+	}
+	if err := b.indexSemantics(d); err != nil {
+		return nil, err
 	}
 	if err := b.checkSpace(d); err != nil {
 		return nil, err
@@ -185,6 +192,11 @@ func compileBook(d O, old *Plan) (*Plan, error) {
 	if err := b.validateInteractions(d); err != nil {
 		return nil, err
 	}
+	for _, r := range List(d["routes"]) {
+		if err := b.validateStops(Obj(r)); err != nil {
+			return nil, err
+		}
+	}
 	b.reverse = dependencyGraph(d)
 	p := &Plan{Doc: d, Book: b}
 	route, err := p.Route("", false)
@@ -258,15 +270,23 @@ func EditLocal(d O, slide, scene string, edit func(O) error) error {
 	if Has(o, "planes") {
 		local["planes"] = o["planes"]
 	}
-	if Has(o, "containers") {
-		local["containers"] = o["containers"]
+	for _, field := range []string{"containers", "relations", "occurrences", "instances", "overrides"} {
+		if Has(o, field) {
+			local[field] = o[field]
+		}
+	}
+	if Has(o, "occurrences") || Has(o, "instances") {
+		local["entities"] = d["entities"]
+		local["components"] = d["components"]
 	}
 	if err := edit(local); err != nil {
 		return err
 	}
 	o["base"], o["steps"] = local["base"], local["steps"]
-	if Has(local, "containers") {
-		o["containers"] = local["containers"]
+	for _, field := range []string{"containers", "relations", "occurrences", "instances", "overrides"} {
+		if Has(local, field) {
+			o[field] = local[field]
+		}
 	}
 	return nil
 }
@@ -322,7 +342,7 @@ func (p *Plan) Route(id string, includeHidden bool) (*Plan, error) {
 	if len(pages) == 0 {
 		return nil, issue("EMPTY_ROUTE", "/sections")
 	}
-	return p.ForPages(pages), nil
+	return p.ForPages(pages).condensed(Obj(b.Get("routes", id)["stops"])), nil
 }
 func (p *Plan) ForPages(pages []Page) *Plan {
 	out := &Plan{Doc: p.Doc, Book: p.Book, Steps: []Step{}}

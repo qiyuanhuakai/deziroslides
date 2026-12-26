@@ -101,7 +101,11 @@ func (p panel) inspector() {
 		}
 	}
 	ui.Column().Style(s.Align(s.Stretch), s.Padding(10, 12), s.NoShrink(true)).Children(func() {
-		p.segments("inspector", tab, []string{"properties", "motion", "layers"}, func(key string) {
+		tabs := []string{"properties", "motion", "layers"}
+		if p.PageID != "" {
+			tabs = []string{"properties", "motion", "relationsTab", "layers"}
+		}
+		p.segments("inspector", tab, tabs, func(key string) {
 			p.inspectorScroll.ScrollTo(0, 0)
 			p.tab.Set(key)
 		})
@@ -117,6 +121,16 @@ func (p panel) inspector() {
 				})
 			}
 			p.effects()
+		case "relationsTab":
+			p.heading("semanticDesign")
+			for _, v := range []string{"semanticObject", "relationEditor", "componentEditor", "controlEditor", "guardEditor"} {
+				p.button(v, false, func() { p.Do("author", v) }).Disabled(p.ReadOnly)
+			}
+			ui.Divider()
+			p.heading("collaborate")
+			for _, v := range []string{"briefEditor", "beatEditor", "proposalEditor", "visualEditor", "layoutProblems"} {
+				p.button(v, false, func() { p.Do("author", v) }).Disabled(p.ReadOnly)
+			}
 		case "layers":
 			p.layers()
 		default:

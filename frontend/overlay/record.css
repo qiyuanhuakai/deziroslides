@@ -1,0 +1,136 @@
+.record-bar,
+.rec-actions,
+.rec-switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rec-dialog {
+  width: min(450px, 94vw);
+  background: linear-gradient(var(--panel), var(--panel)), var(--bg);
+  backdrop-filter: blur(28px);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 20px 50px #0003;
+  padding: 22px;
+  line-height: 1.55;
+}
+.rec-dialog::backdrop {
+  background: #09111966;
+}
+.rec-dialog strong {
+  font-size: 18px;
+}
+.rec-dialog p {
+  margin: 10px 0 14px;
+}
+.rec-switch input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+.rec-actions {
+  margin-top: 16px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.rec-microphone:not([hidden]) {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  margin: 12px 0;
+}
+.rec-microphone label {
+  display: grid;
+  gap: 5px;
+  grid-column: 1/-1;
+}
+.rec-microphone select {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font: inherit;
+  color: var(--ink);
+  background: var(--bg);
+  padding: 7px;
+  max-width: 100%;
+}
+.rec-microphone meter {
+  width: 100%;
+  height: 22px;
+}
+.rec-dialog .rec-warning {
+  font-size: 14px;
+  color: color-mix(in srgb, #e56c28 65%, var(--ink));
+}
+.record-bar > [hidden],
+.rec-dialog [hidden] {
+  display: none !important;
+}
+.record-bar {
+  font-size: 14px;
+  flex: none;
+}
+.record-bar .rec-info {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.record-bar :is(.rec-info, .rec-setup):before {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #ec454c;
+  content: "";
+}
+.rec-paused .rec-info:before {
+  background: #ffa443;
+}
+#console .record-bar button:not(.rec-setup) {
+  padding: 0;
+  width: 32px;
+  font-weight: 700;
+}
+#console .record-bar .rec-stop,
+#console .record-bar .rec-fault {
+  color: color-mix(in srgb, #f2303c 72%, var(--ink));
+}
+#console #counter {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.recording-replay #app > :is(.live-controls, .bar, .stage-nav, .tip, #floating),
+.recording-replay .dz-menu {
+  display: none !important;
+}
+.recording-replay #screen {
+  cursor: none;
+}
+.sound-ready:not([hidden]) {
+  position: fixed;
+  z-index: 45;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: #0a142880;
+}
+
+#console.paused-recording :is(.tools, .timers, .strip, .bottom > [data-cmd]) {
+  opacity: 0.45;
+  pointer-events: none;
+}
+#console .rec-status {
+  font-size: 13px;
+  font-weight: 600;
+}
+@media (max-width: 950px) {
+  #console .rec-status {
+    display: none;
+  }
+}

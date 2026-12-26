@@ -1,9 +1,17 @@
+import { constrain } from "./constraints";
 import { Effects } from "./motion/effects";
 import { MotionPainter } from "./motion/paint";
 import { countText } from "./motion/parts";
-import { getBoxToBoxArrow } from "perfect-arrows";
+import {
+  makeFrame,
+  wire,
+  stageFrame,
+  orderKey,
+  background,
+  type FrameIR,
+} from "./frameIR";
 import { Deck, Frame, Obj, Track, emptyFrame } from "./plan";
-import { boundary, geometry, Point, Projection } from "./project";
+import { geometry, Point, Projection } from "./project";
 import { detailLevel, type Detail } from "./semantics";
 import { textRange } from "./content";
 import { ensureFonts, mediaKey, renderMedia } from "./media";
@@ -89,6 +97,8 @@ export class Scene {
   private contents = new WeakMap<HTMLElement, string>();
   private detail = new Map<string, Detail>();
   private sceneKey = "";
+  publish?: (frame: FrameIR) => boolean;
+  capture?: (frame: FrameIR) => void;
   geo = new Map<string, Projection>();
   constructor(
     readonly deck: Deck,
@@ -162,40 +172,26 @@ export class Scene {
     }
   }
   draw(frame: Frame, i: number) {
+    if (!frame.constrained)
+      frame = constrain(
+        frame,
+        this.deck.plan.stops?.[i]?.stepIndex ?? i,
+        this.deck.width,
+        this.deck.height,
+      );
     this.painter.clear();
     const { elements, order } = frame.state;
-    const meta = this.deck.plan.document.meta;
-    const sid = this.deck.plan.stops?.[i]?.sceneId ?? meta["x-sceneId"] ?? "";
-    const config = meta["x-scenes"]?.[sid];
-    const settings =
-      frame.spatial ?? config?.spatial ?? meta["x-spatial"] ?? {};
-    const quality = frame.quality ?? 0;
-    if (settings.parallax && !frame.parallax && quality < 2 && !this.flat) {
-      // Use the synchronized camera. Pointer coordinates would disagree
-      // across speaker, audience and a rendered still.
-      const { tiltX, tiltY } = frame.state.camera;
-      if (tiltX || tiltY)
-        frame = {
-          ...frame,
-          parallax: [(tiltY || 0) * 1.5, -(tiltX || 0) * 1.5],
-        };
-    }
+    const {
+      sid,
+      settings,
+      quality,
+      frame: staged,
+    } = stageFrame(this.deck.plan, frame, i, this.flat);
+    frame = staged;
     if (!frame.continuous || sid !== this.sceneKey) this.detail.clear();
     this.sceneKey = sid;
-    const layers: Obj[] = config?.layers ?? meta["x-layers"] ?? [];
-    if (layers.length) {
-      frame = {
-        ...frame,
-        layers: {
-          ...Object.fromEntries(layers.map((l) => [l.id, l.visible !== false])),
-          ...frame.layers,
-        },
-      };
-    }
     this.stage.style.backgroundColor = color(
-      frame.background ??
-        this.deck.plan.stops?.[i]?.background ??
-        this.deck.plan.document.meta["x-background"],
+      background(this.deck.plan, i, frame),
       "#fff",
     );
     for (const [id, node] of this.nodes)
@@ -230,6 +226,46 @@ export class Scene {
       this.detail.set(id, level);
       if (z[level] === false) p.alpha = 0;
     }
+    if (this.publish || this.capture) {
+      const packet = makeFrame(
+        this.deck.plan,
+        i,
+        frame,
+        this.deck.width,
+        this.deck.height,
+        geo,
+      );
+      this.capture?.(packet);
+      if (this.publish?.(packet)) {
+        // Interactive hit regions remain in the control surface. Only MyGo
+        // paints the stage. Never put slide text or images under the overlay.
+        this.stage.style.backgroundColor = "transparent";
+        for (const n of this.nodes.values()) n.style.display = "none";
+        for (const op of packet.nodes) {
+          if (op.kind === "edge") continue;
+          let node = this.nodes.get(op.id);
+          if (!node) {
+            node = document.createElement("div");
+            node.className = "atom";
+            node.dataset.id = op.id;
+            node.append(document.createElement("div"));
+            node.firstElementChild!.className = "face";
+            this.nodes.set(op.id, node);
+            this.stage.append(node);
+          }
+          node.style.display = "";
+
+          Object.assign(node.style, {
+            width: px(op.width!),
+            height: px(op.height!),
+            transform: geo.get(op.id)!.css,
+            zIndex: String(op.z),
+            pointerEvents: elements[op.id]["x-master"] ? "none" : "",
+          });
+        }
+        return;
+      }
+    }
     for (const id of order) {
       const o = elements[id],
         style = o.style ?? {},
@@ -254,54 +290,13 @@ export class Scene {
         }
         const layer = anchors?.behind ? this.backWires! : this.wires;
         if (g.parentNode !== layer) layer.append(g);
-        const keep = anchors?.hidden === "boundary" && (a?.alpha || b?.alpha);
-        const alpha =
-          o.visible === false ||
-          frame.layers?.[o["x-layerId"]] === false ||
-          (!keep && (!a?.alpha || !b?.alpha))
-            ? 0
-            : (o.opacity ?? 1) * (f?.alpha ?? 1);
-        g.style.display = alpha ? "" : "none";
-        if (!alpha || !a || !b) continue;
+        const link = wire(frame, o, a, b, this.deck.width, this.deck.height);
+        g.style.display = link ? "" : "none";
+        if (!link) continue;
+        const { alpha, x, y, c, d, u, v, r, width: sw } = link;
         g.style.opacity = String(alpha);
         const [path, tip, label] = g.children;
-        const stroke = color(style.color ?? style.stroke, "#6981ab"),
-          sw = (style.strokeWidth ?? 3) * (f?.scale ?? 1),
-          curve = Number(o.curve) || 0;
-        let [x, y, c, d, u, v, r] = getBoxToBoxArrow(...a.box, ...b.box, {
-          bow: Math.abs(curve),
-          stretch: 0,
-          padStart: 5,
-          padEnd: 9,
-          flip: curve < 0,
-        });
-        if (anchors) {
-          const endpoint = (p: Projection, anchor?: Obj): Point => {
-            const pt = p.point(anchor?.u ?? 0.5, anchor?.v ?? 0.5);
-            return p.alpha
-              ? pt
-              : boundary(pt, this.deck.width, this.deck.height);
-          };
-          [x, y] = endpoint(a, anchors.from);
-          [u, v] = endpoint(b, anchors.to);
-          const len = Math.max(0.001, Math.hypot(u - x, v - y));
-          c = (x + u) / 2 - ((v - y) * curve) / len;
-          d = (y + v) / 2 + ((u - x) * curve) / len;
-          r = Math.atan2(v - d, u - c);
-        } else if (o.from === o.to) {
-          const [l, t, w] = a.box;
-          x = l + w * 0.2;
-          y = t;
-          u = l + w * 0.8;
-          v = t;
-          c = l + w / 2;
-          d = t - 100;
-          r = Math.atan2(v - d, u - c);
-        }
-        if (!Number.isFinite(x + y + c + d + u + v + r)) {
-          g.style.display = "none";
-          continue;
-        }
+        const stroke = color(style.color ?? style.stroke, "#6981ab");
         attr(
           path,
           "d",
@@ -320,13 +315,7 @@ export class Scene {
           "translate(" + u + " " + v + ") rotate(" + (r * 180) / Math.PI + ")",
         );
         attr(tip, "fill", stroke);
-        attr(
-          tip,
-          "display",
-          (o["x-appearance"]?.arrow ?? anchors?.arrow) === false
-            ? "none"
-            : "inline",
-        );
+        attr(tip, "display", !link.arrow ? "none" : "inline");
         attr(tip, "opacity", Math.max(0, 10 * (f?.draw ?? 1) - 9));
         if (label.textContent !== (o.label || ""))
           label.textContent = o.label || "";
@@ -377,14 +366,7 @@ export class Scene {
           ? Math.min(7, Math.abs(p.depth - (settings.focusZ ?? 0)) / 120)
           : 0;
       node.style.filter = blur > 0.15 ? "blur(" + blur.toFixed(2) + "px)" : "";
-      node.style.zIndex = String(
-        o["x-screenFixed"]
-          ? 2147483100 + orderNo++
-          : Math.min(
-              2100000000,
-              Math.max(0, 1000000000 + Math.round(p.depth * 10000) + orderNo++),
-            ),
-      );
+      node.style.zIndex = String(orderKey(o, p.depth, orderNo++));
       const level = this.detail.get(id);
       if (level) node.dataset.detail = level;
       else if (node.dataset.detail) delete node.dataset.detail;

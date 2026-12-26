@@ -102,7 +102,12 @@ function codeBlock(o: Obj, source: string) {
 
 // Local editor handles have a fixed, opaque shape. Untrusted document fields
 // can never turn this into a remote URL. Standalone players retain inline data.
-function mediaURL(asset: Obj) {
+export function mediaURL(asset: Obj) {
+  if (
+    typeof asset.relative === "string" &&
+    /^media\/[a-f0-9]{64}\.(?:png|jpg|webp|mp4)$/.test(asset.relative)
+  )
+    return asset.relative;
   if (
     typeof asset.localURL === "string" &&
     /^\/__dzs\/[a-f0-9-]{36}$/.test(asset.localURL)
@@ -163,7 +168,11 @@ function photo(o: Obj, assets: Obj) {
   }
   const img = new Image();
   const movie = o["x-data"]?.videoAssetId;
-  if (movie && assets[movie]?.mediaType === "video/mp4" && assets[movie].data)
+  if (
+    movie &&
+    assets[movie]?.mediaType === "video/mp4" &&
+    (assets[movie].data || assets[movie].relative)
+  )
     el.dataset.movie = movie;
   img.src = mediaURL(asset);
   img.alt = o["x-alt"] ?? asset.alt ?? "";

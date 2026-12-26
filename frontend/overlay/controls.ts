@@ -13,7 +13,10 @@ import {
 } from "../engine/stages";
 import { type State, uid } from "./protocol";
 type Hit = { viewId?: string; elementId?: string };
+type Handle = { spec: Obj; start: number; distance: number };
 type Drag = Hit & {
+  handle?: Handle;
+  pointer: number;
   x: number;
   y: number;
   pose: Obj;
@@ -43,6 +46,7 @@ const icons = new Map([
 export class Controls {
   readonly bar = document.createElement("nav");
   private current?: Exploration;
+  private widgets: Array<(x: Exploration) => void> = [];
   private controlsKey = "";
   private gesture?: Drag;
   private hover = "";
@@ -451,6 +455,94 @@ export class Controls {
     if (l.highlights.length > 1)
       this.text(l.highlights.length + " " + this.t("linkCount"));
   }
+  private controlFields(spec: Obj) {
+    const vars = [
+      ...(this.plan.document.meta["x-variables"] ?? []),
+      ...(spec.variables ?? []),
+    ];
+    for (const widget of spec.controls as Obj[]) {
+      const value = (x: Exploration) =>
+        x.local.vars[widget.variableId] ?? x.shared[widget.variableId];
+      const send = (v?: unknown, gesture?: string) =>
+        this.send({ type: "widget", controlId: widget.id, value: v, gesture });
+      if (widget.kind === "button" || widget.kind === "switch") {
+        const button = this.button(
+          "slideExplore",
+          () =>
+            send(widget.kind === "switch" ? !value(this.current!) : undefined),
+          false,
+          widget.label,
+        );
+        button.dataset.control = widget.id;
+        button.title = widget.label;
+        if (widget.kind === "switch") {
+          button.setAttribute("role", "switch");
+          this.widgets.push((x) => {
+            button.classList.toggle("on", !!value(x));
+            button.setAttribute("aria-checked", String(!!value(x)));
+          });
+        }
+      } else if (widget.kind === "options") {
+        this.text(widget.label);
+        const options = widget.options?.length
+          ? widget.options
+          : (vars.find((q: Obj) => q.id === widget.variableId)?.options ?? []);
+        for (const option of options) {
+          const btn = this.button(
+            "slideExplore",
+            () => send(option),
+            false,
+            option,
+          );
+          btn.title = widget.label + " · " + option;
+          btn.dataset.control = widget.id;
+          this.widgets.push((x) => {
+            btn.classList.toggle("on", value(x) === option);
+            btn.setAttribute("aria-pressed", String(value(x) === option));
+          });
+        }
+      } else {
+        const label = document.createElement("label");
+        label.className = "live-widget";
+        label.append(document.createTextNode(widget.label));
+        const range = document.createElement("input"),
+          output = document.createElement("output");
+        range.type = "range";
+        range.dataset.control = widget.id;
+        range.min = String(widget.min ?? 0);
+        range.max = String(widget.max ?? 100);
+        range.step = String(widget.step ?? 1);
+        range.setAttribute("aria-label", widget.label);
+        if (widget.kind === "handle") range.className = "widget-handle";
+        let gesture = "";
+        range.onpointerdown = () => {
+          gesture = uid();
+        };
+        range.onkeydown = (e) => {
+          if (e.key !== "Escape") e.stopPropagation();
+        };
+        range.oninput = () => {
+          output.value = range.value;
+          send(range.valueAsNumber, gesture);
+        };
+        range.onchange =
+          range.onpointercancel =
+          range.onblur =
+            () => {
+              gesture = "";
+            };
+        this.widgets.push((x) => {
+          if (!gesture) {
+            range.value = String(value(x));
+            output.value = range.value;
+          }
+        });
+        label.append(range, output);
+        this.bar.append(label);
+      }
+    }
+    this.button("semReset", () => this.send({ type: "resetControls" }));
+  }
   update(s: State) {
     const x = exploration(s);
     if (!x) return;
@@ -501,6 +593,7 @@ export class Controls {
       views.length ||
       this.spatial ||
       spec.events?.length ||
+      spec.controls?.length ||
       spec.layers?.length ||
       l.camera ||
       s.status === "paused"
@@ -530,7 +623,7 @@ export class Controls {
       l.tracking,
       l.highlights.length,
       x.stack.length,
-      !!x.undoDepth,
+      spec.controls?.length ? false : !!x.undoDepth,
       s.status,
       s.direction,
     ]);
@@ -556,6 +649,8 @@ export class Controls {
           () => this.send({ type: "hold" }),
           s.status === "paused",
         );
+      this.widgets = [];
+      if (spec.controls?.length) this.controlFields(spec);
       if (views.length) this.comparison(x);
       if (spec.planes?.length > 1) {
         this.button("fanTool", () => this.toggleFan(), this.spread);
@@ -586,6 +681,11 @@ export class Controls {
         !x.undoDepth;
       if (this.firstOfPair) this.markFirst(this.firstOfPair);
     }
+    for (const update of this.widgets) update(x);
+    const undo = this.bar.querySelector<HTMLButtonElement>(
+      '[data-live="liveUndo"]',
+    );
+    if (undo) undo.disabled = !x.undoDepth;
     if (this.fanSlider && document.activeElement !== this.fanSlider)
       this.fanSlider.value = String(l.fan ?? 0);
     this.phase?.(
@@ -657,7 +757,10 @@ export class Controls {
     return {
       viewId: target.closest<HTMLElement>("[data-view]")?.dataset.view,
       elementId:
-        node?.getAttribute("role") === "button" ? node.dataset.id : undefined,
+        node?.getAttribute("role") === "button" ||
+        node?.hasAttribute("data-handle")
+          ? node.dataset.id
+          : undefined,
     };
   }
   private pane(id?: string): Painted | undefined {
@@ -665,6 +768,27 @@ export class Controls {
       this.display.painted.find((item) => item.id === (id || "")) ??
       this.display.painted[0]
     );
+  }
+  private handle(hit: Hit): Handle | undefined {
+    const pane = this.pane(hit.viewId),
+      l = this.current?.local;
+    if (!hit.elementId || !pane || !l) return;
+    const spec: Obj | undefined = sceneDef(this.plan, pane.sid).controls?.find(
+      (v: Obj) => v.kind === "handle" && v.elementId === hit.elementId,
+    );
+    if (!spec) return;
+    const pose = hit.viewId ? l.columns[hit.viewId] : l;
+    const scale =
+      pane.scene.stage.getBoundingClientRect().width / pane.scene.deck.width;
+    return {
+      spec,
+      start:
+        pose?.vars[spec.variableId] ??
+        this.current!.shared[spec.variableId] ??
+        spec.min ??
+        0,
+      distance: Math.max(1, (spec.travel ?? 240) * scale),
+    };
   }
   private canDrag(a: Hit) {
     const pane = this.pane(a.viewId);
@@ -682,6 +806,7 @@ export class Controls {
   }
   start(e: PointerEvent) {
     if (!this.current) return false;
+    if (this.gesture && this.gesture.pointer !== e.pointerId) return true;
     const hit = this.hit(e.target);
     if (
       hit.viewId &&
@@ -700,8 +825,16 @@ export class Controls {
       return false;
     const l = this.current.local,
       scope = hit.viewId ? l.columns[hit.viewId] : l;
+    const handle = this.handle(hit);
+    if (handle && e.target instanceof Element) {
+      e.target
+        .closest<HTMLElement>("[data-handle]")
+        ?.focus({ preventScroll: true });
+    }
     this.gesture = {
       ...hit,
+      handle,
+      pointer: e.pointerId,
       x: e.clientX,
       y: e.clientY,
       moved: false,
@@ -734,12 +867,27 @@ export class Controls {
       }
       return;
     }
+    if (g.pointer !== e.pointerId) return;
     const dx = e.clientX - g.x,
       dy = e.clientY - g.y;
     if (!g.moved && Math.hypot(dx, dy) < 4) return;
     g.moved = true;
     const meta = { viewId: g.viewId, gesture: g.gesture };
-    if (this.canDrag(g))
+    if (g.handle) {
+      const { spec, start, distance } = g.handle;
+      const min = spec.min ?? 0,
+        max = spec.max ?? 100;
+      const delta =
+        spec.axis === "up"
+          ? -dy
+          : spec.axis === "down"
+            ? dy
+            : spec.axis === "left"
+              ? -dx
+              : dx;
+      const value = clamp(start + (delta / distance) * (max - min), min, max);
+      this.send({ type: "widget", ...meta, controlId: spec.id, value });
+    } else if (this.canDrag(g))
       this.send({
         type: "drag",
         ...meta,
@@ -761,8 +909,9 @@ export class Controls {
   }
   end(e: PointerEvent) {
     const g = this.gesture;
+    if (g && g.pointer !== e.pointerId) return;
     this.gesture = undefined;
-    if (!g || e.type === "pointercancel" || g.moved) return;
+    if (!g || g.handle || e.type === "pointercancel" || g.moved) return;
     if (g.elementId || this.sceneActivation(g))
       this.send({ type: "activate", elementId: g.elementId, viewId: g.viewId });
     else if (g.viewId && this.current?.local.mode !== "single")
@@ -1016,7 +1165,40 @@ export class Controls {
     }
     const l = x.local,
       hit = this.hit(e.target);
-    if (e.altKey && /^[1-4]$/.test(k) && rows(this.scene)[Number(k) - 1]) {
+    if (!e.altKey && hit.elementId) {
+      const info = this.handle(hit);
+      if (info) {
+        const { spec, start } = info;
+        const min = spec.min ?? 0,
+          max = spec.max ?? 100,
+          step = spec.step ?? 1;
+        const steps: Record<string, number> = {
+          arrowleft: -1,
+          arrowdown: -1,
+          arrowright: 1,
+          arrowup: 1,
+          pagedown: -10,
+          pageup: 10,
+        };
+        if (k === "home" || k === "end" || Object.hasOwn(steps, k)) {
+          const value =
+            k === "home"
+              ? min
+              : k === "end"
+                ? max
+                : clamp(start + steps[k] * step, min, max);
+          this.send({
+            type: "widget",
+            viewId: hit.viewId,
+            controlId: spec.id,
+            value,
+          });
+          return true;
+        }
+        if (k === "enter" || k === " ") return true;
+      }
+    }
+    if (e.altKey && /^[1-9]$/.test(k) && rows(this.scene)[Number(k) - 1]) {
       this.pickPane(rows(this.scene)[Number(k) - 1].id, e.shiftKey);
       return true;
     }

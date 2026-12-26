@@ -1,3 +1,7 @@
+import { prepareMovie } from "../engine/movie";
+import { officeSheet } from "../engine/office";
+import type { FrameIR } from "../engine/frameIR";
+import { observeFrame } from "../engine/measure";
 import { Deck, type Plan, type Obj } from "../engine/plan";
 import { Scene } from "../engine/scene";
 import { Display, subdeck } from "../engine/display";
@@ -15,9 +19,13 @@ type Stop = {
   step: number;
   scene?: string;
   subplan?: boolean;
+  variant?: string;
+  view_ids?: string[];
+  position_ms?: number;
+  snapshot?: Obj;
 };
 type Job = {
-  format: "pdf" | "png" | "pptx";
+  format: "pdf" | "png" | "pptx" | "movie";
   width: number;
   height: number;
   states: Stop[];
@@ -97,6 +105,12 @@ async function prepare(job: Job, minFont?: number) {
   document.head.append(style);
   let live: Display[] = [];
   const render = async (first: number) => {
+    document.documentElement.removeAttribute("data-dzs-isolate");
+    const editable =
+      job.format === "pptx" &&
+      ["editable", "motion"].includes(options.pptx_mode);
+    const frames = new Map<Scene, FrameIR>();
+    let office: Obj | undefined;
     for (const d of live) d.destroy();
     live = [];
     app.replaceChildren();
@@ -129,7 +143,15 @@ async function prepare(job: Job, minFont?: number) {
         }
         function draw() {
           const j = still.index;
-          const panes = display.still(j, options);
+          const panes = still.snapshot
+            ? display.draw(j, still.position_ms ?? 0, still.snapshot.explore)
+            : display.still(j, {
+                ...options,
+                ...(still.variant
+                  ? { mode: still.variant, view_ids: still.view_ids }
+                  : {}),
+                position_ms: still.position_ms ?? options.position_ms,
+              });
           if (print) panes.forEach(({ scene }) => vectorTransform(scene));
           else {
             holder.style.backgroundColor = scene.stage.style.backgroundColor;
@@ -137,13 +159,28 @@ async function prepare(job: Job, minFont?: number) {
           }
           return panes;
         }
-        draw();
-        return { display, still, draw };
+        const panes = draw();
+        if (editable || options.visual)
+          for (const { scene } of panes)
+            scene.capture = (frame) => frames.set(scene, frame);
+        return { display, still, draw, holder };
       });
     await settle(app);
     const issues: Obj[] = [];
-    for (const { display, draw, still } of scenes) {
-      for (const { scene, state, sid, id: view } of draw()) {
+    const observations: Obj[] = [];
+    for (const { display, draw, still, holder } of scenes) {
+      for (const { scene, state, sid, id: view, events } of draw()) {
+        if (options.visual)
+          observations.push(
+            observeFrame(
+              scene,
+              state,
+              sid || still.scene || "",
+              view,
+              events,
+              frames.get(scene),
+            ),
+          );
         const { fonts, layout } = diagnostics(scene, state);
         if (minFont !== undefined)
           layout.push(
@@ -159,6 +196,13 @@ async function prepare(job: Job, minFont?: number) {
             step: still.step,
           });
       }
+      if (editable)
+        office = officeSheet(
+          holder,
+          display.painted,
+          frames,
+          options.pptx_text === "layout",
+        );
       for (const issue of display.issues)
         issues.push({
           code: issue.split(" ")[0],
@@ -171,9 +215,11 @@ async function prepare(job: Job, minFont?: number) {
     if (!print && minFont === undefined) await wait(45);
     return {
       index: first,
+      office,
       width: innerWidth,
       height: innerHeight,
       count: scenes.length,
+      observations,
       issues,
     };
   };
@@ -183,6 +229,7 @@ async function prepare(job: Job, minFont?: number) {
 // The browser process holds just this detached snapshot. Advance one frame
 // at a time so a long presentation never needs every DOM tree in memory.
 export async function headless(job: Job) {
+  if (job.format === "movie") return prepareMovie(job);
   const frame = await prepare(job, job.diagnose ? job.minFont : undefined);
   Object.assign(window, { dzsFrame: frame });
   return frame(0);

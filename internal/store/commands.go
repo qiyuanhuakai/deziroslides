@@ -8,17 +8,21 @@ import (
 )
 
 type Skip struct {
-	Command int      `json:"command_index"`
-	ID      string   `json:"element_id"`
-	Fields  []string `json:"fields"`
-	Reason  string   `json:"reason"`
+	Path     string   `json:"path,omitempty"`
+	Rule     string   `json:"rule_id,omitempty"`
+	Affected []string `json:"impact_chain,omitempty"`
+	Command  int      `json:"command_index"`
+	ID       string   `json:"element_id"`
+	Fields   []string `json:"fields"`
+	Reason   string   `json:"reason"`
 }
 type Result struct {
-	Revision uint64    `json:"revision"`
-	Applied  int       `json:"applied"`
-	Skipped  []Skip    `json:"skipped"`
-	Affected []string  `json:"affected,omitempty"`
-	Warnings []Problem `json:"warnings,omitempty"`
+	Revision  uint64       `json:"revision"`
+	Applied   int          `json:"applied"`
+	Skipped   []Skip       `json:"skipped"`
+	Affected  []string     `json:"affected,omitempty"`
+	Preferred []Difference `json:"preferred,omitempty"`
+	Warnings  []Problem    `json:"warnings,omitempty"`
 }
 
 // PreviewCommands compiles a candidate revision without touching the store,
@@ -38,10 +42,22 @@ func PreviewCommands(source *Plan, scene string, commands []any) (*Plan, error) 
 }
 
 func (s *Store) Commands(expected uint64, commands []any, respect, check bool) (Result, error) {
+	return s.CommandsFor(expected, commands, respect, check, Task{})
+}
+func (s *Store) CommandsFor(expected uint64, commands []any, respect, check bool, task Task) (Result, error) {
+	return s.runCommands(expected, commands, respect, check, "ai", task)
+}
+func (s *Store) ManualCommands(rev uint64, commands []any, preview bool) (Result, error) {
+	return s.runCommands(rev, commands, false, preview, "human", Task{})
+}
+func (s *Store) runCommands(expected uint64, commands []any, respect, check bool, source string, task Task) (Result, error) {
 	result := Result{Skipped: []Skip{}}
+	if e := ValidateTask(task); e != nil {
+		return result, e
+	}
 	index := 0
 	guards := map[string]map[string]bool{}
-	revision, err := s.change(expected, check, func(d O, p *Plan) error {
+	revision, err := s.changeAs(expected, check, source, func(d O, p *Plan) error {
 		if len(commands) == 0 {
 			return issue("INVALID_COMMAND", "/commands")
 		}
@@ -54,9 +70,46 @@ func (s *Store) Commands(expected uint64, commands []any, respect, check bool) (
 				}
 			}
 		}
+		skippedIndices := map[int]bool{}
 		for i, x := range commands {
 			index = i
 			cmd := Copy(Obj(x))
+			if source == "ai" {
+				if cmd["type"] == "edit_protections" || cmd["type"] == "visual_intent" {
+					return issue("AUTHOR_ONLY", "/protections")
+				}
+				if cmd["type"] == "derive_route" && Has(task.Scope, "scene_ids") && !slices.Contains(List(task.Scope["scene_ids"]), cmd["scene_id"]) {
+					return issue("OUT_OF_SCOPE", "/scene_id")
+				}
+				if task.Scope["create_routes"] == true && cmd["collection"] == "routes" && Has(task.Scope, "scene_ids") {
+					return issue("OUT_OF_SCOPE", "/routes")
+				}
+				if Has(cmd, "required") {
+					if _, ok := cmd["required"].(bool); !ok {
+						return issue("INVALID_COMMAND", fmt.Sprintf("/commands/%d/required", i))
+					}
+				}
+				if Has(cmd, "depends_on") && List(cmd["depends_on"]) == nil {
+					return issue("INVALID_COMMAND", fmt.Sprintf("/commands/%d/depends_on", i))
+				}
+				for _, dep := range List(cmd["depends_on"]) {
+					j := int(Num(dep, -1))
+					if Num(dep, -1) != float64(j) || j < 0 || j >= i || skippedIndices[j] {
+						return issue("DEPENDENCY_SKIPPED", fmt.Sprintf("/commands/%d/depends_on", i))
+					}
+				}
+				before := len(result.Skipped)
+				skip, err := limitPatch(p, cmd, i, task, &result)
+				if err != nil {
+					return err
+				}
+				if len(result.Skipped) > before {
+					skippedIndices[i] = true
+				}
+				if skip {
+					continue
+				}
+			}
 			var applied bool
 			var e error
 			if p.Book != nil {
@@ -66,6 +119,12 @@ func (s *Store) Commands(expected uint64, commands []any, respect, check bool) (
 			}
 			if e != nil {
 				return e
+			}
+			if len(result.Skipped) > 0 && result.Skipped[len(result.Skipped)-1].Command == i {
+				skippedIndices[i] = true
+				if cmd["required"] == true {
+					return issue("DEPENDENCY_SKIPPED", fmt.Sprintf("/commands/%d", i))
+				}
 			}
 			if applied {
 				result.Applied++
@@ -88,6 +147,11 @@ func (s *Store) Commands(expected uint64, commands []any, respect, check bool) (
 				}
 			}
 			if err := protect(before, after, guard); err != nil {
+				return err
+			}
+		}
+		if source == "ai" {
+			if err := enforceFields(p, next, Differences(p.Doc, next.Doc), task, &result); err != nil {
 				return err
 			}
 		}
@@ -200,7 +264,7 @@ func execute(d, c O, i int, guard map[string]bool, result *Result) (bool, error)
 			}
 		}
 		if len(keys) > 0 {
-			result.Skipped = append(result.Skipped, Skip{i, id, keys, "USER_LAYOUT_LOCKED"})
+			result.Skipped = append(result.Skipped, Skip{Command: i, ID: id, Fields: keys, Reason: "USER_LAYOUT_LOCKED", Path: path, Affected: []string{id, "meta.lockedLayout"}})
 		}
 	}
 	anchor := func(array []any, k, field string) (int, error) {
@@ -260,7 +324,7 @@ func execute(d, c O, i int, guard map[string]bool, result *Result) (bool, error)
 		if len(patch) == 0 {
 			return false, nil
 		}
-		Apply(node, patch)
+		Apply(node, localOverride(d, id, patch))
 	case "insert_step":
 		j, e := anchor(steps, "id", "after_step_id")
 		if e != nil {

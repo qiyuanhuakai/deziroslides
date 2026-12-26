@@ -1,3 +1,4 @@
+import { Structure, StructureTabs, type StructureMode } from "./structure";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
@@ -227,6 +228,8 @@ export function SlideList({
   );
   const [compact, collapse] = useState(false);
   const collapsed = compact && !sorting;
+  const [structure, setStructure] = useState<StructureMode>("structurePages");
+  const useTree = !collapsed && !sorting && structure !== "structurePages";
   const [menu, open] = useState<Context>();
   const [rename, edit] = useState<Rename>();
   const [picked, pick] = useState([nav.current]);
@@ -705,7 +708,7 @@ export function SlideList({
       ref={rail}
       tabIndex={0}
       aria-label={t("pages")}
-      onKeyDown={key}
+      onKeyDown={useTree ? undefined : key}
     >
       <div className="float nav-actions">
         {!collapsed && (
@@ -766,7 +769,19 @@ export function SlideList({
           </IconButton>
         )}
       </div>
-      {!collapsed &&
+      {!collapsed && !sorting && (
+        <StructureTabs
+          view={view}
+          mode={structure}
+          set={(v) => {
+            open(undefined);
+            setStructure(v);
+          }}
+        />
+      )}
+      {useTree && <Structure view={view} mode={structure} />}
+      {!useTree &&
+        !collapsed &&
         (selected.length > 1 || (!selected.length && picked.length > 1)) && (
           <div className="picked-count" role="status">
             {t(selected.length ? "selectedSections" : "selectedPages")} ·{" "}
@@ -775,6 +790,7 @@ export function SlideList({
         )}
       <div
         className="page-scroll"
+        hidden={useTree}
         role="listbox"
         aria-label={t("pages")}
         aria-multiselectable="true"
@@ -945,7 +961,7 @@ export function SlideList({
           </div>
         ))}
       </div>
-      {menu && !locked && (
+      {!useTree && menu && !locked && (
         <div
           ref={popup}
           className="page-menu dz-menu"

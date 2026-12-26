@@ -14,7 +14,7 @@ import (
 // The same three drawings become Windows icon groups and Linux MIME icons.
 // Distinct silhouettes inside the page survive small, monochrome previews.
 func documentIcon(i int) image.Image {
-	ink := []color.RGBA{{44, 85, 209, 255}, {127, 70, 181, 255}, {4, 133, 122, 255}}[i]
+	ink := []color.RGBA{{53, 47, 122, 255}, {110, 76, 187, 255}, {10, 130, 128, 255}}[i]
 	light := color.RGBA{uint8(205 + int(ink.R)/6), uint8(211 + int(ink.G)/7), uint8(217 + int(ink.B)/7), 255}
 	paper := color.RGBA{246, 249, 255, 255}
 	frame := image.NewRGBA(image.Rect(0, 0, 1024, 1024))
@@ -48,14 +48,17 @@ func documentIcon(i int) image.Image {
 			}
 			switch i {
 			case 0:
-				if rounded(x, y, .235, .48, .765, .79, .028) {
+				if rounded(x, y, .211, .47, .789, .766, .041) {
 					c = paper
 				}
-				if rounded(x, y, .275, .52, .725, .747, .014) {
+				if x > .442 && x < .612 && math.Abs(y-.637) < (.612-x)*.635 {
 					c = ink
 				}
-				if math.Abs(x-.50) < .027 && y > .77 && y < .88 || rounded(x, y, .391, .848, .609, .888, .015) {
-					c = paper
+				if rounded(x, y, .193, .456, .807, .524, .034) {
+					c = color.RGBA{119, 223, 207, 255}
+				}
+				if y >= .766 && y < .883 && math.Abs(math.Abs(x-.5)-(y-.732)*.87) < .036 {
+					c = light
 				}
 			case 1:
 				for j := range 4 {

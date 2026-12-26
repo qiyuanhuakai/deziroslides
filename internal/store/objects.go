@@ -94,8 +94,11 @@ func CopyObjects(p *Plan, sid string, index int, ids []string) (O, error) {
 			clip[kind] = append(List(clip[kind]), Copy(record))
 		}
 	}
-	walkFields(objects, func(parent O, key, kind string) {
-		if !slices.Contains([]string{"assets", "references", "datasets"}, kind) {
+	subsetSemantics(p.Book.Get("scenes", sid), sc, selected, true)
+	copyRules(p.Doc, clip)
+	copyParameters(p, clip)
+	walkFields(sc, func(parent O, key, kind string) {
+		if !slices.Contains([]string{"assets", "references", "datasets", "components", "entities"}, kind) {
 			return
 		}
 		take(kind, Str(parent[key]))
@@ -158,11 +161,15 @@ func PasteObjects(d O, plan *Plan, sid string, index int, scope string, batch O,
 		return nil, issue("INVALID_COMMAND", "/clipboard/elements")
 	}
 	var selected []string
+	names := map[string]string{}
 	err = EditLocal(d, "", sid, func(doc O) error {
 		ed := Edit{Doc: doc, Plan: local, I: index, Scope: scope}
 		var e error
-		selected, e = ed.paste(objects, source, sid)
+		selected, e = ed.pasteMapped(objects, source, sid, false, names)
 		return e
 	})
+	if err == nil {
+		pasteSemantics(d, clip, Find(d, "scenes", sid), sc, names)
+	}
 	return selected, err
 }

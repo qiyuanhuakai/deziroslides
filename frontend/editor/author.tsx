@@ -12,6 +12,7 @@ import { SpaceMap } from "./atlas";
 import { Studio } from "./motion/studio";
 import { StylePanel } from "./motion/looks";
 import { Timeline } from "./timeline";
+import { Recordings } from "./recordings";
 import { Timings } from "./timings";
 import { Space, spaceTools } from "./space";
 import { Rules } from "./events";
@@ -24,6 +25,7 @@ import { Design, designTools } from "./design";
 import { Arrange, arrangeTools } from "./arrange";
 import { Resources, Inspection } from "./resources";
 import "./author.css";
+import { SemanticTools, semanticTools } from "./semantic";
 
 export function Author({ view }: { view: View }) {
   const [open, show] = useState<{ request: Request; doc: Obj }>();
@@ -42,6 +44,7 @@ export function Author({ view }: { view: View }) {
       payload.kind !== "simulateEvents" &&
       payload.kind !== "pagePreview" &&
       payload.kind !== "inspect" &&
+      payload.kind !== "visualEditor" &&
       payload.kind !== "deliver"
     )
       return;
@@ -128,6 +131,8 @@ export function Author({ view }: { view: View }) {
     return <Studio key={count.current} {...props} />;
   if (["motionTransition", "changeTransition"].includes(open.request.kind))
     return <TransitionPanel key={count.current} {...props} />;
+  if (semanticTools.includes(open.request.kind))
+    return <SemanticTools key={count.current} {...props} />;
   if (open.request.kind === "motionLibrary")
     return <MotionLibrary key={count.current} {...props} />;
   if (open.request.kind === "spaceMap")
@@ -136,6 +141,8 @@ export function Author({ view }: { view: View }) {
     return <StylePanel key={count.current} {...props} />;
   if (open.request.kind === "deliver")
     return <Deliver key={count.current} {...props} />;
+  if (open.request.kind === "recordings")
+    return <Recordings key={count.current} {...props} />;
   if (open.request.kind === "timings")
     return <Timings key={count.current} {...props} />;
   if (["timeEditor", "pagePreview"].includes(open.request.kind))

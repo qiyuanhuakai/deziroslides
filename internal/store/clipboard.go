@@ -53,8 +53,11 @@ func (e Edit) Paste(objects []O) ([]string, error) {
 func (e Edit) paste(objects []O, source, destination string) ([]string, error) {
 	return e.pasteMapped(objects, source, destination, false)
 }
-func (e Edit) pasteMapped(objects []O, source, destination string, isolated bool) ([]string, error) {
+func (e Edit) pasteMapped(objects []O, source, destination string, isolated bool, mapping ...map[string]string) ([]string, error) {
 	names := make(map[string]string, len(objects))
+	if len(mapping) > 0 {
+		names = mapping[0]
+	}
 	for _, o := range objects {
 		id := Str(o["id"])
 		if id == "" || names[id] != "" {

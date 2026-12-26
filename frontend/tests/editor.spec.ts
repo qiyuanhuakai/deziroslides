@@ -179,7 +179,8 @@ test("drag gestures are single transactions and text is edited in-place", async 
     .poll(() => page.evaluate(() => (window as any).inputs.length))
     .toBe(1);
   const patch = await page.evaluate(() => (window as any).inputs[0]);
-  expect(patch.lock).toBeTruthy();
+  // Manual changes record origin without creating a layout protection.
+  expect(patch).not.toHaveProperty("lock");
   expect(patch.patches.A.x).toBeGreaterThan(169);
   await page.locator(".atom[data-id=title]").dblclick();
   await expect(page.locator(".tiptap")).toBeVisible();
@@ -249,7 +250,7 @@ test("one undoable move per key hold, multiple selection and cancellation", asyn
   await expect.poll(async () => (await inputs()).length).toBe(1);
   const [patch] = await inputs();
   expect(patch.patches.A.x).toBe(plan.base.elements.A.x + 3);
-  expect(patch.lock).toBe(true);
+  expect(patch).not.toHaveProperty("lock");
   await page.keyboard.down("ArrowDown");
   await page.keyboard.press("Escape");
   await page.keyboard.up("ArrowDown");

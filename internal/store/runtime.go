@@ -3,14 +3,19 @@ package store
 import (
 	"maps"
 	"slices"
+	"strings"
 )
 
 // The standalone player only needs the interaction declarations. Do not
 // transport notes, editing extensions or unused table columns with them.
-var runtimeFields = []string{"events", "views", "bindings", "variables", "layers", "stages", "title", "planes", "spatial", "description", "mode", "linked", "arrangement", "namedViews", "sync", "viewLayout"}
+var runtimeFields = []string{"events", "controls", "views", "bindings", "variables", "layers", "stages", "title", "planes", "spatial", "description", "mode", "initialViewIds", "linked", "arrangement", "namedViews", "sync", "viewLayout"}
 
 func runtimeLayout(scene, info O) {
 	if info["viewLayout"] != nil || len(List(scene["views"])) == 0 {
+		return
+	}
+	if scene["mode"] == "focus" {
+		info["viewLayout"] = O{"layout": "focus"}
 		return
 	}
 	for _, s := range List(scene["steps"]) {
@@ -30,31 +35,39 @@ func publicInfo(v any) any {
 
 // Copy only the branches with editing annotations. The plan can share large
 // immutable tables with the editor and with many other objects on the route.
-func pruneAnnotations(v any) (any, bool) {
+func pruneAnnotations(v any) (any, bool) { return pruneRecord(v, false) }
+
+// Extend the viewer's public projection explicitly when introducing new
+// features. Optional editor extensions may contain private session state.
+func playbackField(k string) bool {
+	if strings.HasPrefix(k, "x-") {
+		switch k {
+		case "x-alt", "x-anchor", "x-appearance", "x-assetId", "x-autoFit", "x-billboard", "x-caption", "x-cells", "x-chartColors", "x-codeLines", "x-constraints", "x-continuityId", "x-crop", "x-data", "x-dataset", "x-datasetId", "x-fit", "x-kind", "x-language", "x-layerId", "x-layout", "x-mask", "x-master", "x-name", "x-number", "x-plane", "x-planeId", "x-role", "x-screenFixed", "x-semanticZoom", "x-slice", "x-source":
+			return true
+		}
+		return false
+	}
+	switch k {
+	case "origins", "prompt", "prompts", "credentials", "credential", "localPath", "localURL", "authorPath", "history", "commentary", "apiKey", "password", "accessToken", "authToken", "rehearsal", "sourcePath", "filePath", "note", "notes", "private", "comment", "comments", "access_token", "api_key", "refreshToken", "connectionString", "token", "secret", "authorization", "authorId", "sessionId":
+		return false
+	}
+	return true
+}
+func pruneRecord(v any, idMap bool) (any, bool) {
 	switch value := v.(type) {
 	case O:
 		var out O
 		for k, x := range value {
-			// These maps have user-defined IDs for keys, not property names.
-			if (k == "values" || k == "itemOpacity" || k == "colors") && Obj(x) != nil {
-				continue
-			}
-			if IsPrivate(Obj(x)) {
+			if IsPrivate(Obj(x)) || !idMap && !playbackField(k) {
 				if out == nil {
 					out = maps.Clone(value)
 				}
 				delete(out, k)
 				continue
 			}
-			switch k {
-			case "note", "notes", "x-note", "x-notes", "private", "x-private", "comment", "comments", "x-comment", "x-comments":
-				if out == nil {
-					out = maps.Clone(value)
-				}
-				delete(out, k)
-				continue
-			}
-			if item, changed := pruneAnnotations(x); changed {
+			// User-defined IDs can be e.g. "note" or "x-score".
+			names := !idMap && Obj(x) != nil && (k == "values" || k == "itemOpacity" || k == "colors" || k == "stages" || k == "cellStyles")
+			if item, changed := pruneRecord(x, names); changed {
 				if out == nil {
 					out = maps.Clone(value)
 				}
@@ -141,4 +154,63 @@ func runtimeLink(link, runtime O) O {
 		return nil
 	}
 	return O{"id": link["id"], "members": members}
+}
+
+// Raw connection strings, refresh history and row metadata are author-only.
+func runtimeDataset(data O) O {
+	out := O{"id": data["id"]}
+	if Has(data, "title") {
+		out["title"] = data["title"]
+	}
+	columns := map[string]bool{}
+	for _, raw := range List(data["columns"]) {
+		col := Obj(raw)
+		visible := O{"id": col["id"], "title": col["title"]}
+		if Has(col, "unit") {
+			visible["unit"] = col["unit"]
+		}
+		columns[Str(col["id"])] = true
+		out["columns"] = append(List(out["columns"]), visible)
+	}
+	rows := []any{}
+	for _, raw := range List(data["rows"]) {
+		row := Obj(raw)
+		values := O{}
+		for k, v := range Obj(row["values"]) {
+			if columns[k] {
+				values[k] = v
+			}
+		}
+		rows = append(rows, O{"id": row["id"], "values": values})
+	}
+	out["rows"] = rows
+	return out
+}
+func usedVariables(runtime O) map[string]bool {
+	used := map[string]bool{}
+	var visit func(any)
+	visit = func(v any) {
+		switch x := v.(type) {
+		case O:
+			for key, raw := range x {
+				if key == "variables" {
+					continue
+				}
+				if key == "var" || key == "variableId" {
+					if id := Str(raw); id != "" {
+						used[id] = true
+					}
+				}
+				visit(raw)
+			}
+		case []any:
+			for _, raw := range x {
+				visit(raw)
+			}
+		}
+	}
+	for _, v := range runtime {
+		visit(v)
+	}
+	return used
 }

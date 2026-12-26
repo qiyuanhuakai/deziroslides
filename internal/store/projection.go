@@ -95,6 +95,9 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 	}
 	steps := clone(List(scene["steps"])).([]any)
 	flat := O{"schemaVersion": "1.0.0", "meta": meta, "base": base, "steps": steps}
+	if err := b.resolveSemantics(flat, scene, path); err != nil {
+		return nil, err
+	}
 	assets := O{}
 	continuity := map[string]string{}
 	layers, err := indexCollection(List(scene["layers"]), path+"/layers")
@@ -230,6 +233,7 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 	}
 	for i, v := range steps {
 		step := Obj(v)
+		delete(step, "origins")
 		stage := namedStages[Str(step["id"])]
 		if stage == nil && i+1 < len(stages) && !Has(Obj(stages[i+1]), "stepId") {
 			stage = Obj(stages[i+1])

@@ -850,3 +850,40 @@ body:has(> .bar:not([hidden])) #app > :is(.live-controls, .stage-nav) {
   * {
   cursor: var(--ink-cursor) !important;
 }
+
+.live-controls .live-widget {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  white-space: nowrap;
+  flex-shrink: 0;
+  touch-action: manipulation;
+}
+.live-controls .live-widget input {
+  accent-color: var(--accent, #218cef);
+  width: clamp(88px, 11vw, 165px);
+  min-height: 24px;
+  touch-action: none;
+}
+.live-controls .live-widget output {
+  min-width: 3ch;
+  font-variant-numeric: tabular-nums;
+}
+.live-controls .widget-handle {
+  cursor: grab;
+}
+.live-controls .widget-handle:active {
+  cursor: grabbing;
+}
+
+html.native-stage #screen {
+  background: #000;
+}
+html.native-stage .view,
+html.native-stage #app > :is(.live-controls, .stage-nav) {
+  transition: none !important;
+}
+html.native-stage .frame > .ink,
+html.native-stage .frame > .light {
+  visibility: hidden;
+}

@@ -1,3 +1,4 @@
+import { constrain } from "./constraints";
 import { applyMotion } from "./motion/evaluate";
 import type { Cue, MotionFrame } from "./motion/types";
 import { colorMix } from "./motion/math";
@@ -30,6 +31,7 @@ export type Transition = {
   base: State;
 };
 export type Timeline = {
+  span?: Timeline[];
   motion?: import("./motion/types").MotionTrack[];
   enter?: boolean;
   durationMs: number;
@@ -62,6 +64,7 @@ export type Effects = {
   progress?: number;
 };
 export type Mix = {
+  misses?: [string, string][];
   mode?: string;
   width?: number;
   height?: number;
@@ -76,6 +79,7 @@ export type Mix = {
   dy: number;
 };
 export type Frame = {
+  constrained?: boolean;
   motion?: Map<string, MotionFrame[]>;
   layout?: MotionFrame;
   timeMs?: number;
@@ -260,7 +264,10 @@ function crossPage(
   transition: Transition,
   ms: number,
 ): Frame {
-  const { sourceFrame, targetFrame, pairKeys } = deck.boundary(i, transition);
+  const { sourceFrame, targetFrame, pairKeys, misses } = deck.boundary(
+    i,
+    transition,
+  );
   const a = sourceFrame.state,
     b = targetFrame.state,
     stops = deck.plan.stops;
@@ -382,6 +389,7 @@ function crossPage(
     interpolate({ fill: from }, { fill: to }, ratio, true).fill ??
     (ratio < 0.5 ? from : to);
   frame.mix = {
+    misses,
     from: a,
     to: b,
     sourceFrame,
@@ -400,6 +408,8 @@ function crossPage(
 // Lower the Go compiler's absolute tracks into independent, seekable JS
 // timelines. The same evaluator runs in the editor and the offline file.
 export class Deck {
+  private expanded?: Deck;
+  private ends: number[] = [0];
   readonly states: Snapshot[] = [];
   readonly tracks: Track[][] = [[]];
   readonly cues: Cue[][] = [];
@@ -408,7 +418,12 @@ export class Deck {
   readonly height: number;
   private endpoints = new Map<
     number,
-    { sourceFrame: Frame; targetFrame: Frame; pairKeys: Map<string, string> }
+    {
+      sourceFrame: Frame;
+      targetFrame: Frame;
+      pairKeys: Map<string, string>;
+      misses: [string, string][];
+    }
   >();
   boundary(i: number, transition: Transition) {
     const cached = this.endpoints.get(i);
@@ -418,6 +433,7 @@ export class Deck {
     const a = sourceFrame.state,
       b = targetFrame.state;
     const pairKeys = new Map<string, string>();
+    const misses: [string, string][] = [];
     if (transition.type === "morph") {
       const manual = new Map(
         transition.matches?.map((m) => [m.from, m.disabled ? "" : m.to]),
@@ -445,6 +461,10 @@ export class Deck {
           (reserved.has(to) && !manual.has(id))
         )
           continue;
+        // Track actual discarded pairs, using the same decisions as playback.
+        // Explicitly disabled matches and unrelated objects are intentional.
+        if (el.type === "edge" && !manual.has(id)) continue;
+        misses.push([id, to]);
         const target = b.elements[to],
           kind = el["x-kind"];
         if (
@@ -475,10 +495,11 @@ export class Deck {
           (el.text !== target.text || el.content !== target.content)
         )
           continue;
+        misses.pop();
         pairKeys.set(to, id);
       }
     }
-    const out = { sourceFrame, targetFrame, pairKeys };
+    const out = { sourceFrame, targetFrame, pairKeys, misses };
     this.endpoints.set(i, out);
     return out;
   }
@@ -486,6 +507,31 @@ export class Deck {
     const { width, height } = size(plan);
     this.width = width;
     this.height = height;
+    if (plan.steps.some((s) => s.span?.length)) {
+      const steps: Timeline[] = [];
+      const stops = plan.stops?.slice(0, 1);
+      for (const [idx, st] of plan.steps.entries()) {
+        const span = st.span?.length ? st.span : [st];
+        for (const [j, item] of span.entries()) {
+          steps.push(item);
+          const stop = plan.stops?.[idx + 1];
+          if (stop)
+            stops?.push({
+              ...stop,
+              stepIndex: stop.stepIndex - span.length + j + 1,
+            });
+        }
+        this.ends.push(steps.length);
+      }
+      const full = (this.expanded = new Deck({ ...plan, steps, stops }));
+      for (const [i, n] of this.ends.entries()) {
+        this.states.push(full.states[n]);
+        this.cues.push(full.cues[n]);
+        this.elapsed.push(full.elapsed[n]);
+        if (i) this.tracks.push(full.tracks[n]);
+      }
+      return;
+    }
     let cues: Cue[] = [];
     this.cues.push(cues);
     this.elapsed.push(0);
@@ -562,9 +608,23 @@ export class Deck {
       (this.plan.steps[i - 1]?.transition
         ? 0
         : Math.min(ms, this.plan.steps[i - 1]?.durationMs ?? 0));
-    return frame;
+    return constrain(
+      frame,
+      this.plan.stops?.[i]?.stepIndex ?? i,
+      this.width,
+      this.height,
+    );
   }
   sample(i: number, ms: number, before?: Track): Frame {
+    if (this.expanded) {
+      let k = i ? this.ends[i - 1] + 1 : 0;
+      const end = this.ends[i];
+      while (k < end && ms >= this.expanded.plan.steps[k - 1].durationMs) {
+        ms -= this.expanded.plan.steps[k - 1].durationMs;
+        k++;
+      }
+      return this.expanded.sample(k, ms, before);
+    }
     const base = this.raw(i, ms, before);
     if (
       i > 0 &&

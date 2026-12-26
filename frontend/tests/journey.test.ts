@@ -229,3 +229,40 @@ test("ranges use elapsed time rather than equal slices, and blank stages are exp
   assert.deepEqual(stagePosition(plan, [1, 1], 0.2), { step: 1, ms: 0 });
   assert.equal(stagePosition(plan, null, 1).missing, true);
 });
+
+test("authored controls use typed session state, step ranges and the declared event", () => {
+  const p = build([
+    event("run", "control", set(9)),
+    event("another", "control", set(99)),
+  ]);
+  p.document.meta["x-scenes"].root.controls = [
+    {
+      id: "scale",
+      kind: "slider",
+      variableId: "n",
+      min: 0,
+      max: 10,
+      step: 0.5,
+    },
+    { id: "go", kind: "button", eventId: "run" },
+    { id: "show", kind: "switch", variableId: "shared" },
+  ];
+  const j = new Journey(p),
+    start = j.run({}, { type: "start" }).data;
+  const next = (s: typeof start, controlId: string, value?: unknown) =>
+    j.run(s, { type: "event", event: { type: "widget", controlId, value } })
+      .data;
+  const a = next(start, "scale", 2.3);
+  assert.equal(a.explore.local.vars.n, 2.5);
+  const b = next(a, "go");
+  assert.equal(b.explore.local.vars.n, 9);
+  assert.equal(next(b, "scale", 20).explore.problem, "INVALID_RANGE");
+  const c = next(b, "show", true);
+  assert.equal(c.explore.shared.shared, true);
+  const d = j.run(c, { type: "event", event: { type: "resetControls" } }).data;
+  assert.equal(d.explore.local.vars.n, 0);
+  assert.equal(d.explore.shared.shared, false);
+  assert.equal(c.explore.local.vars.n, 9);
+  assert.equal(start.explore.local.vars.n, 0);
+  assert.equal(next(d, "unknown").explore.problem, "DANGLING_CONTROL");
+});

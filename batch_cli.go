@@ -14,10 +14,11 @@ import (
 
 	"github.com/qiyuanhuakai/deziroslides/internal/dzs"
 	"github.com/qiyuanhuakai/deziroslides/internal/exporter"
+	"github.com/qiyuanhuakai/deziroslides/internal/inspection"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
-const layoutFlags = "layout min-font-size= pages= states= include-hidden route= supplements"
+const layoutFlags = "progress-json width= height= layout visual target= elements= min-projected-size= min-font-size= pages= states= include-hidden route= supplements"
 
 var errLayoutReported = errors.New("LAYOUT_FAILED")
 
@@ -44,8 +45,8 @@ func minSize(raw string) (float64, error) {
 // Keep structural validation browser-free. An explicitly requested gate
 // must never silently fall back to stored thumbnails or skip a failed render.
 func checkLayout(ctx context.Context, plan *store.Plan, f fileFlags, result O) error {
-	if f["layout"] == "" && f["min-font-size"] == "" {
-		for _, key := range []string{"pages", "states", "include-hidden", "route", "supplements"} {
+	if f["layout"] == "" && f["min-font-size"] == "" && f["visual"] == "" && f["min-projected-size"] == "" {
+		for _, key := range []string{"width", "height", "pages", "states", "include-hidden", "route", "supplements", "target", "elements"} {
 			if f[key] != "" {
 				return &store.Problem{Code: "LAYOUT_REQUIRED", Path: "/" + key}
 			}
@@ -57,6 +58,22 @@ func checkLayout(ctx context.Context, plan *store.Plan, f fileFlags, result O) e
 		return err
 	}
 	options := exporter.Options{States: f["states"], Pages: f["pages"], Route: f["route"], IncludeHidden: f["include-hidden"] != "", Supplements: f["supplements"] != "", Language: "zh"}
+	options.Visual = f["visual"] != "" || f["min-projected-size"] != ""
+	options.Target = f["target"]
+	for key, value := range map[string]*int{"width": &options.Width, "height": &options.Height} {
+		if f[key] == "" {
+			continue
+		}
+		if *value, err = strconv.Atoi(f[key]); err != nil || *value <= 0 {
+			return &store.Problem{Code: "INVALID_SIZE", Path: "/" + key}
+		}
+	}
+	if f["elements"] != "" {
+		options.Elements = strings.Split(f["elements"], ",")
+	}
+	if options.MinProjected, err = minSize(f["min-projected-size"]); err != nil {
+		return &store.Problem{Code: "INVALID_ARGUMENT", Path: "/min-projected-size"}
+	}
 	if err := measureLayout(ctx, plan, options, minimum, result); err != nil {
 		return err
 	}
@@ -70,6 +87,9 @@ func checkLayout(ctx context.Context, plan *store.Plan, f fileFlags, result O) e
 }
 
 func measureLayout(ctx context.Context, plan *store.Plan, options exporter.Options, minimum float64, result O) error {
+	if options.MinProjected == 0 && options.Visual {
+		options.MinProjected = 16
+	}
 	if options.States == "" {
 		options.States = "all"
 	}
@@ -80,19 +100,39 @@ func measureLayout(ctx context.Context, plan *store.Plan, options exporter.Optio
 	if len(d.States) == 0 {
 		return outputProblem("EMPTY_ROUTE")
 	}
+	if len(options.Elements) > 0 {
+		for _, id := range options.Elements {
+			located := false
+			for _, v := range d.States {
+				if id == "" {
+					break
+				}
+				step := d.StepAt(v)
+				if step.S.Elements[id] != nil || step.P.Elements[id] != nil {
+					located = true
+					break
+				}
+			}
+			if !located {
+				return &store.Problem{Code: "NOT_FOUND", Path: "/elements", IDs: []string{id}}
+			}
+		}
+	}
+	stops, limited := d.VisualSamples()
 	ctx, cancel := context.WithTimeout(ctx, time.Minute+time.Duration(len(d.States))*10*time.Second)
 	defer cancel()
 	issues, err := runHeadless(ctx, d, minimum, nil)
 	if err != nil {
 		return err
 	}
-	result["ok"] = len(issues) == 0
-	result["scope"] = "layout"
-	result["layout"] = O{"renderer": "chromium.headless", "statesChecked": len(d.States), "minFontPx": minimum, "issues": issues}
-	if len(issues) == 0 {
-		return nil
+	progressDelivery(ctx, "visualBusy", len(d.States), len(d.States))
+	if ctx.Err() != nil {
+		return ctx.Err()
 	}
-	result["code"] = "LAYOUT_FAILED"
+	inspection.Report(plan, d, issues, minimum, result, stops, limited)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	return nil
 }
 
@@ -144,6 +184,43 @@ func readBatch(in io.Reader) ([]any, error) {
 	return cmds, nil
 }
 
+// Command streams keep their old syntax. A task file uses the MCP scope
+// contract, with unknown fields rejected rather than widening permissions.
+func readFileTask(f fileFlags) (store.Task, error) {
+	task := store.Task{}
+	reject := func() (store.Task, error) { return store.Task{}, &store.Problem{Code: "INVALID_SCOPE", Path: "/task"} }
+	if file := f["task"]; file != "" {
+		in, err := os.Open(file)
+		if err != nil {
+			return task, &store.Problem{Code: "OPEN_FAILED", Path: "/task"}
+		}
+		defer in.Close()
+		const limit = 1 << 20
+		raw, err := io.ReadAll(io.LimitReader(in, limit+1))
+		if err != nil || len(raw) > limit {
+			return reject()
+		}
+		raw = bytes.TrimSpace(bytes.TrimPrefix(raw, []byte{0xef, 0xbb, 0xbf}))
+		if len(raw) == 0 || raw[0] != '{' {
+			return reject()
+		}
+		decoder := json.NewDecoder(bytes.NewReader(raw))
+		decoder.DisallowUnknownFields()
+		if decoder.Decode(&task) != nil || decoder.Decode(&struct{}{}) != io.EOF {
+			return reject()
+		}
+	}
+	if name := f["mode"]; name != "" {
+		if task.Mode != "" && task.Mode != name {
+			return reject()
+		}
+		task.Mode = name
+	} else if f["task"] == "" {
+		task.Mode = "direct"
+	}
+	return task, store.ValidateTask(task)
+}
+
 func applyBatch(ctx context.Context, p *store.Project, src, dst string, f fileFlags) error {
 	file := f["commands"]
 	if file == "" || p.Origin.Kind() != dzs.Presentation {
@@ -158,17 +235,24 @@ func applyBatch(ctx context.Context, p *store.Project, src, dst string, f fileFl
 		defer stream.Close()
 		in = stream
 	}
+	task, err := readFileTask(f)
+	if err != nil {
+		return err
+	}
 	dry := f["dry-run"] != ""
 	overwrite := f["overwrite"] != ""
 	isJSON := strings.HasSuffix(strings.ToLower(dst), ".deziro.json")
-	if dst != "" && (dzs.SamePath(src, dst) || file != "-" && dzs.SamePath(file, dst)) {
+	if dst != "" && (dzs.SamePath(src, dst) || file != "-" && dzs.SamePath(file, dst) || dzs.SamePath(f["task"], dst)) {
 		return outputProblem("CONFLICT")
 	}
 	if dst != "" && !isJSON && dzs.Kind(dst) != dzs.Presentation {
 		return outputProblem("KIND_MISMATCH")
 	}
+	if !dry && ((task.Mode == "direct" && dst == "") || (task.Mode == "suggest" || task.Mode == "proposal") && (dst != "" || overwrite)) {
+		return outputProblem("INVALID_ARGUMENT")
+	}
 	var baseline dzs.Fingerprint
-	if !dry {
+	if !dry && dst != "" {
 		var err error
 		baseline, err = dzs.Baseline(dst)
 		if err != nil {
@@ -186,27 +270,72 @@ func applyBatch(ctx context.Context, p *store.Project, src, dst string, f fileFl
 	doc.Adopt(p)
 	// Commit only to a private store, even for a dry run. All validation and
 	// rendering must see the final candidate, not the unedited input.
-	res, err := doc.Commands(doc.Read().Revision, cmds, true, false)
-	if err != nil {
-		return err
-	}
 	next := doc.Read()
+	var res store.Result
+	var proposal *store.Proposal
+	if task.Mode == "" || task.Mode == "proposal" {
+		proposal, next.Plan, err = store.PrepareProposal(next, task, []store.ChangeGroup{{ID: "batch", Operations: cmds}})
+		if err != nil {
+			return err
+		}
+		task = proposal.Task
+		res = proposal.Groups[0].Summary
+		if !dry && task.Mode == "direct" && dst == "" {
+			return outputProblem("INVALID_ARGUMENT")
+		}
+		if task.Mode == "direct" && !dry {
+			// Install the exact preflighted plan (including generated IDs) in
+			// this private store so a direct write cannot rerun the commands.
+			doc.Adopt(&store.Project{Plan: next.Plan, Origin: p.Origin})
+			next = doc.Read()
+		}
+	} else {
+		res, err = doc.CommandsFor(next.Revision, cmds, true, false, task)
+		if err != nil {
+			return err
+		}
+		next = doc.Read()
+	}
 	if err = store.ValidateReferences(next.Plan); err != nil {
 		return err
 	}
 	if err = store.ValidateMedia(next.Doc); err != nil {
 		return err
 	}
-	result := O{"ok": true, "dryRun": dry, "written": false, "commands": len(cmds), "applied": res.Applied, "affected": res.Affected, "skipped": res.Skipped, "warnings": res.Warnings}
+	result := O{"ok": true, "mode": task.Mode, "dryRun": dry, "written": false, "commands": len(cmds), "applied": res.Applied, "affected": res.Affected, "skipped": res.Skipped, "preferred": res.Preferred, "warnings": res.Warnings}
 	if err = checkLayout(ctx, next.Plan, f, result); err != nil {
 		return err
 	}
-	if !dry {
+	if task.ID != "" {
+		result["task_id"] = task.ID
+	}
+	if err = p.Origin.CheckSource(ctx); err != nil {
+		return err
+	}
+	if !dry && task.Mode == "proposal" {
+		if p.Origin.ID() == "" {
+			return &store.Problem{Code: "DOCUMENT_ID_REQUIRED", Path: "/document_id"}
+		}
+		if err = store.LocalReviews().Save(ctx, proposal); err != nil {
+			return err
+		}
+		result["status"] = "pending_review"
+		result["proposal_id"] = proposal.ID
+		result["document_id"] = proposal.DocumentID
+		result["digest"] = proposal.Digest
+	}
+	if !dry && task.Mode == "direct" {
 		if isJSON {
-			t := dzs.Transaction{Path: dst, Expected: &baseline, Overwrite: overwrite, Protect: []string{src, file}}
+			t := dzs.Transaction{Path: dst, Expected: &baseline, Overwrite: overwrite, Protect: []string{src, file, f["task"]}, Commit: func(swap func() (dzs.Fingerprint, error)) error {
+				if e := p.Origin.CheckSource(ctx); e != nil {
+					return e
+				}
+				_, e := swap()
+				return e
+			}}
 			err = store.ExportJSON(ctx, t, next.Doc, p.Origin.Container)
 		} else {
-			err = doc.SaveProject(ctx, dst, store.SaveOptions{Revision: next.Revision, Expected: &baseline, Copy: true, Overwrite: overwrite})
+			err = doc.SaveProject(ctx, dst, store.SaveOptions{Revision: next.Revision, Expected: &baseline, Copy: true, VerifySource: true, Overwrite: overwrite})
 			if a := doc.Read().Origin.Container.Archive; a != nil && a != p.Origin.Container.Archive {
 				defer a.Close()
 			}

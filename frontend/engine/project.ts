@@ -1,15 +1,17 @@
+import { Affine } from "./matrix";
 import { Frame, Obj } from "./plan";
 export type Box = [number, number, number, number];
 export type Point = [number, number];
 export type Projection = {
-  world: DOMMatrix;
-  mat: DOMMatrix;
+  world: Affine;
+  mat: Affine;
   alpha: number;
   box: Box;
   corners: Point[];
   depth: number;
   back: boolean;
   css: string;
+  transform?: number[];
   offset: Point;
   point: (u: number, v: number) => Point;
 };
@@ -22,7 +24,7 @@ export function geometry(
 ) {
   const { state: s, fx } = frame,
     c = s.camera;
-  const cam = new DOMMatrix();
+  const cam = new Affine();
   if (!flat)
     cam
       .rotateSelf(0, 0, -c.roll)
@@ -58,7 +60,7 @@ export function geometry(
       x = o.pivotX ?? w / 2,
       y = o.pivotY ?? h / 2;
     const scale = (o.scale ?? 1) * (f?.scale ?? 1);
-    const m = p ? DOMMatrix.fromMatrix(p.world) : new DOMMatrix();
+    const m = p ? Affine.fromMatrix(p.world) : new Affine();
     const appearance = o["x-appearance"];
     m.translateSelf(
       o.x + x,
@@ -76,7 +78,7 @@ export function geometry(
     // subjects move. Keep its own animation, pivot and inherited transforms.
     const fixed = o["x-screenFixed"] === true && !o["x-anchor"]?.targetId;
     const a = fixed
-      ? new DOMMatrix().translateSelf(-width / 2, -height / 2).multiplySelf(m)
+      ? new Affine().translateSelf(-width / 2, -height / 2).multiplySelf(m)
       : cam.multiply(m);
     const persp = flat || fixed ? Infinity : c.perspective;
     const zoom = fixed ? 1 : c.zoom;
@@ -236,6 +238,18 @@ export function geometry(
         B = (tr[1] * (1 + u) - tl[1]) / w,
         C = (bl[0] * (1 + v) - tl[0]) / h,
         D = (bl[1] * (1 + v) - tl[1]) / h;
+      const gx = u / w,
+        gy = v / h;
+      g.transform = [
+        A + offset[0] * gx,
+        B + offset[1] * gx,
+        C + offset[0] * gy,
+        D + offset[1] * gy,
+        tl[0] + offset[0],
+        tl[1] + offset[1],
+        gx,
+        gy,
+      ];
       g.css =
         "translate(" +
         offset[0] +

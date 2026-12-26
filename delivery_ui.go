@@ -21,12 +21,25 @@ func (b *Bridge) Delivery(rev uint64, format, raw string, choose bool) (O, error
 	if err := json.Unmarshal([]byte(raw), &opt); err != nil {
 		return nil, err
 	}
-	if format != "png" && format != "pdf" && format != "html" && format != "pptx" {
+	if format != "png" && format != "pdf" && format != "html" && format != "pptx" && format != "mp4" && format != "sequence" {
 		return nil, outputProblem("UNSUPPORTED_FORMAT")
+	}
+	opt.Revision = r.Revision
+	if format == "sequence" {
+		opt.Sequence = true
 	}
 	delivery, err := exporter.PlanDelivery(r.Plan, format, opt)
 	if err != nil {
 		return nil, err
+	}
+	ctx := context.Background()
+	if choose || opt.Detailed {
+		var end func()
+		ctx, end, err = b.h.exportStatus.start()
+		if err != nil {
+			return nil, err
+		}
+		defer end()
 	}
 	if !choose {
 		warnings := []any{}
@@ -63,24 +76,61 @@ func (b *Bridge) Delivery(rev uint64, format, raw string, choose bool) (O, error
 		for name := range missing {
 			names = append(names, name)
 		}
-		return O{"width": delivery.Width, "height": delivery.Height, "pages": len(delivery.States), "states": delivery.States, "warnings": warnings, "fonts": names}, nil
+		head := O{"width": delivery.Width, "height": delivery.Height, "pages": len(delivery.States), "states": delivery.States, "warnings": warnings, "fonts": names}
+		if delivery.Format == "html" {
+			pack, e := exporter.BuildHTML(delivery, false)
+			if e != nil {
+				return nil, e
+			}
+			head["delivery"] = pack.Report
+		}
+		previewMovie(ctx, delivery, head)
+		if err := preflightOffice(ctx, delivery, head); err != nil {
+			return nil, err
+		}
+		return head, nil
 	}
 	var path, language string
 	var keep bool
 	mygo.RunOnMain(func() {
 		h := b.h
 		language, keep = h.prefs.Language, h.prefs.Keep
+		if opt.Sequence {
+			path, err = mygo.Dialog.Save(mygo.SaveDialogOptions{Parent: h.win, Title: h.prefs.T("movieSequenceFolder"), DefaultPath: "Frames"})
+			return
+		}
 		path, err = mygo.Dialog.Save(mygo.SaveDialogOptions{Parent: h.win, Title: h.prefs.T("export"), DefaultPath: "Slides." + format, Filters: []mygo.FileFilter{{Name: strings.ToUpper(format), Extensions: []string{format}}}})
 	})
 	if err != nil || path == "" {
 		return nil, err
 	}
-	confirmed := strings.EqualFold(filepath.Ext(path), "."+format)
+	if opt.Folder {
+		if strings.EqualFold(filepath.Ext(path), ".html") {
+			path = strings.TrimSuffix(path, filepath.Ext(path))
+		}
+		if !outputName(filepath.Base(path)) {
+			return nil, outputProblem("INVALID_OUTPUT_NAME")
+		}
+	}
+	confirmed := opt.Sequence || opt.Folder || strings.EqualFold(filepath.Ext(path), "."+format)
 	if !confirmed {
 		path += "." + format
 	}
 	if r.Revision != b.h.doc.Read().Revision {
 		return nil, fmt.Errorf("CONFLICT")
 	}
-	return deliver(context.Background(), filepath.Dir(path), filepath.Base(path), r.Plan, opt, language, keep, confirmed)
+	result, err := deliver(ctx, filepath.Dir(path), filepath.Base(path), r.Plan, opt, language, keep, confirmed && !opt.Folder && !opt.Sequence)
+	if err != nil && ctx.Err() != nil {
+		return nil, fmt.Errorf("DELIVERY_CANCELLED")
+	}
+	if err == nil {
+		if files, ok := result["files"].([]string); ok && len(files) > 0 && !opt.Folder {
+			path = filepath.Join(filepath.Dir(path), files[0])
+		}
+		state := &b.h.exportStatus
+		state.mu.Lock()
+		state.path = path
+		state.mu.Unlock()
+	}
+	return result, err
 }

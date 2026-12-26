@@ -212,7 +212,7 @@ func (s *Service) motionCall(name string, a O) (O, error) {
 	if err != nil {
 		return nil, err
 	}
-	result, err := s.Store.Commands(r.Revision, commands, true, !commit)
+	result, err := s.Store.CommandsFor(r.Revision, commands, true, !commit, s.author.guard)
 	if err != nil {
 		return nil, err
 	}

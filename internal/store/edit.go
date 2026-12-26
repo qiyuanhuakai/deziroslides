@@ -54,7 +54,7 @@ func (e Edit) Patch(id string, patch O, lock bool) error {
 		Ensure(def, "meta")["lockedLayout"] = true
 	}
 	if e.Global() {
-		Apply(def, patch)
+		Apply(def, localOverride(e.Doc, id, patch))
 		return nil
 	}
 	// Refine the existing keyframe. Edits to a newly inserted object belong

@@ -23,6 +23,9 @@ import (
 )
 
 func init() {
+	if os.Getenv("SLIDES_ISOLATED") != "" && runtime.GOOS == "windows" {
+		testWindowOptions = func(o *mygo.WindowOptions) { o.DisableFocus = true; o.SkipTaskbar = true; o.Hidden = true }
+	}
 	ready = append(ready, func(h *host) {
 		dir := os.Getenv("SLIDES_SMOKE")
 		if dir == "" {
@@ -42,7 +45,7 @@ func init() {
 				}
 				status, err := page.Eval(`[document.readyState, location.href, typeof window.mygo, navigator.userAgent,
 					innerWidth, innerHeight, document.visibilityState,
-					document.querySelector(".editor-dialog .problem")?.textContent,
+					document.querySelector(".editor-dialog .problem, .rec-warning")?.textContent,
 					document.querySelector(".editor-dialog[open]")?.getAttribute("aria-label"),
 					document.querySelector(".slide-list .page[aria-current]")?.textContent,
 					[...document.querySelectorAll(".paper .atom")].map(x=>x.dataset.kind||x.querySelector("[data-kind]")?.dataset.kind||x.dataset.id).slice(0,8),
@@ -109,6 +112,18 @@ func init() {
 				}
 			}
 			wait(`document.querySelectorAll(".start-panel .slot-preview").length===4 && !document.querySelector(".paper .atom")`)
+			if os.Getenv("SLIDES_ONLY_AUTHOR") != "" {
+				testAuthoring(h, wait, eval, run, snapshot)
+				return
+			}
+			if os.Getenv("SLIDES_ONLY_RECORDING") != "" {
+				testRecording(h, until, dir)
+				return
+			}
+			testAudienceStage(h, until, dir)
+			if os.Getenv("SLIDES_ONLY_STAGE") != "" {
+				return
+			}
 			if snap := h.doc.Read(); snap.Dirty || len(snap.Book.Pages) != 1 || len(snap.Book.Scenes["s1"].Steps) != 0 {
 				log.Fatal("startup slide is not a clean static page")
 			}

@@ -134,7 +134,7 @@ func stripShared(v any, template bool) any {
 				}) {
 					continue
 				}
-			case "history", "absolutepath", "filepath", "localpath", "recent", "undo", "redo", "sourcepath", "cache", "authorpath", "username", "comments", "comment", "revision":
+			case "visualintent", "origins", "recordings", "prompts", "brief", "history", "absolutepath", "filepath", "localpath", "recent", "undo", "redo", "sourcepath", "cache", "authorpath", "username", "comments", "comment", "revision":
 				continue
 			}
 			if template && (key == "note" || key == "notes" || key == "author") {
@@ -458,6 +458,7 @@ func Extract(p *Plan, opt Selection) (*Bundle, error) {
 			delete(d, k)
 		}
 		copyDesignDependencies(p, d, &issues)
+		copyParameters(p, d)
 	}
 	return finishBundle(Obj(stripShared(d, false)), file, issues)
 }
@@ -467,7 +468,7 @@ func ReviewImport(p *Plan, source *Project) Review {
 	w, h := Viewport(p.Doc)
 	u, v := Viewport(source.Doc)
 	r.Scale = min(w/u, h/v)
-	for _, key := range []string{"themes", "masters", "layouts", "datasets", "variables"} {
+	for _, key := range []string{"themes", "masters", "layouts", "datasets", "variables", "components", "entities"} {
 		for _, item := range List(source.Doc[key]) {
 			id := Str(Obj(item)["id"])
 			if x := Find(p.Doc, key, id); x != nil && !reflect.DeepEqual(x, item) {

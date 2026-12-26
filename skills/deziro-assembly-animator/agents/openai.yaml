@@ -1,4 +1,4 @@
 interface:
-  display_name: "DeziroSlides 图演示编排"
-  short_description: "用图元和可逆动画编排字符串、分层卡片及图遍历教学演示"
-  default_prompt: "请用 $deziro-assembly-animator 将给定示意图编排为分步演示，并核对各关键帧。"
+  display_name: "DeziroSlides 演示创作"
+  short_description: "从材料和已有文稿制作可编辑的分步演示，审阅修改并离线交付"
+  default_prompt: "请用 $deziro-assembly-animator 根据这些材料制作可编辑的分步演示，检查关键帧并交付 DZS 与离线 HTML。"

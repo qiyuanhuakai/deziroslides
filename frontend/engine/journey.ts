@@ -642,6 +642,12 @@ export class Journey {
         );
       const matching = events.filter((e: Obj) => {
         const on = e.on;
+        if (evt.type === "widget") {
+          return (
+            e.id === evt.eventId &&
+            (e.when === undefined || !!evaluateNow(e.when, e.fallback ?? false))
+          );
+        }
         const type =
           on.type === evt.type ||
           (fallbackHover && on.type === "hover") ||
@@ -714,6 +720,69 @@ export class Journey {
         v && l.linked ? Object.values(l.columns) : [dest];
       changed = true;
       switch (a.type) {
+        case "widget": {
+          const widget = (def.controls ?? []).find(
+            (c: Obj) => c.id === a.controlId,
+          );
+          if (!widget) fail("DANGLING_CONTROL");
+          let value = a.value;
+          if (widget.kind !== "button") {
+            const variable = variableDefs(p, def).find(
+              (d) => d.id === widget.variableId,
+            );
+            if (!variable) fail("DANGLING_VARIABLE");
+            value = valueFor(variable!, value);
+            if (widget.kind === "slider" || widget.kind === "handle") {
+              const min = widget.min ?? 0,
+                max = widget.max ?? 100,
+                step = widget.step ?? 1;
+              if (
+                typeof value !== "number" ||
+                !Number.isFinite(value) ||
+                value < min ||
+                value > max
+              )
+                fail("INVALID_RANGE");
+              value = clamp(
+                Number(
+                  (min + Math.round((value - min) / step) * step).toPrecision(
+                    13,
+                  ),
+                ),
+                min,
+                max,
+              );
+            }
+            if (
+              widget.kind === "options" &&
+              widget.options?.length &&
+              !widget.options.includes(value)
+            )
+              fail("INVALID_ENUM");
+            const vars = sharedDef(variable!) ? x.shared : dest.vars;
+            vars[variable!.id] = value;
+          }
+          if (widget.eventId)
+            fire({
+              type: "widget",
+              eventId: widget.eventId,
+              value,
+              viewId: a.viewId,
+              elementId: widget.elementId,
+            });
+          break;
+        }
+        case "resetControls": {
+          for (const widget of def.controls ?? []) {
+            const variable = variableDefs(p, def).find(
+              (d) => d.id === widget.variableId,
+            );
+            if (variable)
+              (sharedDef(variable) ? x.shared : dest.vars)[variable.id] =
+                initial(variable);
+          }
+          break;
+        }
         case "visitPage": {
           // A temporary visit uses a real route occurrence. It can be
           // nested with subscenes, even when the route revisits a page.

@@ -141,12 +141,14 @@ export interface Prefs {
   auto: boolean;
   autoInstall: boolean;
   keep: boolean;
+  stage?: string;
   backend?: string;
   wheelZoom?: boolean;
   reverseWheel?: boolean;
 }
 
 export interface PresenterState {
+  clockHold?: boolean;
   sessionId: string;
   revision: number;
   sequence: number;
@@ -207,6 +209,7 @@ export interface State {
 }
 
 export interface Step {
+  span?: Step[];
   motion?: MotionTrack[];
   enter?: boolean;
   durationMs: number;
@@ -284,10 +287,17 @@ export interface View {
 
 export const Bridge = {
   action: bind<[string, string], void>("Bridge.Action", (arg0: string, arg1: string) => [arg0, arg1]),
+  agentPolicy: bind<[string], void>("Bridge.AgentPolicy", (arg0: string) => [arg0]),
+  audienceControls: bind<[string, number, string], void>("Bridge.AudienceControls", (arg0: string, arg1: number, arg2: string) => [arg0, arg1, arg2]),
+  audienceFallback: bind<[string, boolean], Record<string, unknown>>("Bridge.AudienceFallback", (arg0: string, arg1: boolean) => [arg0, arg1]),
   authoring: bind<[string, number], Record<string, unknown>>("Bridge.Authoring", (arg0: string, arg1: number) => [arg0, arg1]),
+  cancelDelivery: bind<[], void>("Bridge.CancelDelivery", () => []),
+  cancelVisual: bind<[], void>("Bridge.CancelVisual", () => []),
   clock: bind<[], number>("Bridge.Clock", () => []),
   delivery: bind<[number, string, string, boolean], Record<string, unknown>>("Bridge.Delivery", (arg0: number, arg1: string, arg2: string, arg3: boolean) => [arg0, arg1, arg2, arg3]),
+  deliveryProgress: bind<[], Record<string, unknown>>("Bridge.DeliveryProgress", () => []),
   drafts: bind<[], Draft[]>("Bridge.Drafts", () => []),
+  example: bind<[string, string], Record<string, unknown>>("Bridge.Example", (arg0: string, arg1: string) => [arg0, arg1]),
   fileReview: bind<[string], Record<string, unknown>>("Bridge.FileReview", (arg0: string) => [arg0]),
   floatingNote: bind<[string], string>("Bridge.FloatingNote", (arg0: string) => [arg0]),
   fontFile: bind<[string, string, boolean], Record<string, unknown>>("Bridge.FontFile", (arg0: string, arg1: string, arg2: boolean) => [arg0, arg1, arg2]),
@@ -300,15 +310,25 @@ export const Bridge = {
   layoutDone: bind<[string, string], void>("Bridge.LayoutDone", (arg0: string, arg1: string) => [arg0, arg1]),
   lookupDOI: bind<[string], Record<string, unknown>>("Bridge.LookupDOI", (arg0: string) => [arg0]),
   motionExamples: bind<[string, number], Example[]>("Bridge.MotionExamples", (arg0: string, arg1: number) => [arg0, arg1]),
+  paintAudience: bind<[string, string], string>("Bridge.PaintAudience", (arg0: string, arg1: string) => [arg0, arg1]),
   preview: bind<[string], Record<string, unknown>>("Bridge.Preview", (arg0: string) => [arg0]),
   previewChanges: bind<[string], Plan | null>("Bridge.PreviewChanges", (arg0: string) => [arg0]),
+  recordingControl: bind<[string, string, boolean], Record<string, unknown>>("Bridge.RecordingControl", (arg0: string, arg1: string, arg2: boolean) => [arg0, arg1, arg2]),
+  recordings: bind<[number, string, string], Record<string, unknown>>("Bridge.Recordings", (arg0: number, arg1: string, arg2: string) => [arg0, arg1, arg2]),
   recoverDraft: bind<[string, boolean], boolean>("Bridge.RecoverDraft", (arg0: string, arg1: boolean) => [arg0, arg1]),
+  replaySound: bind<[string, number], string>("Bridge.ReplaySound", (arg0: string, arg1: number) => [arg0, arg1]),
+  revealDelivery: bind<[], void>("Bridge.RevealDelivery", () => []),
+  reviews: bind<[string, string], Record<string, unknown>>("Bridge.Reviews", (arg0: string, arg1: string) => [arg0, arg1]),
   saveTimings: bind<[Timing[]], void>("Bridge.SaveTimings", (arg0: Timing[]) => [arg0]),
   settled: bind<[string, string], void>("Bridge.Settled", (arg0: string, arg1: string) => [arg0, arg1]),
   storedPreview: bind<[string, number], string>("Bridge.StoredPreview", (arg0: string, arg1: number) => [arg0, arg1]),
+  structure: bind<[number, string], Record<string, unknown>[]>("Bridge.Structure", (arg0: number, arg1: string) => [arg0, arg1]),
   sync: bind<[], Record<string, unknown>>("Bridge.Sync", () => []),
   thumbnail: bind<[string, number], Plan | null>("Bridge.Thumbnail", (arg0: string, arg1: number) => [arg0, arg1]),
   view: bind<[], CanvasView>("Bridge.View", () => []),
+  visual: bind<[string], Record<string, unknown>>("Bridge.Visual", (arg0: string) => [arg0]),
+  visualProgress: bind<[], Record<string, unknown>>("Bridge.VisualProgress", () => []),
+  voiceChunk: bind<[string, number, string], void>("Bridge.VoiceChunk", (arg0: string, arg1: number, arg2: string) => [arg0, arg1, arg2]),
 } as const;
 
 export const Printer = {
@@ -321,7 +341,9 @@ export const Printer = {
 /** Events sent by the Go side. Subscribe with `events.name.on(listener)`. */
 export const events = {
   layout: event<Record<string, unknown>>("layout"),
+  audienceLost: event<boolean>("audience-lost"),
   author: event<Record<string, unknown>>("author"),
+  reviews: event<Record<string, unknown>>("reviews"),
   commitInput: event<string>("commitInput"),
   view: event<CanvasView>("view"),
   preview: event<boolean>("preview"),

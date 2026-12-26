@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Plus, PanelTopOpen } from "lucide-react";
-import type { Obj } from "../engine/plan";
+import { size as viewport, type Obj } from "../engine/plan";
 import { endpoints } from "../engine/stages";
 import { record, submit, uid, type ToolProps } from "./authoring";
 import {
@@ -175,7 +175,7 @@ export function Comparison(tool: ToolProps) {
   const { t, doc, request } = tool;
   const current = doc.scene,
     scene = request.scene,
-    size = doc.meta.viewport;
+    size = viewport(tool.view.plan);
   const [tab, pick] = useState("compareColumns"),
     [i, select] = useState(0),
     [j, phaseIndex] = useState(0);
@@ -188,6 +188,22 @@ export function Comparison(tool: ToolProps) {
   );
   const [arrange, arrangeAs] = useState(current.arrangement ?? "row"),
     [linked, lock] = useState(!!current.linked);
+  const [preferred, prefer] = useState<string[]>(
+    current.initialViewIds ?? views.map((v) => v.id).slice(0, 2),
+  );
+  const initial = [
+    ...new Set([
+      ...preferred.filter((id) => views.some((v) => v.id === id)),
+      ...views.map((v) => v.id),
+    ]),
+  ].slice(0, 2);
+  const selectInitial = (index: number, value: string) => {
+    const next = initial.slice();
+    const from = next.indexOf(value);
+    if (from >= 0) next[from] = next[index];
+    next[index] = value;
+    prefer(next);
+  };
   const [progress, setProgress] = useState(1);
   const [cue, addStops] = useState(
     !current.steps.length && !current.stages?.length,
@@ -218,6 +234,9 @@ export function Comparison(tool: ToolProps) {
       views,
       stages,
       mode,
+      ...(current.initialViewIds || ["single", "pair", "focus"].includes(mode)
+        ? { initialViewIds: initial }
+        : {}),
       arrangement: arrange,
       linked,
       ...(steps.length !== current.steps.length ? { steps } : {}),
@@ -318,7 +337,7 @@ export function Comparison(tool: ToolProps) {
                 choose={select}
                 save={write}
                 create={
-                  sources.length && views.length < 4
+                  sources.length && views.length < 12
                     ? () =>
                         makeView(
                           sources.find(
@@ -333,7 +352,7 @@ export function Comparison(tool: ToolProps) {
                 t={t}
                 ordered
               />
-              {views.length < 4 && (
+              {views.length < 12 && (
                 <button onClick={blank} data-create="column">
                   <Plus />
                   {t("blankCompare")}
@@ -367,7 +386,7 @@ export function Comparison(tool: ToolProps) {
                       change={chooseMode}
                       options={options(
                         t,
-                        ["four", "pair", "single", "overview"],
+                        ["four", "pair", "single", "focus", "overview"],
                         "compare_",
                       )}
                     />
@@ -378,6 +397,23 @@ export function Comparison(tool: ToolProps) {
                       options={options(t, ["row", "grid"], "compare_")}
                     />
                   </div>
+                  {["single", "pair", "focus"].includes(mode) && (
+                    <div className="pair">
+                      {initial
+                        .slice(0, mode === "pair" ? 2 : 1)
+                        .map((id, n) => (
+                          <Pick
+                            key={n}
+                            label={t(
+                              n ? "compareSecondStart" : "compareFirstStart",
+                            )}
+                            value={id}
+                            change={(value) => selectInitial(n, value)}
+                            options={items(views, viewLabel)}
+                          />
+                        ))}
+                    </div>
+                  )}
                   <Check label={t("cameraLink")} value={linked} change={lock} />
                   <Check
                     label={t("compareCrop")}

@@ -283,6 +283,9 @@ func readTree(dir string, source Object) (Object, Package, error) {
 	meta["entries"] = preserved
 	p := Package{git: baseline, Kind: str(meta["kind"]), ID: str(meta["documentId"]), Created: str(meta["createdWith"]), Meta: meta, Index: index, Entry: obj(index["entryPoint"]), Extensions: map[string][]byte{}}
 	if git {
+		if e = joinVisits(obj(tree["header"]), readObject); e != nil {
+			return nil, p, e
+		}
 		if e = decodeRich(obj(tree["header"])); e != nil {
 			return nil, p, e
 		}

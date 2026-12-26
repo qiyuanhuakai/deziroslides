@@ -17,9 +17,9 @@ import (
 )
 
 var fileCommands = map[string]string{
-	"locate":  "scene= element= op= asset=",
-	"inspect": "", "validate": "full " + layoutFlags, "apply": "commands= overwrite dry-run " + layoutFlags, "unpack": "git", "pack": "overwrite no-previews",
-	"new": "template= overwrite no-previews", "template": "examples overwrite no-previews language= preflight",
+	"locate":  "scene= element= op= asset= entity= component= instance= relation= recording= visit= occurrence= control= route= beat= dataset= variable=",
+	"inspect": "recordings", "validate": "full " + layoutFlags, "apply": "commands= mode= task= overwrite dry-run " + layoutFlags, "unpack": "git", "pack": "overwrite no-previews",
+	"new": "template= example= language= overwrite no-previews", "template": "examples overwrite no-previews language= preflight",
 	"extract": "scene= slide= elements= step= resolve= rebind= overwrite no-previews preflight",
 	"convert": "overwrite no-previews git", "thumbnail": "size=", "salvage": "replace= no-previews preflight",
 }
@@ -44,6 +44,9 @@ func exitDiagnostic(err error, structured bool) {
 		os.Exit(1)
 	}
 	p := store.FileError(err)
+	if errors.Is(err, context.Canceled) {
+		p.Code = "CANCELLED"
+	}
 	var cause *store.Problem
 	if errors.As(err, &cause) {
 		p.Index = cause.Index
@@ -116,7 +119,7 @@ func fileArgs(args []string) (fileFlags, []string, error) {
 		opts[k] = v
 	}
 	want := 2
-	if args[0] == "new" || args[0] == "inspect" || args[0] == "locate" || args[0] == "validate" || (opts["preflight"] != "" || opts["dry-run"] != "") && len(pos) == 1 {
+	if args[0] == "new" || args[0] == "inspect" || args[0] == "locate" || args[0] == "validate" || (opts["preflight"] != "" || opts["dry-run"] != "" || args[0] == "apply" && (opts["mode"] != "" || opts["task"] != "")) && len(pos) == 1 {
 		want = 1
 	}
 	if len(pos) != want {
@@ -137,7 +140,7 @@ func filesCLI(args []string, native bool) error {
 		dst = pos[1]
 	}
 	if op == "new" {
-		if flags["template"] == "" {
+		if (flags["template"] == "") == (flags["example"] == "") || flags["template"] != "" && flags["language"] != "" {
 			return outputProblem("INVALID_ARGUMENT")
 		}
 		src, dst = flags["template"], pos[0]
@@ -149,7 +152,8 @@ func filesCLI(args []string, native bool) error {
 		}
 		return nil
 	}
-	ctx := context.Background()
+	ctx, cancel := cliContext(flags["progress-json"] != "")
+	defer cancel()
 	if op == "thumbnail" {
 		size := 256
 		if flags["size"] != "" {
@@ -161,6 +165,16 @@ func filesCLI(args []string, native bool) error {
 		return thumbnailFile(src, dst, size)
 	}
 	gitSource := flags["git"] != ""
+	if op == "inspect" && flags["recordings"] != "" {
+		project, e := store.OpenProject(src, false)
+		if e != nil {
+			return e
+		}
+		if a := project.Origin.Container.Archive; a != nil {
+			defer a.Close()
+		}
+		return emit(O{"recordings": store.RecordingSummaries(project.Doc)})
+	}
 	if op == "inspect" || op == "unpack" || (op == "convert" && gitSource && dzs.Kind(src) != "") {
 		a, e := dzs.Open(src)
 		if e != nil {
@@ -203,7 +217,14 @@ func filesCLI(args []string, native bool) error {
 	var file dzs.Package
 	var bundle *store.Bundle
 	var rescue *store.Rescue
-	if op == "salvage" {
+	if op == "new" && flags["example"] != "" {
+		t.Protect = nil
+		d, e = store.NewExample(flags["example"], flags["language"], "")
+		if e != nil {
+			return e
+		}
+		file = dzs.New(dzs.Presentation)
+	} else if op == "salvage" {
 		replacements := map[string]O{}
 		if spec := flags["replace"]; spec != "" {
 			var names map[string]string
@@ -280,7 +301,7 @@ func filesCLI(args []string, native bool) error {
 			if err := checkLayout(ctx, p.Plan, flags, r); err != nil {
 				return err
 			}
-			if r["scope"] == "layout" || r["warnings"] != nil {
+			if r["scope"] == "visual" || r["scope"] == "layout" || r["warnings"] != nil {
 				return emit(r)
 			}
 			return result(r)

@@ -10,8 +10,15 @@ import (
 )
 
 const layoutUsage = `
+  --progress-json         Emit progress records to stderr. Ctrl+C cancels.
   --layout                Render all public presentation stops. Exit nonzero
                           for missing fonts, overflow, overlap or other issues.
+  --visual                Also sample transitions and representative views.
+                          Blocks on errors. Reports review and advice separately.
+  --width PX --height PX  Actual target viewport for projected-size checks.
+  --min-projected-size N  Flag small projected text (default 16px, implies --visual).
+  --target NAME           auto, native or html. HTML always requires Chromium.
+  --elements ID,ID        Limit findings to these objects. Use --pages to scope IDs.
   --min-font-size SIZE    Also require a minimum rendered CSS font size.
                           Accepts 18, 18px or 13.5pt. Implies --layout.
   --pages RANGE           Limit checks to pages, e.g. 1,3-6.
@@ -19,26 +26,33 @@ const layoutUsage = `
   --include-hidden        Include hidden pages in reading order.
   --route ID              Select a named route.
   --supplements           Include public supplementary scenes.
-  Layout needs Chromium, Chrome or Edge. Set DZS_BROWSER to the executable
-  path to select a browser. No desktop or running editor is needed.`
+  Automatic selection uses MyGo when supported. HTML, PDF and unsupported
+  scenes need Chromium, Chrome or Edge. Set DZS_BROWSER to select the browser.
+  No desktop or running editor is needed.`
 
 type commandInfo struct{ name, usage, summary, details string }
 
 var commands = []commandInfo{
-	{"inspect", "FILE", "Print a container index as JSON.", ""},
+	{"inspect", "FILE", "Print a container index as JSON.", "  --recordings            List private recording and visit IDs and durations only."},
 	{"validate", "FILE", "Verify a document and optionally enforce layout.", `  --full                  Full structural, reference and media checks (default).
   Structural checks alone do not measure layout.` + layoutUsage + `
   dzs validate talk.dzs --layout --min-font-size 18px --json`},
 	{"apply", "INPUT [OUTPUT] --commands FILE|-", "Apply one atomic command batch.", `  --commands FILE|-       Read a JSON array, {"commands":[...]} or one JSON
                           command per line. Use - for stdin.
+  --mode NAME             direct (write OUTPUT), proposal (local GUI review),
+                          or suggest (analysis only). Omit OUTPUT for the latter two.
+  --task FILE             JSON object with optional task_id, mode, scope,
+                          task_constraints and reason. Broad tasks default to
+                          proposal. Without a task the default remains direct.
   --dry-run               Validate without writing. OUTPUT may be omitted.
   --overwrite             Replace an existing destination, never the source.
   Write a new .dzs or .deziro.json without cached previews. Layout locks
   are respected. A failed command or layout check leaves OUTPUT untouched.` + layoutUsage + `
   dzs apply talk.dzs edited.dzs --commands edits.json --layout --json`},
-	{"export", "INPUT OUTPUT", "Export HTML, PDF, PNG or experimental PPTX.", `  --headless              Use a headless browser for PDF, PNG or PPTX.
+	{"export", "INPUT OUTPUT", "Export offline HTML, PDF, PNG, PPTX, MP4 or a PNG sequence.", `  --headless              Use offscreen rendering without the editor.
                           Set DZS_BROWSER to the Chrome, Chromium or Edge path.
-  --preflight             Plan output names and dimensions without rendering.
+  --progress-json         Emit progress records to stderr. Ctrl+C cancels.
+  --preflight             Plan output, timings and warnings without writing files.
   --overwrite             Replace a single destination.
   --pages RANGE           Page selection, e.g. 1,3-6.
   --states LIST           final (default), base, all, step ID or page.step.
@@ -46,7 +60,10 @@ var commands = []commandInfo{
   --scene ID              Scene selection.
   --include-hidden        Include hidden pages in reading order.
   --supplements           Append public supplementary scenes.
-  --notes                 Include speaker notes in HTML.
+  --folder                OUTPUT is a new offline directory with index.html.
+  --reading               Open in scrollable reading mode. Switch modes anytime.
+  --verify                Require an installed browser for the HTML smoke check.
+  --notes                 Include notes. Anyone receiving the HTML can read them.
   --language en|zh        Playback label language.
   --scale NUMBER          PNG or PPTX pixel scale.
   --width PX --height PX  Output pixel dimensions.
@@ -58,8 +75,36 @@ var commands = []commandInfo{
   --views ID,ID           Comparison views.
   --progress NUMBER       Normalized comparison progress.
   --interactions JSON     Ordered playback actions.
-  Each PPTX slide is a flattened image. Use --states all to expand steps.
-  dzs export talk.dzs talk.pptx --headless --states all`},
+  --renderer ENGINE       auto, mygo or web. Reports the actual rendering path.
+  --pptx-mode MODE        image (default), editable or motion (defaults to all states).
+  --pptx-text MODE        editable paragraphs (default) or layout with measured breaks.
+  --pptx-native KINDS     text,shape,connector,table,path,image,group or none.
+  --pptx-raster LIST      Keep appearance of scene/id objects or groups as layers.
+  --pptx-morph auto|off   Motion mode only. Never links unrelated slides by name.
+  --pptx-video            Embed selected continuous clips in editable mode.
+  --pptx-clips PAGE.STEP  Comma-separated selection. Uses selected states if omitted.
+  --pptx-play click|auto  Embedded media playback, default click.
+  --detailed              Measure editable objects during --preflight. Writes no file.
+  MP4 and PNG sequences
+  --sequence              Write a new directory of numbered PNGs and manifest.json.
+                          Alias --png-sequence. A single .png remains a still.
+  --resolution SIZE       720p, 1080p (default) or 4k. Preserve canvas proportions.
+  --fps N                 30 (default) or 60.
+  --quality MODE          MP4 only, standard (default) or high. Requires FFmpeg.
+  --timing MODE           animation (default), fixed, rehearsal or recording.
+  --hold-ms N             Hold per stop. Implies fixed timing if unspecified.
+                          Rehearsal fallback and fixed default are 2000 ms.
+  --from STOP --to STOP   Inclusive step range instead of --states.
+  --background COLOR      source (default), #RRGGBB or transparent (PNG only).
+  --transparent           PNG sequence without slide backgrounds.
+  --recording ID          Replay a saved recording. See dzs inspect --recordings.
+  --visits RANGE          One visit ID or a contiguous range such as 2-4.
+  --narration             Include recorded voice in MP4. Off by default.
+  --laser                 Include recorded laser positions. Off by default.
+  --annotations           Include recorded ink. Off by default.
+  dzs export talk.dzs talk.mp4 --timing fixed --hold-ms 1500
+  dzs export talk.dzs frames --sequence --transparent --fps 60
+  dzs export talk.dzs talk.pptx --pptx-mode editable --headless --states all`},
 	{"convert", "INPUT OUTPUT", "Round-trip .dzs, .dzst or .dzss and editable .deziro.json.", writeFlags + `
   Keep the x-deziro-package field to restore the original container kind,
   identity, entry point and extensions. Use --no-previews for Git to omit
@@ -68,10 +113,16 @@ var commands = []commandInfo{
          named scenes, steps and editable rich text. Read it without flags.`},
 	{"migrate", "INPUT OUTPUT.deziro.json", "Migrate old JSON to a new project copy.", ""},
 	{"locate", "INPUT [--scene ID] (--element ID | --op ID | --asset ID)", "Find scene-scoped IDs and asset references.", `  Prints all matches as JSON. For Git sources, paths are relative to the
-  entry file's parent directory. No scene is chosen implicitly.`},
+  entry file's parent directory. No scene is chosen implicitly.
+  Other ID selectors (choose one)
+  --entity, --component, --instance, --relation, --recording, --visit, --occurrence,
+  --control, --route, --beat,
+  --dataset, --variable. --asset also finds recorded narration clips.`},
 	{"pack", "DIRECTORY OUTPUT", "Build a DZS container from a source tree.", writeFlags},
 	{"unpack", "FILE DIRECTORY", "Unpack a container into an empty directory.", "  --git  Create project.deziro.json and project.files/ with ID-based paths."},
-	{"new", "OUTPUT.dzs --template FILE.dzst", "Create a presentation from a template.", writeFlags},
+	{"new", "OUTPUT.dzs (--template FILE.dzst | --example NAME)", "Create a presentation from a template or built-in example.", `  --example NAME          flow, comparison, curve, matrix, camera or summary.
+  --language zh|en        Language for example text (default zh).
+` + writeFlags},
 	{"template", "INPUT [OUTPUT.dzst]", "Extract a reusable template.", `  --examples              Include example content.
   --language en|zh        Placeholder language.
   --preflight             Review without writing.

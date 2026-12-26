@@ -3,14 +3,15 @@ package store
 import (
 	"cmp"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 )
 
 const sceneOps = "create_base_element delete_base_element update_base_element insert_step delete_step reorder_steps update_step_meta insert_op update_op delete_op set_camera"
 
-var localCollections = strings.Fields("events views stages layers planes variables containers namedViews")
-var documentOps = strings.Fields("insert_slide update_slide delete_slide duplicate_slide move_slide insert_section update_section delete_section move_section set_meta resize apply_layout set_scene set_motion upsert_record delete_record upsert_scene_item delete_scene_item update_content reorder_elements reset_style detach_references replace_font replace_asset assign_plane")
+var localCollections = strings.Fields("events views stages layers planes variables containers namedViews occurrences relations beats overrides instances controls")
+var documentOps = strings.Fields("insert_slide update_slide delete_slide duplicate_slide move_slide insert_section update_section delete_section move_section set_meta resize apply_layout set_scene set_motion upsert_record delete_record upsert_scene_item delete_scene_item update_content reorder_elements reset_style detach_references replace_font replace_asset assign_plane derive_route sync_members replace_object set_parameter duplicate_instance detach_instance upgrade_instances split_entity set_brief set_outline")
 
 func CommandNames() []string { return append(strings.Fields(sceneOps), documentOps...) }
 
@@ -102,6 +103,7 @@ func DropPage(d O, id string) error {
 	}
 	for _, v := range List(d["routes"]) {
 		o := Obj(v)
+		delete(Obj(o["stops"]), sid)
 		o["slideIds"] = slices.DeleteFunc(List(o["slideIds"]), func(x any) bool { return x == id })
 	}
 	return nil
@@ -204,7 +206,25 @@ func DuplicatePage(d O, id, next, sid string, continuity bool, c O) error {
 	if !Has(c, "after_slide_id") && Str(c["section_id"]) == "" {
 		c["after_slide_id"] = id
 	}
-	return AddPage(d, page, scene, c)
+	if err := AddPage(d, page, scene, c); err != nil {
+		return err
+	}
+	for _, v := range List(d["protections"]) {
+		src := Obj(v)
+		if src["sceneId"] != source["id"] && src["slideId"] != id {
+			continue
+		}
+		rule := Copy(src)
+		rule["id"] = Unique("guard")
+		if Has(rule, "sceneId") {
+			rule["sceneId"] = sid
+		}
+		if Has(rule, "slideId") {
+			rule["slideId"] = next
+		}
+		d["protections"] = append(List(d["protections"]), rule)
+	}
+	return nil
 }
 
 func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result) (bool, error) {
@@ -244,6 +264,27 @@ func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result) (b
 		}
 	}
 	switch k {
+	case "visual_intent":
+		if len(guards) > 0 {
+			return false, issue("AUTHOR_ONLY", "/visual")
+		}
+		err = recordIntent(d, c)
+	case "edit_protections":
+		if guards != nil && len(guards) > 0 {
+			return false, issue("AUTHOR_ONLY", "/protections")
+		}
+		if List(c["protections"]) == nil {
+			return false, issue("INVALID_COMMAND", "/protections")
+		}
+		d["protections"] = clone(c["protections"])
+	case "derive_route":
+		err = deriveRoute(d, c)
+		affect(Str(c["target_route"]))
+	case "sync_members", "replace_object", "duplicate_instance", "set_parameter", "detach_instance", "upgrade_instances", "split_entity", "set_brief", "set_outline":
+		if scene == "" {
+			scene = SlideScene(d, page)
+		}
+		err = authorCommand(d, scene, c)
 	case "set_motion":
 		err = setMotion(d, Find(d, "scenes", scene), List(c["steps"]), c["replace"] == true)
 		affect(scene)
@@ -411,6 +452,12 @@ func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result) (b
 			return false, bad("collection")
 		}
 		if strings.HasPrefix(k, "upsert") {
+			if key == "components" {
+				old := Find(root, key, Str(Obj(c["record"])["id"]))
+				if old != nil && !reflect.DeepEqual(old, c["record"]) {
+					return false, issue("NEW_VERSION_REQUIRED", "/components", Str(old["id"]))
+				}
+			}
 			err = putRecord(root, key, Obj(c["record"]))
 			affect(Str(Obj(c["record"])["id"]))
 		} else {
@@ -487,7 +534,7 @@ func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result) (b
 				if Has(patch, "type") && (!contentType(Str(node["type"])) || !contentType(Str(patch["type"]))) {
 					return bad("patch/type")
 				}
-				deepMerge(node, patch)
+				deepMerge(node, localOverride(local, id, patch))
 				return unset(node)
 			case "reorder_elements":
 				base := Obj(local["base"])

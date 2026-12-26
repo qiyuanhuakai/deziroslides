@@ -282,6 +282,7 @@ type MotionTrack struct {
 	Spec  O   `json:"spec"`
 }
 type Step struct {
+	Span       []Step        `json:"span,omitempty"`
 	Motion     []MotionTrack `json:"motion,omitempty"`
 	Enter      bool          `json:"enter,omitempty"`
 	Duration   int           `json:"durationMs"`

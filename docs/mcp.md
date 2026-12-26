@@ -1,15 +1,15 @@
 # 用本地 MCP 编辑与预览 · MCP guide
 
-[运动编排与精确取帧 · Motion API](motion.md#motion-api) · [可执行示例](../scripts/mcp-motion.mjs)
+[初稿、审阅与冲突处理 · Workflows](../scripts/mcp-workflows.mjs) · [运动编排与精确取帧 · Motion API](https://github.com/qiyuanhuakai/deziroslides/blob/main/docs/motion.md#motion-api) · [可执行示例](https://github.com/qiyuanhuakai/deziroslides/blob/main/scripts/mcp-motion.mjs)
 
-`dzs mcp` 通过标准输入输出通信，默认使用独立的内存文稿，不打开编辑器。需要共享窗口时加 `--gui`。启动、读取和批量修改无需浏览器。版式检查、预览和静态导出按需启动独立的无头浏览器，使用 Chromium、Chrome 或 Edge，可用 `DZS_BROWSER` 指定路径。只连接可信客户端。让客户端启动独立的 `dzs` 程序。用 `dzs mcp --help` 查看包含绝对路径的配置示例。先创建空的输出目录，输入项目可省略。
+`dzs mcp` 通过标准输入输出通信，默认使用独立的内存文稿，不打开编辑器。需要共享窗口时加 `--gui`。启动、读取和批量修改无需浏览器。版式检查和导出可以使用原生后端。Web 预览或要求浏览器的功能按需启动独立的 Chromium、Chrome 或 Edge，可用 `DZS_BROWSER` 指定路径。只连接可信客户端。让客户端启动独立的 `dzs` 程序。用 `dzs mcp --help` 查看包含绝对路径的配置示例。先创建空的输出目录，输入项目可省略。
 
 ```sh
 mkdir output
 dzs mcp geometry.deziro.json --output-dir output
 ```
 
-`--output-dir` 授权当前会话在指定目录内创建文件。省略时仍可编辑和预览，导出请求会返回 `OUTPUT_NOT_GRANTED`。项目副本包含原始备注。发送给观众的页面请单独导出 HTML、PDF、PNG 或实验性 PPTX（整页图片）。
+`--output-dir` 授权当前会话在指定目录内创建文件。省略时仍可编辑和预览，导出请求会返回 `OUTPUT_NOT_GRANTED`。项目副本包含原始备注。发送给观众的页面请单独导出 HTML、PDF、PNG、PPTX 或 MP4。请先核对音轨、阅读版与可编辑内容的交付范围。
 
 By default the server owns an in-memory document and exits on stdin EOF. Pass `--gui` to share the editor. Use `save_as` in an authorized output directory before disconnecting. Use a trusted client, an existing output directory and a copy of the [report example](../examples/geometry.deziro.json). Start the client with the command above. Without the output grant, the client can edit and preview but cannot export. [A runnable Node client](../scripts/mcp-guide.mjs) exercises the examples below on a temporary copy.
 
@@ -20,17 +20,32 @@ By default the server owns an in-memory document and exits on stdin EOF. Pass `-
 | 工具 | 读取内容 |
 | --- | --- |
 | `get_capabilities` | `revision`、命令参数 `command_schema`、两版文稿 Schema、内容类型、版式、选择器和 `export_enabled` |
-| `get_document` | 原始可编辑文稿、停驻点和告警。注意保护作者备注。 |
+| `get_authoring_context` | 读取文稿身份、修订号、当前范围、任务、保护和风格。省略备注和附件内容。 |
+| `query_semantics`、`trace_dependencies` | 按场景和稳定 ID 定位呈现，检查绑定、数据来源和受影响对象。默认 50 项，用 `offset` 与 `limit` 翻页，单页最多 200 项。 |
+| `get_document` | 仅在确需全稿且获得授权时使用。原始可编辑文稿含作者备注。 |
 | `get_scene_summary` | 场景概览。多页请给出 `slide_id` 或 `scene_id`，比较页可指定 `view_id`。 |
 | `get_step_state` | 给出 `step_index` 或 `step_id`，读取保留状态 P 与画面状态 S。第 0 步是初始画面。 |
 | `get_step_definition` | 指定非零步骤，读取动作的原始定义。 |
 | `auto_layout_graph` | 提供 `node_ids`、`edge_ids`、步骤和 `algo`（`dagre` 或 `force`），只生成布局建议。 |
 
-Call `get_capabilities` and `get_document` with `{}`. Read the current revision and use stable IDs in the returned document. Pick one of `step_index` and `step_id`. Index 0 selects the initial picture. Capture tool errors before parsing the JSON in `content[0].text`.
+Call `get_capabilities` and `get_authoring_context` with `{}`. Prefer scoped queries over whole-document reads. Read the current revision and use stable IDs in the returned document. Pick one of `step_index` and `step_id`. Index 0 selects the initial picture. Capture tool errors before parsing the JSON in `content[0].text`.
 
 独立会话在标准输入关闭时退出。调用 `save_as` 保存到授权目录内的新文件。仅在本会话用 `save_as` 创建的文件可以用 `save_document` 更新。纯结构性保存可指定 `no_previews: true`。多页文稿应显式传入 `slide_id` 或 `scene_id`。
 
-## 2. 一次提交 · One transaction
+### v0.3 创作与审阅 · Authoring contract
+
+能力与参数以本机 `get_capabilities.authoring` 和 `tools/list` 为准。确认 `version`、`modes`、`schemas`、`selection`、`layout` 与 `isolated_capture`。版本或能力对不上时先核对 `dzs --version`，升级后重连 MCP，重新读取当前修订和未决提案。
+
+1. `plan_narrative` 接受 `outline`、`beats`、`routes` 与 `materials`。用 `materialId` 关联显式来源 `citation`，缺口留待作者补充。调用只返回候选操作。
+2. 向 `preflight_changes` 传 `document_id`、`expected_revision`、`mode` 和 `operations`，或用 `groups` 代替 `operations`。每组含 `id` 和 `operations`，可用 `requires` 声明前置组，最多 512 组。`scope` 限定对象和属性，`task_constraints` 记录本次保留要求。检查跳过项、共享影响和前置条件。当前预检在 30 分钟后失效。
+3. `inspect_visuals` 接受当前文稿、`preflight_id` 或 `proposal_id`。可指定 `route`、`pages`、`states`、后端和视口。复核 `layout.issues`、未覆盖范围与回退情况。`capture` 生成的预览用完调用 `release_preview`。
+4. `suggest` 只建议。`direct` 用 `apply_changes` 提交预检。`proposal` 用 `create_proposal` 保存候选，`get_proposal` 查看各组及冲突。两种提交都携带 `preflight_id`、文稿身份、预期修订号和本次写入独有的 `request_id`。`pending_review` 表示正文保持原样。修订提案要带已有 `proposal_id` 与 `digest`。
+5. `resolve_proposal` 的 `recheck`、`accept` 和 `reject` 都保留本地作者的决定权。`discard` 只能撤回本会话创建的提案。作者在编辑器按组接受或拒绝。`end_task` 结束临时任务，保留待审提案。
+6. 写入超时先用 `get_change_status` 查询相同 `document_id` 与 `request_id`。核对当前内容和回执。遇到 `CONFLICT` 或 `EDIT_CONFLICT` 对照基线、现稿和提案，移除有争议的改动，重新预检。锁定只能由本地作者管理。
+
+Read a bounded context first. Review the affected fields before direct writes. Suggestions stay read-only. Proposals stay pending until a local author decides. Recheck receipts before retrying a request. The [three runnable workflows](../scripts/mcp-workflows.mjs) show a first draft, a shorter route for review and a concurrent edit. Run the script with Node and pass the absolute path to `dzs`.
+
+## 2. 兼容旧客户端的批量提交 · Legacy transactions
 
 用同一份参数依次调用 `validate_commands` 和 `mutate_scene`。示例中的 0 替换为当前修订号。这次变更把第 4 页的导航标题和画布标题一起改掉。先检查预检结果中的 `affected`、`warnings` 和 `skipped`，保留作者锁定的位置。遇到 `CONFLICT` 重新读取最新文稿并核对差异。
 
@@ -80,7 +95,7 @@ Use a new basename inside the granted directory for `export_document`. The exten
 
 另开 [互动示例](../examples/explore.deziro.json)。在 `wait_for_render_settle` 中把 `scene_id` 设为 `matrix`，`step_index` 设为 0，`stage` 设为 `motion`，`progress` 设为 0.58。`interactions` 可重放一组按顺序发生的现场动作。需要导出同一画面时把同一组选项传给 `export_document` 并提供新的 PNG 文件名。
 
-For an executable example with nested returns, locked highlights, a missing stage and a matching PNG, see [mcp-explore.mjs](../scripts/mcp-explore.mjs). [mcp-book.mjs](../scripts/mcp-book.mjs) covers layout changes, data and page order. The [stdio helper](../scripts/mcp-client.mjs) copies each fixture to a fresh directory.
+For an executable example with nested returns, locked highlights, a missing stage and a matching PNG, see [mcp-explore.mjs](../scripts/mcp-explore.mjs). [mcp-book.mjs](https://github.com/qiyuanhuakai/deziroslides/blob/main/scripts/mcp-book.mjs) covers layout changes, data and page order. The [stdio helper](../scripts/mcp-client.mjs) copies each fixture to a fresh directory.
 
 ## 6. DZS 1.0 文件工具 · Package tools
 
@@ -108,4 +123,4 @@ dzs mcp examples/dzs/geometry.dzs --package examples/dzs/minimal.dzss --package 
 {"expected_revision":1,"filename":"working.dzs"}
 ```
 
-The server speaks JSON over stdio. Discover `dzs/1.0` through `get_capabilities`. Use an ID from `files.package_grants` or a newly created output. A path embedded in a slide cannot grant access. Use `save_as` first to create a working copy in the granted directory. `save_document` can only replace that session’s own active working file. A stale revision returns `CONFLICT`. The [DZS example client](../scripts/mcp-dzs.mjs) exercises these operations and validates the saved document after reopening it. See the [file reference](dzs.md) for the container and Git workflow.
+The server speaks JSON over stdio. Discover `dzs/1.0` through `get_capabilities`. Use an ID from `files.package_grants` or a newly created output. A path embedded in a slide cannot grant access. Use `save_as` first to create a working copy in the granted directory. `save_document` can only replace that session’s own active working file. A stale revision returns `CONFLICT`. The [DZS example client](https://github.com/qiyuanhuakai/deziroslides/blob/main/scripts/mcp-dzs.mjs) exercises these operations and validates the saved document after reopening it. See the [file reference](https://github.com/qiyuanhuakai/deziroslides/blob/main/docs/dzs.md) for the container and Git workflow.
