@@ -1,11 +1,11 @@
 {
   "target": "linux-arm64",
-  "version": "0.2.8",
-  "date": "2026-12-23T12:16:42Z",
-  "notes": "DeziroSlides v0.2.8",
-  "url": "https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.2.8/DeziroSlides-0.2.8-linux-arm64.update",
-  "size": 34002930,
-  "sha256": "98519510d5409fd6fd02acb27cc7fe13c231076f8bc189dd16924fb677ffd146",
-  "signature": "tdnT8EyaeWd7XtcRNN6ZZy3aUM79a+Rrz26vjZ4PFWLGa3YBXadEzouMSmv2pCOXEz0vCkycJA6RU+ZQVNuBAQ==",
-  "proof": "iC0fhzSDHUy/9mwXCUS7xWmZMlllB5yHfNuHQrMcBfjt+o/9jWDlV6GNbw60a+DU6f1N2+DKy4zdPY7n4n2qAg=="
+  "version": "0.3.0",
+  "date": "2026-12-26T08:28:21Z",
+  "notes": "DeziroSlides v0.3.0",
+  "url": "https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.0/DeziroSlides-0.3.0-linux-arm64.update",
+  "size": 36528341,
+  "sha256": "c17d2e66b6c0e6533e26f603169e055d9a51504e3d3022bbb01e631252ccc04d",
+  "signature": "l02wGlVGfVD58wkeLYTU/e5LFkvnVfBn2pOVK1xRyvge7a/LRyCK4Onx2ZYKh7t+dzYFivRIOmtkhtUSfokgDA==",
+  "proof": "VvGXXYPbIDON8i1q54S0+5SmfFXEpOsqWKB568I20CB4+YP11bqZaSWTh6INbIPNaBTjS9mRkqSf5EJNNfiQAA=="
 }
