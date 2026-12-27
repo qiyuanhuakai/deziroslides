@@ -105,11 +105,19 @@ func (e *nativeEditor) selectedBox(tr canvasTransform, ids []string) (ui.Rect, *
 	}
 	state := e.stateAt()
 	for _, n := range e.frame.Nodes {
-		if n.Master {
+		if n.Master || n.ComparisonOnly {
 			continue
 		}
 		if slices.Contains(ids, n.ID) || slices.Contains(ids, e.member(n.ID, state)) {
 			if len(ids) == 1 && ids[0] == n.ID {
+				if e.crop != nil && e.crop.node.ID == n.ID {
+					n = partNode(n, e.crop.window)
+				} else if (n.Kind == "image" || n.Kind == "svg") && n.Fit != "stretch" && n.Fit != "cover" && n.Caption == "" && e.renderer != nil {
+					_, visible, _ := e.renderer.PictureRects(n)
+					if visible.W > 0 && visible.H > 0 {
+						n = partNode(n, visible)
+					}
+				}
 				current = n
 			}
 			box = mergeBounds(box, tr.rect(n.Box))
@@ -157,7 +165,14 @@ func handles(tr canvasTransform, b ui.Rect, n *stage.Node, resize, rotate bool) 
 			pt.X += dx * 22 / length
 			pt.Y += dy * 22 / length
 		}
-		out = append(out, grip{pt, g.d, g.cursor})
+		cur := g.cursor
+		if n != nil && g.d != "turn" && n.Kind != "edge" {
+			a, b := n.Point(n.Width/2, n.Height/2)
+			dx, dy := g.x-.5, g.y-.5
+			x, y := n.Point(n.Width/2+dx, n.Height/2+dy)
+			cur = orientedCursor(x-a, y-b)
+		}
+		out = append(out, grip{pt, g.d, cur})
 	}
 	return out
 }
@@ -167,18 +182,31 @@ func (e *nativeEditor) handles(tr canvasTransform) (ui.Rect, []grip) {
 		return box, nil
 	}
 	state := e.stateAt()
-	resize, rotate := true, len(e.selection) == 1
+	uniform := false
 	for _, id := range e.selection {
 		o := state.Elements[id]
 		if o == nil || o["x-locked"] == true || o["type"] == "edge" || o["x-plane"] == true {
 			return box, nil
 		}
 		if o["type"] == "group" {
-			resize = false
-			rotate = false
+			uniform = true
 		}
 	}
-	return box, handles(tr, box, node, resize, rotate)
+	grips := handles(tr, box, node, true, len(e.selection) == 1)
+	pad := float32(5.6)
+	if e.h.prefs.Metrics().Touch {
+		pad += 2
+	}
+	if len(e.selection) > 1 {
+		p := [4]ui.Point{{X: box.X, Y: box.Y}, {X: box.X + box.W, Y: box.Y}, {X: box.X + box.W, Y: box.Y + box.H}, {X: box.X, Y: box.Y + box.H}}
+		outsetGrips(grips, p, pad+1)
+	} else if node != nil && node.Kind == "text" {
+		outsetGrips(grips, nodeCorners(tr, node), pad)
+	}
+	if uniform {
+		grips = slices.DeleteFunc(grips, func(g grip) bool { return len(g.dir) == 1 })
+	}
+	return box, grips
 }
 func (e *nativeEditor) gripAt(x, y float32) grip {
 	box, g := e.handles(e.tr())
@@ -222,6 +250,11 @@ func (e *nativeEditor) canvasFrame() *stage.Delta {
 }
 
 func (e *nativeEditor) paint(p *ui.Painter, r ui.Rect) {
+	noteEditorSize(r.W, r.H, p.Scale(), e.h.show != nil)
+	e.scaleDPI = p.Scale()
+	if e.perf != nil && e.perf.active {
+		defer e.startPaint()()
+	}
 	tr := e.transform(r.W, r.H)
 	tr.x += r.X
 	tr.y += r.Y
@@ -243,26 +276,46 @@ func (e *nativeEditor) paint(p *ui.Painter, r ui.Rect) {
 	sheet := ui.Rect{X: tr.x, Y: tr.y, W: tr.w * tr.k, H: tr.h * tr.k}
 	p.Fill(ui.Rect{X: sheet.X - 4, Y: sheet.Y - 2, W: sheet.W + 8, H: sheet.H + 8}, s.RGBA(15, 28, 46, .055), 5)
 	p.Fill(ui.Rect{X: sheet.X - 1, Y: sheet.Y - 1, W: sheet.W + 2, H: sheet.H + 2}, stroke, 1)
-	e.renderer.Paint(p, sheet, e.canvasFrame())
+	e.renderer.Paint(p, sheet, e.liveFrame())
 	if e.previewing.Peek() {
+		return
+	}
+	if t := e.seq; t != nil && t.active() && t.drawScene(p, tr, accent) {
 		return
 	}
 	if e.rulers.Peek() {
 		e.paintGuides(p, tr, r, stroke, accent)
 	}
-	if e.text != nil {
+	if d := e.editingSource(); d != nil {
+		if n := d.shown; n != nil && !d.writing {
+			partBorder(p, tr, n, ui.Rect{W: n.Width, H: n.Height}, accent, false)
+		}
 		return
 	}
-	if e.hover != "" && !slices.Contains(e.selection, e.hover) {
-		b, _ := e.selectedBox(tr, []string{e.hover})
-		if b.W > 0 {
-			c := accent
-			c.A = 144
-			p.Border(b, c, 1, 0)
+	if e.crop != nil {
+		e.paintCrop(p, tr, accent)
+		return
+	}
+	if e.text != nil {
+		e.text.paintSelection(p, tr, accent)
+		return
+	}
+	if e.part != nil {
+		e.paintPart(p, tr, accent)
+		return
+	}
+	if n := e.selectedChart(); n != nil {
+		e.paintChartAdd(p, tr, n, accent)
+	}
+	e.paintMembers(p, tr, accent)
+	b, g := e.handles(tr)
+	wire := false
+	if len(e.selection) == 1 {
+		if n := e.frame.ByID(e.selection[0]); n != nil {
+			wire = n.Kind == "edge"
 		}
 	}
-	b, g := e.handles(tr)
-	if b.W > 0 {
+	if b.W > 0 && !wire {
 		positions := map[string]ui.Point{}
 		for _, pt := range g {
 			positions[pt.dir] = pt.Point
@@ -272,14 +325,20 @@ func (e *nativeEditor) paint(p *ui.Painter, r ui.Rect) {
 		} else {
 			for _, edge := range [][2]string{{"nw", "ne"}, {"ne", "se"}, {"sw", "se"}, {"sw", "nw"}} {
 				a, b := positions[edge[0]], positions[edge[1]]
-				p.Line(a.X, a.Y, b.X, b.Y, 1.45, accent)
+				if len(e.selection) > 1 {
+					dashed(p, a, b, accent, 1.15)
+				} else {
+					drawSegment(p, a.X, a.Y, b.X, b.Y, 3.2, s.RGBA(255, 255, 255, .66))
+					drawSegment(p, a.X, a.Y, b.X, b.Y, 1.65, accent)
+				}
 			}
 			if to, ok := positions["turn"]; ok {
 				from := positions["n"]
 				if _, ok := positions["n"]; !ok {
-					from = ui.Point{X: b.X + b.W/2, Y: b.Y}
+					lo, hi := positions["nw"], positions["ne"]
+					from = ui.Point{X: (lo.X + hi.X) * .5, Y: (lo.Y + hi.Y) * .5}
 				}
-				p.Line(from.X, from.Y, to.X, to.Y, 1.2, accent)
+				drawSegment(p, from.X, from.Y, to.X, to.Y, 1.2, accent)
 			}
 			for _, pt := range g {
 				size := float32(9)
@@ -295,7 +354,11 @@ func (e *nativeEditor) paint(p *ui.Painter, r ui.Rect) {
 			}
 		}
 	}
-	if d := e.drag; d != nil && d.mode == "marquee" && d.moved {
+	e.paintShapeTools(p, tr, accent)
+	if f := e.film; f != nil {
+		f.paint(p, tr, accent)
+	}
+	if d := e.drag; d != nil && (d.mode == "marquee" || d.mode == "placeText") && d.moved {
 		box := d.marquee()
 		box.X += r.X
 		box.Y += r.Y
@@ -313,6 +376,7 @@ func (e *nativeEditor) paint(p *ui.Painter, r ui.Rect) {
 		pt := tr.point(0, y)
 		p.Line(sheet.X, pt.Y, sheet.X+sheet.W, pt.Y, 1, snap)
 	}
+	e.paintSnap(p, tr, r, b, snap)
 }
 func (e *nativeEditor) paintGuides(p *ui.Painter, tr canvasTransform, r ui.Rect, stroke, accent s.Color) {
 	g := e.guides[e.cv.Navigator.Scene]

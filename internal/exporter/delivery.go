@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"weak"
 
 	"github.com/qiyuanhuakai/deziroslides/internal/stage"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
@@ -85,6 +86,7 @@ type Still struct {
 	Subplan   bool     `json:"subplan,omitempty"`
 }
 type Delivery struct {
+	pictures     map[string]weak.Pointer[OfficeObject]
 	Timeline     *Timeline   `json:"-"`
 	OfficeReport store.O     `json:"-"`
 	SourceBook   *store.Book `json:"-"`

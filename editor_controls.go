@@ -23,7 +23,14 @@ func (d *editDialog) slideStep(page string) *inputValue {
 func (d *editDialog) controlsForm() {
 	sc := d.local()
 	rows := store.List(sc["controls"])
-	d.recordForm("controlEditor", recID(recAt(rows, 0)), rows, "ctrlNew", func(original O) editDraft {
+	first := recID(recAt(rows, 0))
+	for _, v := range rows {
+		if id := store.Str(store.Obj(v)["elementId"]); id != "" && id == d.targetID() {
+			first = recID(store.Obj(v))
+			break
+		}
+	}
+	d.recordForm("controlEditor", first, rows, "ctrlNew", func(original O) editDraft {
 		uid := cmp.Or(recID(original), store.Unique("control"))
 		variableID, eventID := store.Unique("variable"), store.Unique("event")
 		remove := ui.NewSignal(false)

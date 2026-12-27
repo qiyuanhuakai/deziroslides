@@ -46,6 +46,18 @@ type Comparison struct {
 	Fraction  float32 `json:"fraction"`
 }
 type Node struct {
+	Equation      *Equation      `json:"-"`
+	EditingSource bool           `json:"-"`
+	Geometry      *ShapeGeometry `json:"geometry,omitempty"`
+	Route         [][2]float32   `json:"route,omitempty"`
+	ArrowStart    *float32       `json:"arrowStart,omitempty"`
+	ChartEdit     *ChartScene    `json:"-"`
+	EditLabel     *LabelPart     `json:"-"`
+	// EditText is a live, private replacement for exactly one label.
+	// Only an editor frame can supply it.
+	EditText       *Node  `json:"-"`
+	EditKey        string `json:"-"`
+	draftLayout    *draftLayout
 	Comparison     *Comparison   `json:"comparison,omitempty"`
 	ComparisonOnly bool          `json:"comparisonOnly,omitempty"`
 	Plane          string        `json:"plane,omitempty"`
@@ -60,6 +72,7 @@ type Node struct {
 	ChartColors    []string      `json:"chartColors,omitempty"`
 	Plot           *DataPlot     `json:"plot,omitempty"`
 	Chart          string        `json:"chart,omitempty"`
+	TimeFields     bool          `json:"timeFields,omitempty"`
 	SourceText     string        `json:"sourceText,omitempty"`
 	Caption        string        `json:"caption,omitempty"`
 	Language       string        `json:"language,omitempty"`
@@ -99,28 +112,32 @@ type Node struct {
 	Layer          string        `json:"layer,omitempty"`
 }
 type Frame struct {
-	Matches     []store.O             `json:"matches,omitempty"`
-	Placement   store.O               `json:"placement,omitempty"`
-	DragSpace   map[string][4]float64 `json:"dragSpace,omitempty"`
-	Edits       store.O               `json:"edits,omitempty"`
-	Panes       []*Pane               `json:"panes,omitempty"`
-	Mode        string                `json:"frameMode,omitempty"`
-	Events      []store.O             `json:"events,omitempty"`
-	Controls    []store.O             `json:"controls,omitempty"`
-	Highlights  []store.O             `json:"highlights,omitempty"`
-	CameraState store.O               `json:"cameraState,omitempty"`
-	Misses      [][2]string           `json:"misses,omitempty"`
-	Preview     store.O               `json:"preview,omitempty"`
-	Camera      bool                  `json:"camera,omitempty"`
-	Version     int                   `json:"version"`
-	Scene       string                `json:"scene"`
-	Step        int                   `json:"step"`
-	Time        float64               `json:"time"`
-	Width       float32               `json:"width"`
-	Height      float32               `json:"height"`
-	Background  string                `json:"background"`
-	Nodes       []*Node               `json:"nodes"`
-	Issues      []string              `json:"issues,omitempty"`
+	TimelineProbe map[string]store.O    `json:"timelineProbe,omitempty"`
+	Shapes        []*ShapeGeometry      `json:"shapes,omitempty"`
+	ChartDraft    *ChartScene           `json:"chartDraft,omitempty"`
+	Matches       []store.O             `json:"matches,omitempty"`
+	Placement     store.O               `json:"placement,omitempty"`
+	DragSpace     map[string][4]float64 `json:"dragSpace,omitempty"`
+	GroupPivots   map[string][2]float32 `json:"groupPivots,omitempty"`
+	Edits         store.O               `json:"edits,omitempty"`
+	Panes         []*Pane               `json:"panes,omitempty"`
+	Mode          string                `json:"frameMode,omitempty"`
+	Events        []store.O             `json:"events,omitempty"`
+	Controls      []store.O             `json:"controls,omitempty"`
+	Highlights    []store.O             `json:"highlights,omitempty"`
+	CameraState   store.O               `json:"cameraState,omitempty"`
+	Misses        [][2]string           `json:"misses,omitempty"`
+	Preview       store.O               `json:"preview,omitempty"`
+	Camera        bool                  `json:"camera,omitempty"`
+	Version       int                   `json:"version"`
+	Scene         string                `json:"scene"`
+	Step          int                   `json:"step"`
+	Time          float64               `json:"time"`
+	Width         float32               `json:"width"`
+	Height        float32               `json:"height"`
+	Background    string                `json:"background"`
+	Nodes         []*Node               `json:"nodes"`
+	Issues        []string              `json:"issues,omitempty"`
 }
 
 // Delta is relative to the last acknowledged frame, not the last sample.

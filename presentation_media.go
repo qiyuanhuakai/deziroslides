@@ -134,24 +134,16 @@ func (m *nativeMedia) update(a *audienceSurface) {
 	if m.id == "" {
 		return
 	}
-	at := time.Duration(st.ClipMS * 1e6)
-	if m.duration > 0 && at >= m.duration {
-		at = m.duration
-		if a.show.review == nil && st.ClipPlaying {
-			a.show.leader.ClipPlaying = false
-			a.show.leader.ClipMS = 0
-		}
+	opts := readClip(nil)
+	if a.current != nil {
+		opts = clipIn(a.current.Nodes, m.id)
 	}
-	syncSound(m.track, at, st.ClipPlaying)
-	if at == m.last {
-		return
+	at, end := opts.at(time.Duration(st.ClipMS*1e6), m.duration)
+	if end && a.show.review == nil && st.ClipPlaying {
+		a.show.leader.ClipPlaying = false
+		a.show.leader.ClipMS = 0
 	}
-	m.last = at
-	select {
-	case <-m.seek:
-	default:
-	}
-	m.seek <- at
+	m.request(at, st.ClipPlaying && !end, opts.volume())
 }
 
 // The platform decoders take a file name. Materialize only a vetted MP4
@@ -180,12 +172,20 @@ func movieFile(asset O) (string, error) {
 	return f.Name(), nil
 }
 func (m *nativeMedia) play(a *audienceSurface, asset O, stop chan struct{}, seek <-chan time.Duration) {
-	active := func() bool { return m.stop == stop && a.show.host.show == a.show }
+	m.decode(asset, stop, seek, func(fn func()) { mygo.RunOnMain(fn) }, func() bool { return a.show.host.show == a.show }, a.repaint, func() {
+		a.warning.Set(a.prefs.T("movieReadError"))
+		a.show.leader.ClipPlaying = false
+	})
+}
+
+// Both clients decode on demand. Wait for the UI to consume the frame
+// before advancing the decoder. A slow UI accumulates only one seek.
+func (m *nativeMedia) decode(asset O, stop chan struct{}, seek <-chan time.Duration, post func(func()), owner func() bool, repaint, report func()) {
+	active := func() bool { return m.stop == stop && owner() }
 	failed := func() {
-		mygo.RunOnMain(func() {
+		post(func() {
 			if active() {
-				a.warning.Set(a.prefs.T("movieReadError"))
-				a.show.leader.ClipPlaying = false
+				report()
 			}
 		})
 	}
@@ -208,7 +208,8 @@ func (m *nativeMedia) play(a *audienceSurface, asset O, stop chan struct{}, seek
 			_ = f.Close()
 		}
 	}
-	mygo.RunOnMain(func() {
+	duration := reader.Duration()
+	post(func() {
 		if !active() {
 			if sound != nil {
 				sound.Close()
@@ -216,7 +217,8 @@ func (m *nativeMedia) play(a *audienceSurface, asset O, stop chan struct{}, seek
 			return
 		}
 		m.track = sound
-		m.duration = reader.Duration()
+		m.duration = duration
+		repaint()
 	})
 	var last *ui.YUVImage
 	for {
@@ -233,7 +235,9 @@ func (m *nativeMedia) play(a *audienceSurface, asset O, stop chan struct{}, seek
 				continue
 			}
 			last = pic
-			mygo.RunOnMain(func() {
+			painted := make(chan struct{})
+			post(func() {
+				defer close(painted)
 				if !active() {
 					return
 				}
@@ -241,8 +245,13 @@ func (m *nativeMedia) play(a *audienceSurface, asset O, stop chan struct{}, seek
 					m.img = ui.NewBitmap(image.NewRGBA(image.Rect(0, 0, 1, 1)))
 				}
 				m.img.UpdateYUV(pic)
-				a.repaint()
+				repaint()
 			})
+			select {
+			case <-stop:
+				return
+			case <-painted:
+			}
 		}
 	}
 }

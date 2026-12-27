@@ -319,7 +319,7 @@ func (d *editDialog) themeForm() {
 	})
 }
 
-var roleNames = []string{"Title", "Heading", "Body", "Caption", "Citation", "Emphasis", "Code", "Equation"}
+var roleNames = []string{"Title", "Subtitle", "Heading", "Body", "Caption", "Citation", "Emphasis", "Label", "Annotation", "Code", "Equation"}
 
 func (d *editDialog) roleStyles(initial O) func() (O, error) {
 	draft := O{}
@@ -386,11 +386,21 @@ func (d *editDialog) masterForm() {
 		title := d.field("masterName", store.Str(item["title"]))
 		global := d.flag("masterDefault", page["masterId"] == nil)
 		hide := d.flag("hideMaster", page["hideMaster"] == true)
-		var numbers, progress *ui.Signal[bool]
-		d.pair(func() { numbers = d.flag("masterNumber", item["pageNumbers"] == true) }, func() { progress = d.flag("masterProgress", item["sectionProgress"] == true) })
+		hasCustom, writeCustom := d.customFields(item)
+		numbers := ui.NewSignal(item["pageNumbers"] == true)
+		if hasCustom && item["pageNumbers"] != true {
+			d.hint(d.T("customPageHint"))
+		} else {
+			numbers = d.flag("masterNumber", item["pageNumbers"] == true)
+		}
+		progress := d.flag("masterProgress", item["sectionProgress"] == true)
+		d.hint(d.T("globalMasterHint"))
 		d.hint(d.T("masterTags"))
 		fields := map[string]*inputValue{}
 		for _, row := range [][2]string{{"header", "masterHeader"}, {"footer", "masterFooter"}, {"numberFormat", "pageNumberFormat"}, {"background", "background"}} {
+			if row[0] == "numberFormat" && hasCustom && item["pageNumbers"] != true {
+				continue
+			}
 			fields[row[0]] = d.field(row[1], store.Str(item[row[0]]))
 		}
 		var images []any
@@ -403,12 +413,25 @@ func (d *editDialog) masterForm() {
 		logo := d.listSelect("masterLogo", store.Str(item["logoId"]), images, "noLogo")
 		editStyles := d.roleStyles(store.Obj(item["styles"]))
 		return func() ([]any, O, error) {
-			record := store.With(item, O{"title": title.Peek(), "pageNumbers": numbers.Peek(), "sectionProgress": progress.Peek()})
+			record := store.With(store.Copy(item), O{"title": title.Peek(), "pageNumbers": numbers.Peek(), "sectionProgress": progress.Peek()})
+			if err := writeCustom(record); err != nil {
+				return nil, nil, err
+			}
 			for k, v := range fields {
 				if val := v.Peek(); val == "" {
 					delete(record, k)
 				} else {
 					record[k] = val
+				}
+			}
+			for _, key := range []string{"header", "footer", "numberFormat"} {
+				if store.TimeInterval(store.Str(record[key])) > 0 && record[key] != item[key] {
+					record["x-timeFields"] = true
+				}
+			}
+			for _, o := range store.FieldElements(record) {
+				if store.TimeInterval(store.Str(o["content"])) > 0 && o["x-masterField"] == true {
+					o["x-timeFields"] = true
 				}
 			}
 			if logo.Peek() != "" {

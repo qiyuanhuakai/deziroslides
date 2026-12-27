@@ -82,6 +82,45 @@ dzs apply talk.dzs revised.dzs --commands changes.json --mode direct --task task
 
 人工编辑记录来源，只有作者明确设置的保护才会限制后续修改。`preferred` 集中说明调整过的优先保留项。检查 `applied` 和 `skipped`，跳过项含字段路径和影响链。命令可以用 `required:true` 标记必需，或用 `depends_on:[0]` 指定依赖的前置命令。前置项失败时整批回滚。输入快照或 Git 源树被其他写入改变后，请合并差异再重试。
 
+## 只修改目标范围
+
+运行 `dzs commands` 查看当前安装版支持的命令。`dzs commands edit_text_range --json` 返回机器可读的字段约定。它们可以离线使用，无需先启动 MCP。
+
+以下示例将标题的第一个单词换为 `Equal`，再把下方标记的终点从 1146 调整到 1050。将数组保存为 `edits.json`，从仓库根目录运行下方命令。任一预期值已过期时，整批修改失败。
+
+```json
+[
+  {
+    "type": "edit_text_range",
+    "scene_id": "pace",
+    "element_id": "headline",
+    "start": 0,
+    "end": 4,
+    "expected": "Same",
+    "replacement": "Equal"
+  },
+  {
+    "type": "edit_timeline",
+    "scene_id": "pace",
+    "step_id": "run",
+    "action_id": "smoothMotion",
+    "operation": "patch_key",
+    "key_time": 1,
+    "expected": 1146,
+    "patch": {
+      "value": 1050
+    }
+  }
+]
+```
+
+```sh
+dzs apply examples/keyframes.deziro.json review.deziro.json --commands edits.json --json
+dzs validate review.deziro.json --layout --json
+```
+
+文字范围以可见文本的 Unicode 码点计数，从 0 开始，包含起点且不含终点。`expected` 填写原文。关键帧的 `key_time` 使用 0 到 1 的动作内进度，`expected` 可校验该时刻的原属性值。整稿文本或字体替换使用 `replace_text` 与 `replace_font`。更多对象见 [MCP](mcp.md)。
+
 ## 用脚本生成命令
 
 `apply` 接受 UTF-8 JSON 数组、仅含 `commands` 字段的对象或逐行 JSON 命令。可从 `--commands edits.json` 或 `--commands -` 读取。命令使用 MCP 的对象字段，逐条指定 `slide_id` 或 `scene_id`，不依赖当前选择。输入总量上限为 128 MiB，整批在内存中执行。循环、条件和数据读取由调用方处理。

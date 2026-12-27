@@ -30,6 +30,7 @@ func (d *editDialog) simulation() {
 			return
 		}
 		_, renderer := stage.Select(plan, "stageNative")
+		ui.OnCleanup(renderer.Release)
 		d.hint(d.T("simulateTip"))
 		step := d.pick("simulateStep", strconv.Itoa(d.cv.Index), d.stopOptions(plan))
 		var board ui.Element
@@ -126,14 +127,9 @@ func (d *editDialog) simulation() {
 				return
 			}
 			end := frame.Hit(x, y, 3, nil)
-			a := O{"type": "activate", "elementId": hit.ID(), "viewId": hit.View(), "x": end.X, "y": end.Y}
-			dx, dy := end.X-hit.X, end.Y-hit.Y
-			if end.View() == hit.View() && math.Hypot(float64(dx), float64(dy)) > 3 && accepts(hit, "drag") {
-				a["type"] = "drag"
-				a["dx"] = dx
-				a["dy"] = dy
+			if a := previewGesture(hit, end, frame.Preview); a != nil {
+				push(a)
 			}
-			push(a)
 		})
 		sample(nil)
 		ui.Watch(step.Get, func(_, _ string) { sample(nil) })

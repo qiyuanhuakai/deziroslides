@@ -160,6 +160,7 @@ type OfficeParagraph struct {
 	Level                     int
 }
 type OfficeRun struct {
+	Field                                  string `json:"field,omitempty"`
 	Text, Family, Color                    string
 	Size, Spacing, Baseline                float64
 	Bold, Italic, Underline, Strike, Break bool

@@ -534,6 +534,7 @@ func (e *nativeEditor) thumbnail(page PageInfo, hidden bool, width float32, sort
 			im.Style(s.Opacity(.44))
 		}
 		im.Draw(func(p *ui.Painter, r ui.Rect) { e.thumbs.draw(im, id, p, r) })
+		ui.OnCleanup(func() { e.thumbs.forget(im, id) })
 		ui.Row().Style(centeredRow, s.Padding(1, 1), s.Gap(5)).Children(func() {
 			number := fmt.Sprintf("%02d", page.Number)
 			if hidden || page.Hidden {

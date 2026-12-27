@@ -157,7 +157,16 @@ func (e Edit) Group(ungroup bool) ([]string, error) {
 		return nil, issue("NOT_FOUND", "/selection")
 	}
 	s := e.Plan.At(e.I).S
+	if ungroup && (len(e.IDs) != 1 || s.Elements[e.IDs[0]]["type"] != "group") {
+		return nil, issue("NOT_A_GROUP", "/selection")
+	}
 	for _, k := range e.IDs {
+		if s.Elements[k] == nil {
+			return nil, issue("NOT_FOUND", "/selection", k)
+		}
+		if s.Elements[k]["x-locked"] == true {
+			return nil, issue("LOCKED", "/selection", k)
+		}
 		if s.Elements[k]["x-plane"] == true {
 			return nil, issue("INVALID_PLANE_MEMBER", "/selection", k)
 		}
@@ -172,6 +181,9 @@ func (e Edit) Group(ungroup bool) ([]string, error) {
 		ids = nil
 		for _, k := range s.Order {
 			if s.Elements[k]["parentId"] == id {
+				if s.Elements[k]["x-locked"] == true {
+					return nil, issue("LOCKED", "/selection", k)
+				}
 				ids = append(ids, k)
 			}
 		}

@@ -12,6 +12,7 @@ import (
 	"os"
 	"strings"
 	"time"
+	"weak"
 )
 
 type show struct {
@@ -155,11 +156,7 @@ func (h *host) startSession(index int, mode presentationMode, routeID string, se
 			s.audience.SetBounds(mygo.Rectangle{X: r.X + (r.Width-width)/2, Y: r.Y + (r.Height-height)/2, Width: width, Height: height})
 		}
 	}
-	s.audience.OnClosed(func() {
-		if h.show == s {
-			h.finishShow()
-		}
-	})
+	s.watchAudience()
 	if testWindowOptions == nil {
 		s.audience.Show()
 		if s.surface != nil {
@@ -232,21 +229,48 @@ func (h *host) speaker() {
 	}
 	s.speaker = mygo.NewWindow(config)
 	s.speaker.SetIcon(icon)
-	s.speaker.OnMaximize(func() { s.surface.maximized.Set(true) })
-	s.speaker.OnUnmaximize(func() { s.surface.maximized.Set(false) })
+	s.watchSpeaker()
 	s.surface.maximized.Set(s.speaker.IsMaximized())
 	if s.take != nil && s.take.ready {
 		s.surface.speaker.setup.Set(true)
 	}
 	s.emit()
+}
+
+func (s *show) watchAudience() {
+	// A closed native window can outlive its surface. Its callbacks must
+	// not keep the playback plans, JS evaluator or speaker notes alive.
+	session := weak.Make(s)
+	s.audience.OnClosed(func() {
+		if live := session.Value(); live != nil && live.host.show == live {
+			live.host.finishShow()
+		}
+	})
+}
+
+func (s *show) watchSpeaker() {
+	session := weak.Make(s)
+	maximize := func(v bool) {
+		if live := session.Value(); live != nil && live.host.show == live {
+			live.surface.maximized.Set(v)
+		}
+	}
+	offMax := s.speaker.OnMaximize(func() { maximize(true) })
+	offNormal := s.speaker.OnUnmaximize(func() { maximize(false) })
 	s.speaker.OnClosed(func() {
+		offMax()
+		offNormal()
+		s := session.Value()
+		if s == nil {
+			return
+		}
 		s.speaker = nil
 		s.surface.speaker.setup.Set(false)
 		s.surface.speaker.more.Set(false)
 		s.surface.speaker.grid.Set(false)
 		s.surface.speaker.mapOpen.Set(false)
 		s.stopMic()
-		if h.show == s && s.take != nil {
+		if s.host.show == s && s.take != nil {
 			if s.take.capture != nil {
 				if s.take.voice {
 					s.take.voice = false
@@ -258,6 +282,7 @@ func (h *host) speaker() {
 		}
 	})
 }
+
 func (h *host) stopShow() {
 	s := h.show
 	if s == nil {
@@ -277,6 +302,9 @@ func (h *host) stopShow() {
 		if w != nil && !w.IsDestroyed() {
 			w.Destroy()
 		}
+	}
+	if s.surface != nil {
+		s.surface.renderer.Release()
 	}
 }
 func (h *host) finishShow() {

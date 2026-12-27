@@ -95,7 +95,7 @@ func (h *host) canvas() CanvasView {
 	r := h.local(root)
 	if root.Book != nil {
 		sc := root.Book.Get("scenes", h.sceneID)
-		if len(store.List(sc["views"])) > 0 || len(store.List(sc["bindings"])) > 0 {
+		if len(store.List(sc["views"])) > 0 || len(store.List(sc["bindings"])) > 0 || len(store.List(sc["events"])) > 0 || len(store.List(sc["controls"])) > 0 {
 			if p, e := root.InspectScene(h.sceneID); e == nil {
 				r.Plan = p
 			}
@@ -125,7 +125,14 @@ func (h *host) model() *desktop.Model {
 	for i, v := range store.List(r.Doc["steps"]) {
 		o := store.Obj(v)
 		c := desktop.Card{ID: store.Str(o["id"]), Title: store.Str(o["title"]), Note: store.Str(o["note"]), Duration: r.Steps[i].Duration}
-		if i+1 == h.index {
+		if i+1 == h.index || h.index == 0 && i == 0 {
+			defs := o
+			if win := r.Steps[i].Window; win != nil && win.Ahead > 0 {
+				defs = store.Obj(store.List(r.Doc["steps"])[i+win.Ahead])
+			}
+			for _, v := range store.List(defs["x-motion"]) {
+				c.Motion = append(c.Motion, store.Obj(v))
+			}
 			c.Starts = make(map[string]int)
 			for _, tr := range r.Steps[i].Tracks {
 				c.Starts[tr.OpID] = tr.Start
@@ -218,6 +225,12 @@ func handleCommand(args []string) bool {
 	if showHelp(args) {
 		return true
 	}
+	if len(args) > 0 && args[0] == "commands" {
+		if err := describeCommands(args[1:], os.Stdout); err != nil {
+			exitDiagnostic(err, slices.Contains(args, "--json"))
+		}
+		return true
+	}
 	if len(args) > 0 && (args[0] == "mcp" || consoleEntry && args[0] == "--mcp") {
 		if err := mcpCommand(args[1:]); err != nil {
 			exitDiagnostic(err, false)
@@ -244,6 +257,8 @@ func handleCommand(args []string) bool {
 var testWindowOptions func(*mygo.WindowOptions)
 
 func runEditor(args []string) {
+	stopPolicy := beginResourcePolicy()
+	defer stopPolicy()
 	doc, err := store.New(store.NewPresentation(), "")
 	if err != nil {
 		log.Fatal(err)

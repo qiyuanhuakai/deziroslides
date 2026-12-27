@@ -13,6 +13,8 @@ const (
 	Controls    = "authoring.controls.v1"
 	Recording   = "recording.v1"
 	Keyframes   = "motion.keyframes.v1"
+	Direct      = "content.layout.v1"
+	Sequence    = "motion.sequence.v1"
 	Timeline    = "motion.timeline.v1"
 	Geometry    = "motion.geometry.v1"
 	SpaceMap    = "space.map.v1"
@@ -23,7 +25,7 @@ const (
 func Supported(features []any) bool {
 	for _, v := range features {
 		switch v {
-		case Semantics, Components, Protections, Controls, Recording, Timeline, Keyframes, Geometry, SpaceMap, Layout, Decoration:
+		case Semantics, Components, Protections, Controls, Recording, Timeline, Keyframes, Sequence, Direct, Geometry, SpaceMap, Layout, Decoration:
 		default:
 			return false
 		}
@@ -50,6 +52,11 @@ func Features(d Object) ([]any, []any) {
 					req[Semantics] = true
 				}
 			}
+			// Preserve earlier readers for cosmetic-only changes. Source-relative
+			// crops, custom paths, labels and trimmed media alter visible content.
+			if directContent(o) {
+				req[Direct] = true
+			}
 			if len(obj(o["appearance"])) > 0 {
 				opt[Decoration] = true
 			}
@@ -68,12 +75,23 @@ func Features(d Object) ([]any, []any) {
 			if t := obj(o["transition"]); t != nil && (slices.Contains([]string{"cover", "pushIn", "pullOut"}, str(t["type"])) || len(array(t["matches"])) > 0) {
 				req[Geometry] = true
 			}
+			if has(o, "stopBefore") || has(o, "joinNext") {
+				req[Sequence] = true
+			}
 			for _, v := range array(o["motion"]) {
+				if obj(v)["relativePath"] == true || has(obj(v), "dataOrder") {
+					req[Sequence] = true
+				}
 				k := str(obj(v)["kind"])
 				switch k {
 				case "glow", "shadow", "particles", "blur", "flow":
 					opt[Decoration] = true
 				case "keyframes":
+					for _, u := range array(obj(v)["keys"]) {
+						if mode := str(obj(u)["ease"]); mode == "spring" || mode == "inertia" {
+							req[Sequence] = true
+						}
+					}
 					req[Keyframes] = true
 					req[Timeline] = true
 				case "layout":
@@ -122,4 +140,28 @@ func updateFeatures(m, d Object) error {
 	}
 	m["requiredFeatures"], m["optionalFeatures"] = req, opt
 	return nil
+}
+
+func directContent(o Object) bool {
+	if o["x-timeFields"] == true || obj(o["crop"])["space"] == "source" || len(obj(obj(o["appearance"])["geometry"])) > 0 {
+		return true
+	}
+	if a := obj(o["anchor"]); a != nil && (has(a, "router") || a["arrowStart"] == true || has(obj(a["from"]), "port") || has(obj(a["to"]), "port")) {
+		return true
+	}
+	if style := obj(o["style"]); style != nil && (has(style, "boxMode") || style["flipX"] == true || style["flipY"] == true || has(style, "borderDash") || has(style, "codeTheme")) {
+		return true
+	}
+	data := obj(o["data"])
+	for _, k := range []string{"partStyles", "cellStyles", "rowStyles", "columnStyles", "labelOverrides", "playback"} {
+		if len(obj(data[k])) > 0 {
+			return true
+		}
+	}
+	for _, item := range array(data["items"]) {
+		if obj(obj(item)["crop"])["space"] == "source" {
+			return true
+		}
+	}
+	return false
 }

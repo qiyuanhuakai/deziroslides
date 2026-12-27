@@ -111,7 +111,7 @@ func (m *mapCanvas) paint(p *ui.Painter, b ui.Rect) {
 		}
 		x, y := m.center(b, a)
 		u, v := m.center(b, c)
-		p.Line(x, y, u, v, 2, edge)
+		drawSegment(p, x, y, u, v, 2, edge)
 	}
 	for _, t := range m.tiles {
 		r := m.tile(b, t.box)

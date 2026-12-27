@@ -1,80 +1,50 @@
 package stage
 
 import (
-	"bytes"
-	"errors"
 	"image"
 	"math"
+	"runtime"
 	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/qiyuanhuakai/deziroslides/internal/resource"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
 // Renderer is per show. Bitmap identity and shaped glyph layouts survive
 // scrubbing and camera moves; no pixels persist in the editable document.
 type Renderer struct {
-	contours     map[string][]vectorShape
-	blends       map[vectorPair][]vectorBlend
-	rasterized   map[svgKey]*ui.Bitmap
-	rasterPixels int
-	formulas     map[formulaKey]formulaBox
-	resources    store.O
-	fonts        map[string]string
-	vectors      map[string]*ui.SVG
-	charts       map[string]*ui.SVG
-	failed       map[string]error
-	NoStep       string
-	splits       map[[3]string]float32
-	Media        func(string) *ui.Bitmap
-	composites   map[string]*ui.Canvas
-	used         int
-	assets       map[string]*ui.Bitmap
-	layouts      map[layoutKey]*textLayout
-	pixels       int64
+	Trace       *PaintTiming
+	contours    map[string][]vectorShape
+	blends      map[vectorPair][]vectorBlend
+	rasterized  resource.Table[svgKey, *ui.Bitmap]
+	formulas    resource.Table[formulaKey, formulaBox]
+	scope       resource.Scope
+	cache       *bitmapViews
+	cleanup     runtime.Cleanup
+	renderScale float32
+	full        bool
+	frameID     uint64
+	resources   store.O
+	identities  map[string]string
+	fonts       map[string]string
+	vectors     map[string]*ui.SVG
+	charts      resource.Table[string, *ui.SVG]
+	failed      map[string]error
+	NoStep      string
+	splits      map[[3]string]float32
+	Media       func(string) *ui.Bitmap
+	composites  resource.Table[string, *ui.Canvas]
+	used        int
+	layouts     resource.Table[layoutKey, *textLayout]
 }
 
 func NewRenderer() *Renderer {
-	return &Renderer{failed: map[string]error{}, vectors: map[string]*ui.SVG{}, charts: map[string]*ui.SVG{}, assets: map[string]*ui.Bitmap{}, layouts: map[layoutKey]*textLayout{}}
-}
-func (r *Renderer) Load(id string, a store.O) error {
-	if r.assets[id] != nil {
-		return nil
-	}
-	raw, done, err := store.RenderBytes(a)
-	if err != nil {
-		return err
-	}
-	defer done()
-	if a["mediaType"] == "image/svg+xml" {
-		svg, err := ui.ParseSVG(raw)
-		if err == nil {
-			r.vectors[id] = svg
-		}
-		return err
-	}
-	cfg, _, err := image.DecodeConfig(bytes.NewReader(raw))
-	if err != nil {
-		return err
-	}
-	n := int64(cfg.Width) * int64(cfg.Height)
-	if cfg.Width < 1 || cfg.Height < 1 || cfg.Width > 16384 || cfg.Height > 16384 || n > 32<<20 {
-		return errors.New("IMAGE_LIMIT")
-	}
-	img, _, err := image.Decode(bytes.NewReader(raw))
-	if err != nil {
-		return err
-	}
-	if n+r.pixels > 64<<20 {
-		// Draw commands retain the bitmap. Evicting it here cannot blank
-		// the previous page in the middle of a crossfade.
-		clear(r.assets)
-		r.pixels = 0
-	}
-	r.assets[id] = ui.NewBitmap(img)
-	r.pixels += n
-	return nil
+	r := &Renderer{}
+	r.initCaches()
+	return r
 }
 func paintColor(name string) (s.Color, bool) {
 	switch strings.ToLower(name) {
@@ -107,6 +77,10 @@ func colorOf(v any, def string, a float32) s.Color {
 	return c
 }
 func tint(c s.Color, a float32) s.Color { c.A = uint8(float32(c.A)*max(0, min(1, a)) + .5); return c }
+func dashedOutline(w, h, r float32) *ui.Path {
+	r = max(0, min(r, w/2, h/2))
+	return new(ui.Path).MoveTo(r, 0).LineTo(w-r, 0).QuadTo(w, 0, w, r).LineTo(w, h-r).QuadTo(w, h, w-r, h).LineTo(r, h).QuadTo(0, h, 0, h-r).LineTo(0, r).QuadTo(0, 0, r, 0).Close()
+}
 func outline(w, h float32, kind string) *ui.Path {
 	switch kind {
 	case "diamond":
@@ -129,22 +103,37 @@ func (r *Renderer) wire(p *ui.Painter, n *Node) {
 	}
 	color := colorOf(col, "#6981ab", n.Alpha)
 	width := value(style, "strokeWidth", 3)
-	path := new(ui.Path).MoveTo(a[0], a[1]).QuadTo(a[2], a[3], a[4], a[5])
+	path := new(ui.Path).MoveTo(a[0], a[1])
+	if len(n.Route) > 0 {
+		for _, q := range n.Route {
+			path.LineTo(q[0], q[1])
+		}
+		path.LineTo(a[4], a[5])
+	} else {
+		path.QuadTo(a[2], a[3], a[4], a[5])
+	}
 	if n.Draw < 1 {
 		path.Trim(0, max(0, n.Draw))
 	}
 	if n.Draw > 0 {
 		drawWire(p, n, path, width, color)
 	}
-	if n.Arrow && n.Draw > .9 {
-		angle := float64(a[6])
+	tip := func(x, y, theta, alpha float32) {
+		angle := float64(theta)
 		c, si := float32(math.Cos(angle)), float32(math.Sin(angle))
-		p.Transform(ui.Matrix{A: c, D: c, B: si, C: -si, X: a[4], Y: a[5]}, func() {
-			p.FillPath(new(ui.Path).MoveTo(6, 0).LineTo(-8, -6).LineTo(-6, 0).LineTo(-8, 6).Close(), tint(color, 10*n.Draw-9))
+		p.Transform(ui.Matrix{A: c, D: c, B: si, C: -si, X: x, Y: y}, func() {
+			p.FillPath(new(ui.Path).MoveTo(6, 0).LineTo(-8, -6).LineTo(-6, 0).LineTo(-8, 6).Close(), tint(color, alpha))
 		})
 	}
+	if n.Arrow && n.Draw > .9 {
+		tip(a[4], a[5], a[6], 10*n.Draw-9)
+	}
+	if n.ArrowStart != nil && n.Draw > 0 {
+		tip(a[0], a[1], *n.ArrowStart, 10*n.Draw)
+	}
 	if n.Text != "" {
-		x, y := (a[0]+2*a[2]+a[4])/4, (a[1]+2*a[3]+a[5])/4-12
+		x, y := n.EdgeLabel()
+		y -= 12
 		l := r.layout(n, ui.Rect{W: 4096, H: 100})
 		for _, q := range [][2]float32{{0, 2}, {0, -2}, {2, 0}, {-2, 0}} {
 			l.draw(p, x-2048+q[0], y-50+q[1], s.RGBA(255, 255, 255, n.Alpha))
@@ -170,7 +159,24 @@ func (r *Renderer) draw(p *ui.Painter, n *Node) {
 	bg := colorOf(fill, def, n.Alpha)
 	edge := colorOf(st["border"], "transparent", n.Alpha)
 	sw := value(st, "borderWidth", 2)
-	path := outline(n.Width, n.Height, n.Shape)
+	var path *ui.Path
+	open := n.Geometry != nil && n.Geometry.Open
+	if n.Geometry != nil {
+		path = n.Geometry.Path()
+	} else {
+		path = outline(n.Width, n.Height, n.Shape)
+	}
+	dash := value(st, "borderDash", 0)
+	if dash > 0 && path == nil {
+		path = dashedOutline(box.W, box.H, radius)
+	}
+	if open {
+		bg = s.Transparent
+		if st["border"] == nil {
+			edge = colorOf(st["color"], "#3870ba", n.Alpha)
+			sw = value(st, "borderWidth", 3)
+		}
+	}
 	if st["shadow"] != nil && st["shadow"] != false && st["shadow"] != "" && st["shadow"] != "none" {
 		blur, dy := float32(12), float32(4)
 		if st["shadow"] == "lg" {
@@ -178,7 +184,7 @@ func (r *Renderer) draw(p *ui.Painter, n *Node) {
 		}
 		p.Shadow(box, radius, 0, dy, blur, 0, s.RGBA(0, 12, 40, .22*n.Alpha))
 	}
-	gradient := n.Appearance["gradient"] != nil
+	gradient := !open && n.Appearance["gradient"] != nil
 	if gradient {
 		start := bg
 		if c := n.Appearance["color"]; c != nil {
@@ -196,6 +202,10 @@ func (r *Renderer) draw(p *ui.Painter, n *Node) {
 			p.FillPath(path, bg)
 		}
 		if edge.A != 0 {
+			if dash > 0 {
+				dash = max(.5, dash)
+				path.Dash(0, dash, dash)
+			}
 			p.StrokePath(path, sw, edge)
 		}
 	} else {
@@ -215,10 +225,7 @@ func (r *Renderer) draw(p *ui.Painter, n *Node) {
 }
 
 func (r *Renderer) canvas(key string, w, h int) *ui.Canvas {
-	if r.composites == nil {
-		r.composites = map[string]*ui.Canvas{}
-	}
-	canvas := r.composites[key]
+	canvas, _ := r.composites.Get(key)
 	if canvas != nil {
 		if cw, ch := canvas.Size(); cw != w || ch != h {
 			canvas = nil
@@ -226,7 +233,7 @@ func (r *Renderer) canvas(key string, w, h int) *ui.Canvas {
 	}
 	if canvas == nil {
 		canvas = ui.NewCanvas(w, h)
-		r.composites[key] = canvas
+		r.composites.Put(key, canvas, int64(w)*int64(h)*4+192)
 	}
 	r.used += w * h
 	return canvas
@@ -270,6 +277,13 @@ func (r *Renderer) layer(p *ui.Painter, n *Node) {
 // the laser nor the pen changes the slide viewport or hit-region mapping.
 func (r *Renderer) Paint(p *ui.Painter, box ui.Rect, f *Delta) {
 	r.paint(p, box, f, false)
+	// Share the host window's repaint deadline. No clock goroutine or
+	// subscriptions are retained by the editor, presenter or thumbnails.
+	if f != nil {
+		if interval := f.ClockInterval(); interval > 0 {
+			p.RepaintAfter(time.Until(time.Now().Truncate(interval).Add(interval)) + 12*time.Millisecond)
+		}
+	}
 }
 func (r *Renderer) paint(p *ui.Painter, box ui.Rect, f *Delta, alpha bool) {
 	if !alpha {
@@ -278,11 +292,11 @@ func (r *Renderer) paint(p *ui.Painter, box ui.Rect, f *Delta, alpha bool) {
 	if f == nil || f.Width <= 0 || f.Height <= 0 {
 		return
 	}
-	if len(r.composites) > 256 || r.used > 12<<20 {
-		clear(r.composites)
-	}
 	r.used = 0
 	scale := min(box.W/f.Width, box.H/f.Height)
+	r.frameID++
+	r.renderScale = scale * max(1, p.Scale()) * max(1, f.View.Zoom)
+	defer r.finishFrame()
 	w, h := f.Width*scale, f.Height*scale
 	dest := ui.Rect{X: box.X + (box.W-w)/2, Y: box.Y + (box.H-h)/2, W: w, H: h}
 	origin := ui.Matrix{A: scale, D: scale, X: dest.X, Y: dest.Y}

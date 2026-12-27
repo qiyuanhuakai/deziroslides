@@ -136,7 +136,7 @@ func (m *movieEngine) paint(ctx context.Context, v exporter.MovieFrame) (img ima
 		if e != nil || m.render.Check(frame) != nil {
 			return nil, errSurface
 		}
-		if err := m.clip.seek(ctx, d.Plan, v.Runtime); err != nil {
+		if err := m.clip.seek(ctx, d.Plan, v.Runtime, frame.Nodes); err != nil {
 			return nil, err
 		}
 		if m.only != nil || len(m.omit) > 0 {

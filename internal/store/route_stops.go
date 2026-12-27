@@ -41,7 +41,7 @@ func (b *Book) validateStops(route O) error {
 }
 
 func (p *Plan) condensed(stops O) *Plan {
-	if len(stops) == 0 {
+	if len(stops) == 0 && !slices.ContainsFunc(p.Steps, func(s Step) bool { return s.Join != nil }) {
 		return p
 	}
 	out := *p
@@ -49,15 +49,20 @@ func (p *Plan) condensed(stops O) *Plan {
 	out.Steps = make([]Step, 0, len(p.Steps))
 	last := 0
 	for i, s := range p.Stops {
-		if s.Index != 0 && Has(stops, s.SceneID) && !slices.Contains(List(stops[s.SceneID]), any(s.StepID)) {
+		if s.Index != 0 && (Has(stops, s.SceneID) && !slices.Contains(List(stops[s.SceneID]), any(s.StepID)) || !Has(stops, s.SceneID) && p.Steps[i-1].Join != nil) {
 			continue
 		}
 		out.Stops = append(out.Stops, s)
 		if i != 0 {
 			st := p.Steps[i-1]
 			if i > last+1 && s.Index != 0 {
-				st = Step{S: st.S, P: st.P, Tracks: []*Track{}, Span: p.Steps[last:i]}
-				for _, part := range st.Span {
+				st = Step{S: st.S, P: st.P, Enter: p.Steps[last].Enter, Tracks: []*Track{}, Span: slices.Clone(p.Steps[last:i])}
+				for j := range st.Span {
+					part := &st.Span[j]
+					if part.Join != nil && j < len(st.Span)-1 && !Has(stops, s.SceneID) {
+						part.Hold = *part.Join
+						part.Duration += part.Hold
+					}
 					st.Duration += part.Duration
 				}
 			}

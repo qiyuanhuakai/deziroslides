@@ -65,12 +65,28 @@ func (s *officeSlide) line(kind, color string, width, alpha float64, arrow bool)
 	}
 	return fmt.Sprintf(`<a:%s w="%d" cap="rnd">%s<a:prstDash val="solid"/><a:round/>%s</a:%s>`, kind, min(20116800, max(1, s.px(width))), solid(color, alpha), tip, kind)
 }
+func linePattern(line string, dash, width float64) string {
+	if dash <= 0 || width <= 0 {
+		return line
+	}
+	units := max(1, min(10000000, int(math.Round(100000*dash/width))))
+	return strings.Replace(line, `<a:prstDash val="solid"/>`, fmt.Sprintf(`<a:custDash><a:ds d="%d" sp="%d"/></a:custDash>`, units, units), 1)
+}
 func (s *officeSlide) rect(b [4]float64) (int64, int64, int64, int64) {
 	return s.px(b[0] + s.dx), s.px(b[1] + s.dy), max(1, s.px(b[2])), max(1, s.px(b[3]))
 }
 func (s *officeSlide) xfrm(o *OfficeObject) string {
 	x, y, w, h := s.rect(o.Box)
-	return fmt.Sprintf(`<a:xfrm rot="%d"><a:off x="%d" y="%d"/><a:ext cx="%d" cy="%d"/></a:xfrm>`, int64(math.Round(o.Rotation*60000)), x, y, w, h)
+	flip := ""
+	if o.MapKind == "image" {
+		if o.Node.Style["flipX"] == true {
+			flip += ` flipH="1"`
+		}
+		if o.Node.Style["flipY"] == true {
+			flip += ` flipV="1"`
+		}
+	}
+	return fmt.Sprintf(`<a:xfrm rot="%d"%s><a:off x="%d" y="%d"/><a:ext cx="%d" cy="%d"/></a:xfrm>`, int64(math.Round(o.Rotation*60000)), flip, x, y, w, h)
 }
 func (s *officeSlide) nv(o *OfficeObject) string {
 	name := o.Match
@@ -126,9 +142,19 @@ func (s *officeSlide) shape(o *OfficeObject) string {
 	geometry := preset(o)
 	if o.MapKind == "projected" {
 		geometry = projectedGeometry(o)
+	} else if n.Geometry != nil {
+		geometry = localGeometry(o)
+		if n.Geometry.Open {
+			fill = "transparent"
+		}
 	}
 	alpha := float64(n.Alpha)
-	line := s.line("ln", store.Str(style["border"]), store.Num(style["borderWidth"], 2)*o.Scale, alpha, false)
+	border, width := store.Str(style["border"]), store.Num(style["borderWidth"], 2)
+	if n.Geometry != nil && n.Geometry.Open && style["border"] == nil {
+		border = cmp.Or(store.Str(style["color"]), "#3870ba")
+		width = store.Num(style["borderWidth"], 3)
+	}
+	line := linePattern(s.line("ln", border, width*o.Scale, alpha, false), store.Num(style["borderDash"], 0), width)
 	shadow := ""
 	if x := style["shadow"]; x != nil && x != false && x != "" && x != "none" {
 		distance, blur, opacity := 5., 12., 10000
@@ -166,6 +192,12 @@ func (s *officeSlide) port(id string, x, y float32, key string) string {
 	}
 	b := o.Box
 	points := [][2]float64{{.5, 0}, {0, .5}, {.5, 1}, {1, .5}}
+	if g := o.Node.Geometry; g != nil {
+		points = make([][2]float64, len(g.Ports))
+		for i, q := range g.Ports {
+			points[i] = [2]float64{float64(q[0]), float64(q[1])}
+		}
+	}
 	best, where := math.Inf(1), 0
 	for i, pt := range points {
 		d := math.Hypot(b[0]+b[2]*pt[0]-float64(x), b[1]+b[3]*pt[1]-float64(y))
@@ -182,7 +214,7 @@ func (s *officeSlide) port(id string, x, y float32, key string) string {
 func (s *officeSlide) connector(o *OfficeObject) string {
 	p := o.Node.Path
 	a, b := s.port(o.From, p[0], p[1], "st"), s.port(o.To, p[4], p[5], "end")
-	if a == "" || b == "" || o.From == o.To || len(o.Parents) != 0 {
+	if o.From != "" && a == "" || o.To != "" && b == "" || o.From == o.To && o.From != "" || len(o.Parents) != 0 {
 		a, b = "", ""
 		o.Hints = append(o.Hints, "PPTX_STATIC_CONNECTOR")
 	}
@@ -190,11 +222,16 @@ func (s *officeSlide) connector(o *OfficeObject) string {
 	color := cmp.Or(store.Str(st["color"]), store.Str(st["stroke"]), "#6981ab")
 	s.shapes++
 	line := s.line("ln", color, store.Num(st["strokeWidth"], 3)*o.Scale, float64(o.Node.Alpha), o.Node.Arrow)
+	line = linePattern(line, store.Num(o.Node.Appearance["dash"], 0), store.Num(st["strokeWidth"], 3))
+	if o.Node.ArrowStart != nil {
+		line = strings.Replace(line, "<a:round/>", `<a:round/><a:headEnd type="triangle" w="med" len="med"/>`, 1)
+	}
 	conn := "<p:cxnSp><p:nvCxnSpPr>" + s.nv(o) + "<p:cNvCxnSpPr>" + a + b + "</p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr><p:spPr>" + s.xfrm(o) + wireGeometry(o) + "<a:noFill/>" + line + "</p:spPr></p:cxnSp>"
 	if o.Text == nil {
 		return conn
 	}
-	cx, cy := float64(p[0]+2*p[2]+p[4])/4, float64(p[1]+2*p[3]+p[5])/4-12*o.Scale
+	x, y := o.Node.EdgeLabel()
+	cx, cy := float64(x), float64(y)-12*o.Scale
 	label := *o
 	label.ShapeID = s.id()
 	label.Name += " label"

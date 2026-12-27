@@ -2,17 +2,17 @@
 
 # DeziroSlides
 
-[![CI](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml/badge.svg)](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml) · [Download v0.3.7](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.3.7) · [Release notes](releases/v0.3.7.md) · [中文](../README.md)
+[![CI](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml/badge.svg)](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml) · [Download v0.4.0](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.4.0) · [Release notes](releases/v0.4.0.md) · [中文](../README.md)
 
 **DeziroSlides is an AI-first platform for creating advanced interactive presentations. It uses web rendering technology and gives people full editorial control.**
 
 Ask an agent to break a derivation into steps. Adjust the diagrams, labels and timing in the desktop editor. Share one HTML file that your audience can play and explore offline in a browser.
 
-[Download a five-slide report](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.7/DeziroSlides-report.html) · [Download an interactive demo](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.7/DeziroSlides-demo.html) · [Browse editable samples](../examples/dzs)
+[Download a five-slide report](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.0/DeziroSlides-report.html) · [Download an interactive demo](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.0/DeziroSlides-demo.html) · [Browse editable samples](../examples/dzs)
 
 ![The English editor showing the steps, objects and properties of an editable order workflow.](authoring-en.png)
 
-**New in v0.3.7** · Fixes `no signature2` during update checks. **On v0.3.1 through v0.3.6, save your work, quit the app and run the installer below once.** Future updates can use the app.
+**New in v0.4.0** · Edit text, images and charts on the canvas. Drag actions on the timeline, search the deck, replace fonts and inspect memory use. **On v0.3.1 through v0.3.6, run the installer below once** to restore in-app updates.
 
 [Try three examples](../skills/deziro-assembly-animator/references/quickstart.en.md) · [Playback and exports](delivery.md) · [Native desktop and menu checks (Chinese)](native.md)
 
@@ -20,18 +20,26 @@ Ask an agent to break a derivation into steps. Adjust the diagrams, labels and t
 
 | | x64 | ARM64 |
 | --- | --- | --- |
-| Windows | [Setup ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.7/DeziroSlides-0.3.7-windows-amd64-setup.exe) | [Setup ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.7/DeziroSlides-0.3.7-windows-arm64-setup.exe) |
-| Ubuntu 24.04 | [.deb ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.7/DeziroSlides-0.3.7-linux-amd64.deb) | [.deb ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.7/DeziroSlides-0.3.7-linux-arm64.deb) |
+| Windows | [Setup ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.0/DeziroSlides-0.4.0-windows-amd64-setup.exe) | [Setup ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.0/DeziroSlides-0.4.0-windows-arm64-setup.exe) |
+| Ubuntu 24.04 | [.deb ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.0/DeziroSlides-0.4.0-linux-amd64.deb) | [.deb ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.0/DeziroSlides-0.4.0-linux-arm64.deb) |
 
-On Windows, run Setup and open a new terminal to use `dzs`. On Ubuntu, run `sudo apt install ./DeziroSlides-0.3.7-linux-amd64.deb` in your downloads directory. Replace `amd64` with `arm64` on ARM64 devices.
+On Windows, run Setup and open a new terminal to use `dzs`. On Ubuntu, run `sudo apt install ./DeziroSlides-0.4.0-linux-amd64.deb` in your downloads directory. Replace `amd64` with `arm64` on ARM64 devices.
 
 In-app updates include the desktop app, CLI, MCP server and skill resources. Restart connected MCP sessions after upgrading. If your Debian package is v0.2.5 or older, install the new package once to switch the system command to the shared launcher.
 
-[SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.7/SHA256SUMS) · [Verify GitHub build provenance](releasing.md#核对构建来源) · Windows installers lack Authenticode signatures.
+[SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.0/SHA256SUMS) · [Verify GitHub build provenance](releasing.md#核对构建来源) · Windows installers lack Authenticode signatures.
+
+## Edit in place
+
+Click once to select an object, then click a cell or a series to work inside it. Double-click text to edit it on the slide. Press **Esc** to move up one level, **F8** to restore the floating toolbar and **F1** to search shortcuts. **Ctrl+H** finds and replaces text. **Ctrl+Shift+H** replaces fonts across the deck.
+
+- [Editing workspaces](workspaces.en.md) covers groups, images, charts, numbering and automatic dates.
+- [Timing and animation](keyframes.md#english) covers paths, keyframes and playback ranges.
+- [Memory diagnostics](memory.md#english) explains the measurements and test fixture.
 
 ## Create, present and share
 
-1. **Edit.** Start a new deck or open the [sample](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.3.7/geometry.dzs). Save text, images, data, animation and speaker notes in a `.dzs` file.
+1. **Edit.** Start a new deck or open the [sample](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.0/geometry.dzs). Save text, images, data, animation and speaker notes in a `.dzs` file.
 2. **Animate.** Lay out a slide, then add steps to the objects you want to explain. Preview each step to check its start and end states. [Motion guide](motion.md)
 3. **Present.** Press F5 to start at the beginning or Shift+F5 to start here. Use the arrow keys to step through the talk. Right-click for the overview, pen and laser pointer. Press S for the presenter window. The floating toolbar hides automatically. Move the pointer to the bottom edge or tap there to reveal it.
 4. **Share.** Pick an output below. Check hidden slides, notes and original media before sharing editable files.

@@ -102,3 +102,18 @@ func (p Prefs) FontPicker(family *ui.Signal[string], families []string) ui.Eleme
 		Label: p.T("fontFamily"), Placeholder: p.T("searchFont"), NoMatches: p.T("noFonts"), Value: family, Choices: opts, OnChange: family.Set,
 	}).Style(s.MinWidth(0), s.Width(s.Fill), s.Height(32))
 }
+
+func (p Prefs) ToolNumber(label, initial string, mixed bool, commit func(string)) ui.Element {
+	value := ui.NewSignal(initial)
+	ctx := ui.Current()
+	field := p.appearance().inputs.NumberField(ctx, value, label)
+	if mixed {
+		field.Placeholder("—").Label(label + " · " + p.T("mixed"))
+	}
+	controls.BindFieldCommit(ctx, field, value, func() bool { return false }, func(next string) {
+		if next != initial && next != "" {
+			commit(next)
+		}
+	})
+	return field.Style(s.MinWidth(0), s.Padding(0, 4), s.FontSize(13), s.Height(p.Metrics().Control))
+}

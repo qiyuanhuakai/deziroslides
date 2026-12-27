@@ -137,6 +137,59 @@ func (d *editDialog) transitionLinks(from string, pairs *[]any) {
 	}
 	picked := d.pick("fx.track", choices[0].ID, choices)
 	rev := ui.NewSignal(0)
+	active := func(id string) string {
+		dest := ""
+		if offer := all[id]; offer["stable"] == true {
+			dest = store.Str(offer["to"])
+		}
+		for _, v := range *pairs {
+			q := store.Obj(v)
+			if q["slideId"] != from {
+				continue
+			}
+			if q["from"] == id {
+				if q["disabled"] == true {
+					return ""
+				}
+				return store.Str(q["to"])
+			}
+			if q["to"] == dest && q["disabled"] != true {
+				dest = ""
+			}
+		}
+		return dest
+	}
+	updatePair := func(id, to string) {
+		src := store.Definition(source, id)
+		if src == nil {
+			return
+		}
+		dest := active(id)
+		if to != "" {
+			if !canLinkObjects(src, store.Definition(d.local(), to)) {
+				d.err.Set(d.T("seqPairType"))
+				return
+			}
+			for _, q := range *pairs {
+				item := store.Obj(q)
+				if item["slideId"] == from && item["from"] != id && item["to"] == to && item["disabled"] != true {
+					d.err.Set(d.T("seqDuplicatePair"))
+					return
+				}
+			}
+		}
+		d.err.Set("")
+		list := slices.DeleteFunc(slices.Clone(*pairs), func(x any) bool {
+			q := store.Obj(x)
+			return q["slideId"] == from && q["from"] == id
+		})
+		if to != "" || dest != "" {
+			list = append(list, O{"slideId": from, "from": id, "to": cmp.Or(to, dest), "disabled": to == ""})
+		}
+		*pairs = list
+		rev.Set(rev.Peek() + 1)
+	}
+	d.transitionCanvas(recID(source), d.scene, picked, rev, active, updatePair)
 	ui.Dynamic(func() {
 		rev.Get()
 		id := picked.Get()
@@ -150,37 +203,15 @@ func (d *editDialog) transitionLinks(from string, pairs *[]any) {
 			}
 			d.hint(fmt.Sprintf("%s  ·  %s  ·  %.0f", d.T(tag), d.elementTitle(store.Definition(d.local(), store.Str(offer["to"]))), store.Num(offer["score"], 0)))
 		}
-		dest := ""
-		if offer["stable"] == true {
-			dest = store.Str(offer["to"])
-		}
-		for _, v := range *pairs {
-			q := store.Obj(v)
-			if q["from"] == id && q["slideId"] == from {
-				dest = store.Str(q["to"])
-				if q["disabled"] == true {
-					dest = ""
-				}
-			}
-		}
+		dest := active(id)
 		opts := []desktop.Choice{{ID: "", Label: d.T("fx.notLinked")}}
 		src := store.Definition(source, id)
 		for _, v := range targets {
-			if v["type"] == src["type"] && v["shape"] == src["shape"] && (v["type"] != "image" || v["assetId"] == src["assetId"]) {
+			if canLinkObjects(src, v) {
 				opts = append(opts, desktop.Choice{ID: recID(v), Label: d.elementTitle(v)})
 			}
 		}
-		update := func(to string) {
-			list := slices.DeleteFunc(slices.Clone(*pairs), func(x any) bool {
-				q := store.Obj(x)
-				return q["slideId"] == from && (q["from"] == id || to != "" && q["to"] == to)
-			})
-			if to != "" || dest != "" {
-				list = append(list, O{"slideId": from, "from": id, "to": cmp.Or(to, dest), "disabled": to == ""})
-			}
-			*pairs = list
-			rev.Set(rev.Peek() + 1)
-		}
+		update := func(to string) { updatePair(id, to) }
 		d.Select(d.T("fx.to"), dest, opts, update)
 		ui.Row().Style(centeredRow).Children(func() {
 			d.Button(d.T("fx.link"), false, offer == nil || offer["to"] == dest, func() { update(store.Str(offer["to"])) })

@@ -101,6 +101,9 @@ func (d *editDialog) referencesForm() {
 func (d *editDialog) referenceDraft(original O, data O, library []any) ([]any, O, error) {
 	id := recID(original)
 	if id != "" {
+		if incoming := store.Obj(data["data"]); incoming != nil {
+			data["data"] = store.With(store.Obj(original["data"]), incoming)
+		}
 		return append(library, patchObject(d.scene, id, data)), O{"select": []string{id}}, nil
 	}
 	w, h := store.Viewport(d.deck())

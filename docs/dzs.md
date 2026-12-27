@@ -4,7 +4,7 @@
 
 一个文件包含可编辑内容、资源和可选预览。`.dzs`、`.dzst`、`.dzss` 共用 ZIP 与 MessagePack 编码。文稿按 [v2 Schema](../schema/deziro-v2.schema.json) 解释。容器不加密，没有口令、脚本运行时或作者认证。SHA-256 用于检测字节损坏。向观众分发时，请使用默认移除备注的离线 HTML。
 
-## v0.3 的能力协商
+## 能力协商
 
 容器仍为 1.0，模型仍为 2.0.0。播放器的 Scene IR 和 Frame IR 只在运行时生成。将源文档中的普通可编辑对象、组件依赖与元数据一并保留，避免把求值后的单帧写回正文。
 
@@ -24,6 +24,10 @@
 ### 沿用的运动与空间能力
 
 [动作 Schema](../schema/motion.schema.json) 定义动作版本、目标、参数与五套风格。写入时按照实际内容推导必需能力。时间线使用 `motion.timeline.v1`，[属性关键帧](keyframes.md) 还需 `motion.keyframes.v1`，几何变换使用 `motion.geometry.v1`，命名视角和空间地图使用 `space.map.v1`，动态布局使用 `views.layout.v1`。有静态回退的装饰可以只声明可选能力 `motion.decoration.v1`。GPU 后端由放映端选择。
+
+- `content.layout.v1` 表示取景框、可调形状、图表或表格局部样式、自动时间或媒体片段等会影响显示的内容。`crop.space = "source"` 的坐标相对按方向校正后的源图，先取景再应用实例翻转。缺少 `space` 的旧稿仍沿用旧的取景算法。
+- `motion.keyframes.v1` 对应属性轨道。`motion.sequence.v1` 用于分段时钟、相邻步骤连续播放、相对路径或按数据键排序等动画。`stopBefore.stepId` 指向原步骤，`atMs` 是该步骤的时间。`joinNext` 保留原步骤和备注。
+- 表格局部样式按表格、表头、列、行、单元格的顺序逐项覆盖。图表标签通过 `data.labelOverrides` 独立保存。脚本使用场景、对象和数据成员的稳定 ID，避免用屏幕序号定位。具体写法见 [CLI](cli.md) 和 [MCP](mcp.md)。
 
 遇到不理解的必需能力，请保留原包并换用兼容的编辑器。默认离线 HTML 适合分享给只需要观看的人。另存 JSON 会保留动作字段，旧版播放器可能忽略它们。参阅[动画与交付指南](motion.md)。
 

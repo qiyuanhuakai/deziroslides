@@ -442,9 +442,9 @@ export function applyMotion(
         if (m.future) continue;
         const p = pathAt(a.path, r, a.curve);
         patch(s, id, {
-          x: p.x,
-          y: p.y,
-          z: p.z ?? o.z,
+          x: a.relativePath ? (o.x ?? 0) + p.x : p.x,
+          y: a.relativePath ? (o.y ?? 0) + p.y : p.y,
+          z: a.relativePath && p.z != null ? (o.z ?? 0) + p.z : (p.z ?? o.z),
           ...(p.w != null ? { w: Math.max(0.001, p.w) } : {}),
           ...(p.h != null ? { h: Math.max(0.001, p.h) } : {}),
         });

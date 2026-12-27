@@ -15,8 +15,6 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-	rt "github.com/egoist/mygo/ui/richtext"
-	"github.com/qiyuanhuakai/deziroslides/internal/stage"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
@@ -33,7 +31,7 @@ func (d *editDialog) newContent(kind string) O {
 	case "code":
 		o["language"] = "python"
 		o["source"] = "def square(x):\n    return x * x\n\nprint(square(3))"
-		o["style"] = O{"fontFamily": "monospace", "color": "#172544", "bg": "#f2f5fa", "padding": 20, "radius": 12}
+		o["style"] = O{"fontFamily": "monospace", "color": "#172544", "bg": "#f2f5fa", "padding": 20, "radius": 12, "codeTheme": "light", "noWrap": false}
 	case "markdown":
 		o["source"] = d.T("mdExample")
 	}
@@ -78,45 +76,6 @@ func (d *editDialog) insert() {
 			draft = d.dataForm(kind, base)
 		case "image", "figure":
 			draft = d.imageForm(kind, base, assets, editing)
-		default:
-			key := map[string]string{"code": "mediaSource", "markdown": "editMarkdown", "equation": "equationSource"}[kind]
-			raw := d.area(key, store.Str(base["source"]), 210, true)
-			var lang, lines *inputValue
-			var flag *ui.Signal[bool]
-			switch kind {
-			case "code":
-				d.pair(func() { lang = d.field("language", store.Str(base["language"])) }, func() { lines = d.field("highlightLines", store.Str(base["codeLines"])) })
-				flag = d.flag("lineNumbers", store.Obj(base["data"])["numbers"] != false)
-			case "equation":
-				flag = d.flag("blockMath", store.Obj(base["data"])["display"] != false)
-			case "markdown":
-				flag = d.flag("toRich", false)
-			}
-			draft = func(obj O) ([]any, error) {
-				source := raw.Peek()
-				if strings.TrimSpace(source) == "" {
-					return nil, errors.New(d.T("emptyContent"))
-				}
-				obj["source"] = source
-				switch kind {
-				case "code":
-					obj["language"] = strings.TrimSpace(lang.Peek())
-					obj["codeLines"] = strings.TrimSpace(lines.Peek())
-					store.Ensure(obj, "data")["numbers"] = flag.Peek()
-				case "markdown":
-					if flag.Peek() {
-						obj["type"] = "text"
-						obj["content"] = stage.EncodeText(rt.ParseMarkdown(source))
-						delete(obj, "source")
-					}
-				case "equation":
-					if err := stage.CheckMath(source, flag.Peek()); err != nil {
-						return nil, err
-					}
-					store.Ensure(obj, "data")["display"] = flag.Peek()
-				}
-				return nil, nil
-			}
 		}
 	}
 	d.transaction(func() ([]any, O, error) {
@@ -283,6 +242,15 @@ func (d *editDialog) dataForm(kind string, base O) contentDraft {
 		raw.Set(string(bytes))
 	})
 	copyData := d.flag("datasetCopy", false)
+	var sharing *inputValue
+	if len(datasets) > 0 {
+		sharing = d.selectEnum("gridWrite", "ask", "ask=gridSafe shared=gridShared")
+		ui.Dynamic(func() {
+			if sid := source.Get(); sid != "" {
+				d.hint(fmt.Sprintf(d.T("gridSource"), sid, len(store.DatasetUses(d.deck(), sid))))
+			}
+		})
+	}
 	var table, header *ui.Signal[bool]
 	var chart *inputValue
 	if kind == "table" {
@@ -308,6 +276,14 @@ func (d *editDialog) dataForm(kind string, base O) contentDraft {
 		candidate, err := dataSheet(raw.Peek(), prior, id, title.Peek())
 		if err != nil {
 			return nil, fmt.Errorf("%s · %w", d.T("datasetFailed"), err)
+		}
+		if prior != nil && id == source.Peek() && !reflect.DeepEqual(prior, candidate) {
+			if err := store.ValidateGridSource(d.deck(), prior, candidate); err != nil {
+				return nil, err
+			}
+			if len(store.DatasetUses(d.deck(), id)) > 1 && sharing.Peek() != "shared" {
+				return nil, errors.New(d.T("SHARED_DATASET"))
+			}
 		}
 		var params O
 		if err := json.Unmarshal([]byte(options.Peek()), &params); err != nil {
@@ -424,6 +400,7 @@ func (d *editDialog) imageForm(kind string, base O, assets []O, editing bool) co
 		}
 	})
 	var fit, mask, cols, gap *inputValue
+	var resize *ui.Signal[bool]
 	var crop [4]*inputValue
 	video := ui.NewSignal(store.Str(data["videoAssetId"]))
 	if multi {
@@ -434,6 +411,9 @@ func (d *editDialog) imageForm(kind string, base O, assets []O, editing bool) co
 		}, func() {
 			mask = d.selectEnum("mask", cmp.Or(store.Str(base["mask"]), "none"), "none rounded circle diamond")
 		})
+		if editing {
+			resize = d.flag("replaceSize", false)
+		}
 		d.hint(d.T("cropPercent"))
 		rect := store.Obj(base["crop"])
 		x, y := store.Num(rect["x"], 0), store.Num(rect["y"], 0)
@@ -484,13 +464,41 @@ func (d *editDialog) imageForm(kind string, base O, assets []O, editing bool) co
 			} else {
 				obj["assetId"], obj["caption"], obj["alt"] = id, caption, alt
 				obj["fit"], obj["mask"] = fit.Peek(), mask.Peek()
-				if !editing {
+				if !editing || resize != nil && resize.Peek() {
 					w, h := store.Viewport(d.deck())
 					a := pending[id]
+					if a == nil {
+						a = lookup(known, id)
+					}
 					iw, ih := store.Num(a["width"], 0), store.Num(a["height"], 0)
+					if (iw <= 0 || ih <= 0) && a["mediaType"] == "image/svg+xml" {
+						raw, release, err := store.RenderBytes(a)
+						if err == nil {
+							defer release()
+							if vec, err := ui.ParseSVG(raw); err == nil {
+								sw, sh := vec.Size()
+								iw, ih = float64(sw), float64(sh)
+							}
+						}
+					}
 					if iw > 0 && ih > 0 {
 						k := min(1, .72*w/iw, .72*h/ih)
-						obj["w"], obj["h"], obj["x"], obj["y"] = iw*k, ih*k, (w-iw*k)/2, (h-ih*k)/2
+						cw, ch := w/2, h/2
+						if editing {
+							ow, oh := store.Num(obj["w"], 0), store.Num(obj["h"], 0)
+							cw = store.Num(obj["x"], 0) + ow/2
+							ch = store.Num(obj["y"], 0) + oh/2
+							k = min(ow/iw, oh/ih)
+						}
+						if !editing {
+							obj["lockAspect"] = true
+						}
+						iw *= k
+						ih *= k
+						if caption != "" {
+							ih += min(ih*.5, store.Num(store.Obj(obj["style"])["fontSize"], 21)*1.85)
+						}
+						obj["w"], obj["h"], obj["x"], obj["y"] = iw, ih, cw-iw/2, ch-ih/2
 					}
 				}
 				var v [4]float64
@@ -505,7 +513,20 @@ func (d *editDialog) imageForm(kind string, base O, assets []O, editing bool) co
 					return nil, errors.New(d.T("cropInvalid"))
 				}
 				if v != [4]float64{} || base["crop"] != nil {
-					obj["crop"] = O{"x": v[0], "y": v[2], "width": 1 - v[0] - v[1], "height": 1 - v[2] - v[3]}
+					rect := store.Obj(base["crop"])
+					next := O{"x": v[0], "y": v[2], "width": 1 - v[0] - v[1], "height": 1 - v[2] - v[3]}
+					changed := rect == nil
+					for k, n := range next {
+						if math.Abs(store.Num(rect[k], 0)-store.Num(n, 0)) > 1.1e-6 {
+							changed = true
+						}
+					}
+					if changed {
+						if rect == nil || rect["space"] == "source" {
+							next["space"] = "source"
+						}
+						obj["crop"] = next
+					}
 				}
 				if target := video.Peek(); target != "" {
 					use(target)

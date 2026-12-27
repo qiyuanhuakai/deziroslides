@@ -1,3 +1,4 @@
+import type { ShapeGeometry } from "./shapeGeometry";
 import { getBoxToBoxArrow } from "perfect-arrows";
 import { geometry, boundary, type Projection, type Point } from "./project";
 import { type Frame, type Obj, type Plan } from "./plan";
@@ -33,6 +34,9 @@ export type PaintNode = {
   arrow?: boolean;
   draw?: number;
   shape?: string;
+  geometry?: ShapeGeometry;
+  route?: Point[];
+  arrowStart?: number;
   text?: string;
   asset?: string;
   fit?: string;
@@ -61,17 +65,28 @@ export function orderKey(o: Obj, depth: number, order: number) {
         Math.max(0, 1000000000 + Math.round(depth * 10000) + order),
       );
 }
+type Contact = Pick<Projection, "alpha" | "point" | "box" | "outline">;
 export function wire(
   frame: Frame,
   o: Obj,
-  a: Projection | undefined,
-  b: Projection | undefined,
+  a: Contact | undefined,
+  b: Contact | undefined,
   width: number,
   height: number,
+  page?: (x: number, y: number) => Point,
 ) {
   const f = frame.fx.get(o.id);
-  const anchors = o["x-anchor"],
-    keep = anchors?.hidden === "boundary" && (a?.alpha || b?.alpha);
+  const anchors = o["x-anchor"];
+  const free = (v?: Obj) => {
+    if (v?.x == null || v?.y == null) return;
+    const [x, y] = page ? page(v.x, v.y) : [v.x, v.y];
+    return { box: [x, y, 0, 0], alpha: 1, point: () => [x, y] } as Contact;
+  };
+  const start = a ?? (!o.from ? free(anchors?.from) : undefined);
+  const end = b ?? (!o.to ? free(anchors?.to) : undefined);
+  a = start;
+  b = end;
+  const keep = anchors?.hidden === "boundary" && (a?.alpha || b?.alpha);
   if (
     !a ||
     !b ||
@@ -91,8 +106,12 @@ export function wire(
     flip: curve < 0,
   });
   if (anchors) {
-    const endpoint = (p: Projection, anchor?: Obj): Point => {
-      const pt = p.point(anchor?.u ?? 0.5, anchor?.v ?? 0.5);
+    const endpoint = (p: Contact, anchor?: Obj): Point => {
+      const port = p.outline?.ports?.[anchor?.port];
+      const pt = p.point(
+        port?.[0] ?? anchor?.u ?? 0.5,
+        port?.[1] ?? anchor?.v ?? 0.5,
+      );
       return p.alpha ? pt : boundary(pt, width, height);
     };
     [x, y] = endpoint(a, anchors.from);
@@ -116,6 +135,30 @@ export function wire(
     d += f.controlOffset.y;
     r = Math.atan2(v - d, u - c);
   }
+  let route: Point[] | undefined;
+  let startAngle = Math.atan2(y - d, x - c);
+  if (anchors?.router === "elbow") {
+    if (anchors.vertical) {
+      const k = (y + v) / 2 + (anchors.bend ?? 0);
+      route = [
+        [x, k],
+        [u, k],
+      ];
+    } else {
+      const k = (x + u) / 2 + (anchors.bend ?? 0);
+      route = [
+        [k, y],
+        [k, v],
+      ];
+    }
+    const [i, j] = route;
+    c = (i[0] + j[0]) / 2;
+    d = (i[1] + j[1]) / 2;
+    const first = i[0] === x && i[1] === y ? j : i,
+      last = j[0] === u && j[1] === v ? i : j;
+    startAngle = Math.atan2(y - first[1], x - first[0]);
+    r = Math.atan2(v - last[1], u - last[0]);
+  }
   if (!Number.isFinite(x + y + c + d + u + v + r)) return;
   return {
     x,
@@ -127,6 +170,8 @@ export function wire(
     r,
     alpha,
     draw: f?.draw ?? 1,
+    route,
+    arrowStart: anchors?.arrowStart ? startAngle : undefined,
     arrow: (o["x-appearance"]?.arrow ?? anchors?.arrow) !== false,
     width: (o.style?.strokeWidth ?? 3) * (f?.scale ?? 1),
   };
@@ -171,7 +216,15 @@ export function makeFrame(
       alt: o["x-alt"],
     };
     if (o.type === "edge") {
-      const v = wire(frame, o, geo.get(o.from), geo.get(o.to), width, height);
+      const v = wire(
+        frame,
+        o,
+        geo.get(o.from),
+        geo.get(o.to),
+        width,
+        height,
+        geo.page,
+      );
       if (!v) continue;
       const { x, y, c, d, u, v: ey, r, alpha, arrow, draw } = v;
       const l = Math.min(x, c, u),
@@ -189,6 +242,8 @@ export function makeFrame(
         style: { ...o.style, strokeWidth: v.width },
         path: [x, y, c, d, u, ey, r],
         arrow,
+        route: v.route,
+        arrowStart: v.arrowStart,
         draw,
         text: o.label,
         box: [l, t, Math.max(x, c, u) - l, Math.max(y, d, ey) - t],
@@ -223,6 +278,7 @@ export function makeFrame(
       alpha: p.alpha,
       back: p.back,
       shape: o.shape,
+      geometry: p.outline,
       text: p.back ? o.backContent : (o.content ?? o.text),
       layer: o["x-layerId"],
       asset: o["x-assetId"],

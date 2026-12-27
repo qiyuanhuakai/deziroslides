@@ -279,3 +279,16 @@ test("a planar preset expands only on request, preserving its exact timed or arc
   assert.deepEqual(a.targets, []);
   assert.equal(a.property, "camera.zoom");
 });
+
+test("Interval dynamics use local time and stop at authored values", () => {
+  const keys = [
+    { t: 0, value: 0, ease: "spring", stiffness: 145, damping: 9 },
+    { t: 0.5, value: 20, ease: "inertia", inertia: 6 },
+    { t: 1, value: 40 },
+  ];
+  assert.ok(Number(sampleKeys("x", keys, 0.14)) > 20);
+  assert.ok(Number(sampleKeys("x", keys, 0.75)) > 35);
+  assert.equal(sampleKeys("x", keys, 0.5), 20);
+  assert.equal(sampleKeys("x", keys, 1), 40);
+  assert.equal(sampleKeys("x", keys, 0), 0);
+});

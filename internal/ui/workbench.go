@@ -151,3 +151,13 @@ func (p Prefs) FloatingBar() s.Attr {
 	c := ui.Current()
 	return s.Background(func() s.Color { return withAlpha(p.appearance().kit.Theme(c).Surface, 255) })
 }
+
+func (p Prefs) ToolGlyphMenu(id, label string, choices []Choice, run func(string)) ui.Element {
+	b := p.ToolMenu("", choices, run)
+	b.Label(label).Tooltip(label).Style(s.Width(p.Metrics().Control), s.Padding(0), s.Align(s.Center), s.Justify(s.Center))
+	b.Children(func() { icon(id) })
+	return b
+}
+func (p Prefs) ToolKey(label string, active bool, run func()) ui.Element {
+	return p.quiet(p.Button(label, active, false, run), active).Style(s.Padding(0, 6), s.FontSize(13), s.SingleLine(true))
+}

@@ -343,11 +343,13 @@ func prepareDraft(plan *store.Plan, index int, ms float64, opts O) (preparedPrev
 		return nil, err
 	}
 	_, renderer := stage.Select(plan, "stageNative")
-	if err := renderer.Check(f); err != nil {
+	if err := renderer.CheckPreview(f, 900, 540); err != nil {
+		renderer.Release()
 		return nil, fmt.Errorf("%s · %s · %s", err.Code, err.ID, err.Detail)
 	}
 	k := min(900/f.Width, 540/f.Height)
 	return stagePreview(func() *ui.Bitmap {
+		defer renderer.Release()
 		return ui.NewBitmap(renderer.Render(&stage.Delta{Frame: *f}, max(1, int(k*f.Width)), max(1, int(k*f.Height))))
 	}), nil
 }

@@ -30,15 +30,35 @@ func (e *nativeEditor) canvasMenu() []desktop.Command {
 		return cmd(label, blocked, func() { e.do(key, "") })
 	}
 	tool := func(k string) desktop.Command { return cmd(k, false, func() { e.tool(k) }) }
+	if len(e.below) > 1 {
+		var layers []desktop.Command
+		for _, id := range e.below {
+			label := e.objectName(id)
+			if slices.Contains(ids, id) {
+				label = "✓  " + label
+			}
+			layers = append(layers, desktop.Command{Label: label, Run: func() { e.choose([]string{id}); e.plane.Focus() }})
+		}
+		rows = append(rows, desktop.Command{Label: t("selectUnder"), Children: layers})
+	}
 	if e.group.Peek() != "" {
 		rows = append(rows, cmd("leaveGroup", false, e.leaveGroup))
+	}
+	if len(ids) > 0 {
+		rows = append(rows, cmd("contextBar", false, e.recallTools))
 	}
 	if len(ids) > 0 {
 		if !e.cv.ReadOnly {
 			if len(ids) == 1 && !locked {
 				o := state.Elements[ids[0]]
 				if o["type"] == "group" {
-					rows = append(rows, cmd("enterGroup", false, func() { e.enterGroup(ids[0]) }))
+					rows = append(rows, cmd("enterGroup", false, func() { e.enterGroup(ids[0]) }), act("ungroup", !add || o["x-plane"] == true))
+				}
+				if o["type"] == "shape" {
+					rows = append(rows, act("shapeMenu", false))
+				}
+				if o["type"] == "edge" {
+					rows = append(rows, cmd("lineLabel", false, func() { e.targetTools().runTool("lineLabel") }), cmd("lineReverse", false, func() { e.targetTools().runTool("lineReverse") }))
 				}
 				if o["type"] == "text" || o["type"] == "shape" || o["x-kind"] != nil {
 					rows = append(rows, cmd("editContent", false, func() { e.editObject(ids[0]) }))
@@ -56,7 +76,7 @@ func (e *nativeEditor) canvasMenu() []desktop.Command {
 	if !e.cv.ReadOnly {
 		rows = append(rows, act("paste", !add))
 		if len(ids) == 0 && add {
-			insert := []desktop.Command{act("text", false), act("shape", false)}
+			insert := []desktop.Command{cmd("text", false, func() { e.do("placeText", "") }), cmd("shape", false, func() { e.do("shapeLibrary", "") })}
 			if book {
 				for _, k := range []string{"image", "table", "chart", "equation", "code", "figure"} {
 					insert = append(insert, tool(k))
@@ -70,10 +90,18 @@ func (e *nativeEditor) canvasMenu() []desktop.Command {
 				arrange = append(arrange, tool("alignObjects"), tool("frameOrder"), tool("layoutBox"))
 			}
 			if len(ids) > 1 {
-				arrange = append(arrange, act("group", !add || locked))
+				arrange = append(arrange, e.keyMenu(), act("group", !add || locked))
 			}
-			if len(ids) == 1 && state.Elements[ids[0]]["type"] == "group" {
-				arrange = append(arrange, act("ungroup", !add || locked))
+			if len(ids) == 1 {
+				for _, kind := range []string{"styleBrush", "motionBrush"} {
+					if kind == "motionBrush" && !book {
+						continue
+					}
+					arrange = append(arrange, desktop.Command{Label: t(kind), Children: []desktop.Command{
+						cmd("brushOnce", false, func() { e.fail(e.startBrush(kind, false)) }),
+						cmd("brushMany", false, func() { e.fail(e.startBrush(kind, true)) }),
+					}})
+				}
 			}
 			arrange = append(arrange, act("lockObject", false), act("copyStyle", len(ids) != 1), act("pasteStyle", len(e.h.format) == 0 || locked))
 			rows = append(rows, desktop.Command{Label: t("arrangeMenu"), Children: arrange})
@@ -95,6 +123,7 @@ func (e *nativeEditor) keyUp(ev ui.KeyEvent) bool {
 		return true
 	}
 	if ev.Key != ui.KeySpace {
+
 		return false
 	}
 	e.panKey = false
@@ -102,7 +131,30 @@ func (e *nativeEditor) keyUp(ev ui.KeyEvent) bool {
 	return true
 }
 func (e *nativeEditor) key(ev ui.KeyEvent) bool {
+	if e.seq != nil && e.seq.trialKey(ev) {
+		return true
+	}
 	k := ev.Key
+	if e.crop != nil && e.cropKey(ev) {
+		return true
+	}
+	if k == ui.KeyEscape && e.brush != nil {
+		e.endBrush()
+		return true
+	}
+	if k == ui.KeyEscape && e.placing != "" {
+		e.placing = ""
+		e.abandonDrag()
+		e.hint.Set("")
+		return true
+	}
+	if e.partKey(ev) {
+		return true
+	}
+	if k == ui.KeyF8 {
+		e.recallTools()
+		return true
+	}
 	if k == ui.KeyEscape && e.keyMove != nil {
 		e.fail(e.endNudge(false))
 		return true
@@ -120,6 +172,8 @@ func (e *nativeEditor) key(ev ui.KeyEvent) bool {
 			}
 		}
 		switch k {
+		case ui.KeyF, ui.KeyH:
+			e.do(searchActionKey(k, shift), "")
 		case ui.KeyA:
 			var ids []string
 			if e.frame != nil {
@@ -147,6 +201,14 @@ func (e *nativeEditor) key(ev ui.KeyEvent) bool {
 		case ui.KeyX:
 			e.do("cut", "")
 		case ui.KeyG:
+			if shift && (len(e.selection) != 1 || e.stateAt().Elements[e.selection[0]]["type"] != "group") {
+				e.notify(e.h.prefs.T("NOT_A_GROUP"))
+				return true
+			}
+			if !shift && len(e.selection) < 2 {
+				e.notify(e.h.prefs.T("chooseTwo"))
+				return true
+			}
 			if shift {
 				e.do("ungroup", "")
 			} else {
@@ -191,12 +253,18 @@ func (e *nativeEditor) key(ev ui.KeyEvent) bool {
 			e.preview()
 		} else if e.drag != nil {
 			e.abandonDrag()
+		} else if t := e.seq; t != nil && t.active() {
+			t.leave()
 		} else if e.group.Peek() != "" {
 			e.leaveGroup()
 		} else if e.h.shell.FocusMode.Peek() {
 			e.h.shell.ToggleFocus()
 		} else {
 			e.choose(nil)
+		}
+	case ui.KeyTab:
+		if !e.cycleObject(shift) {
+			return false
 		}
 	case ui.KeyEnter, ui.KeyF2:
 		if len(e.selection) == 1 {
@@ -257,6 +325,9 @@ func (e *nativeEditor) nudge(dx, dy float32) {
 	}
 	if e.keyMove == nil {
 		e.keyMove = &editGesture{mode: "move", tr: canvasTransform{k: 1}, state: e.stateAt(), frame: e.frame, rev: e.cv.Revision, ids: slices.Clone(e.selection)}
+		if t := e.seq; t != nil && t.active() {
+			e.keyMove.state.Elements = t.editingValues(e.keyMove.state.Elements)
+		}
 	}
 	d := e.keyMove
 	d.pt.X += dx
@@ -270,7 +341,11 @@ func (e *nativeEditor) nudge(dx, dy float32) {
 		d.patches[id] = d.patch(id, d.pt.X, d.pt.Y, false)
 	}
 	if len(d.patches) > 0 {
-		e.sample(math.Inf(1), d.patches)
+		if t := e.seq; t != nil && t.active() {
+			t.sampleEdit(d.patches)
+		} else {
+			e.sample(math.Inf(1), d.patches)
+		}
 		e.repaint()
 	}
 }

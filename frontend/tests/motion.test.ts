@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Deck, type Plan, type State, type Obj } from "../engine/plan";
 import { styles, actions, type MotionAction } from "../engine/motion/types";
-import { colorMix, curve, pathAt, staggered } from "../engine/motion/math";
+import {
+  colorMix,
+  curve,
+  pathAt,
+  staggered,
+  dataStagger,
+} from "../engine/motion/math";
 import { ParticleBatch } from "../engine/motion/effects";
 import { align } from "../engine/motion/shape";
 import { chartDomain, dataPose, seriesFor } from "../engine/motion/data";
@@ -312,4 +318,98 @@ test("tabular anchors preserve source cells and a signed zero in the horizontal 
   assert.equal(left.summary, 1);
   assert.equal(point(-8, 0.5).tx, (t.tx + left.tx) / 2);
   assert.equal(point(NaN, 1).height, 0);
+});
+
+test("splitting a spring with stagger and a concurrent legacy tween preserves every sample", () => {
+  const a = plan({
+    kind: "path",
+    relativePath: true,
+    targets: ["a", "b"],
+    ease: "spring",
+    staggerMs: 130,
+    path: [
+      { x: 0, y: 0 },
+      { x: 240, y: 170 },
+      { x: 50, y: 90 },
+    ],
+  });
+  a.steps[0].tracks.push({
+    id: "c",
+    action: "update",
+    opId: "op",
+    start: 20,
+    end: 400,
+    patch: { x: 340 },
+    anim: { type: "fade" },
+  });
+  const full = new Deck(a),
+    b = structuredClone(a);
+  b.steps[0].window = { offset: 231, ahead: 0, total: 500 };
+  b.steps[0].durationMs = 269;
+  b.steps.unshift({
+    durationMs: 231,
+    window: { offset: 0, total: 500, ahead: 1 },
+    tracks: [],
+  });
+  const cut = new Deck(b);
+  for (const t of [
+    500,
+    491,
+    231,
+    102,
+    232,
+    230,
+    0,
+    ...Array.from({ length: 501 }, (_, i) => i),
+  ]) {
+    const f = cut.sample(t > 231 ? 2 : 1, t > 231 ? t - 231 : t),
+      ref = full.sample(1, t);
+    assert.deepEqual(f.state, ref.state);
+    assert.equal(f.timeMs, ref.timeMs);
+  }
+  assert.deepEqual(cut.sample(1, Infinity).state, cut.sample(2, 0).state);
+  assert.equal(cut.sample(2, Infinity).state.elements.b.x, 150);
+});
+test("draft mute, retime and path handles never mutate saved cues or settled state", () => {
+  const p = plan({
+    kind: "path",
+    ease: "linear",
+    curve: "linear",
+    path: [
+      { x: 20, y: 0 },
+      { x: 80, y: 10 },
+    ],
+  });
+  p.steps[0].tracks.push({
+    id: "c",
+    action: "update",
+    opId: "same",
+    start: 20,
+    end: 400,
+    patch: { x: 340 },
+  });
+  const deck = new Deck(p);
+  assert.equal(
+    deck.draft(1, 500, [{ id: "m0", skip: true }]).state.elements.a.x,
+    0,
+  );
+  assert.equal(
+    deck.draft(1, 500, [{ id: "same", op: true, skip: true }]).state.elements.c
+      .x,
+    200,
+  );
+  assert.equal(
+    deck.draft(1, 250, [{ id: "m0", end: 250 }]).state.elements.a.x,
+    80,
+  );
+  assert.equal(deck.sample(1, 250).state.elements.a.x, 50);
+  assert.equal(deck.sample(1, 500).state.elements.c.x, 340);
+});
+
+test("Data stagger is independent of dataset row order", () => {
+  const a = { dataOrder: ["B", "A"], staggerMs: 500 };
+  assert.equal(dataStagger(a, "B", 0.5, 1000), 1);
+  assert.equal(dataStagger(a, "A", 0.5, 1000), 0);
+  assert.equal(dataStagger(a, "B", 0.25, 1000), 0.5);
+  assert.equal(dataStagger(a, "new", 0, 1000), 1);
 });

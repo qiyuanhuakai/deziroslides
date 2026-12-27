@@ -3,14 +3,17 @@ package main
 import (
 	"encoding/binary"
 	"fmt"
+	"github.com/egoist/mygo"
 	"image/png"
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+	"weak"
 
 	"github.com/egoist/mygo/plugins/audiocapture"
 	"github.com/egoist/mygo/ui"
@@ -267,4 +270,23 @@ func TestPresentationNativeCompareDrag(t *testing.T) {
 	if r, b := color(); r > 10 || b < 235 {
 		t.Fatal("reset", r, b)
 	}
+}
+
+// A platform can keep a closed window wrapper and its event subscriptions
+// alive until the next window opens. Test with both wrappers retained.
+func registerShowCallbacks(audience, speaker *mygo.Window) weak.Pointer[show] {
+	s := &show{audience: audience, speaker: speaker, host: &host{}}
+	s.watchAudience()
+	s.watchSpeaker()
+	return weak.Make(s)
+}
+func TestClosedWindowReleasesPlayback(t *testing.T) {
+	audience, speaker := new(mygo.Window), new(mygo.Window)
+	session := registerShowCallbacks(audience, speaker)
+	runtime.GC()
+	if session.Value() != nil {
+		t.Fatal("closed window callbacks retained the show")
+	}
+	runtime.KeepAlive(audience)
+	runtime.KeepAlive(speaker)
 }

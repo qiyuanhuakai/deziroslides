@@ -10,7 +10,7 @@ import (
 
 // Keep the authoring model intact. Compile resolved styles, layouts, rich
 // content and plane groups to the same motion primitives used by 1.0 files.
-var extendedFields = strings.Fields("appearance motionStyle role slotId continuityId planeId layerId name data assetId datasetId referenceId citationIds source language crop mask alt fit caption codeLines semanticZoom billboard screenFixed anchor slice layout containerId autoFit locked bindings styleId referenceKey dataKey")
+var extendedFields = strings.Fields("lockAspect appearance motionStyle role slotId continuityId planeId layerId name data assetId datasetId referenceId citationIds source language crop mask alt fit caption codeLines semanticZoom billboard screenFixed anchor slice layout containerId autoFit locked bindings styleId referenceKey dataKey")
 
 func LowerObject(o O) {
 	if o == nil {
@@ -241,7 +241,7 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 		if ms := Num(stage["durationMs"], 0); ms > 0 {
 			step["x-stageDurationMs"] = ms
 		}
-		for _, key := range []string{"advanceMs", "stageId", "motion", "minDurationMs", "autoMotion", "enter"} {
+		for _, key := range []string{"advanceMs", "stageId", "motion", "stopBefore", "joinNext", "minDurationMs", "autoMotion", "enter"} {
 			if Has(step, key) {
 				step["x-"+key] = step[key]
 				delete(step, key)

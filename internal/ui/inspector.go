@@ -108,8 +108,16 @@ func (p panel) inspector() {
 	if tab == "relationsTab" && p.PageID == "" {
 		tab = "properties"
 	}
+	var part func()
 	if tab == "properties" {
 		id := strings.Join(p.Selected, "\x00")
+		if p.PartInspector != nil {
+			var key string
+			key, part = p.PartInspector()
+			if part != nil {
+				id += "\x00" + key
+			}
+		}
 		if p.lastObject != id {
 			p.inspectorScroll.ScrollTo(0, 0)
 			p.lastObject = id
@@ -147,6 +155,27 @@ func (p panel) inspector() {
 		case "layers":
 			p.layers()
 		default:
+			if part != nil {
+				part()
+				return
+			}
+			if p.MotionValues != nil && p.MotionOpen() && p.InlineText == nil {
+				values, camera := p.MotionValues()
+				if len(values) != 0 || camera != nil {
+					// Never mutate the published model from an editor-only preview.
+					local := *p.Model
+					local.Objects = slices.Clone(p.Objects)
+					for i, o := range local.Objects {
+						if v := values[str(o["id"])]; v != nil {
+							local.Objects[i] = store.With(o, v)
+						}
+					}
+					if camera != nil {
+						local.Camera = store.With(p.Camera, camera)
+					}
+					p.Model = &local
+				}
+			}
 			for _, o := range p.Objects {
 				if slices.Contains(p.Selected, str(o["id"])) {
 					p.object(o)
@@ -373,7 +402,7 @@ func (p panel) object(o Object) {
 	if p.selectedKinds("shape") && !picture {
 		ui.Row().Style(row).Children(func() {
 			p.fieldLabel("shape")
-			p.choiceValue("shape", []string{"rect", "pill", "ellipse", "diamond"}, selectionValue(o, "shape"), sel.mixed("shape"), func(v string) { p.Do("prop.shape", v) })
+			p.button("shapeMenu", false, func() { p.Do("shapeMenu", "") }).Disabled(p.ReadOnly)
 		})
 	}
 	if !picture && p.selectedKinds("shape", "text") {
@@ -407,24 +436,36 @@ func (p panel) object(o Object) {
 		visible = visible && entry["visible"] != false
 		locked = locked && store.Obj(entry["meta"])["lockedLayout"] == true
 	}
-	p.toggleValue("visible", visible, sel.mixed("visible"))
+	if p.MotionKey != nil && p.MotionOpen() {
+		ui.Row().Style(row).Children(func() {
+			ui.Box().Style(flex).Children(func() { p.toggleValue("visible", visible, sel.mixed("visible")) })
+			p.keyButton("visible", sel.mixed("visible"))
+		})
+	} else {
+		p.toggleValue("visible", visible, sel.mixed("visible"))
+	}
 	if p.selectedKinds("shape", "text", "group") {
 		p.toggleValue("lockedLayout", locked, sel.mixed("lockedLayout"))
 	}
 }
 
 func (p panel) typography(o Object, sel objectSelection) {
-	format := store.TextFormatting(sel)
+	var format store.TextFormat
+	if p.InlineText != nil {
+		format = *p.InlineText
+	} else {
+		format = store.TextFormatting(sel)
+	}
 	ui.Row().Style(row).Children(func() {
 		p.fieldLabel("fontFamily")
-		font := selectionValue(o, "fontFamily")
+		font := format.Family
 		fonts := []string{font}
 		for _, f := range p.Fonts {
 			if !strings.EqualFold(f, font) {
 				fonts = append(fonts, f)
 			}
 		}
-		p.choiceValue("fontFamily", fonts, font, sel.mixed("fontFamily"), func(v string) { p.Do("style.fontFamily", v) })
+		p.choiceValue("fontFamily", fonts, font, format.MixedFamily, func(v string) { p.Do("style.fontFamily", v) })
 	})
 	ui.Row().Style(row, s.Gap(5)).Children(func() {
 		p.fieldLabel("fontSize")
@@ -439,6 +480,10 @@ func (p panel) typography(o Object, sel objectSelection) {
 		}).Tooltip(p.T("fontUnit")).Style(s.Width(p.Metrics().Target(34)), s.Height(p.Metrics().Field), s.Padding(0, 3), s.NoShrink(true))
 		mixed := sel.mixed("fontWeight")
 		bold := !mixed && selectionValue(o, "fontWeight") == "true"
+		if p.InlineText != nil {
+			mixed = p.InlineMixedBold
+			bold = p.InlineBold
+		}
 		b := p.iconButton("bold", bold, p.ReadOnly, func() {
 			weight := "700"
 			if bold {
@@ -524,7 +569,18 @@ func (p panel) effectOptions() []string {
 }
 
 func (p panel) effects() {
+	if p.MotionInspector != nil && p.MotionOpen() {
+		if p.Index > 0 {
+			p.property("step", p.Cards[p.Index].Title, "stepTitle")
+		}
+		p.MotionInspector()
+		return
+	}
 	if p.Index == 0 {
+		if len(p.Cards) > 1 && len(p.Cards[1].Motion) > 0 {
+			p.motionSummary(p.Cards[1], false)
+			return
+		}
 		p.caption("needStep")
 		p.button("add", true, p.run("add")).Disabled(p.ReadOnly)
 		return
@@ -627,7 +683,7 @@ func (p panel) effects() {
 			p.animation(prefix, action, str(elem["type"]), typ, anim)
 		}
 	}
-	if shown == 0 {
+	if count := p.motionSummary(c, filter); shown == 0 && count == 0 {
 		p.caption("noMotion")
 	}
 }
@@ -695,4 +751,42 @@ func (p panel) animation(prefix, a, kind, typ string, anim Object) {
 			p.property("range", strings.Trim(str(src["range"]), "[]"), prefix+"range")
 		}
 	}
+}
+
+func (p panel) motionSummary(c Card, filter bool) int {
+	count := 0
+	if len(c.Motion) == 0 {
+		return 0
+	}
+	for _, o := range c.Motion {
+		targets := store.List(o["targets"])
+		if filter && !slices.ContainsFunc(targets, func(id any) bool { return slices.Contains(p.Selected, str(id)) }) {
+			continue
+		}
+		count++
+		if count > 8 {
+			continue
+		}
+		if count == 1 {
+			ui.Divider()
+			p.heading("workspace.motion")
+		}
+		id := str(o["id"])
+		label := str(o["kind"])
+		if p.MotionName != nil {
+			label = p.MotionName(o)
+		}
+		if len(targets) > 0 {
+			label += "   ·   " + str(targets[0])
+		}
+		p.button(label, false, func() {
+			if p.SelectMotion != nil {
+				p.SelectMotion(id)
+			}
+		}).Disabled(p.SelectMotion == nil || p.ReadOnly).Style(s.Overflow(s.Clip)).Tooltip(p.T("motionAdvanced") + " · " + id)
+	}
+	if count > 8 {
+		p.caption(fmt.Sprintf(p.T("seqSeeAll"), count))
+	}
+	return count
 }

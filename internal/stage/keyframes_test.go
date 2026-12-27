@@ -74,3 +74,14 @@ func TestNativePropertiesAndSeeking(t *testing.T) {
 		t.Fatal("backward seek drifted")
 	}
 }
+
+func TestOrderedTableAlpha(t *testing.T) {
+	m := map[string]any{"dataOrder": []any{"B", "A"}, "raw": .5, "duration": 1000., "staggerMs": 500.}
+	if orderedAlpha(m, 0, 3, "A") != 0 || orderedAlpha(m, 1, 3, "B") != 1 || orderedAlpha(m, 2, 3, "unused") != 1 {
+		t.Fatal("key order ignored")
+	}
+	m["raw"] = .25
+	if orderedAlpha(m, 0, 3, "B") != .5 {
+		t.Fatal("wrong interpolation")
+	}
+}

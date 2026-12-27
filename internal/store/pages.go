@@ -11,7 +11,7 @@ import (
 const sceneOps = "create_base_element delete_base_element update_base_element insert_step delete_step reorder_steps update_step_meta insert_op update_op delete_op set_camera"
 
 var localCollections = strings.Fields("events views stages layers planes variables containers namedViews occurrences relations beats overrides instances controls")
-var documentOps = strings.Fields("insert_slide update_slide delete_slide duplicate_slide move_slide insert_section update_section delete_section move_section set_meta resize apply_layout set_scene set_motion upsert_record delete_record upsert_scene_item delete_scene_item update_content reorder_elements reset_style detach_references replace_font replace_asset assign_plane derive_route sync_members replace_object set_parameter duplicate_instance detach_instance upgrade_instances split_entity set_brief set_outline")
+var documentOps = strings.Fields("insert_slide update_slide delete_slide duplicate_slide move_slide insert_section update_section delete_section move_section set_meta resize apply_layout set_scene set_motion edit_timeline upsert_record delete_record upsert_scene_item delete_scene_item update_content edit_text_range edit_part reorder_elements reset_style detach_references edit_grid replace_text replace_font replace_asset assign_plane derive_route sync_members replace_object set_parameter duplicate_instance detach_instance upgrade_instances split_entity set_brief set_outline")
 
 func CommandNames() []string { return append(strings.Fields(sceneOps), documentOps...) }
 
@@ -249,7 +249,7 @@ func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result) (b
 	}
 	var err error
 	switch k {
-	case "set_motion", "set_scene", "upsert_scene_item", "delete_scene_item", "assign_plane":
+	case "edit_text_range", "edit_part", "edit_timeline", "edit_grid", "set_motion", "set_scene", "upsert_scene_item", "delete_scene_item", "assign_plane":
 		if scene == "" && page != "" {
 			scene = SlideScene(d, page)
 		}
@@ -285,6 +285,9 @@ func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result) (b
 			scene = SlideScene(d, page)
 		}
 		err = authorCommand(d, scene, c)
+	case "edit_timeline":
+		err = editTimeline(d, Find(d, "scenes", scene), c)
+		affect(scene)
 	case "set_motion":
 		err = setMotion(d, Find(d, "scenes", scene), List(c["steps"]), c["replace"] == true)
 		affect(scene)
@@ -333,6 +336,37 @@ func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result) (b
 			}
 			if replaceMedia(d["meta"], old, target) {
 				affect("meta")
+			}
+		}
+	case "edit_grid":
+		if scene == "" {
+			scene = SlideScene(d, page)
+		}
+		err = editGridCommand(d, c, scene, affect)
+	case "replace_text":
+		if _, ok := c["replacement"].(string); !ok {
+			return false, bad("replacement")
+		}
+		for _, key := range []string{"match_case", "whole_word", "shared", "notes", "titles"} {
+			if Has(c, key) {
+				if _, ok := c[key].(bool); !ok {
+					return false, bad(key)
+				}
+			}
+		}
+		if scene != "" && (Find(d, "scenes", scene) == nil || c["shared"] == true) {
+			return false, bad("scene_id")
+		}
+		opt := SearchQuery{Find: Str(c["find"]), Replacement: Str(c["replacement"]), Scene: scene, Exact: c["match_case"] == true, Word: c["whole_word"] == true, Shared: c["shared"] == true, Notes: c["notes"] == true, Titles: c["titles"] == true}
+		var changed SearchResults
+		changed, err = searchFields(&Plan{Doc: d}, d, opt, -1, true)
+		for _, hit := range changed.Matches {
+			if !hit.Locked {
+				if hit.Scene != "" {
+					affect(hit.Scene)
+				} else {
+					affect(hit.Source)
+				}
 			}
 		}
 	case "replace_font":
@@ -458,6 +492,28 @@ func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result) (b
 					return false, issue("NEW_VERSION_REQUIRED", "/components", Str(old["id"]))
 				}
 			}
+			if key == "datasets" {
+				next := Obj(c["record"])
+				id := Str(next["id"])
+				if before := Find(d, key, id); before != nil && !reflect.DeepEqual(before, next) {
+					if err := ValidateGridSource(d, before, next); err != nil {
+						return false, err
+					}
+					for _, use := range DatasetUses(d, id) {
+						scene := Find(d, "scenes", use.Scene)
+						el := Definition(scene, use.Element)
+						if el == nil {
+							continue
+						}
+						if err := validateBoundNumbers(el, before, next); err != nil {
+							return false, err
+						}
+						if err := remapGridMembers(scene, el, before, next); err != nil {
+							return false, err
+						}
+					}
+				}
+			}
 			err = putRecord(root, key, Obj(c["record"]))
 			affect(Str(Obj(c["record"])["id"]))
 		} else {
@@ -487,11 +543,22 @@ func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result) (b
 		applied := true
 		err = EditLocal(d, page, scene, func(local O) error {
 			switch k {
-			case "update_content", "reset_style":
+			case "update_content", "edit_text_range", "edit_part", "reset_style":
 				id := Str(c["element_id"])
 				node := Definition(local, id)
 				if node == nil {
 					return issue("NOT_FOUND", "/element_id", id)
+				}
+				if k == "edit_text_range" {
+					changed, e := editRange(node, c)
+					if e != nil {
+						return e
+					}
+					deepMerge(node, localOverride(local, id, changed))
+					return nil
+				}
+				if k == "edit_part" {
+					return editPart(local, node, c, Find(d, "datasets", Str(node["datasetId"])))
 				}
 				if k == "reset_style" {
 					key := Str(c["key"])

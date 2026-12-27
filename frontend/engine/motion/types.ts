@@ -9,6 +9,9 @@ export type PropertyKeyframe = {
   value: PropertyValue;
   ease?: string;
   bezier?: number[];
+  stiffness?: number;
+  damping?: number;
+  inertia?: number;
 };
 export const styles = catalog["x-styles"];
 export type Kind = keyof typeof actions;
@@ -42,6 +45,8 @@ export type MotionAction = Obj & {
   locked?: boolean;
   muted?: boolean;
   solo?: boolean;
+  relativePath?: boolean;
+  dataOrder?: string[];
   path?: MotionPoint[];
   lookPath?: MotionPoint[];
   property?: Property;

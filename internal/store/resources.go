@@ -18,9 +18,11 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
 
 	"github.com/qiyuanhuakai/deziroslides/internal/dzs"
 	"github.com/qiyuanhuakai/deziroslides/internal/fontlist"
+	"github.com/qiyuanhuakai/deziroslides/internal/resource"
 	_ "golang.org/x/image/webp"
 )
 
@@ -75,6 +77,12 @@ func Resource(filename, media, alt string, data []byte) (O, error) {
 	if info, _, err := image.DecodeConfig(bytes.NewReader(data)); err == nil {
 		asset["width"] = info.Width
 		asset["height"] = info.Height
+		if o := imageOrientation(data); o > 1 {
+			asset["x-orientation"] = o
+			if o >= 5 {
+				asset["width"], asset["height"] = info.Height, info.Width
+			}
+		}
 	}
 	return asset, nil
 }
@@ -106,7 +114,8 @@ func encodedBudget(media string) int64 {
 		return 128 << 20
 	}
 }
-func checkAsset(a O, path string) error {
+func checkAsset(a O, path string) error { return inspectAsset(a, path, false) }
+func inspectAsset(a O, path string, full bool) error {
 	id := Str(a["id"])
 	limit := encodedBudget(Str(a["mediaType"]))
 	if text, ok := a["data"].(string); ok && int64(len(text)) > (limit+2)/3*4 {
@@ -143,6 +152,11 @@ func checkAsset(a O, path string) error {
 		size, format, err := image.DecodeConfig(bytes.NewReader(data))
 		if err != nil || "image/"+format != typ || size.Width <= 0 || size.Height <= 0 || max(size.Width, size.Height) > 32768 || int64(size.Width) > dzs.Desktop().Pixels/int64(size.Height) {
 			return issue("CORRUPT_ASSET", path, id)
+		}
+		if full {
+			if err := verifyRaster(data, sum, int64(size.Width)*int64(size.Height)); err != nil {
+				return issue("CORRUPT_ASSET", path, id)
+			}
 		}
 	case "image/svg+xml":
 		if _, err := SafeSVG(data); err != nil {
@@ -341,6 +355,11 @@ func PublicAsset(a O) O {
 		data = base64.StdEncoding.EncodeToString(safe)
 	}
 	o := O{"id": a["id"], "alt": Str(a["alt"]), "mediaType": a["mediaType"], "data": data}
+	for _, k := range []string{"width", "height", "x-orientation"} {
+		if Has(a, k) {
+			o[k] = a[k]
+		}
+	}
 	if strings.HasPrefix(Str(a["mediaType"]), "font/") {
 		o["family"], o["weight"], o["italic"] = Str(a["family"]), Num(a["weight"], 400), a["italic"] == true
 	}
@@ -418,37 +437,54 @@ func (a renderAsset) MarshalJSON() ([]byte, error) {
 
 // CheckRenderedAsset validates a visible raster, font or SVG before it
 // becomes accessible to the editor's local resource handler.
-func CheckRenderedAsset(a O) error {
-	if err := checkAsset(a, "/assets"); err != nil {
-		return err
+func CheckRenderedAsset(a O) error { return inspectAsset(a, "/assets", true) }
+
+// Remember only successful complete decodes, keyed by the bytes actually
+// read. Never trust the record's digest alone or keep another image alive.
+// The same gate bounds concurrent source decodes during rendering and saving.
+type rasterCheck [sha256.Size]byte
+
+var rasterGate sync.Mutex
+
+func rasterKey(sum [sha256.Size]byte) resource.Key {
+	return resource.Key{Kind: resource.Codec, ID: rasterCheck(sum)}
+}
+
+// DecodeRaster is called after the renderer checks the source dimensions.
+func DecodeRaster(raw []byte) (image.Image, error) {
+	rasterGate.Lock()
+	defer rasterGate.Unlock()
+	return decodeRaster(raw, rasterKey(sha256.Sum256(raw)))
+}
+func decodeRaster(raw []byte, key resource.Key) (image.Image, error) {
+	img, _, err := image.Decode(bytes.NewReader(raw))
+	if err == nil {
+		resource.Shared.Put(key, struct{}{}, 224)
 	}
-	media := Str(a["mediaType"])
-	if !strings.HasPrefix(media, "image/") || media == "image/svg+xml" {
+	return img, err
+}
+
+func verifyRaster(raw []byte, sum [sha256.Size]byte, pixels int64) error {
+	key := rasterKey(sum)
+	if _, ok := resource.Shared.Lookup(key); ok {
 		return nil
 	}
-	data, release, e := dzs.AssetBytes(a)
-	if e != nil {
-		return e
+	rasterGate.Lock()
+	defer rasterGate.Unlock()
+	if resource.Shared.Contains(key) {
+		return nil
 	}
+	release := resource.Shared.Reserve(resource.Codec, pixels*4)
 	defer release()
-	if _, _, e = image.Decode(bytes.NewReader(data)); e != nil {
-		return issue("CORRUPT_ASSET", "/assets", Str(a["id"]))
-	}
-	return nil
+	_, err := decodeRaster(raw, key)
+	return err
 }
 
 func ValidateMedia(doc O) error {
-	checked := map[string]bool{}
 	for _, v := range List(doc["assets"]) {
-		a := Obj(v)
-		key := Str(a["digest"]) + "\x00" + Str(a["mediaType"])
-		if checked[key] && !strings.HasPrefix(Str(a["mediaType"]), "font/") {
-			continue
-		}
-		if err := CheckRenderedAsset(a); err != nil {
+		if err := CheckRenderedAsset(Obj(v)); err != nil {
 			return err
 		}
-		checked[key] = true
 	}
 	return nil
 }
@@ -529,6 +565,24 @@ func AssetUses(d O) map[string][]O {
 		}
 	}
 	return result
+}
+
+// RenderIdentity is private to the native renderer. PublicAsset strips
+// source metadata from HTML. Reuse verified blob identities within one archive
+// and compare the actual payload for inline sources, including legacy assets
+// where an author may replace the bytes without changing the element ID.
+func RenderIdentity(a O) string {
+	if wrapped, ok := a["data"].(renderAsset); ok {
+		a = wrapped.record
+	}
+	if blob, ok := a["data"].(*dzs.Blob); ok {
+		return fmt.Sprintf("%d/%s/%s", blob.CacheScope(), Str(a["mediaType"]), blob.Digest())
+	}
+	if data, ok := a["data"].(string); ok && data != "" {
+		sum := sha256.Sum256([]byte(data))
+		return Str(a["mediaType"]) + "/" + hex.EncodeToString(sum[:])
+	}
+	return ""
 }
 
 // RenderBytes opens the same vetted resource supplied to the public player.

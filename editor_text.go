@@ -2,20 +2,43 @@ package main
 
 import (
 	"errors"
-	"fmt"
 	"maps"
 	"reflect"
 	"slices"
 	"strconv"
+	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	rt "github.com/egoist/mygo/ui/richtext"
 	"github.com/qiyuanhuakai/deziroslides/internal/stage"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
+	desktop "github.com/qiyuanhuakai/deziroslides/internal/ui"
 )
 
 type inlineEdit struct {
+	part                     *canvasPart
+	partKey                  string
+	chartHidden              *stage.ChartScene
+	chartLabel               stage.LabelPart
+	styleDraft               O
+	pending                  O
+	fresh                    *stage.Node
+	summary                  inlineSummary
+	view, sourceFrame        *stage.Delta
+	baseModel, shownModel    *desktop.Model
+	e                        *nativeEditor
+	ime                      string
+	imeFrom, imeTo, imeCaret int
+	dragging                 bool
+	remembered               editorZoom
+	zoomed                   bool
+	shown                    *stage.Node
+	laidOut                  uint64
+	base                     *stage.Node
+	shape                    stage.TextGeometry
+	blink                    time.Time
 	id, scene, property, raw string
 	rev, initial             uint64
 	doc                      *rt.Document
@@ -25,8 +48,48 @@ type inlineEdit struct {
 }
 
 func (e *nativeEditor) beforeAction(k, v string) (bool, error) {
+	if t := e.seq; t != nil && t.pose != nil && !t.writing {
+		switch k {
+		case "undo":
+			t.leave()
+			return true, nil
+		case "wideDialog", "fontUnit", "copy", "patch", "visible":
+		default:
+			if !slices.Contains(poseKeys, k) && !slices.Contains(poseKeys, strings.TrimPrefix(k, "prop.")) && !t.finishPose() {
+				return true, errors.New(t.notice.Peek())
+			}
+		}
+	}
+	if d := e.editingSource(); d != nil && !d.writing && k != "fontUnit" && k != "wideDialog" {
+		if k == "undo" {
+			d.finish()
+			return true, nil
+		}
+		if err := d.confirm(false); err != nil {
+			return true, err
+		}
+	}
+	if e.sheet != nil && k != "fontUnit" && k != "wideDialog" {
+		if d := e.sheet.Peek(); d != nil && !d.writing && d.input.Peek() != d.original {
+			if k == "undo" {
+				d.run("cancel")
+				return true, nil
+			}
+			if err := d.commit(); err != nil {
+				return true, err
+			}
+		}
+	}
 	if err := e.endNudge(true); err != nil {
 		return true, err
+	}
+	if e.crop != nil && k != "wideDialog" && k != "fontUnit" {
+		if err := e.finishCrop(k != "undo"); err != nil {
+			return true, err
+		}
+		if k == "undo" {
+			return true, nil
+		}
 	}
 	if e.text == nil {
 		return false, nil
@@ -91,8 +154,8 @@ func inlineContent(raw string, style O) rt.Text {
 	})
 }
 
-func (x *inlineEdit) patch() O {
-	text := x.doc.Text()
+func (x *inlineEdit) patch() O { return x.applyDraft(x.patchText(x.doc.Text())) }
+func (x *inlineEdit) patchText(text rt.Text) O {
 	weight := stage.FontWeight(x.style)
 	italic, underline := x.style["italic"] == true, x.style["underline"] == true
 	if weight == 400 && !italic && !underline {
@@ -134,7 +197,11 @@ func (x *inlineEdit) patch() O {
 	return patch
 }
 
-func (e *nativeEditor) editObject(id string) {
+func (e *nativeEditor) editObject(id string) { e.editAt(id, nil) }
+func (e *nativeEditor) editAt(id string, where *ui.Point) {
+	if t := e.seq; t != nil && !t.finishPose() {
+		return
+	}
 	if e.cv.ReadOnly || e.frame == nil {
 		return
 	}
@@ -147,7 +214,20 @@ func (e *nativeEditor) editObject(id string) {
 		return
 	}
 	e.choose([]string{id})
-	if store.Str(obj["x-kind"]) != "" {
+	if e.part != nil && e.part.owner == id && e.showPartText(where, false) {
+		return
+	}
+	if (obj["x-kind"] == "image" || obj["x-kind"] == "svg") && store.Str(store.Obj(obj["x-data"])["videoAssetId"]) == "" {
+		e.fail(e.beginCrop(id))
+		return
+	}
+	if obj["x-timeFields"] == true && store.TimeInterval(store.Str(obj["content"])) > 0 {
+		e.fail(e.h.author("dateTime", O{"id": id}))
+		return
+	}
+	if referenceText(obj) {
+		e.notify(e.h.prefs.T("refCustomHint"))
+	} else if store.Str(obj["x-kind"]) != "" {
 		e.tool("editContent")
 		return
 	}
@@ -165,15 +245,40 @@ func (e *nativeEditor) editObject(id string) {
 		}
 		raw := store.Str(obj[prop])
 		doc := rt.NewDocument(inlineContent(raw, n.Style))
-		x := &inlineEdit{id: id, scene: e.h.sceneID, rev: e.cv.Revision, doc: doc, property: prop, raw: raw, initial: doc.Version(), style: n.Style, initialStyle: store.Obj(obj["style"]), box: n.Box}
-		doc.SetSelection(0, doc.Text().Len())
+		x := &inlineEdit{e: e, blink: time.Now(), id: id, scene: e.h.sceneID, rev: e.cv.Revision, doc: doc, property: prop, raw: raw, initial: doc.Version(), style: n.Style, initialStyle: store.Obj(obj["style"]), box: n.Box}
+		caret := doc.Text().Len()
+		if e.carets != nil {
+			if i, ok := e.carets[x.key()]; ok {
+				caret = min(i, caret)
+			}
+		}
+		if where != nil {
+			caret = x.hit(*where)
+			x.dragging = true
+		}
+		doc.SetSelection(caret, caret)
 		e.text = x
 		e.inline.Set(x)
 		e.repaint()
 		return
 	}
 }
+func (e *nativeEditor) rememberText(x *inlineEdit) {
+	if x == nil {
+		return
+	}
+	if x.zoomed {
+		e.setPan(x.remembered)
+		x.zoomed = false
+	}
+	if e.carets == nil {
+		e.carets = map[[2]string]int{}
+	}
+	_, caret := x.doc.Selection()
+	e.carets[x.key()] = caret
+}
 func (e *nativeEditor) cancelText() {
+	e.rememberText(e.text)
 	e.text = nil
 	e.inline.Set(nil)
 	e.plane.Focus()
@@ -181,6 +286,11 @@ func (e *nativeEditor) cancelText() {
 	e.h.shell.Model.Set(e.h.model())
 }
 func (e *nativeEditor) commitText() error {
+	if d := e.editingSource(); d != nil && !d.writing {
+		if err := d.confirm(false); err != nil {
+			return err
+		}
+	}
 	if err := e.endNudge(true); err != nil {
 		return err
 	}
@@ -188,11 +298,24 @@ func (e *nativeEditor) commitText() error {
 	if x == nil {
 		return nil
 	}
-	if x.doc.Version() == x.initial {
+	if x.ime != "" {
+		return errors.New(e.h.prefs.T("imeFinish"))
+	}
+	if x.pending != nil {
+		return e.commitNewText(x)
+	}
+	if x.doc.Version() == x.initial && len(x.styleDraft) == 0 {
 		e.cancelText()
 		return nil
 	}
+	if x.part != nil {
+		return e.commitPart(x)
+	}
 	patch := x.patch()
+	if n := x.node(); n != nil && x.base != nil && (n.Width != x.base.Width || n.Height != x.base.Height) {
+		patch["w"] = float64(n.Width)
+		patch["h"] = float64(n.Height)
+	}
 	if e.h.sceneID != x.scene || e.h.doc.Read().Revision != x.rev {
 		// Non-overlapping MCP edits are safe. A conflict must keep typed
 		// content on screen and never silently overwrite an external edit.
@@ -206,18 +329,23 @@ func (e *nativeEditor) commitText() error {
 			}
 		}
 	}
+	if o := e.stateAt().Elements[x.id]; referenceText(o) {
+		patch["data"] = store.With(store.Obj(o["x-data"]), O{"displayLabel": patch["content"]})
+	}
 	e.text = nil
 	e.inline.Set(nil)
 	err := e.h.act("patch", jsonText(O{"revision": e.h.doc.Read().Revision, "patches": O{x.id: patch}}))
 	if err != nil {
 		e.text = x
 		e.inline.Set(x)
+	} else {
+		e.rememberText(x)
 	}
 	e.repaint()
 	return err
 }
 func (e *nativeEditor) inlineView() {
-	p, t := e.h.prefs, e.h.prefs.T
+	t := e.h.prefs.T
 	size := e.plane.Size()
 	ui.Dynamic(func() {
 		x := e.inline.Get()
@@ -225,78 +353,29 @@ func (e *nativeEditor) inlineView() {
 			return
 		}
 		doc := x.doc
-		foreground, err := s.ParseHex(store.Str(x.style["color"]))
-		if err != nil {
-			foreground = s.RGB(23, 34, 59)
-		}
-		bg, err := s.ParseHex(store.Str(x.style["bg"]))
-		if err != nil && e.frame != nil {
-			bg, err = s.ParseHex(e.frame.Background)
-		}
-		if err != nil || bg.A < 220 {
-			if int(foreground.R)+int(foreground.G)+int(foreground.B) > 420 {
-				bg = s.RGB(22, 28, 42)
-			} else {
-				bg = s.RGB(255, 255, 255)
-			}
-		}
-		fontSize := float32(store.Num(x.style["fontSize"], 26))
-		placement := func(toolbar bool) s.Attr {
+		// The transparent element only owns focus, IME and pointer capture.
+		// Stage paints the draft in the original layer and transform.
+		placement := func() s.Attr {
 			bounds := size.Get()
 			e.display.Get()
+			e.state.Get()
 			tr := e.transform(bounds.Width, bounds.Height)
 			b := tr.rect(x.box)
-			if toolbar {
-				top := b.Y - 48
-				if top < 4 {
-					top = min(bounds.Height-50, b.Y+b.H+8)
-				}
-				return s.Of(s.Top(s.Length(max(2, top))), s.Left(s.Length(max(4, min(b.X, bounds.Width-280)))))
+			if n := x.node(); n != nil {
+				b = tr.rect(n.Box)
 			}
-			z := max(.35, min(2, tr.k))
-			w := min(max(150, b.W), max(150, bounds.Width-12))
-			h := min(max(max(58, fontSize*z*1.9), b.H), max(65, bounds.Height-15))
-			left := max(4, min(b.X-3, bounds.Width-w-4))
-			top := max(4, min(b.Y-3, bounds.Height-h-4))
-			// Center-based compensation can create a negative layout inset,
-			// which gets clamped even though the scaled box fits on screen.
-			return s.Of(s.Width(s.Length(w/z)), s.Height(s.Length(h/z)), s.Left(s.Length(left)), s.Top(s.Length(top)), s.Origin(0, 0), s.Scale(z))
+			return s.Of(s.Width(s.Length(max(8, b.W+6))), s.Height(s.Length(max(8, b.H+6))), s.Left(s.Length(b.X-3)), s.Top(s.Length(b.Y-3)))
 		}
-		opt := rt.EditorOptions{Label: t("editContent"), NoMarkdown: true, Font: store.Str(x.style["fontFamily"]), FontSize: fontSize, LineHeight: float32(store.Num(x.style["lineHeight"], 1.2)),
-			Theme:  &rt.Theme{Text: foreground, Caret: foreground, Selection: s.RGBA(60, 143, 242, .35)},
-			OnLink: func(string) {}, OnKey: func(k ui.Key, mod ui.Modifiers) bool {
-				if k == ui.KeyEscape {
-					e.ctx.Post(e.cancelText)
-					return true
-				}
-				if k == ui.KeyEnter && mod&(ui.Cmd|ui.Ctrl) != 0 {
-					e.ctx.Post(func() { e.fail(e.commitText()); e.plane.Focus() })
-					return true
-				}
-				return false
-			},
-			// MyGo beta.16 richtext.Editor hardcodes four English labels.
-			// EditItems routes commands to the focused text client with the
-			// application's locale and menu presentation, including IME.
-			Menu: func(m *ui.Menu) {
-				m.EditItems()
-				m.Separator()
-				m.Item(t("bold")).OnClick(doc.ToggleBold)
-				m.Item(t("italic")).OnClick(doc.ToggleItalic)
-				m.Item(t("underline")).OnClick(doc.ToggleUnderline)
-			},
-		}
-		x.element = rt.EditorBase(doc, opt).AutoFocus().Style(s.Position(s.Absolute), s.Dynamic(func() s.Attr { return placement(false) }), s.Padding(4), s.Background(bg), s.BorderWidth(2), s.BorderColor(s.Palette.Accent), s.Radius(4))
-		bar := ui.Row().Style(s.Position(s.Absolute), s.Dynamic(func() s.Attr { return placement(true) }), p.Chrome(), s.Radius(9), s.Padding(4), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Align(s.Center), s.Gap(3))
-		bar.Children(func() {
-			ui.Dynamic(func() {
-				f := doc.Formatting()
-				p.Icon("bold", t("bold"), f.Bold == rt.FormatOn, false, func() { doc.ToggleBold(); x.element.Focus() })
-				p.Button("I", f.Italic == rt.FormatOn, false, func() { doc.ToggleItalic(); x.element.Focus() }).Style(s.Italic(true), s.Width(31)).Tooltip(t("italic"))
-				p.Button("U", f.Underline == rt.FormatOn, false, func() { doc.ToggleUnderline(); x.element.Focus() }).Style(s.Underline(true), s.Width(31)).Tooltip(t("underline"))
-			})
-			p.Button(t("cancel"), false, false, e.cancelText)
-			p.Button(t("apply"), true, false, func() { e.fail(e.commitText()); e.plane.Focus() })
+		x.element = ui.Box().Label(t("editContent")).Focusable().FocusRing(false).TextClient(x).AutoFocus().Style(s.Position(s.Absolute), s.Dynamic(func() s.Attr { return placement() }), s.Cursor(s.CursorText)).OnPointer(x.pointer).OnKey(x.keyEvent).OnFocus(func(bool) { e.repaint() })
+		x.element.ContextMenu(func(m *ui.Menu) {
+			m.EditItems()
+			m.Item(t("pasteKeep")).OnClick(func() { x.paste("source") })
+			m.Item(t("pasteMatch")).OnClick(func() { x.paste("match") })
+			m.Item(t("pasteBare")).OnClick(func() { x.paste("plain") })
+			m.Separator()
+			m.Item(t("bold")).OnClick(doc.ToggleBold)
+			m.Item(t("italic")).OnClick(doc.ToggleItalic)
+			m.Item(t("underline")).OnClick(doc.ToggleUnderline)
 		})
 		// Only the apply callback updates the shell. The dependency read may
 		// run while laying out the editor or changing an IME selection.
@@ -312,49 +391,105 @@ func (e *nativeEditor) inlineView() {
 			if e.text != x {
 				return
 			}
-			// Drive the inspector from the selection, including mixed sizes and
-			// colors, without changing the underlying document before commit.
-			start, end := doc.Selection()
-			f := doc.Formatting()
-			sample := ""
-			if start != end {
-				sample = stage.EncodeText(doc.Text().Slice(min(start, end), max(start, end)))
-			}
-			model := e.h.model()
-			model.Dirty = model.Dirty || doc.Version() != x.initial
-			model.Undo = model.Undo || doc.CanUndo()
-			model.Redo = model.Redo || doc.CanRedo()
-			model.Objects = slices.Clone(model.Objects)
-			for i, source := range model.Objects {
-				if source["id"] != x.id {
-					continue
-				}
-				o := maps.Clone(source)
-				o[x.property] = sample
-				style := maps.Clone(store.Obj(o["style"]))
-				if style == nil {
-					style = O{}
-				}
-				if f.Attributes.Font != "" {
-					style["fontFamily"] = f.Attributes.Font
-				}
-				if f.Attributes.Weight != 0 {
-					style["fontWeight"] = float64(f.Attributes.Weight)
-				} else if f.Bold == rt.FormatOff {
-					style["fontWeight"] = 400.
-				}
-				if start == end {
-					if f.Attributes.Size > 0 {
-						style["fontSize"] = float64(f.Attributes.Size)
-					}
-					if c := f.Attributes.Color; c.A > 0 {
-						style["color"] = fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B)
-					}
-				}
-				o["style"] = style
-				model.Objects[i] = o
-			}
-			e.h.shell.Model.Set(model)
+			x.blink = time.Now()
+			e.repaint()
+			x.refreshFormatting()
 		})
 	})
+}
+
+type inlineSummary struct {
+	width, height                   float32
+	appearance                      store.TextFormat
+	bold, italic, underline, strike rt.FormatState
+	list                            rt.ListKind
+	background                      s.Color
+	tag                             string
+	hasRange, undo, redo, dirty     bool
+}
+
+func (x *inlineEdit) summarize() inlineSummary {
+	a, b := x.span()
+	base := store.TextFormatting([]O{{"style": x.style}})
+	doc := x.doc
+	f := doc.Formatting()
+	s := inlineSummary{bold: f.Bold, italic: f.Italic, underline: f.Underline, strike: f.Strikethrough, list: f.Paragraph.List, background: f.Attributes.Background, tag: f.Attributes.Tag, hasRange: a != b, dirty: doc.Version() != x.initial || len(x.styleDraft) > 0, undo: doc.CanUndo(), redo: doc.CanRedo()}
+	sample := func(attr rt.Attributes) store.TextFormat {
+		v := base
+		if attr.Font != "" {
+			v.Family = attr.Font
+		}
+		if attr.Size > 0 {
+			v.Size = float64(attr.Size)
+		}
+		if attr.Color.A > 0 {
+			v.Color = hexColorTool(attr.Color)
+		}
+		return v
+	}
+	v := sample(f.Attributes)
+	if a != b {
+		for _, p := range doc.Text().Slice(a, b).Paragraphs() {
+			for _, run := range p.Runs {
+				val := sample(run.Attributes)
+				v.MixedFamily = v.MixedFamily || v.Family != val.Family
+				v.MixedSize = v.MixedSize || v.Size != val.Size
+				v.MixedColor = v.MixedColor || v.Color != val.Color
+			}
+		}
+	}
+	if n := x.node(); n != nil {
+		s.width, s.height = n.Width, n.Height
+	}
+	s.appearance = v
+	return s
+}
+func (x *inlineEdit) refreshFormatting() {
+	e := x.e
+	next := x.summarize()
+	base := e.h.shell.Model.Peek()
+	if base == x.shownModel {
+		if next == x.summary {
+			return
+		}
+		base = x.baseModel
+	}
+	if base == nil {
+		return
+	}
+	x.summary = next
+	x.baseModel = base
+	v := *base
+	draft := func(o O) O {
+		o = maps.Clone(o)
+		if len(x.styleDraft) > 0 {
+			o["style"] = x.style
+		}
+		if next.width > 0 && next.height > 0 {
+			o["w"], o["h"] = float64(next.width), float64(next.height)
+		}
+		return o
+	}
+	if x.pending != nil {
+		v.Objects = append(v.Objects[:len(v.Objects):len(v.Objects)], draft(x.pending))
+		v.Selected = []string{x.id}
+	} else if x.part == nil {
+		for i, o := range v.Objects {
+			if o["id"] == x.id && (len(x.styleDraft) > 0 || store.Num(o["w"], 0) != float64(next.width) || store.Num(o["h"], 0) != float64(next.height)) {
+				v.Objects = slices.Clone(v.Objects)
+				v.Objects[i] = draft(o)
+				break
+			}
+		}
+	}
+	appearance := next.appearance
+	v.InlineText = &appearance
+	v.InlineBold = next.bold == rt.FormatOn
+	v.InlineMixedBold = next.bold == rt.FormatMixed
+	v.Dirty = v.Dirty || next.dirty
+	v.Undo = v.Undo || next.undo
+	v.Redo = v.Redo || next.redo
+	x.shownModel = &v
+	e.h.shell.Model.Set(&v)
+	e.toolsChanged()
 }

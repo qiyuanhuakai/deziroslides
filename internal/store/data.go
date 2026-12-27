@@ -98,7 +98,7 @@ func schemaFor(name string) *js.Schema {
 			// A v2 keyframe may consist entirely of lowered content fields,
 			// e.g. highlighted lines. Preserve the v1 on-disk contract.
 			patch := Obj(Obj(Obj(doc)["$defs"])["patch"])
-			for _, key := range strings.Fields("codeLines source language data assetId datasetId crop mask fit caption alt semanticZoom billboard screenFixed anchor") {
+			for _, key := range strings.Fields("appearance lockAspect codeLines source language data assetId datasetId crop mask fit caption alt semanticZoom billboard screenFixed anchor") {
 				patch["anyOf"] = append(List(patch["anyOf"]), O{"required": []any{"x-" + key}})
 			}
 		}
@@ -284,7 +284,19 @@ type MotionTrack struct {
 	End   int `json:"end"`
 	Spec  O   `json:"spec"`
 }
+
+// TimeWindow is a non-destructive stop within an authored step. A relative
+// source index survives route flattening, cross-page transitions and spans.
+type TimeWindow struct {
+	Ahead  int `json:"ahead"`
+	Offset int `json:"offset"`
+	Total  int `json:"total"`
+}
+
 type Step struct {
+	Join       *int          `json:"-"`
+	Hold       int           `json:"holdMs,omitempty"`
+	Window     *TimeWindow   `json:"window,omitempty"`
 	Span       []Step        `json:"span,omitempty"`
 	Motion     []MotionTrack `json:"motion,omitempty"`
 	Enter      bool          `json:"enter,omitempty"`

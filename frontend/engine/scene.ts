@@ -1,3 +1,4 @@
+import { shapeD } from "./shapeGeometry";
 import { constrain } from "./constraints";
 import { Effects } from "./motion/effects";
 import { MotionPainter } from "./motion/paint";
@@ -14,8 +15,10 @@ import { Deck, Frame, Obj, Track, emptyFrame } from "./plan";
 import { geometry, Point, Projection } from "./project";
 import { detailLevel, type Detail } from "./semantics";
 import { textRange } from "./content";
+import { localFields } from "./timeFields";
 import { ensureFonts, mediaKey, renderMedia } from "./media";
 import "./scene.css";
+let shapePaintID = 0;
 const svg = <K extends keyof SVGElementTagNameMap>(tag: K) =>
   document.createElementNS("http://www.w3.org/2000/svg", tag);
 const attr = (e: Element, k: string, v: string | number) => {
@@ -42,23 +45,41 @@ export function contentSize(node: HTMLElement) {
   };
 }
 // Only an explicit author opt-in can change the displayed size.
-function fitContent(node: HTMLElement, maximum: number) {
+// Absolute sizes in rich spans must shrink with the outer font. Keep the
+// authored size on the DOM node's lifetime, never a reference to the slide.
+const inlineSizes = new WeakMap<HTMLElement, number>();
+function fitContent(node: HTMLElement, maximum: number, reset = false) {
+  const spans: [HTMLElement, number][] = [];
+  for (const item of node.querySelectorAll<HTMLElement>(".face [style]")) {
+    if (!item.style?.fontSize?.endsWith("px")) continue;
+    const size =
+      inlineSizes.get(item) ?? Number.parseFloat(item.style.fontSize);
+    if (!Number.isFinite(size)) continue;
+    inlineSizes.set(item, size);
+    spans.push([item, size]);
+  }
+  const setSize = (v: number) => {
+    node.style.fontSize = px(v);
+    for (const [item, size] of spans)
+      item.style.fontSize = px((size * v) / maximum);
+  };
+  setSize(maximum);
+  if (reset) return;
   if (!node.isConnected || !node.offsetWidth || !node.offsetHeight) return;
   const fits = () => {
     const v = contentSize(node);
     return v.width <= node.offsetWidth + 1 && v.height <= node.offsetHeight + 1;
   };
-  node.style.fontSize = px(maximum);
   if (fits()) return;
-  let low = Math.min(6, maximum),
+  let low = Math.min(Number(node.dataset.minFit) || maximum * 0.25, maximum),
     high = maximum;
   for (let i = 0; i < 10 && high - low > 0.05; i++) {
     const mid = (low + high) / 2;
-    node.style.fontSize = px(mid);
+    setSize(mid);
     if (fits()) low = mid;
     else high = mid;
   }
-  node.style.fontSize = px(Math.floor(low * 10) / 10);
+  setSize(low);
 }
 // Keep authored CSS stacks and generic families, but quote a single installed
 // face so names with punctuation, leading digits or spaces resolve reliably.
@@ -97,6 +118,24 @@ export class Scene {
   private contents = new WeakMap<HTMLElement, string>();
   private detail = new Map<string, Detail>();
   private sceneKey = "";
+  private clock?: ReturnType<typeof setTimeout>;
+  private clockMS = 0;
+  private fields: (() => void)[] = [];
+  private syncClock(ms: number) {
+    if (ms === this.clockMS) return;
+    clearTimeout(this.clock);
+    this.clockMS = ms;
+    if (!ms) return;
+    const tick = () => {
+      if (!this.stage.isConnected) {
+        this.clockMS = 0;
+        return;
+      }
+      for (const update of this.fields) update();
+      this.clock = setTimeout(tick, ms - (Date.now() % ms) + 12);
+    };
+    this.clock = setTimeout(tick, ms - (Date.now() % ms) + 12);
+  }
   capture?: (frame: FrameIR) => void;
   geo = new Map<string, Projection>();
   constructor(
@@ -123,6 +162,8 @@ export class Scene {
     host.append(this.stage);
   }
   destroy() {
+    this.syncClock(0);
+    this.fields.length = 0;
     this.effects.destroy();
     this.painter.clear();
     this.stage.remove();
@@ -179,6 +220,8 @@ export class Scene {
         this.deck.height,
       );
     this.painter.clear();
+    this.fields.length = 0;
+    let resolution = 0;
     const { elements, order } = frame.state;
     const {
       sid,
@@ -245,7 +288,7 @@ export class Scene {
         let g = this.lines.get(id);
         if (!g) {
           g = svg("g");
-          g.append(svg("path"), svg("path"), svg("text"));
+          g.append(svg("path"), svg("path"), svg("text"), svg("path"));
           g.dataset.id = id;
           this.lines.set(id, g);
         }
@@ -260,17 +303,28 @@ export class Scene {
         }
         const layer = anchors?.behind ? this.backWires! : this.wires;
         if (g.parentNode !== layer) layer.append(g);
-        const link = wire(frame, o, a, b, this.deck.width, this.deck.height);
+        const link = wire(
+          frame,
+          o,
+          a,
+          b,
+          this.deck.width,
+          this.deck.height,
+          geo.page,
+        );
         g.style.display = link ? "" : "none";
         if (!link) continue;
         const { alpha, x, y, c, d, u, v, r, width: sw } = link;
         g.style.opacity = String(alpha);
-        const [path, tip, label] = g.children;
+        const [path, tip, label, tail] = g.children;
+        const route = link.route;
         const stroke = color(style.color ?? style.stroke, "#6981ab");
         attr(
           path,
           "d",
-          "M" + x + " " + y + " Q" + c + " " + d + " " + u + " " + v,
+          route
+            ? "M" + [x, y] + " L" + route[0] + " L" + route[1] + " L" + [u, v]
+            : "M" + x + " " + y + " Q" + c + " " + d + " " + u + " " + v,
         );
         attr(path, "stroke", stroke);
         attr(path, "stroke-width", sw);
@@ -287,11 +341,28 @@ export class Scene {
         attr(tip, "fill", stroke);
         attr(tip, "display", !link.arrow ? "none" : "inline");
         attr(tip, "opacity", Math.max(0, 10 * (f?.draw ?? 1) - 9));
+        attr(tail, "display", link.arrowStart == null ? "none" : "inline");
+        if (link.arrowStart != null) {
+          attr(tail, "d", "M6 0L-8 -6L-6 0L-8 6Z");
+          attr(
+            tail,
+            "transform",
+            "translate(" +
+              x +
+              " " +
+              y +
+              ") rotate(" +
+              (link.arrowStart * 180) / Math.PI +
+              ")",
+          );
+          attr(tail, "fill", stroke);
+          attr(tail, "opacity", Math.min(1, 10 * (f?.draw ?? 1)));
+        }
         if (label.textContent !== (o.label || ""))
           label.textContent = o.label || "";
         if (o.label) {
-          attr(label, "x", (x + 2 * c + u) / 4);
-          attr(label, "y", (y + 2 * d + v) / 4 - 12);
+          attr(label, "x", route ? c : (x + 2 * c + u) / 4);
+          attr(label, "y", (route ? d : (y + 2 * d + v) / 4) - 12);
           attr(label, "fill", stroke);
           attr(label, "font-size", style.fontSize ?? 19);
           attr(label, "font-family", fontStack(style.fontFamily));
@@ -350,6 +421,31 @@ export class Scene {
         ?.get(id)
         ?.findLast((m) => m.a.kind === "count");
       if (number && !p.back) content = countText(content, number.r, number);
+      if (
+        o["x-timeFields"] === true &&
+        !p.back &&
+        typeof content === "string" &&
+        /\{(date|time|time:seconds|datetime)\}/.test(content)
+      ) {
+        const template = content;
+        const target = node;
+        if (resolution !== 1000)
+          resolution = template.includes("{time:seconds}") ? 1000 : 60000;
+        this.fields.push(() => {
+          const value = localFields(template),
+            key = mediaKey(o, value, false);
+          if (this.contents.get(target) !== key) {
+            renderMedia(face, o, value, this.deck.plan.document.meta, false);
+            this.contents.set(target, key);
+            if (target.dataset.fit)
+              fitContent(target, Number(target.dataset.fit));
+          }
+        });
+        content = localFields(template);
+      }
+      const shrink =
+        style.boxMode === "shrink" ||
+        (!style.boxMode && o["x-autoFit"] === true);
       const token = mediaKey(o, content, p.back);
       if (this.contents.get(node) !== token) {
         renderMedia(face, o, content, this.deck.plan.document.meta, p.back);
@@ -363,13 +459,18 @@ export class Scene {
         o.shape,
         p.back,
         p.mat.m22 < 0,
-        o["x-autoFit"] ? token : "",
-        !!o["x-autoFit"],
+        shrink ? token : "",
+        shrink,
         JSON.stringify(style),
+        JSON.stringify(o["x-appearance"]),
       ].join("|");
       if (this.paintKeys.get(node) === key) continue;
       this.paintKeys.set(node, key);
       face.style.lineHeight = String(style.lineHeight ?? 1.2);
+      face.style.whiteSpace =
+        style.noWrap || style.boxMode === "grow" ? "pre" : "";
+      face.style.setProperty("--paragraph-gap", px(style.paragraphGap ?? 0));
+      face.style.tabSize = String(style.tabSize ?? 4);
       face.style.transform = p.back
         ? p.mat.m22 < 0
           ? "scaleY(-1)"
@@ -403,7 +504,11 @@ export class Scene {
         color: color(style.color, "#17223b"),
         border: style.border
           ? px(style.borderWidth ?? 2) +
-            " solid " +
+            (style.borderDash > 0
+              ? style.borderDash <= 3
+                ? " dotted "
+                : " dashed "
+              : " solid ") +
             color(style.border, "transparent")
           : "none",
         fontFamily: fontStack(style.fontFamily),
@@ -422,11 +527,99 @@ export class Scene {
                 ? "0 5px 12px #1426461a"
                 : "none",
       });
-      if (o["x-autoFit"] === true) {
+      let plate = node.querySelector<SVGSVGElement>(":scope > .shape-outline");
+      const outline = p.outline;
+      if (outline) {
+        if (!plate) {
+          plate = svg("svg");
+          plate.classList.add("shape-outline");
+          Object.assign(plate.style, {
+            position: "absolute",
+            inset: "0",
+            width: "100%",
+            height: "100%",
+            overflow: "visible",
+            pointerEvents: "none",
+            zIndex: "-1",
+          });
+          plate.append(svg("path"));
+          node.append(plate);
+        }
+        const layer = plate.firstElementChild!;
+        const app = o["x-appearance"];
+        attr(layer, "d", shapeD(outline));
+        attr(layer, "fill", outline.open ? "none" : node.style.backgroundColor);
+        attr(
+          layer,
+          "stroke",
+          color(
+            style.border,
+            outline.open ? color(style.color, "#3870ba") : "transparent",
+          ),
+        );
+        attr(
+          layer,
+          "stroke-width",
+          style.borderWidth ?? (outline.open ? 3 : 2),
+        );
+        attr(layer, "stroke-linejoin", "round");
+        if (style.borderDash > 0)
+          attr(layer, "stroke-dasharray", String(style.borderDash));
+        else layer.removeAttribute("stroke-dasharray");
+        if (!outline.open && app?.gradient) {
+          let gradient = plate.querySelector("linearGradient");
+          if (!gradient) {
+            gradient = svg("linearGradient");
+            gradient.id = "shape-g-" + ++shapePaintID;
+            gradient.append(svg("stop"), svg("stop"));
+            plate.append(gradient);
+          }
+          attr(
+            gradient,
+            "gradientTransform",
+            "rotate(" + ((app.angle ?? 110) - 90) + " .5 .5)",
+          );
+          attr(
+            gradient.children[0],
+            "stop-color",
+            color(app.color, node.style.backgroundColor),
+          );
+          attr(gradient.children[1], "offset", "1");
+          attr(
+            gradient.children[1],
+            "stop-color",
+            color(app.gradient, "transparent"),
+          );
+          attr(layer, "fill", "url(#" + gradient.id + ")");
+        }
+        const [l, t, r, b] = outline.insets,
+          border = style.border ? (style.borderWidth ?? 2) : 0;
+        Object.assign(node.style, {
+          backgroundColor: "transparent",
+          border: "none",
+          borderRadius: "0",
+          clipPath: "",
+          padding: [
+            t + border + (style.paddingTop ?? style.padding ?? 0),
+            r + border + (style.paddingRight ?? style.padding ?? 0),
+            b + border + (style.paddingBottom ?? style.padding ?? 0),
+            l + border + (style.paddingLeft ?? style.padding ?? 0),
+          ]
+            .map(px)
+            .join(" "),
+        });
+      } else plate?.remove();
+      if (shrink) {
+        node.dataset.minFit = String(style.minFontSize ?? 0);
         node.dataset.fit = String(style.fontSize ?? 26);
         fitContent(node, Number(node.dataset.fit));
-      } else delete node.dataset.fit;
+      } else if (node.dataset.fit) {
+        fitContent(node, Number(style.fontSize ?? 26), true);
+        delete node.dataset.fit;
+        delete node.dataset.minFit;
+      }
     }
+    this.syncClock(resolution);
     this.painter.draw(frame);
     this.effects.draw(frame);
   }

@@ -16,6 +16,31 @@ import (
 )
 
 func (r desktopRun) form(kind, name string, extra O, commit bool) {
+	if sourceKind(kind) {
+		snap := r.doc.Visible()
+		var bar *sourceStrip
+		mygo.RunOnMain(func() {
+			checkDesktop(r.author(kind, extra))
+			bar = r.editor.editingSource()
+			requireDesktop(bar != nil && bar.kind == kind && bar.shown != nil && bar.problem == nil, "missing source editor "+kind)
+		})
+		r.capture(name, r.win)
+		mygo.RunOnMain(func() {
+			requireDesktop(bar.area != nil && bar.preview != nil && r.doc.Visible().Revision == snap.Revision, "source draft isolation "+kind)
+			if commit {
+				checkDesktop(bar.confirm(true))
+			} else {
+				bar.finish()
+			}
+		})
+		if commit {
+			requireDesktop(r.doc.Visible().Revision > snap.Revision, "source commit "+kind)
+			r.capture(name+"-applied", r.win)
+			r.actOn("undo", "")
+			requireDesktop(store.Digest(r.doc.Visible().Doc) == store.Digest(snap.Doc), "undo of "+kind)
+		}
+		return
+	}
 	var d *editDialog
 	snap := r.doc.Visible()
 	mygo.RunOnMain(func() {

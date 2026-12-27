@@ -25,6 +25,9 @@ func (b *Book) masterElements(doc, slide, master O) []any {
 	tokens := strings.NewReplacer("{page}", strconv.Itoa(page.Number), "{page:02}", fmt.Sprintf("%02d", page.Number), "{pages}", strconv.Itoa(len(b.Pages)), "{section}", Str(sec["title"]), "{progress}", progress, "{title}", page.Title(), "{document}", Str(Obj(doc["meta"])["title"]))
 	out := []any{}
 	add := func(key string, item O) {
+		if master["x-timeFields"] == true && TimeInterval(Str(item["content"])) > 0 {
+			item["x-timeFields"] = true
+		}
 		item["x-master"] = master["id"]
 		item["x-locked"] = true
 		item["id"] = "m_" + Str(master["id"]) + "_" + key
@@ -33,6 +36,9 @@ func (b *Book) masterElements(doc, slide, master O) []any {
 	}
 	for _, v := range List(master["elements"]) {
 		o := Copy(Obj(v))
+		if o["x-fieldHidden"] == true {
+			continue
+		}
 		if text := Str(o["content"]); text != "" {
 			o["content"] = tokens.Replace(text)
 		}

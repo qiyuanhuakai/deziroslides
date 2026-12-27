@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -216,14 +217,60 @@ func ParseText(raw string, size float32) rt.Text {
 // EncodeText only serializes a changed selection. Untouched objects retain
 // their exact source bytes. Do not emit browser metadata into slide text.
 func EncodeText(text rt.Text) string {
+	// The native editor's HTML encoder omits application tags. Preserve
+	// baseline shifts explicitly; keep the encoder's escaping of user text.
+	var paras []rt.Paragraph
+	marker := ""
+	i := -1
+	for _, para := range text.Paragraphs() {
+		i++
+		for j, run := range para.Runs {
+			if run.Attributes.Tag != "super" && run.Attributes.Tag != "sub" {
+				continue
+			}
+			if marker == "" {
+				for _, v := range text.Paragraphs() {
+					v.Runs = slices.Clone(v.Runs)
+					paras = append(paras, v)
+				}
+				raw := text.HTML()
+				marker = "\uE000"
+				for strings.Contains(raw, marker) {
+					marker += "\uE001"
+				}
+			}
+			tag := "sup"
+			if run.Attributes.Tag == "sub" {
+				tag = "sub"
+			}
+			paras[i].Runs[j].Text = marker + tag + marker + run.Text + marker + "/" + tag + marker
+		}
+	}
+	if marker != "" {
+		text = rt.TextOf(paras...)
+	}
 	raw := strings.TrimPrefix(text.HTML(), `<meta charset="utf-8">`)
+	if marker != "" {
+		for _, tag := range []string{"sup", "sub", "/sup", "/sub"} {
+			raw = strings.ReplaceAll(raw, marker+tag+marker, "<"+tag+">")
+		}
+	}
 	if strings.HasPrefix(raw, "<p>") && strings.HasSuffix(raw, "</p>") && strings.Count(raw, "<p>") == 1 {
 		raw = raw[3 : len(raw)-4]
 	}
 	return raw
 }
 
-func codeText(raw, language string, numbers bool, marked string) rt.Text {
+func codeText(raw, language string, numbers bool, marked, theme string) rt.Text {
+	ink := [6]string{"#8090a5", "#ad5bdf", "#159976", "#3787e5", "#75899b", "#db7733"}
+	switch theme {
+	case "dark":
+		ink = [6]string{"#a6b8d1", "#e0aaff", "#73e2bf", "#86c1ff", "#a3b7ce", "#ffbc7d"}
+	case "light":
+		ink = [6]string{"#526479", "#76319b", "#006b4f", "#1257b3", "#536674", "#9b4609"}
+	case "plain":
+		ink = [6]string{"#526479"}
+	}
 	lang := syntax.LanguageNamed(language)
 	var state uint64
 	lines := strings.Split(raw, "\n")
@@ -251,7 +298,7 @@ func codeText(raw, language string, numbers bool, marked string) rt.Text {
 			para.Runs = append(para.Runs, rt.Run{Text: t, Attributes: a})
 		}
 		if numbers {
-			put(fmt.Sprintf("%*d  ", len(strconv.Itoa(len(lines))), i+1), "#8090a5")
+			put(fmt.Sprintf("%*d  ", len(strconv.Itoa(len(lines))), i+1), ink[0])
 		}
 		pos := 0
 		if lang != nil && lang.Tokenizer != nil {
@@ -260,15 +307,15 @@ func codeText(raw, language string, numbers bool, marked string) rt.Text {
 				c := ""
 				switch tok.Kind {
 				case syntax.TokenKeyword, syntax.TokenTag:
-					c = "#ad5bdf"
+					c = ink[1]
 				case syntax.TokenString, syntax.TokenRegexp:
-					c = "#159976"
+					c = ink[2]
 				case syntax.TokenType, syntax.TokenFunction:
-					c = "#3787e5"
+					c = ink[3]
 				case syntax.TokenComment:
-					c = "#75899b"
+					c = ink[4]
 				case syntax.TokenNumber, syntax.TokenConstant:
-					c = "#db7733"
+					c = ink[5]
 				}
 				if tok.End > pos && tok.End <= len(line) {
 					put(line[pos:tok.End], c)
@@ -283,11 +330,11 @@ func codeText(raw, language string, numbers bool, marked string) rt.Text {
 	}
 	return rt.TextOf(pp...)
 }
-func spanRows(k layoutKey) ([]ui.Span, string) {
+func spanRows(k layoutKey, inline *mathRuns) ([]ui.Span, string) {
 	var raw rt.Text
 	switch k.kind {
 	case "code":
-		raw = codeText(k.text, k.language, k.numbers, k.marked)
+		raw = codeText(k.text, k.language, k.numbers, k.marked, k.codeTheme)
 	case "markdown":
 		raw = rt.ParseMarkdown(k.text)
 	default:
@@ -299,6 +346,9 @@ func spanRows(k layoutKey) ([]ui.Span, string) {
 		if t != "" {
 			text.WriteString(t)
 			spans = append(spans, ui.Span{Text: t, Style: look})
+			if inline != nil {
+				inline.index += utf8.RuneCountInString(t)
+			}
 		}
 	}
 	count := 0
@@ -325,7 +375,7 @@ func spanRows(k layoutKey) ([]ui.Span, string) {
 			if p.Style.Heading > 0 {
 				look = append(look, s.FontWeight(s.Bold), s.FontSize(k.size*max(1.05, 1.9-float32(p.Style.Heading)*.16)))
 			}
-			if a.Code || p.Style.CodeBlock {
+			if (a.Code || p.Style.CodeBlock) && k.kind != "code" {
 				look = append(look, s.Font("monospace"))
 			}
 			if a.Link != "" {
@@ -362,7 +412,19 @@ func spanRows(k layoutKey) ([]ui.Span, string) {
 				}
 				look = append(look, s.BaselineShift(shift), s.FontSize(.72*k.size))
 			}
-			add(run.Text, s.Of(look...))
+			style := s.Of(look...)
+			if inline != nil && !a.Code && !p.Style.CodeBlock && strings.Contains(run.Text, "$") {
+				size := k.size
+				if a.Size > 0 {
+					size = a.Size * k.ratio
+				}
+				inline.split(run.Text, size, a.Color, func(v string) { add(v, style) }, func(box formulaBox) {
+					spans = append(spans, ui.Span{Text: "\ufffc", ObjectWidth: box.width, ObjectHeight: box.above + box.below, ObjectDescent: box.below, Style: style})
+					text.WriteRune('\ufffc')
+				})
+			} else {
+				add(run.Text, style)
+			}
 		}
 	}
 	return spans, text.String()

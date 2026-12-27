@@ -223,52 +223,6 @@ func replaceFont(d O, from, to string) error {
 	if strings.TrimSpace(from) == "" || strings.TrimSpace(to) == "" || strings.ContainsAny(to, ";{}\x00\r\n") {
 		return issue("INVALID_FONT", "/replacement")
 	}
-	swap := func(value string) string {
-		fields := strings.Split(value, ",")
-		changed := false
-		for i, name := range fields {
-			if strings.EqualFold(faceName(name), from) {
-				fields[i] = to
-				changed = true
-			}
-		}
-		if changed {
-			return strings.Join(fields, ",")
-		}
-		return value
-	}
-	var walk func(any)
-	walk = func(x any) {
-		switch v := x.(type) {
-		case []any:
-			for _, item := range v {
-				walk(item)
-			}
-		case O:
-			for k, val := range v {
-				switch k {
-				case "fontFamily":
-					v[k] = swap(Str(val))
-				case "text", "content", "backContent", "label":
-					if raw := Str(val); strings.Contains(strings.ToLower(raw), "font-family") {
-						v[k] = inlineFamilies(raw, "", nil, swap)
-					}
-				case "note", "datasets", "assets", "references", "variables", "events", "bindings", "data":
-				default:
-					if !strings.HasPrefix(k, "x-") {
-						walk(val)
-					}
-				}
-			}
-		}
-	}
-	walk(d)
-	// Older documents and unstyled objects inherit a renderer default.
-	// Changing the document default avoids materialising that style on every
-	// object and keeps explicit theme and master bindings editable.
-	meta := Obj(d["meta"])
-	if family := cmp.Or(Str(meta["x-defaultFont"]), "Segoe UI"); strings.EqualFold(firstFont(family), from) {
-		meta["x-defaultFont"] = swap(family)
-	}
-	return nil
+	_, err := searchFields(&Plan{Doc: d}, d, SearchQuery{Find: from, Replacement: to, Font: true, Shared: true}, -1, true)
+	return err
 }

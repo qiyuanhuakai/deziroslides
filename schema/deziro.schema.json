@@ -147,8 +147,8 @@
         "visible": {"type":"boolean"},
         "meta": {"$ref":"#/$defs/elementMeta"},
         "type": {"const":"edge"},
-        "from": {"$ref":"#/$defs/id"},
-        "to": {"$ref":"#/$defs/id"},
+        "from": {"type":"string"},
+        "to": {"type":"string"},
         "curve": {"type":["string","number"]},
         "label": {"type":"string"},
         "style": {"$ref":"#/$defs/style"}
@@ -186,6 +186,7 @@
         "backContent": {"type":"string"},
         "text": {"type":"string"},
         "shape": {"$ref":"#/$defs/id"},
+        "from": {"type":"string"},"to": {"type":"string"},
         "curve": {"type":["string","number"]},
         "label": {"type":"string"}
       },
@@ -210,6 +211,8 @@
         {"required":["backContent"]},
         {"required":["text"]},
         {"required":["shape"]},
+        {"required":["from"]},
+        {"required":["to"]},
         {"required":["curve"]},
         {"required":["label"]}
       ]

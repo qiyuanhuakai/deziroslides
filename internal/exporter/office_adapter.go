@@ -11,7 +11,9 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"weak"
 
+	"github.com/egoist/mygo/ui"
 	"github.com/qiyuanhuakai/deziroslides/internal/stage"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
@@ -24,10 +26,18 @@ func NativeOffice(f *stage.Frame, r *stage.Renderer, layout bool) *OfficePage {
 		}
 		obj := &OfficeObject{Node: *n}
 		out.Objects = append(out.Objects, obj)
+		if n.Kind == "table" && n.Plot == nil && n.Caption == "" {
+			obj.Table = nativeOfficeTable(n, r, layout, &obj.Hints)
+		}
 		if n.Text == "" || n.Kind == "image" {
 			continue
 		}
 		text, m, ins := r.MeasuredText(n)
+		if m.InlineMath {
+			// Never export the U+FFFC inline layout marker as visible slide text.
+			obj.Reason = "PPTX_RICH_TEXT"
+			continue
+		}
 		if m.Missing {
 			obj.Hints = append(obj.Hints, "GLYPH_MISSING")
 		}
@@ -64,7 +74,12 @@ func NativeOffice(f *stage.Frame, r *stage.Renderer, layout bool) *OfficePage {
 }
 func (d *Delivery) originalImage(n *OfficeObject) bool {
 	node := n.Node
-	if node.Asset == "" || node.Fit == "cover" || n.Crop || n.Mask != "" && n.Mask != "none" || node.Style["bg"] != nil || node.Style["border"] != nil || node.Style["padding"] != nil {
+	for _, key := range []string{"brightness", "contrast", "saturation"} {
+		if store.Num(node.Style[key], 1) != 1 {
+			return false
+		}
+	}
+	if node.Style["grayscale"] == true || node.Style["shadow"] == true || store.Str(node.Style["shadow"]) != "" || node.Caption != "" || node.Asset == "" || n.Mask != "" && n.Mask != "none" || node.Style["bg"] != nil || node.Style["border"] != nil || node.Style["padding"] != nil {
 		return false
 	}
 	asset := store.Obj(store.Obj(store.Obj(d.Plan.Doc["meta"])["x-assets"])[node.Asset])
@@ -72,24 +87,61 @@ func (d *Delivery) originalImage(n *OfficeObject) bool {
 	if media != "image/png" && media != "image/jpeg" {
 		return false
 	}
-	encoded, err := assetPayload(asset)
-	if err != nil {
+	// An editable PPTX can reveal a hidden original if we attach it with
+	// srcRect. Keep the visible rectangle as its own editable picture.
+	if d.pictures == nil {
+		d.pictures = map[string]weak.Pointer[OfficeObject]{}
+	}
+	inputKey := node.Asset + "|" + store.Str(asset["digest"]) + fmt.Sprint(store.Orientation(asset))
+	oriented := store.Orientation(asset) > 1
+	wantClip := oriented || node.Fit == "cover" || n.Crop || len(node.CropRect) > 0
+	var raw []byte
+	var err error
+	if found := d.pictures[inputKey].Value(); found != nil {
+		raw = found.Visual
+	}
+	w, h := float32(store.Num(asset["width"], 0)), float32(store.Num(asset["height"], 0))
+	if len(raw) == 0 && (!wantClip || w < 1 || h < 1) {
+		data, done, err := store.RenderBytes(asset)
+		if err != nil {
+			return false
+		}
+		defer done()
+		raw = data
+		if !wantClip {
+			d.pictures[inputKey] = weak.Make(n)
+		}
+	}
+	if len(raw) > 0 {
+		cfg, _, err := image.DecodeConfig(bytes.NewReader(raw))
+		if err != nil || cfg.Width < 1 || cfg.Height < 1 {
+			return false
+		}
+		w, h = float32(cfg.Width), float32(cfg.Height)
+		if store.Orientation(asset) >= 5 {
+			w, h = h, w
+		}
+	}
+	box := n.Box
+	full, visible := stage.PictureGeometry(ui.Rect{W: float32(box[2]), H: float32(box[3])}, w, h, node.Fit, node.CropRect)
+	if min(visible.W, visible.H) <= 0 {
 		return false
 	}
-	raw, err := base64.StdEncoding.DecodeString(encoded)
-	if err != nil {
-		return false
+	if wantClip {
+		rect := O{"x": float64((visible.X - full.X) / full.W), "y": float64((visible.Y - full.Y) / full.H), "width": float64(visible.W / full.W), "height": float64(visible.H / full.H)}
+		key := inputKey + store.Digest(rect)
+		if cached := d.pictures[key].Value(); cached != nil && len(cached.Visual) > 0 {
+			raw = cached.Visual
+		} else {
+			if raw, err = stage.VisiblePNG(asset, rect); err != nil {
+				return false
+			}
+			d.pictures[key] = weak.Make(n)
+		}
+		media = "image/png"
 	}
-	cfg, _, err := image.DecodeConfig(bytes.NewReader(raw))
-	if err != nil || cfg.Width < 1 || cfg.Height < 1 {
-		return false
-	}
-	if node.Fit != "stretch" {
-		box := n.Box
-		ratio := min(box[2]/float64(cfg.Width), box[3]/float64(cfg.Height))
-		w, h := ratio*float64(cfg.Width), ratio*float64(cfg.Height)
-		n.Box = [4]float64{box[0] + (box[2]-w)/2, box[1] + (box[3]-h)/2, w, h}
-	}
+	visible = stage.MirrorRect(visible, ui.Rect{W: float32(box[2]), H: float32(box[3])}, node.Style)
+	n.Box = [4]float64{box[0] + float64(visible.X), box[1] + float64(visible.Y), float64(visible.W), float64(visible.H)}
 	n.Visual = raw
 	n.MediaType = media
 	return true
@@ -160,7 +212,7 @@ func (d *Delivery) ResolvePage(index int, page *OfficePage, layer OfficeLayer) e
 				}
 				if !d.Options.Native(kind) || o.Text != nil && !d.Options.Native("text") {
 					o.Reason = "PPTX_KEEP_APPEARANCE"
-				} else if n.Kind == "shape" && !slices.Contains([]string{"", "rect", "ellipse", "diamond", "pill", "triangle", "arrow", "line"}, n.Shape) {
+				} else if n.Kind == "shape" && n.Geometry == nil && !slices.Contains([]string{"", "rect", "ellipse", "diamond", "pill", "triangle", "arrow", "line"}, n.Shape) {
 					o.Reason = "PPTX_COMPLEX_SHAPE"
 				} else if n.Text != "" && o.Text == nil {
 					o.Reason = "PPTX_RICH_TEXT"

@@ -50,6 +50,7 @@ func (d *editDialog) planPlayer(left, right *store.Plan, initial int) {
 		evals = append(evals, ev)
 		_, r := stage.Select(plan, "stageNative")
 		renderers = append(renderers, r)
+		ui.OnCleanup(r.Release)
 	}
 	var one *inputValue
 	other := ui.NewSignal("0")

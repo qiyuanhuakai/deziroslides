@@ -108,10 +108,36 @@ func (s State) Bounds(id string, w, h float64) [4]float64 {
 	o := s.Elements[id]
 	c := s.Camera
 	if o["type"] == "edge" {
-		a, b := s.Bounds(Str(o["from"]), w, h), s.Bounds(Str(o["to"]), w, h)
+		end := func(key string) [4]float64 {
+			a := Obj(Obj(o["x-anchor"])[key])
+			if id := Str(o[key]); id != "" {
+				if a == nil {
+					return s.Bounds(id, w, h)
+				}
+				obj := s.Elements[id]
+				m := s.World(id)
+				x, y := Num(a["u"], .5)*Num(obj["w"], 0), Num(a["v"], .5)*Num(obj["h"], 0)
+				return s.projectCorner(m, x, y, w, h)
+			}
+			return s.projectCorner(identity, Num(a["x"], 0), Num(a["y"], 0), w, h)
+		}
+		a, b := end("from"), end("to")
 		x, y := a[0]+a[2]/2, a[1]+a[3]/2
 		u, v := b[0]+b[2]/2, b[1]+b[3]/2
-		return [4]float64{min(x, u), min(y, v), math.Abs(x - u), math.Abs(y - v)}
+		l, t, r, bottom := min(x, u), min(y, v), max(x, u), max(y, v)
+		if a := Obj(o["x-anchor"]); a["router"] == "elbow" {
+			bend := Num(a["bend"], 0)
+			if a["vertical"] == true {
+				q := (y+v)/2 + bend
+				t = min(t, q)
+				bottom = max(bottom, q)
+			} else {
+				q := (x+u)/2 + bend
+				l = min(l, q)
+				r = max(r, q)
+			}
+		}
+		return [4]float64{l, t, r - l, bottom - t}
 	}
 	world := s.World(id)
 	world[3] -= Num(c["x"], w/2)
@@ -131,4 +157,37 @@ func (s State) Bounds(id string, w, h float64) [4]float64 {
 		}
 	}
 	return [4]float64{l, t, r - l, b - t}
+}
+
+func (s State) projectCorner(m Matrix, x, y, w, h float64) [4]float64 {
+	c := s.Camera
+	m[3] -= Num(c["x"], w/2)
+	m[7] -= Num(c["y"], h/2)
+	m = rotation(Num(c["tiltX"], 0), 0, -Num(c["roll"], 0)).mul(rotation(0, Num(c["tiltY"], 0), 0)).mul(m)
+	p := Num(c["perspective"], 1200)
+	k := Num(c["zoom"], 1) * p / max(100, p-m[8]*x-m[9]*y-m[11])
+	return [4]float64{w/2 + k*(m[0]*x+m[1]*y+m[3]), h/2 + k*(m[4]*x+m[5]*y+m[7])}
+}
+
+// Unproject inverts a slide camera at z=0. Keep the editor's orthographic
+// layout mode in sync with project.ts, including pan and zoom.
+func (s State) Unproject(x, y, w, h float64, flat bool) (float64, float64, bool) {
+	c := s.Camera
+	zoom := Num(c["zoom"], 1)
+	if zoom <= 0 {
+		return 0, 0, false
+	}
+	dx, dy := (x-w/2)/zoom, (y-h/2)/zoom
+	cx, cy := Num(c["x"], w/2), Num(c["y"], h/2)
+	if flat {
+		return dx + cx, dy + cy, true
+	}
+	m := rotation(Num(c["tiltX"], 0), 0, -Num(c["roll"], 0)).mul(rotation(0, Num(c["tiltY"], 0), 0))
+	p := Num(c["perspective"], 1200)
+	a, b, d, f := m[0]+dx*m[8]/p, m[1]+dx*m[9]/p, m[4]+dy*m[8]/p, m[5]+dy*m[9]/p
+	det := a*f - b*d
+	if math.Abs(det) < 1e-8 {
+		return 0, 0, false
+	}
+	return cx + (dx*f-dy*b)/det, cy + (dy*a-dx*d)/det, true
 }

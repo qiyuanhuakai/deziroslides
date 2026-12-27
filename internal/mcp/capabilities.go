@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/qiyuanhuakai/deziroslides/internal/dzs"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 	contract "github.com/qiyuanhuakai/deziroslides/schema"
 )
@@ -19,12 +20,17 @@ var arguments = map[string]string{
 	"detach_instance": "scene_id instance_id", "upgrade_instances": "scene_id component_id instance_ids ?mapping",
 	"split_entity": "scene_id occurrence_id new_entity_id ?name", "set_brief": "brief", "set_outline": "outline",
 	"replace_asset":       "id replacement ?scene_id ?element_id ?only_instance",
+	"replace_text":        "find replacement ?match_case ?whole_word ?notes ?titles ?shared ?scene_id",
 	"replace_font":        "family replacement",
+	"edit_text_range":     "element_id ?field start end expected ?replacement ?format",
+	"edit_part":           "element_id part ?row_id ?column_id ?patch ?unset ?expected ?label",
 	"detach_references":   "element_id",
 	"create_base_element": "element", "delete_base_element": "element_id", "update_base_element": "element_id patch",
 	"insert_step": "step after_step_id", "delete_step": "step_id", "reorder_steps": "step_ids", "update_step_meta": "step_id patch",
 	"insert_op": "step_id after_op_id op", "update_op": "step_id op_id patch", "delete_op": "step_id op_id",
 	"set_motion":      "steps ?replace",
+	"edit_timeline":   "step_id operation ?action_id ?op_id ?action ?patch ?unset ?index ?to_step_id ?new_step_id ?at_ms ?hold_ms ?title ?confirm ?rebind ?key_time ?expected",
+	"edit_grid":       "dataset_id element_id edits ?mode ?new_dataset_id",
 	"set_camera":      "target ?patch ?op ?after_op_id ?step_id",
 	"assign_plane":    "element_ids ?plane_id",
 	"insert_slide":    "slide ?scene ?section_id ?after_slide_id ?language",
@@ -36,6 +42,12 @@ var arguments = map[string]string{
 	"upsert_record": "collection record", "delete_record": "collection id",
 	"upsert_scene_item": "collection record", "delete_scene_item": "collection id",
 	"update_content": "element_id patch ?unset", "reorder_elements": "element_ids", "reset_style": "element_id key ?op_id",
+}
+
+// CommandCatalog describes the same transactions in MCP and the offline CLI.
+// The returned schema is freshly built so a caller can narrow it to one type.
+func CommandCatalog() O {
+	return O{"command_names": store.CommandNames(), "command_schema": commandSchema(), "schema_version": store.PresentationVersion}
 }
 
 func commandSchema() O {
@@ -52,10 +64,59 @@ func commandSchema() O {
 			}
 			rule := O{"type": "string", "minLength": 1}
 			switch k {
+			case "replacement":
+				if name == "replace_text" || name == "edit_text_range" {
+					delete(rule, "minLength")
+				}
 			case "value":
 				rule = O{}
-			case "brief", "mapping", "element", "step", "op", "slide", "scene", "section", "patch", "record":
+			case "expected":
+				rule = O{}
+				if name == "edit_text_range" {
+					rule = O{"type": "string"}
+				} else if name == "edit_part" {
+					rule = O{"type": "object"}
+				}
+			case "label":
+				rule = O{"type": []string{"string", "null"}}
+			case "key_time":
+				rule = O{"type": "number", "minimum": 0, "maximum": 1}
+			case "part":
+				rule = O{"enum": strings.Fields(store.TableParts + " " + store.ChartParts)}
+			case "field":
+				rule = O{"enum": strings.Fields("content backContent text label caption source")}
+			case "format":
+				rule = O{"type": "object", "additionalProperties": false, "properties": O{
+					"fontFamily": O{"type": "string", "minLength": 1, "maxLength": 128},
+					"fontSize":   O{"type": "number", "exclusiveMinimum": 0, "maximum": 2048}, "fontWeight": O{"type": "integer", "minimum": 100, "maximum": 900},
+					"color": O{"type": "string"}, "highlight": O{"type": "string"}, "italic": O{"type": "boolean"},
+					"baseline": O{"enum": []string{"super", "sub"}}, "decoration": O{"enum": []string{"none", "underline", "line-through", "underline line-through"}},
+				}}
+			case "start", "end":
+				rule = O{"type": "integer", "minimum": 0, "description": "Unicode code point offset in visible text. Start inclusive, end exclusive."}
+			case "brief", "mapping", "action", "element", "step", "op", "slide", "scene", "section", "patch", "record":
 				rule = O{"type": "object"}
+			case "operation":
+				rule = O{"enum": strings.Fields("insert patch replace remove move unlock duplicate split join unjoin delete_stop insert_key patch_key remove_key")}
+			case "index", "at_ms", "hold_ms":
+				rule = O{"type": "integer", "minimum": 0}
+				if k != "index" {
+					rule["maximum"] = 600000
+				}
+			case "confirm":
+				rule = O{"type": "boolean"}
+			case "title":
+				rule = O{"type": "string"}
+			case "mode":
+				if name == "edit_grid" {
+					rule = O{"enum": []string{"local", "shared"}}
+				}
+			case "edits":
+				rule = O{"type": "array", "minItems": 1, "items": O{"type": "object", "required": []string{"kind"}, "properties": O{
+					"kind":   O{"enum": strings.Fields("set paste insert_row insert_column delete_row delete_column move_row move_column")},
+					"row_id": O{"type": "string"}, "column_id": O{"type": "string"}, "id": O{"type": "string"}, "to_id": O{"type": "string"}, "title": O{"type": "string"},
+					"value": O{}, "expected": O{}, "values": O{"type": "array", "items": O{"type": "array"}}, "expand": O{"type": "boolean"}, "before": O{"type": "boolean"},
+				}}}
 			case "target":
 				rule = O{"enum": []string{"base", "step"}}
 			case "after_step_id", "after_op_id", "after_slide_id", "after_section_id":
@@ -70,7 +131,7 @@ func commandSchema() O {
 				rule = O{"type": "integer", "minimum": 0, "maximum": 1000}
 			case "outline", "steps":
 				rule = O{"type": "array", "items": O{"type": "object"}}
-			case "only_instance", "copy_data", "pinned", "reset", "preserve_source", "delete_slides", "continuity", "replace":
+			case "match_case", "whole_word", "shared", "notes", "titles", "only_instance", "copy_data", "pinned", "reset", "preserve_source", "delete_slides", "continuity", "replace":
 				rule = O{"type": "boolean"}
 			case "width", "height":
 				rule = O{"type": "number", "exclusiveMinimum": 0}
@@ -92,7 +153,7 @@ func commandSchema() O {
 func (s *Service) capabilities() O {
 	return O{"authoring": s.authorCapabilities(), "schema_version": store.PresentationVersion, "command_names": store.CommandNames(), "command_schema": commandSchema(),
 		"document_schema": json.RawMessage(contract.Presentation), "motion_schema": json.RawMessage(contract.Motion), "motion_version": 1, "legacy_schema": json.RawMessage(contract.Document),
-		"layouts": store.Layouts, "content_types": strings.Fields("shape group text edge markdown image svg code equation table chart figure citation reference"),
+		"layouts": store.Layouts, "content_features": []string{dzs.Direct, dzs.Sequence}, "content_types": strings.Fields("shape group text edge markdown image svg code equation table chart figure citation reference"),
 		"selectors": strings.Fields("slide_id scene_id view_id step_id step_index stop route"), "export_enabled": s.Export != nil,
 		"export": O{"formats": strings.Fields("html pdf png pptx mp4 sequence"), "movie": O{"timing": strings.Fields("animation fixed rehearsal recording"), "fps": []int{30, 60}, "resolution": strings.Fields("720p 1080p 4k"), "quality": strings.Fields("standard high"), "sequence": true, "opts": strings.Fields("from to hold_ms recording_id visits narration laser annotations background transparent"), "microphone": false}, "preflight": true, "detailed": true, "renderer": strings.Fields("auto mygo web"), "pptx": O{
 			"modes": strings.Fields("image editable motion"), "default": "image", "text": strings.Fields("editable layout"), "morph": strings.Fields("auto off"), "video": true, "play": strings.Fields("click auto"), "clips": "page.step[]", "native": strings.Fields("text shape connector table path image group none"), "raster": "scene/id[]", "motion_default_states": "all", "report": "pptx.pages"}}}

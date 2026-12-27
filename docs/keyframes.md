@@ -8,7 +8,7 @@
 
 1. 选中下方标记，打开「动画时间轴」。选水平位置轨道和第一个关键帧。曲线描述从这一帧到下一帧的进度。
 2. 拖动两个贝塞尔控制点，或输入四个坐标。把曲线换成直线再预览，两个标记会并行移动。
-3. 点「插入关键帧」。编辑器取相邻两帧之间的时间中点，并从原曲线采样属性值。拖动中间帧可修改时间，也可直接输入百分比。首尾固定在 0% 和 100%。
+3. 在动画编排工作区移动播放头，从属性旁的菱形入口插入关键帧。先核对当前位置的采样值，再修改它。拖动中间帧可修改时间，也可直接输入百分比。首尾固定在 0% 和 100%。
 4. 预览后点选时间轴上的点核对位置。「对齐到整步」让整条轨道占满当前步骤，清除延迟和错峰。确认后可一次撤销本次编辑。
 
 ## 新建与调整
@@ -17,6 +17,13 @@
 - 位置、尺寸、缩放、角度和不透明度可连续变化。填充和文字颜色按预乘透明度插值。可见性在下一个采样点切换。想让某段时间静止，选择「保持到下一关键帧」。
 - 同一时段内，位置与水平位置都写入 x。默认提示冲突。选择「覆盖」可让后执行的轨道写入绝对值。选择「相加」时填偏移量。遇到其他预设也控制该属性时，把两段错开。
 - 平面移动路径可显式「拆解为位置关键帧」。有时间标记时保留原时间，否则按播放器使用的路径长度分配。恢复原路径会放弃对这些点的编辑。含深度或尺寸变化的路径保持原样。打开旧稿不会自动拆解预设。
+
+## 在时间轴上调整演示节奏
+
+1. 打开「动画编排」，单击对象或轨道。拖动动作条调整起点，拖边缘改时长。按住 Alt 可临时关闭时间吸附。选择移动路径后在画布上拖动折点和控制柄。路径决定经过哪里，缓动曲线决定经过的时刻。
+2. 「自动录入关键帧」默认关闭。修改前区分基础值、轨道偏移和当前时刻的键。新建键后检查相邻两段。用「记录起始状态」和「当前外观设为终态」可把一次画布调整做成过渡，Esc 放弃本次录入。
+3. 聚焦时间轴后，空格播放或暂停，左右键逐帧，Enter 输入精确时间。用「区间播放」反复检查一个片段，用「从此处跨步播放」检查衔接。叠加前后状态、预览速度和临时独奏只用于编辑。
+4. 若要在一段动作中间停下来讲，选择「在播放头拆分」。新停顿共用原动作的时钟，弹簧和错峰不会重新开始。要连续讲两步，选「合并到下一步」。两步的内容和备注仍可分别修改。涉及路线、录制或其他引用时先确认改绑目标。
 
 ## 文稿与交付
 
@@ -51,9 +58,15 @@ dzs export pace.dzs pace.pptx --headless --pptx-mode motion
 
 ## English
 
+In **Animation editing**, select an object or track. Move a bar to change its start and drag an edge to change duration. Hold Alt to suspend time snapping. Edit path handles on the slide. Paths control geometry and easing controls speed.
+
+**Auto-key** starts off. Use the diamond beside a supported property to sample a value at the playhead. Check whether you are editing the base value, an offset or a key. To record a transition, choose **Capture start**, change the scene and choose **Capture end**. Esc cancels the draft.
+
+With the timeline focused, Space toggles playback, Left and Right step through frames and Enter opens timing. **Split at playhead** adds a stop on the original clock so springs and staggered actions continue without restarting. **Join with next step** plays two steps together on the main route. Check any references before confirming.
+
 Open the [pace example](../examples/keyframes.deziro.json) and advance once. Both markers travel 840 px in 2.4 seconds. At 600 ms the upper marker has covered 210 px and the lower one about 131 px. They meet halfway at 1200 ms.
 
-Select the lower marker and open **Motion timeline**. Select the first key on its X position track and drag the Bézier handles. Choose linear easing to make both markers move together. Insert a sampled midpoint and drag it to retime the interval. **Fit to step** spans the step and clears delay and stagger. Apply the edit, then undo it in one operation.
+Select the lower marker and open **Motion timeline**. Select the first key on its X position track and drag the Bézier handles. Choose linear easing to make both markers move together. Move the playhead and use the property diamond to insert a sampled value. Drag the new key to retime the interval. **Fit to step** spans the step and clears delay and stagger. Apply the edit, then undo it in one operation.
 
 **＋ Property track** targets the selected objects or the camera when the selection is empty. Each track has 2–512 ordered keys with `t` running from 0 to 1. The easing on each key controls the following interval. Visibility is discrete. Use **Hold** to keep a value until the next key. Overlapping writes to a property require explicit replacement or a supported additive offset. Expand a planar motion path only when needed. Restoring its source path discards subsequent edits to those keys.
 

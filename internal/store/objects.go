@@ -118,6 +118,44 @@ func CopyObjects(p *Plan, sid string, index int, ids []string) (O, error) {
 // PasteObjects imports referenced data and inserts the graph in one transaction.
 // Clipboard documents never get to supply executable commands or new scenes.
 func PasteObjects(d O, plan *Plan, sid string, index int, scope string, batch O, same bool) ([]string, error) {
+	return pasteObjectsAt(d, plan, sid, index, scope, batch, same, nil)
+}
+
+// DuplicateAt preserves the current editing parent and uses the absolute
+// preview coordinates. The clipboard and the original objects stay untouched.
+func DuplicateAt(d O, plan *Plan, sid string, index int, scope string, ids []string, positions map[string]O) ([]string, error) {
+	clip, err := CopyObjects(plan, sid, index, ids)
+	if err != nil {
+		return nil, err
+	}
+	local, err := plan.Local("", sid)
+	if err != nil {
+		return nil, err
+	}
+	sc := Obj(List(clip["scenes"])[0])
+	for _, row := range List(Obj(sc["base"])["elements"]) {
+		o := Obj(row)
+		id := Str(o["id"])
+		if positions[id] == nil {
+			continue
+		}
+		src := local.At(index).S.Elements[id]
+		if src["x-locked"] == true {
+			return nil, issue("PROTECTED_OBJECT", "/selection", id)
+		}
+		if Str(src["parentId"]) != "" {
+			for _, key := range []string{"parentId", "scale", "scaleX", "scaleY", "rotateZ", "pivotX", "pivotY", "rotateX", "rotateY", "z"} {
+				if Has(src, key) {
+					o[key] = src[key]
+				} else {
+					delete(o, key)
+				}
+			}
+		}
+	}
+	return pasteObjectsAt(d, plan, sid, index, scope, clip, true, positions)
+}
+func pasteObjectsAt(d O, plan *Plan, sid string, index int, scope string, batch O, same bool, positions map[string]O) ([]string, error) {
 	if scope == "step-only" && index > 0 {
 		return nil, issue("INVALID_SCOPE", "/scope")
 	}
@@ -165,7 +203,7 @@ func PasteObjects(d O, plan *Plan, sid string, index int, scope string, batch O,
 	err = EditLocal(d, "", sid, func(doc O) error {
 		ed := Edit{Doc: doc, Plan: local, I: index, Scope: scope}
 		var e error
-		selected, e = ed.pasteMapped(objects, source, sid, false, names)
+		selected, e = ed.pasteAt(objects, source, sid, false, positions, names)
 		return e
 	})
 	if err == nil {

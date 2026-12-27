@@ -302,7 +302,11 @@ func thumbnailPlan(r store.Snapshot, slide string, revision uint64) (*store.Plan
 			return r.InspectScene(sid)
 		}
 	}
-	return &store.Plan{Base: p.Base, Steps: []store.Step{}, Doc: O{"meta": p.Doc["meta"], "steps": []any{}}}, nil
+	base := p.Base
+	if len(p.Steps) > 0 && p.Steps[0].Enter {
+		base = p.Steps[0].S
+	}
+	return &store.Plan{Base: base, Steps: []store.Step{}, Doc: O{"meta": p.Doc["meta"], "steps": []any{}}}, nil
 }
 
 func (h *host) pageAction(k, v string) error {

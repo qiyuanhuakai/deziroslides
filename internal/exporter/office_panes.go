@@ -48,6 +48,13 @@ func (v *OfficePane) place(o *OfficeObject) {
 		n.Quad[j] = [2]float32{dx + k*q[0], dy + k*q[1]}
 	}
 	if n.Kind == "edge" {
+		if n.Route != nil {
+			q := make([][2]float32, len(n.Route))
+			for j, a := range n.Route {
+				q[j] = [2]float32{dx + k*a[0], dy + k*a[1]}
+			}
+			n.Route = q
+		}
 		for j := 0; j < 6; j += 2 {
 			n.Path[j], n.Path[j+1] = dx+k*n.Path[j], dy+k*n.Path[j+1]
 		}

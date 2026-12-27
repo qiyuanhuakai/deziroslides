@@ -1,4 +1,4 @@
-import { mediaURL } from "../engine/media";
+import { mediaURL, clipTime } from "../engine/media";
 import type { Obj } from "../engine/plan";
 import type { State } from "./protocol";
 
@@ -6,6 +6,7 @@ import type { State } from "./protocol";
 // timestamp. It is decoded only after the viewer chooses to play it.
 export class Movie {
   private video?: HTMLVideoElement;
+  private reachedEnd = false;
   private last?: { snapshot: State; at: number };
   constructor(
     private root: HTMLElement,
@@ -36,13 +37,14 @@ export class Movie {
     return {
       type: "clip",
       clipId: id,
-      value: restart || this.video?.ended ? 1 : 0,
+      value: restart || this.reachedEnd || this.video?.ended ? 1 : 0,
     };
   }
   private clear() {
     const v = this.video;
     if (!v) return;
     this.video = undefined;
+    this.reachedEnd = false;
     v.parentElement?.removeAttribute("data-running");
     v.onended = v.onerror = v.onloadedmetadata = null;
     v.pause();
@@ -63,7 +65,10 @@ export class Movie {
       v.style.position = "absolute";
       v.playsInline = true;
       v.poster = poster.src;
-      v.muted = this.speaker;
+      v.volume = Number(host.dataset.clipVolume ?? 1);
+      v.muted = this.speaker || host.dataset.clipMuted === "true";
+      v.loop =
+        host.dataset.clipLoop === "true" && !Number(host.dataset.clipEnd);
       v.onerror = () => {
         if (this.video === v) {
           v.hidden = true;
@@ -83,16 +88,21 @@ export class Movie {
     const v = this.video,
       { snapshot: s, at } = this.last;
     if (v.readyState >= 1) {
-      const t =
+      const elapsed =
         ((s.clipMs || 0) +
           (s.clipPlaying
             ? Math.max(0, performance.now() + at - s.sentAt)
             : 0)) /
         1000;
-      if (t >= v.duration) {
+      const { time: t, ended } = clipTime(
+        v.parentElement!,
+        elapsed,
+        v.duration,
+      );
+      this.reachedEnd = ended;
+      if (ended) {
         v.pause();
-        if (!v.ended && v.currentTime < v.duration - 0.02)
-          v.currentTime = v.duration;
+        if (Math.abs(v.currentTime - t) > 0.02) v.currentTime = t;
         delete v.parentElement?.dataset.running;
         return;
       }

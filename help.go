@@ -37,6 +37,9 @@ var commands = []commandInfo{
 	{"validate", "FILE", "Verify a document and optionally enforce layout.", `  --full                  Full structural, reference and media checks (default).
   Structural checks alone do not measure layout.` + layoutUsage + `
   dzs validate talk.dzs --layout --min-font-size 18px --json`},
+	{"commands", "[TYPE]", "List edits supported by apply and MCP, or inspect a single type.", `  Uses the bundled command schema. No document or display is required.
+  dzs commands edit_text_range --json
+  dzs commands edit_timeline`},
 	{"apply", "INPUT [OUTPUT] --commands FILE|-", "Apply one atomic command batch.", `  --commands FILE|-       Read a JSON array, {"commands":[...]} or one JSON
                           command per line. Use - for stdin.
   --mode NAME             direct (write OUTPUT), proposal (local GUI review),
@@ -48,6 +51,7 @@ var commands = []commandInfo{
   --overwrite             Replace an existing destination, never the source.
   Write a new .dzs or .deziro.json without cached previews. Layout locks
   are respected. A failed command or layout check leaves OUTPUT untouched.` + layoutUsage + `
+  Run dzs commands for all transaction types and parameters.
   dzs apply talk.dzs edited.dzs --commands edits.json --layout --json`},
 	{"export", "INPUT OUTPUT", "Export offline HTML, PDF, PNG, PPTX, MP4 or a PNG sequence.", `  --headless              Render without an editor. MyGo is the default.
   --progress-json         Emit progress records to stderr. Ctrl+C cancels.
@@ -165,6 +169,7 @@ Options
 
 Examples
   dzs validate talk.dzs --layout --min-font-size 18px --json
+  dzs commands edit_grid --json
   dzs apply talk.dzs edited.dzs --commands edits.json
   dzs export talk.dzs talk.pdf --headless
   dzs mcp --help

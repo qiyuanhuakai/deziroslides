@@ -142,3 +142,30 @@ func TestPropertyKeyframeLanes(t *testing.T) {
 	clean(keyMotion("center", "camera.focus", O{"x": 1., "y": 3.}, O{"x": 5., "y": 7.}), keyMotion("zoom", "camera.zoom", 1., 2.))
 	collision(keyMotion("z", "camera.zoom", 1., 2.), keyMotion("z2", "camera.zoom", 2., 1.))
 }
+
+func TestPropertyIntervalDynamics(t *testing.T) {
+	for _, field := range []O{{"ease": "spring", "damping": 12., "stiffness": 170.}, {"ease": "inertia", "inertia": 4.}} {
+		a := keyMotion("travel", "x", 10., 500.)
+		row := Obj(List(a["keys"])[0])
+		for k, v := range field {
+			row[k] = v
+		}
+		d := keyFixture(a)
+		if _, err := Compile(d); err != nil {
+			t.Fatal(err)
+		}
+		req, _ := dzs.Features(d)
+		if !slices.Contains(req, any(dzs.Sequence)) {
+			t.Fatal(req)
+		}
+		row["ease"] = "smooth"
+		if _, err := Compile(keyFixture(a)); err == nil {
+			t.Fatal("incompatible interval parameters")
+		}
+		a = keyMotion("toggle", "visible", true, false)
+		Obj(List(a["keys"])[0])["ease"] = field["ease"]
+		if _, err := Compile(keyFixture(a)); err == nil {
+			t.Fatal("spring on discrete value")
+		}
+	}
+}

@@ -42,7 +42,7 @@ func pruneAnnotations(v any) (any, bool) { return pruneRecord(v, false) }
 func playbackField(k string) bool {
 	if strings.HasPrefix(k, "x-") {
 		switch k {
-		case "x-alt", "x-anchor", "x-appearance", "x-assetId", "x-autoFit", "x-billboard", "x-caption", "x-cells", "x-chartColors", "x-codeLines", "x-constraints", "x-continuityId", "x-crop", "x-data", "x-dataset", "x-datasetId", "x-fit", "x-kind", "x-language", "x-layerId", "x-layout", "x-mask", "x-master", "x-name", "x-number", "x-plane", "x-planeId", "x-role", "x-screenFixed", "x-semanticZoom", "x-slice", "x-source":
+		case "x-timeFields", "x-alt", "x-anchor", "x-appearance", "x-assetId", "x-autoFit", "x-billboard", "x-caption", "x-cells", "x-chartColors", "x-codeLines", "x-constraints", "x-continuityId", "x-crop", "x-data", "x-dataset", "x-datasetId", "x-fit", "x-kind", "x-language", "x-layerId", "x-layout", "x-mask", "x-master", "x-name", "x-number", "x-plane", "x-planeId", "x-role", "x-screenFixed", "x-semanticZoom", "x-slice", "x-source":
 			return true
 		}
 		return false
@@ -66,7 +66,7 @@ func pruneRecord(v any, idMap bool) (any, bool) {
 				continue
 			}
 			// User-defined IDs can be e.g. "note" or "x-score".
-			names := !idMap && Obj(x) != nil && (k == "values" || k == "itemOpacity" || k == "colors" || k == "stages" || k == "cellStyles")
+			names := !idMap && Obj(x) != nil && (k == "values" || k == "itemOpacity" || k == "colors" || k == "stages" || k == "cellStyles" || k == "columnStyles" || k == "rowStyles" || k == "seriesStyles" || k == "pointStyles" || k == "partStyles" || k == "labelOverrides")
 			if item, changed := pruneRecord(x, names); changed {
 				if out == nil {
 					out = maps.Clone(value)

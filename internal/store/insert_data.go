@@ -82,9 +82,15 @@ func isolateData(clip O) {
 				if keys := motionIDs(cue, "targets"); len(keys) > 0 {
 					ids := items[owner{sid, keys[0]}]
 					ids.field(cue, "rowId")
-					for i, item := range List(cue["itemIds"]) {
-						if name := ids[Str(item)]; name != "" {
-							List(cue["itemIds"])[i] = name
+					for _, key := range []string{"itemIds", "dataOrder"} {
+						// Column IDs are local schema keys, not reissued row IDs.
+						if key == "dataOrder" && cue["kind"] == "columns" {
+							continue
+						}
+						for i, item := range List(cue[key]) {
+							if name := ids[Str(item)]; name != "" {
+								List(cue[key])[i] = name
+							}
 						}
 					}
 				}

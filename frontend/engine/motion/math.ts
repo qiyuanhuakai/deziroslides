@@ -228,3 +228,24 @@ export function seedAt(seed: number, index: number) {
   x ^= x >>> 16;
   return (x >>> 0) / 4294967296;
 }
+
+// Explicit slots belong to data keys. Reordering the table, or inserting
+// unrelated data, must not silently shift already authored entrances.
+const ranks = new WeakMap<string[], Map<string, number>>();
+export function dataStagger(
+  a: Obj,
+  id: unknown,
+  raw: number,
+  duration: number,
+) {
+  const order = a.dataOrder as string[];
+  let rank = ranks.get(order);
+  if (!rank) {
+    rank = new Map(order.map((s, i) => [s, i]));
+    ranks.set(order, rank);
+  }
+  const i = rank.get(String(id));
+  if (i == null) return 1;
+  const q = staggered(raw, duration, i, order.length, a.staggerMs);
+  return q * q * (3 - 2 * q);
+}

@@ -47,7 +47,7 @@ func (d *editDialog) show() {
 	}
 	d.previewImage = ui.NewSignal[*ui.Bitmap](nil)
 	switch d.kind {
-	case "spaceMotion", "motionEditor", "motionAdvanced", "motionTransition", "changeTransition", "motionArrange", "motionStyle", "motionLibrary", "timeEditor":
+	case "seqMoveStep", "seqTiming", "seqOffsetKeys", "seqSpreadKeys", "seqStagger", "seqScale", "seqDuration", "seqRetarget", "seqReanchor", "seqJoin", "seqKeyValue", "spaceMotion", "motionEditor", "motionAdvanced", "motionTransition", "changeTransition", "motionArrange", "motionStyle", "motionLibrary", "timeEditor":
 		d.player = ui.NewSignal[*draftPlayback](nil)
 		d.width = 1040
 	}
@@ -292,15 +292,52 @@ func (e *nativeEditor) rename(id, title string, section bool) {
 	d.show()
 }
 func (e *nativeEditor) guideOptions() {
-	d := e.newDialog("editGuide", 435)
+	d := e.newDialog("editGuide", 505)
+	p := e.h.prefs
+	var types [8]*ui.Signal[bool]
+	var grid *ui.Signal[bool]
+	var reach, step, margin *inputValue
 	var show, snap, clear *ui.Signal[bool]
 	d.build = func() {
 		show = d.flag("useGuides", e.rulers.Peek())
 		snap = d.flag("showSnap", e.snap.Peek())
+		d.hint(d.T("snapAltHelp"))
+		for i := 0; i < len(types); i += 2 {
+			d.pair(func() { types[i] = d.flag(snapLabels[i], p.SnapOff&(1<<i) == 0) }, func() { types[i+1] = d.flag(snapLabels[i+1], p.SnapOff&(1<<(i+1)) == 0) })
+		}
+		d.pair(func() { reach = d.num("snapReach", float64(orInt(p.SnapReach, 5))) }, func() { margin = d.num("snapMargin", float64(orInt(p.Margin, 32))) })
+		d.pair(func() { grid = d.flag("snapGrid", p.SnapGrid) }, func() { step = d.num("snapPitch", float64(orInt(p.GridStep, 16))) })
 		clear = d.flag("removeGuides", false)
 		d.hint(d.T("rulerHint"))
 	}
 	d.apply = func() error {
+		r, err := d.integer(reach, 1, 20)
+		if err != nil {
+			return err
+		}
+		g, err := d.integer(step, 1, 512)
+		if err != nil {
+			return err
+		}
+		m, err := d.integer(margin, 1, 4096)
+		if err != nil {
+			return err
+		}
+		pref := &e.h.prefs
+		pref.SnapOff = 0
+		for i, v := range types {
+			if !v.Peek() {
+				pref.SnapOff |= 1 << i
+			}
+		}
+		pref.SnapGrid, pref.GridStep, pref.Margin, pref.SnapReach = grid.Peek(), g, m, r
+		pref.NoSnap, pref.Rulers = !snap.Peek(), show.Peek()
+		if e.h.win != nil {
+			if err := e.h.writePrefs(); err != nil {
+				e.h.prefs = p
+				return err
+			}
+		}
 		e.rulers.Set(show.Peek())
 		e.snap.Set(snap.Peek())
 		if clear.Peek() {
@@ -323,6 +360,9 @@ func (e *nativeEditor) openAuthor(req O) error {
 	}
 	d := e.newDialog(kind, 685)
 	d.request = req
+	if sourceKind(kind) {
+		return d.beginSource()
+	}
 	if !d.configure() {
 		return fmt.Errorf("%s · %s", d.T("invalid"), kind)
 	}
@@ -433,6 +473,9 @@ func (d *editDialog) configure() bool {
 	case "themeEditor":
 		d.themeForm()
 		return true
+	case "dateTime":
+		d.timeForm()
+		return true
 	case "masters":
 		d.masterForm()
 		return true
@@ -457,7 +500,7 @@ func (d *editDialog) configure() bool {
 	case "layoutBox":
 		d.container()
 		return true
-	case "image", "svg", "figure", "table", "chart", "equation", "code", "markdown":
+	case "image", "svg", "figure", "table", "chart":
 		d.insert()
 		return true
 	}

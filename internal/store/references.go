@@ -158,6 +158,12 @@ func (b *Book) resolveReference(sid string, o O) error {
 		}
 		o["content"] = html.EscapeString(Str(data["prefix"]) + num + Str(data["suffix"]))
 	}
+	// Resolve and validate the link even when its display label is overridden.
+	if kind == "citation" || kind == "reference" {
+		if display, ok := Obj(o["data"])["displayLabel"].(string); ok {
+			o["content"] = display
+		}
+	}
 	if n := b.numbers.objects[elementKey{sid, id}]; n != "" {
 		o["x-number"] = n
 		if caption := Str(o["caption"]); caption != "" {
@@ -223,4 +229,17 @@ func DetachReferences(d O, scene, id string) error {
 		delete(source, "data")
 	}
 	return nil
+}
+
+// ReferenceLabel returns the live number without changing the stored link.
+func (b *Book) ReferenceLabel(scene, id string) (string, error) {
+	o := Copy(Definition(b.Get("scenes", scene), id))
+	if o == nil || o["type"] != "reference" && o["type"] != "citation" {
+		return "", issue("NOT_FOUND", "/reference", scene, id)
+	}
+	delete(Obj(o["data"]), "displayLabel")
+	if err := b.resolveReference(scene, o); err != nil {
+		return "", err
+	}
+	return Str(o["content"]), nil
 }

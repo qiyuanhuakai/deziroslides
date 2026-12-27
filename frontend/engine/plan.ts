@@ -1,6 +1,6 @@
 import { constrain } from "./constraints";
 import { applyMotion } from "./motion/evaluate";
-import type { Cue, MotionFrame } from "./motion/types";
+import type { Cue, MotionAction, MotionFrame } from "./motion/types";
 import { colorMix } from "./motion/math";
 import { eases } from "animejs";
 import type { Stop } from "./protocol";
@@ -32,6 +32,8 @@ export type Transition = {
 };
 export type Timeline = {
   span?: Timeline[];
+  holdMs?: number;
+  window?: { ahead: number; offset: number; total: number };
   motion?: import("./motion/types").MotionTrack[];
   enter?: boolean;
   durationMs: number;
@@ -411,6 +413,7 @@ function crossPage(
 // timelines. The same evaluator runs in the editor and the offline file.
 export class Deck {
   private expanded?: Deck;
+  private draftIndex?: number;
   private ends: number[] = [0];
   readonly states: Snapshot[] = [];
   readonly tracks: Track[][] = [[]];
@@ -606,16 +609,74 @@ export class Deck {
       previous,
     );
     frame.timeMs =
-      this.elapsed[i] +
+      this.elapsed[i] -
+      (this.plan.steps[i - 1]?.window?.offset ?? 0) +
       (this.plan.steps[i - 1]?.transition
         ? 0
-        : Math.min(ms, this.plan.steps[i - 1]?.durationMs ?? 0));
+        : Math.min(
+            ms,
+            this.plan.steps[i - 1]?.window?.total ??
+              this.plan.steps[i - 1]?.durationMs ??
+              0,
+          ));
     return constrain(
       frame,
       this.plan.stops?.[i]?.stepIndex ?? i,
       this.width,
       this.height,
     );
+  }
+  // Local editor overlays inherit the compiled scene. Clone only arrays for
+  // the addressed step. No authoring switch may affect a later sample.
+  draft(
+    i: number,
+    ms: number,
+    changes: {
+      id: string;
+      op?: boolean;
+      skip?: boolean;
+      start?: number;
+      end?: number;
+      spec?: MotionAction;
+    }[],
+  ): Frame {
+    if (!i || !changes?.length) return this.sample(i, ms);
+    const target = i + (this.plan.steps[i - 1].window?.ahead ?? 0);
+    const edits = new Map(changes.map((x) => [(x.op ? "o" : "m") + x.id, x]));
+    const alt: Deck = Object.create(this);
+    alt.draftIndex = target;
+    function adjust<T extends { start: number; end: number }>(
+      t: T,
+      id: string,
+    ): T[] {
+      const edit = edits.get(id);
+      if (!edit) return [t];
+      if (edit.skip) return [];
+      return [
+        {
+          ...t,
+          start: edit.start ?? t.start,
+          end: edit.end ?? t.end,
+          ...(edit.spec
+            ? { spec: { ...(t as unknown as Cue).spec, ...edit.spec } }
+            : {}),
+        },
+      ];
+    }
+    const byTime = (a: { start: number }, b: { start: number }) =>
+      a.start - b.start;
+    const cues = this.cues[target]
+      .flatMap((t) => (t.index === target ? adjust(t, "m" + t.spec.id) : [t]))
+      .sort((a, b) => a.index - b.index || byTime(a, b));
+    const tracks = this.tracks[target]
+      .flatMap((t) => adjust(t, "o" + t.opId))
+      .sort(byTime);
+    // Inherit the other rows without allocating a second plan or evaluator.
+    Object.assign(alt, {
+      cues: Object.assign(Object.create(this.cues), { [target]: cues }),
+      tracks: Object.assign(Object.create(this.tracks), { [target]: tracks }),
+    });
+    return alt.sample(i, ms);
   }
   sample(i: number, ms: number, before?: Track): Frame {
     if (this.expanded) {
@@ -627,6 +688,14 @@ export class Deck {
       }
       return this.expanded.sample(k, ms, before);
     }
+    const interval = this.plan.steps[i - 1],
+      w = interval?.window;
+    if (interval?.holdMs && !before)
+      ms = Math.min(ms, interval.durationMs - interval.holdMs);
+    if (w && !before) {
+      ms = w.offset + Math.min(ms, interval.durationMs);
+      i += w.ahead;
+    }
     const base = this.raw(i, ms, before);
     if (
       i > 0 &&
@@ -637,7 +706,14 @@ export class Deck {
     return this.pose(i, ms, base);
   }
   private raw(i: number, ms: number, before?: Track): Frame {
-    if (!i || (!before && ms >= this.plan.steps[i - 1].durationMs))
+    if (
+      !i ||
+      (!before &&
+        i !== this.draftIndex &&
+        ms >=
+          (this.plan.steps[i - 1].window?.total ??
+            this.plan.steps[i - 1].durationMs))
+    )
       return emptyFrame(this.states[i].S);
     const transition = this.plan.steps[i - 1].transition;
     if (transition) return crossPage(this, i, transition, ms);

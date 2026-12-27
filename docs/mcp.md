@@ -45,6 +45,20 @@ Call `get_capabilities` and `get_authoring_context` with `{}`. Prefer scoped que
 
 Read a bounded context first. Review the affected fields before direct writes. Suggestions stay read-only. Proposals stay pending until a local author decides. Recheck receipts before retrying a request. The [three runnable workflows](../scripts/mcp-workflows.mjs) show a first draft, a shorter route for review and a concurrent edit. Run the script with Node and pass the absolute path to `dzs`.
 
+### 按范围修改 · Edit a specific part
+
+在本机执行 `dzs commands --json` 或 `dzs commands edit_part --json` 读取命令定义。对照当前连接的 `get_capabilities`，以服务器实际提供的命令为准。使用 `validate_commands` 预检，保留原 `expected_revision` 提交同一份更改。发生冲突时重读对应范围。
+
+| 命令 | 适用范围与保护 |
+| --- | --- |
+| `edit_text_range` | 以 `scene_id`、`element_id`、`field` 定位。`start` 到 `end` 是可见文字的 Unicode 码点半开区间。提交 `expected` 和 `replacement` 或 `format`。保留范围以外的格式。 |
+| `replace_text`、`replace_font` | 批量替换。确认是否纳入备注、页面标题和共享定义。字体替换使用 `family` 和 `replacement`。 |
+| `edit_part` | 用 `part` 加稳定的 `row_id` 和 `column_id` 定位。例如 `point` 改数据点外观，`value` 改值标签。用 `patch`、`unset` 逐项改样式，`label: null` 恢复自动标签。 |
+| `edit_grid` | 数据源使用 `dataset_id`，编辑项放在 `edits`。有多个使用者时明确选择 `mode: "shared"` 或 `mode: "local"`。后者为当前对象分出数据源。 |
+| `edit_timeline` | 先定位 `step_id`，再用 `action_id` 或 `op_id` 定位动作。`insert_key`、`patch_key` 和 `remove_key` 用 `key_time` 定位。删除停顿和合并须明确确认，并处理已有引用。 |
+
+Read `dzs commands TYPE --json` offline and check the connected server's capabilities. Address elements by scene and ID. Supply the exact previous text for a Unicode code point range. Change a chart label with `edit_part` and use `edit_grid` for source values. Choose local or shared scope explicitly for reused data. Timeline key times are normalized from 0 to 1. Preflight the same batch and revision you intend to apply. See the [working example](../scripts/mcp-motion.mjs) for rollback and undo.
+
 ## 2. 兼容旧客户端的批量提交 · Legacy transactions
 
 用同一份参数依次调用 `validate_commands` 和 `mutate_scene`。示例中的 0 替换为当前修订号。这次变更把第 4 页的导航标题和画布标题一起改掉。先检查预检结果中的 `affected`、`warnings` 和 `skipped`，保留作者锁定的位置。遇到 `CONFLICT` 重新读取最新文稿并核对差异。

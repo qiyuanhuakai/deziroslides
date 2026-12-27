@@ -420,6 +420,19 @@ func (a *audienceSurface) divide(hit stage.Hit, pt presenter.Point) {
 		a.repaint()
 	}
 }
+func handleValue(sp O, initial, dx, dy float64) float64 {
+	low, high := store.Num(sp["min"], 0), store.Num(sp["max"], 100)
+	shift := dx
+	switch sp["axis"] {
+	case "left":
+		shift = -dx
+	case "up":
+		shift = -dy
+	case "down":
+		shift = dy
+	}
+	return min(high, max(low, initial+shift/math.Max(1, store.Num(sp["travel"], 180))*(high-low)))
+}
 func handleSpec(hit stage.Hit) O {
 	if hit.Frame != nil && hit.Node != nil {
 		for _, c := range hit.Frame.Controls {
@@ -571,18 +584,8 @@ func (a *audienceSurface) drag(d *livePointer, b ui.Rect, pt presenter.Point, hi
 	switch {
 	case d.handle != nil:
 		sp := d.handle
-		low, high := store.Num(sp["min"], 0), store.Num(sp["max"], 100)
-		shift := dx
-		switch sp["axis"] {
-		case "left":
-			shift = -dx
-		case "up":
-			shift = -dy
-		case "down":
-			shift = dy
-		}
 		ev["controlId"] = sp["id"]
-		ev["value"] = min(high, max(low, d.value+shift/math.Max(1, store.Num(sp["travel"], 180))*(high-low)))
+		ev["value"] = handleValue(sp, d.value, dx, dy)
 		a.event("widget", ev)
 	case accepts(d.hit, "drag"):
 		ev["elementId"] = d.hit.ID()

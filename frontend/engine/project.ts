@@ -1,8 +1,10 @@
+import { shapeOf, type ShapeGeometry } from "./shapeGeometry";
 import { Affine } from "./matrix";
 import { Frame, Obj } from "./plan";
 export type Box = [number, number, number, number];
 export type Point = [number, number];
 export type Projection = {
+  outline?: ShapeGeometry;
   world: Affine;
   mat: Affine;
   alpha: number;
@@ -187,6 +189,7 @@ export function geometry(
         (f?.labelOffset?.y ?? 0),
     ];
     const g: Projection = {
+      outline: shapeOf(o),
       world: m,
       mat: a,
       alpha:
@@ -282,7 +285,22 @@ export function geometry(
     return g;
   }
   for (const id of s.order) if (s.elements[id].type !== "edge") element(id);
-  return result;
+  // A detached connector endpoint remains on the slide plane as the camera moves.
+  const page = (u: number, v: number): Point => {
+    const z =
+      c.zoom /
+      (flat
+        ? 1
+        : Math.max(
+            100 / c.perspective,
+            1 - (cam.m13 * u + cam.m23 * v + cam.m43) / c.perspective,
+          ));
+    return [
+      width / 2 + z * (cam.m11 * u + cam.m21 * v + cam.m41),
+      height / 2 + z * (cam.m12 * u + cam.m22 * v + cam.m42),
+    ];
+  };
+  return Object.assign(result, { page });
 }
 export function boundary(
   [x, y]: Point,

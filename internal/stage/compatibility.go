@@ -1,6 +1,7 @@
 package stage
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"slices"
 	"strings"
@@ -54,15 +55,16 @@ var registered struct {
 func register(id string, a store.O) (string, error) {
 	registered.Lock()
 	defer registered.Unlock()
-	key := "DeziroSlides/" + id
-	if registered.digests[id] {
-		return key, nil
-	}
 	raw, done, err := store.RenderBytes(a)
 	if err != nil {
 		return "", err
 	}
 	defer done()
+	id = fmt.Sprintf("%x", sha256.Sum256(raw))
+	key := "DeziroSlides/" + id
+	if registered.digests[id] {
+		return key, nil
+	}
 	if len(raw)+registered.bytes > 256<<20 {
 		return "", fmt.Errorf("FONT_BUDGET")
 	}
@@ -81,6 +83,8 @@ func register(id string, a store.O) (string, error) {
 // on demand, so an unrelated slide never uses up the current bitmap budget.
 func (r *Renderer) Bind(p *store.Plan) {
 	meta := store.Obj(p.Doc["meta"])
+	old := r.identities
+	r.identities = map[string]string{}
 	r.resources = store.Obj(meta["x-assets"])
 	r.fonts = map[string]string{}
 	r.failed = map[string]error{}
@@ -96,23 +100,22 @@ func (r *Renderer) Bind(p *store.Plan) {
 		}
 	}
 	for id := range r.vectors {
-		if _, ok := r.resources[id]; !ok {
+		if a := store.Obj(r.resources[id]); a == nil || r.identity(id, a) != old[id] {
 			delete(r.vectors, id)
 			delete(r.contours, id)
 			r.blends = nil
 		}
 	}
-	for id, img := range r.assets {
-		if _, ok := r.resources[id]; !ok {
-			w, h := img.Size()
-			r.pixels -= int64(w * h)
-			delete(r.assets, id)
+	for id, v := range r.cache.images {
+		if a := store.Obj(r.resources[id]); a == nil || r.identity(id, a) != v.digest {
+			r.cache.release(id)
 		}
 	}
 }
 
-func (r *Renderer) ensure(id string) error {
-	if r.assets[id] != nil || r.vectors[id] != nil {
+func (r *Renderer) ensure(id string) error { return r.ensureSize(id, 0) }
+func (r *Renderer) ensureSize(id string, limit int) error {
+	if r.vectors[id] != nil {
 		return nil
 	}
 	if err := r.failed[id]; err != nil {
@@ -122,7 +125,7 @@ func (r *Renderer) ensure(id string) error {
 	if a == nil {
 		return fmt.Errorf("MISSING_RESOURCE")
 	}
-	err := r.Load(id, a)
+	err := r.loadSize(id, a, limit)
 	if err != nil {
 		r.failed[id] = err
 	}
@@ -132,6 +135,11 @@ func (r *Renderer) ensure(id string) error {
 // Check reports missing resources before an export is written. An ordinary
 // editor or live playback can still show the other objects and the alt text.
 func (r *Renderer) Check(f *Frame) *Reason {
+	r.frameID++
+	defer r.finishFrame()
+	return r.checkFrame(f)
+}
+func (r *Renderer) checkFrame(f *Frame) *Reason {
 	if len(f.Issues) > 0 {
 		return &Reason{"stageRuntime", f.Scene, "", f.Issues[0]}
 	}
@@ -140,7 +148,7 @@ func (r *Renderer) Check(f *Frame) *Reason {
 	}
 	for _, n := range f.Nodes {
 		if n.Kind == "image" || n.Kind == "svg" {
-			if err := r.ensure(n.Asset); err != nil {
+			if err := r.ensureSize(n.Asset, r.pictureLimit(n, content(n))); err != nil {
 				return &Reason{"stageMedia", f.Scene, n.ID, err.Error()}
 			}
 		}
@@ -155,7 +163,7 @@ func (r *Renderer) Check(f *Frame) *Reason {
 		}
 		if n.Kind == "figure" {
 			for _, it := range store.List(n.Data["items"]) {
-				if err := r.ensure(store.Str(store.Obj(it)["assetId"])); err != nil {
+				if err := r.ensureSize(store.Str(store.Obj(it)["assetId"]), r.pictureLimit(n, content(n))); err != nil {
 					return &Reason{"stageMedia", f.Scene, n.ID, err.Error()}
 				}
 			}
@@ -163,7 +171,7 @@ func (r *Renderer) Check(f *Frame) *Reason {
 	}
 	for _, p := range f.Panes {
 		if p.Frame != nil {
-			if err := r.Check(p.Frame); err != nil {
+			if err := r.checkFrame(p.Frame); err != nil {
 				return err
 			}
 		}

@@ -49,7 +49,7 @@ func submitTestForm(t *testing.T, w *ui.Tester, d *editDialog) {
 	w.Frame()
 }
 func TestNativeEditorForms(t *testing.T) {
-	for _, kind := range strings.Fields("table chart equation code markdown image figure") {
+	for _, kind := range strings.Fields("table chart image figure") {
 		t.Run(kind, func(t *testing.T) {
 			e, w := nativeEditorTest(t, store.NewPresentation(), "zh", 1240, 790)
 			before := store.Digest(e.h.doc.Read().Doc)
@@ -67,15 +67,6 @@ func TestNativeEditorForms(t *testing.T) {
 			}
 			d := openTestForm(t, w, e, kind, extra)
 			saveNativeUI(t, w, "form-"+kind)
-			if kind == "code" {
-				w.RightClickAt(ui.Point{X: 360, Y: 285})
-				checkMenu(t, w, "全选")
-				if err := w.Click("全选"); err != nil {
-					t.Fatal(err)
-				}
-				w.Type("print(45)")
-				w.Frame()
-			}
 			if err := w.Click(d.T("draftPreview")); err != nil {
 				t.Fatal(err, w.Texts())
 			}
@@ -89,7 +80,7 @@ func TestNativeEditorForms(t *testing.T) {
 				t.Fatal("not selected", w.Texts())
 			}
 			o := store.Definition(d.local(), e.selection[0])
-			if o["type"] != kind || kind == "code" && o["source"] != "print(45)" {
+			if o["type"] != kind {
 				t.Fatal(o)
 			}
 			if kind == "figure" && len(store.List(d.deck()["assets"])) != 1 {

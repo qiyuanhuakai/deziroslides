@@ -54,8 +54,12 @@ func (n *Node) On(x, y, pad float32) bool {
 	}
 	if n.Kind == "edge" {
 		a, d := n.Path[0], n.Path[1]
-		for i := 1; i <= 32; i++ {
-			u, v := n.EdgePoint(float32(i) / 32)
+		steps := 32
+		if len(n.Route) == 2 {
+			steps = 3
+		}
+		for i := 1; i <= steps; i++ {
+			u, v := n.EdgePoint(float32(i) / float32(steps))
 			dx, dy := u-a, v-d
 			t := max(0, min(1, ((x-a)*dx+(y-d)*dy)/max(.001, dx*dx+dy*dy)))
 			if math.Hypot(float64(a+t*dx-x), float64(d+t*dy-y)) <= float64(pad+value(n.Style, "strokeWidth", 3)/2) {
@@ -69,17 +73,28 @@ func (n *Node) On(x, y, pad float32) bool {
 	if !ok {
 		return false
 	}
+	if n.Geometry != nil {
+		return n.hitOutline(u, v, pad, true)
+	}
 	a, d := float64(2*u/n.Width-1), float64(2*v/n.Height-1)
 	switch {
 	case n.Shape == "diamond" || n.Mask == "diamond":
 		return math.Abs(a)+math.Abs(d) <= 1
-	case n.Shape == "ellipse" || n.Mask == "circle":
+	case n.Shape == "ellipse" || n.Shape == "circle" || n.Mask == "circle":
 		return a*a+d*d <= 1
 	}
 	return true
 }
 func (n *Node) EdgePoint(t float32) (float32, float32) {
 	a := n.Path
+	if len(n.Route) == 2 {
+		pts := [4][2]float32{{a[0], a[1]}, n.Route[0], n.Route[1], {a[4], a[5]}}
+		t = max(0, min(1, t)) * 3
+		i := min(2, int(t))
+		q := t - float32(i)
+		x, y := pts[i], pts[i+1]
+		return x[0] + q*(y[0]-x[0]), x[1] + q*(y[1]-x[1])
+	}
 	u := 1 - t
 	return u*u*a[0] + 2*t*u*a[2] + t*t*a[4], u*u*a[1] + 2*t*u*a[3] + t*t*a[5]
 }
@@ -129,6 +144,15 @@ func (f *Frame) Hit(x, y, pad float32, filter func(*Node) bool) Hit {
 	for j := len(hit.Frame.Nodes) - 1; j >= 0; j-- {
 		n := hit.Frame.Nodes[j]
 		if !n.Master && (filter == nil || filter(n)) && n.On(hit.X, hit.Y, pad) {
+			if n.Hollow() {
+				u, v, _ := n.Local(hit.X, hit.Y)
+				if !n.hitOutline(u, v, pad, false) {
+					if hit.Node == nil {
+						hit.Node = n
+					}
+					continue
+				}
+			}
 			hit.Node = n
 			break
 		}
@@ -265,7 +289,10 @@ func (r *Renderer) pane(p *ui.Painter, v *Pane, alpha float32, marks []store.O) 
 		if v.Frame != nil && !v.Missing {
 			p.Clip(rect(v.Clip), 0, func() {
 				p.Transform(ui.Matrix{A: v.Pose[2], D: v.Pose[2], X: v.Pose[0], Y: v.Pose[1]}, func() {
+					previous := r.renderScale
+					r.renderScale *= v.Pose[2]
 					r.paintFrame(p, v.Frame, a, marks)
+					r.renderScale = previous
 				})
 			})
 		}

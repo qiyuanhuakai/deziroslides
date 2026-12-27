@@ -1,62 +1,43 @@
 package dzs
 
 import (
-	"container/list"
 	"encoding/base64"
+	"github.com/qiyuanhuakai/deziroslides/internal/resource"
 	"io"
-	"sync"
+	"runtime"
 )
 
 // Cache owns only raw, verified bytes. Leases pin visible entries until the
 // last consumer releases them. Large movies can bypass it through Stream.
 type Cache struct {
-	mu           sync.Mutex
-	lru          list.List
-	index        map[string]*list.Element
-	bytes, limit int64
-}
-type cached struct {
-	key  string
-	data []byte
-	refs int
+	owner resource.Scope
+	limit int64
 }
 
-func NewCache(n int64) *Cache { return &Cache{limit: n, index: map[string]*list.Element{}} }
-func (c *Cache) Size() int64  { c.mu.Lock(); defer c.mu.Unlock(); return c.bytes }
-func (c *Cache) trim() {
-	for el := c.lru.Back(); c.bytes > c.limit && el != nil; {
-		prev := el.Prev()
-		x := el.Value.(*cached)
-		if x.refs == 0 {
-			c.bytes -= int64(len(x.data))
-			delete(c.index, x.key)
-			c.lru.Remove(el)
-		}
-		el = prev
-	}
+func NewCache(n int64) *Cache {
+	c := &Cache{owner: resource.NewScope(), limit: n}
+	runtime.AddCleanup(c, resource.Shared.Forget, c.owner)
+	return c
+}
+func (c *Cache) Size() int64 {
+	_, size := resource.Shared.Measure(c.owner, resource.Encoded)
+	runtime.KeepAlive(c)
+	return size
 }
 func (c *Cache) take(k string, read func() ([]byte, error)) ([]byte, func(), error) {
-	c.mu.Lock()
-	el := c.index[k]
-	if el == nil {
-		c.mu.Unlock()
-		data, e := read()
-		if e != nil {
-			return nil, nil, e
-		}
-		c.mu.Lock()
-		if el = c.index[k]; el == nil {
-			el = c.lru.PushFront(&cached{key: k, data: data})
-			c.index[k] = el
-			c.bytes += int64(len(data))
-		}
+	lease, err := resource.Shared.Acquire(resource.Key{Owner: c.owner, Kind: resource.Encoded, ID: k}, 0, func() (any, int64, error) {
+		data, err := read()
+		return data, int64(len(data)), err
+	})
+	if err != nil {
+		return nil, nil, err
 	}
-	x := el.Value.(*cached)
-	x.refs++
-	c.lru.MoveToFront(el)
-	c.trim()
-	c.mu.Unlock()
-	return x.data, sync.OnceFunc(func() { c.mu.Lock(); defer c.mu.Unlock(); x.refs--; c.trim() }), nil
+	return lease.Value().([]byte), func() {
+		lease.Release()
+		if c.limit < resource.Shared.Limit() {
+			resource.Shared.TrimScope(c.owner, c.limit)
+		}
+	}, nil
 }
 
 type Blob struct {
@@ -64,8 +45,11 @@ type Blob struct {
 	name    string
 }
 
-func (b *Blob) Path() string   { return b.name }
-func (b *Blob) Digest() string { return b.archive.digest(b.name) }
+// CacheScope separates archive trust boundaries. A matching manifest
+// digest alone cannot authorize borrowing pixels from another document.
+func (b *Blob) CacheScope() uint64 { return uint64(b.archive.cache.owner) }
+func (b *Blob) Path() string       { return b.name }
+func (b *Blob) Digest() string     { return b.archive.digest(b.name) }
 func (b *Blob) Size() int64 {
 	if f := b.archive.Files[b.name]; f != nil {
 		return int64(f.UncompressedSize64)
@@ -104,3 +88,5 @@ func AssetBytes(record Object) ([]byte, func(), error) {
 	}
 	return raw, func() {}, nil
 }
+
+func (c *Cache) discard() { resource.Shared.Forget(c.owner) }

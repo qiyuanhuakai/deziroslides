@@ -10,20 +10,38 @@ import (
 )
 
 var symbols = map[string]string{
-	"pointer":     "M5 3L20 13L13 14L10 21Z",
-	"pen":         "M4 21L5 16L17 4Q19 2 21 5L9 19Z M14 7L18 11",
-	"highlighter": "M6 15L15 4L21 9L11 20Z M6 16L3 20H10 M12 8L17 13",
-	"eraser":      "M3 14L14 3L21 10L10 21H8Z M8 9L15 16 M10 21H21",
-	"laser":       "M4 17L11 10L14 13L7 20Z M14 4V7 M18 7L21 4 M18 11H22 M10 7L8 5 M17 15L19 17",
-	"clear":       "M5 7H19 M10 4H14 M7 7L8 20H16L17 7 M10 10V16 M14 10V16",
-	"black":       "M3 4H21V20H3Z M7 8H17V16H7Z M8 10H16 M8 12H16 M8 14H16",
-	"white":       "M3 4H21V20H3Z",
-	"pause":       "M8 5V19 M16 5V19",
-	"more":        "M5 11V13 M12 11V13 M19 11V13",
-	"map":         "M3 5L9 3L15 5L21 3V19L15 21L9 19L3 21Z M9 3V19 M15 5V21",
-	"grid":        "M3 4H10V11H3Z M14 4H21V11H14Z M3 14H10V21H3Z M14 14H21V21H14Z",
-	"fit":         "M4 10V4H10 M14 4H20V10 M20 14V20H14 M10 20H4V14 M8 9H16V15H8Z",
-	"zoomOut":     "M5 12H19", "zoomIn": "M5 12H19 M12 5V19",
+	"pointer":       "M5 3L20 13L13 14L10 21Z",
+	"pen":           "M4 21L5 16L17 4Q19 2 21 5L9 19Z M14 7L18 11",
+	"italic":        "M10 4H19 M5 20H14 M14.5 4L9.5 20",
+	"underline":     "M6 4V10.5C6 18 18 18 18 10.5V4 M4 20H20",
+	"strike":        "M17 7C17 2 6 2 6 7C6 9 8 10 12 12C16 14 18 15 18 17C18 22 6 22 6 17 M3 12H21",
+	"fontUp":        "M3 19L9 5L15 19 M5 15H13 M16 8L19 5L22 8",
+	"fontDown":      "M3 19L9 5L15 19 M5 15H13 M16 5L19 8L22 5",
+	"paintStyle":    "M4 4H17V10H4Z M17 7H21V13H12V16 M10 16H14V21H10Z",
+	"addMotion":     "M3 4L16 12L3 20Z M18 3V9 M15 6H21",
+	"crop":          "M6 2V18H22 M2 6H18V22 M10 14L21 3",
+	"ratioLock":     "M5 10H19V20H5Z M8 10V7C8 1 16 1 16 7V10 M12 14V16",
+	"openLock":      "M5 10H19V20H5Z M8 10V7C8 1 16 1 16 6 M12 14V16",
+	"check":         "M4 12L10 18L20 6",
+	"relink":        "M2 5H15V18H2Z M2 15L7 10L12 15 M18 8L21 11L18 14 M21 11H11",
+	"color":         "M5 16L12 3L19 16 M8 11H16 M3 21H21",
+	"bg":            "M4 13L13 4L21 12L12 20Z M7 2L17 12 M4 13H19 M20 16L22 20Q20 22 18 20Z",
+	"border":        "M3 4H21V20H3Z M6 7H18V17H6Z",
+	"verticalAlign": "M4 4H20 M4 20H20 M7 10H17 M7 14H17",
+	"shapeMenu":     "M3 3H13V13H3Z M16 10A6 6 0 1 0 16.1 10",
+	"swap":          "M3 7H20L16 3 M21 17H4L8 21",
+	"highlighter":   "M6 15L15 4L21 9L11 20Z M6 16L3 20H10 M12 8L17 13",
+	"eraser":        "M3 14L14 3L21 10L10 21H8Z M8 9L15 16 M10 21H21",
+	"laser":         "M4 17L11 10L14 13L7 20Z M14 4V7 M18 7L21 4 M18 11H22 M10 7L8 5 M17 15L19 17",
+	"clear":         "M5 7H19 M10 4H14 M7 7L8 20H16L17 7 M10 10V16 M14 10V16",
+	"black":         "M3 4H21V20H3Z M7 8H17V16H7Z M8 10H16 M8 12H16 M8 14H16",
+	"white":         "M3 4H21V20H3Z",
+	"pause":         "M8 5V19 M16 5V19",
+	"more":          "M5 11V13 M12 11V13 M19 11V13",
+	"map":           "M3 5L9 3L15 5L21 3V19L15 21L9 19L3 21Z M9 3V19 M15 5V21",
+	"grid":          "M3 4H10V11H3Z M14 4H21V11H14Z M3 14H10V21H3Z M14 14H21V21H14Z",
+	"fit":           "M4 10V4H10 M14 4H20V10 M20 14V20H14 M10 20H4V14 M8 9H16V15H8Z",
+	"zoomOut":       "M5 12H19", "zoomIn": "M5 12H19 M12 5V19",
 	"sidebar":    "M3 4H21V20H3Z M9 4V20 M5 8H7 M5 12H7 M5 16H7",
 	"book":       "M2 5Q7 3 12 6Q17 3 22 5V19Q17 17 12 20Q7 17 2 19Z M12 6V20",
 	"exit":       "M11 4H4V20H11 M10 12H21 M16 7L21 12L16 17",
@@ -83,10 +101,14 @@ var symbols = map[string]string{
 	"semanticObject":    "M3 3H9V9H3Z M6 9V18H13 M6 12H13 M13 10H21V14H13Z M13 17H21V21H13Z",
 	"relationEditor":    "M7 9L4 12C-1 17 7 25 12 20L15 17 M9 7L12 4C17 -1 25 7 20 12L17 15 M8 16L16 8",
 	"proposalEditor":    "M5 3H19V21H5Z M8 8H16 M8 12H12 M9 16L11 18L16 13",
-	"collapseTimeline":  "M5 9L12 16L19 9",
-	"expandTimeline":    "M5 15L12 8L19 15",
-	"expandOp":          "M9 5L16 12L9 19",
-	"collapseOp":        "M5 9L12 16L19 9",
+	"seqStop":           "M5 5H19V19H5Z", "seqPlayBack": "M18 4L5 12L18 20Z", "seqPause": "M8 4V20M16 4V20",
+	"seqFirst": "M5 5V19M19 5L9 12L19 19Z", "seqLast": "M19 5V19M5 5L15 12L5 19Z",
+	"seqFilter": "M3 5H21L14 13V18L10 20V13Z", "seqFit": "M3 6V18 M21 6V18 M7 12H17 M10 9L7 12L10 15 M14 9L17 12L14 15",
+	"seqAdd": "M4 12H20M12 4V20", "seqKey": "M12 3L21 12L12 21L3 12Z",
+	"collapseTimeline": "M5 9L12 16L19 9",
+	"expandTimeline":   "M5 15L12 8L19 15",
+	"expandOp":         "M9 5L16 12L9 19",
+	"collapseOp":       "M5 9L12 16L19 9",
 }
 var icons = map[string]*ui.SVG{}
 
@@ -116,12 +138,16 @@ func (p panel) selectedKinds(kinds ...string) bool {
 	if len(p.Selected) == 0 {
 		return false
 	}
+	found := 0
 	for _, obj := range p.Objects {
-		if slices.Contains(p.Selected, str(obj["id"])) && !slices.Contains(kinds, str(obj["type"])) {
-			return false
+		if slices.Contains(p.Selected, str(obj["id"])) {
+			if !slices.Contains(kinds, str(obj["type"])) {
+				return false
+			}
+			found++
 		}
 	}
-	return true
+	return found == len(p.Selected)
 }
 func (w *Shell) panel() panel {
 	return w.panelFor(w.Model.Get())
@@ -133,21 +159,25 @@ func (w *Shell) panelFor(m *Model) panel {
 func (w *Shell) View() {
 	c := ui.Current()
 	c.SetMenuPresentation(ui.PopoverMenus)
+	ui.Shortcut(0, ui.KeyF1, func() { w.Do("shortcutGuide", "") })
 	ui.Shortcut(0, ui.KeyF6, w.ToggleFocus)
 	ui.WatchFunc(w.LayoutSnapshot, func(current, _ WorkspaceProfiles) {
 		if w.LayoutChanged != nil {
 			w.LayoutChanged(current)
 		}
 	}, WorkspaceProfiles.Equal)
-	for key, name := range map[ui.Key]string{ui.KeyS: "save", ui.KeyO: "open", ui.KeyN: "new", ui.KeyZ: "undo", ui.KeyY: "redo", ui.KeyD: "duplicate", ui.KeyG: "group"} {
+	for key, name := range map[ui.Key]string{ui.KeyF: "findText", ui.KeyH: "replaceText", ui.KeyS: "save", ui.KeyO: "open", ui.KeyN: "new", ui.KeyZ: "undo", ui.KeyY: "redo", ui.KeyD: "duplicate", ui.KeyG: "group"} {
 		ui.Shortcut(ui.Cmd, key, func() { w.Do(name, "") })
 	}
+	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyG, func() { w.Do("ungroup", "") })
+	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyH, func() { w.Do("replaceFonts", "") })
 	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyS, func() { w.Do("saveAs", "") })
 	ui.Shortcut(ui.Cmd, ui.KeyM, func() {
 		if m := w.Model.Peek(); m.PageID != "" && !m.ReadOnly {
 			w.Do("page.add", "")
 		}
 	})
+	ui.Shortcut(ui.Cmd, ui.KeyT, func() { w.Do("placeText", "") })
 	ui.Shortcut(0, ui.KeyF5, func() { w.Do("play", "") })
 	ui.Shortcut(ui.Shift, ui.KeyF5, func() { w.Do("current", "") })
 	density := ui.NewMemo(func() string { return w.Model.Get().EditorDensity() })
@@ -190,8 +220,8 @@ type menuState struct {
 }
 type toolState struct {
 	Prefs
-	scope                                                string
-	static, base, readOnly, ortho, pair, group, selected bool
+	scope                                                         string
+	static, base, readOnly, ortho, pair, group, ungroup, selected bool
 }
 
 func ordinary(m *Model) bool { return m != nil && m.PageID != "" && (len(m.Cards) == 1 || m.Ordinary) }
@@ -205,7 +235,7 @@ func sameBottom(a, b *Model) bool {
 func (p panel) tools() toolState {
 	return toolState{p.Prefs, p.Model.Scope, ordinary(p.Model), p.Index == 0, p.ReadOnly, p.Ortho,
 		len(p.Selected) == 2 && p.selectedKinds("shape", "text"),
-		len(p.Selected) > 1 && p.selectedKinds("shape", "text", "group"), len(p.Selected) > 0}
+		len(p.Selected) > 1 && p.selectedKinds("shape", "text", "group"), len(p.Selected) == 1 && p.selectedKinds("group"), len(p.Selected) > 0}
 }
 func (w *Shell) content() {
 	menu := ui.NewMemo(func() menuState {
@@ -245,11 +275,18 @@ func (w *Shell) content() {
 				w.Surface.Children(w.Content)
 			}
 			bottom := ui.NewMemoFunc(w.Model.Get, sameBottom)
+			dock := ui.NewMemo(func() bool { return w.Model.Get().ReadOnly })
 			ui.Dynamic(func() {
 				if w.FocusMode.Get() {
 					return
 				}
 				ui.Divider()
+				// Selecting an animation also selects its object. Rebuilding the
+				// drag owner on that selection would discard pointer capture.
+				if w.MotionDock != nil && w.Workspace() == MotionWorkspace && !w.compactTimeline.Get() && !w.WideDialog.Get() && !dock.Get() {
+					w.MotionDock()
+					return
+				}
 				w.panelFor(bottom.Get()).bottom(rail.Get())
 			})
 		})
@@ -286,18 +323,24 @@ func (p panel) header(state toolState, compact, small bool) {
 		if !compact {
 			ui.Text("DeziroSlides").Style(s.FontSize(14), s.FontWeight(s.Bold), s.Padding(0, 6))
 		}
-		p.toolMenu("file", []string{"new", "open", "fileLibrary", "save", "saveAs", "fileShare", "export", "exampleReport", "example", "exampleExplore", "current", "reopen", "recordings", "rehearse", "timings"}, func(k string) {
+		p.toolMenu("file", []string{"new", "open", "fileLibrary", "save", "saveAs", "fileShare", "export", "findText", "replaceText", "exampleReport", "example", "exampleExplore", "current", "reopen", "recordings", "rehearse", "timings", "shortcutGuide"}, func(k string) {
 			p.Do(k, "")
 		})
 		author := func(k string) { p.Do("author", k) }
-		p.toolMenu("insertMenu", []string{"image", "fileInsert", "table", "chart", "equation", "code", "markdown", "figure", "citation", "reference", "bibliography", "autoAgenda"}, func(k string) {
+		p.toolMenu("insertMenu", []string{"image", "dateTime", "masters", "fileInsert", "table", "chart", "equation", "code", "markdown", "figure", "citation", "reference", "bibliography", "autoAgenda"}, func(k string) {
 			if k == "fileInsert" {
 				p.Do(k, "")
 			} else {
 				author(k)
 			}
 		})
-		p.toolMenu("designMenu", []string{"masters", "themeEditor", "styleOrigin", "fontsAndAssets", "visualEditor", "layoutProblems", "pageSize", "batchLayout", "savedLayout", "changeTransition", "editRoutes"}, author)
+		p.toolMenu("designMenu", []string{"masters", "themeEditor", "styleOrigin", "replaceFonts", "fontsAndAssets", "visualEditor", "layoutProblems", "pageSize", "batchLayout", "savedLayout", "changeTransition", "editRoutes"}, func(k string) {
+			if k == "replaceFonts" {
+				p.Do(k, "")
+				return
+			}
+			author(k)
+		})
 		p.toolMenu("arrangeMenu", []string{"alignObjects", "frameOrder", "layoutBox", "copyStyle", "pasteStyle", "lockObject", "editGuide"}, func(k string) {
 			switch k {
 			case "copyStyle", "pasteStyle", "lockObject":
@@ -408,8 +451,8 @@ func (p panel) toolBar(state toolState, small bool) {
 	m := p.Metrics()
 	ui.Row().Style(row, s.Height(m.Control+2*m.Padding-4), s.Padding(0, m.PanelInset-2), s.Gap(2), p.appearance().chrome(ui.Current())).Children(func() {
 		blocked := state.readOnly || state.scope == "step-only"
-		p.action("text", blocked)
-		p.action("shape", blocked)
+		p.ToolAction("text", p.T("text"), blocked, func() { p.Do("placeText", "") }).Tooltip(p.T("placeTextHint"))
+		p.ToolAction("shape", p.T("shape"), blocked, func() { p.Do("shapeLibrary", "") }).Tooltip(p.T("shapeLibrary"))
 		static := state.static
 		if static {
 			for _, item := range []struct{ kind, label string }{{"image", "staticImage"}, {"table", "table"}, {"chart", "staticChart"}, {"equation", "equation"}} {
@@ -419,7 +462,11 @@ func (p panel) toolBar(state toolState, small bool) {
 		p.toolDivider()
 		p.action("edge", blocked || !state.pair).Tooltip(p.T("pair"))
 		p.toolDivider()
-		p.action("group", blocked || !state.group).Tooltip(p.T("group") + "  Ctrl+G")
+		if state.ungroup {
+			p.action("ungroup", blocked).Tooltip(p.T("ungroup") + "  Ctrl+Shift+G")
+		} else {
+			p.action("group", blocked || !state.group).Tooltip(p.T("group") + "  Ctrl+G")
+		}
 		p.ToolAction("alignLeft", p.T("alignTools"), state.readOnly || !state.selected, func() { p.Do("author", "alignObjects") }).Tooltip(p.T("alignObjects"))
 		ui.Spacer()
 		if !static {
@@ -702,6 +749,7 @@ func (p panel) options() {
 			}
 			ui.Row().Style(row).Children(func() {
 				p.button("check", false, p.run("check"))
+				p.button("perfView", false, func() { p.settings.Set(false); p.Do("perfView", "") })
 				ui.Spacer()
 				if p.Update != "" {
 					ui.Text(p.T(p.Update)).Style(s.FontSize(12), s.MaxWidth(205))

@@ -1,6 +1,9 @@
 package store
 
-import "maps"
+import (
+	"maps"
+	"strings"
+)
 
 // Playback keeps source operations and unused assets out of the transport.
 // It builds the same seekable timeline for native windows and offline files.
@@ -138,6 +141,19 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 		def := O{"id": stop.Key, "title": Str(source["title"])}
 		if notes {
 			def["note"] = Str(source["note"])
+			if n > 0 && len(p.Steps[n-1].Span) > 0 {
+				src := List(book.Get("scenes", stop.SceneID)["steps"])
+				var all []string
+				for j, prior := range p.Steps[n-1].Span {
+					i := stop.Index - len(p.Steps[n-1].Span) + j
+					if i >= 0 && i < len(src) && (prior.Join != nil || i == stop.Index-1) {
+						if msg := Str(Obj(src[i])["note"]); msg != "" {
+							all = append(all, msg)
+						}
+					}
+				}
+				def["note"] = strings.Join(all, "\n\n")
+			}
 		}
 		if Has(source, "advanceMs") {
 			def["advanceMs"] = source["advanceMs"]

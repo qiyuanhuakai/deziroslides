@@ -91,6 +91,9 @@ func OpenReader(r io.ReaderAt, n int64, l Limits) (*Archive, error) {
 	return a, nil
 }
 func (a *Archive) Close() error {
+	if a != nil && a.cache != nil {
+		a.cache.discard()
+	}
 	if a != nil && a.Source != nil {
 		return a.Source.Close()
 	}

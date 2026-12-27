@@ -33,6 +33,9 @@
 .face p {
   margin: 0;
 }
+.face p + p {
+  margin-top: var(--paragraph-gap, 0px);
+}
 .face img {
   max-width: 100%;
   vertical-align: middle;

@@ -48,16 +48,29 @@ test("offline content, stable chart keys, shared data, sanitized SVG and code hi
     el("logo", "svg", 1040, 18, 180, 140, {
       assetId: "vector",
       alt: "triangle",
+      style: { flipX: true },
     }),
     el("sheet", "table", 40, 200, 570, 260, {
       datasetId: "source",
       data: {
         threeLine: true,
+        heights: [20, 30, 25, 25],
+        columnStyles: { c2: { precision: 1, unit: " kg" } },
+        rowStyles: { r3: { precision: 0 } },
+        cellStyles: {
+          '["r3","c2"]': { percent: true, unit: "", precision: 2 },
+        },
         merges: [{ row: 1, column: 1, rows: 1, cols: 2 }],
       },
     }),
     el("code", "code", 41, 488, 526, 189, {
       language: "python",
+      style: {
+        codeTheme: "dark",
+        noWrap: false,
+        bg: "#101c2e",
+        color: "#e9eff8",
+      },
       source: "print(1)\nprint(2)",
       codeLines: "1",
     }),
@@ -138,7 +151,12 @@ test("offline content, stable chart keys, shared data, sanitized SVG and code hi
   expect(fitted.height).toBeLessThanOrEqual(49);
   expect(fitted.width).toBeLessThanOrEqual(229);
   await expect(page.locator(".face li")).toHaveCount(2);
-  await expect(page.locator(".three-line td[colspan='2']")).toHaveText("12");
+  await expect(page.locator(".three-line td[colspan='2']")).toHaveText(
+    "12.0 kg",
+  );
+  await expect(
+    page.locator(".three-line tr[data-item=r3] [data-column=c2]"),
+  ).toHaveText("400.00%");
   await expect(page.locator(".three-line td").first()).toHaveText(
     "North, west",
   );
@@ -146,6 +164,15 @@ test("offline content, stable chart keys, shared data, sanitized SVG and code hi
     page.locator("[data-kind=chart] [data-item=r3] rect"),
   ).toHaveAttribute("fill", "#ff6000");
   await expect(page.locator(".emphasized")).toHaveAttribute("data-line", "1");
+  await expect(page.locator(".source-block code").first()).toHaveCSS(
+    "white-space",
+    "pre-wrap",
+  );
+  await expect(page.locator(".source-block .hljs-number").first()).toHaveCSS(
+    "color",
+    "rgb(255, 188, 125)",
+  );
+  await expect(page.locator(".photo")).toHaveCSS("scale", "-1 1");
   await expect(page.locator(".photo img")).toHaveJSProperty(
     "naturalWidth",
     160,
@@ -197,7 +224,15 @@ test("embedded movie keeps its poster offline and follows the speaker's controls
               w: 540,
               h: 360,
               assetId: "poster",
-              data: { videoAssetId: "clip" },
+              data: {
+                videoAssetId: "clip",
+                playback: {
+                  startMs: 480,
+                  endMs: 3100,
+                  loop: true,
+                  volume: 0.25,
+                },
+              },
             },
           ],
         },
@@ -232,13 +267,15 @@ test("embedded movie keeps its poster offline and follows the speaker's controls
     other = speaker.locator("#main video");
   await expect(movie).toHaveCount(1);
   await expect(other).toHaveCount(1);
+  await expect(movie).toHaveJSProperty("volume", 0.25);
+  await expect(other).toHaveJSProperty("muted", true);
   const capable = await movie.evaluate(
     (v: HTMLVideoElement) => !!v.canPlayType('video/mp4;codecs="avc1.42E01E"'),
   );
   if (capable) {
     await expect
       .poll(() => movie.evaluate((v: HTMLVideoElement) => v.currentTime))
-      .toBeGreaterThan(0.15);
+      .toBeGreaterThan(0.475);
     await speaker.keyboard.press("v");
     await expect(movie).toHaveJSProperty("paused", true);
     await expect(other).toHaveJSProperty("paused", true);
@@ -267,4 +304,91 @@ test("embedded movie keeps its poster offline and follows the speaker's controls
   await expect(other).toHaveCount(0);
   await speaker.close();
   expect(errors).toEqual([]);
+});
+
+test("custom shapes, a free elbow and math annotations remain live offline", async ({
+  page,
+}, info) => {
+  const doc = {
+    schemaVersion: "2.0.0",
+    meta: { viewport: { width: 960, height: 540 } },
+    sections: [{ id: "section", slideIds: ["s"] }],
+    slides: [{ id: "s", sceneId: "scene" }],
+    scenes: [
+      {
+        id: "scene",
+        base: {
+          elements: [
+            {
+              id: "star",
+              type: "shape",
+              shape: "star",
+              x: 80,
+              y: 150,
+              w: 220,
+              h: 210,
+              text: "A",
+              appearance: { geometry: { adjust: 0.56 } },
+              style: { border: "#2244ff", bg: "#ddeeff", borderDash: 6 },
+            },
+            {
+              id: "b",
+              type: "shape",
+              shape: "storage",
+              x: 630,
+              y: 130,
+              w: 190,
+              h: 230,
+              text: "B",
+              appearance: { geometry: {} },
+            },
+            {
+              id: "elbow",
+              type: "edge",
+              from: "star",
+              to: "",
+              anchor: {
+                from: { port: 1, u: 1, v: 0.5 },
+                to: { x: 565, y: 348 },
+                arrowStart: true,
+                router: "elbow",
+              },
+            },
+            {
+              id: "math",
+              type: "equation",
+              x: 30,
+              y: 10,
+              w: 730,
+              h: 104,
+              source: "\\frac{a}{b}=c",
+              data: { number: "3a" },
+            },
+          ],
+        },
+        steps: [],
+      },
+    ],
+  };
+  const src = info.outputPath("paths.deziro.json"),
+    html = info.outputPath("paths.html");
+  writeFileSync(src, JSON.stringify(doc));
+  execFileSync(cli, ["export", src, html], { windowsHide: true });
+  await page.goto(pathToFileURL(html).href);
+  await expect(page.locator(".shape-outline")).toHaveCount(2);
+  const star = page.locator("[data-id=star] .shape-outline path");
+  await expect(star).toBeVisible();
+  await expect(star).toHaveAttribute("stroke-dasharray", "6");
+  expect((await star.getAttribute("d"))?.split("L").length).toBe(10);
+  expect(
+    await page.locator("[data-id=b] .shape-outline path").getAttribute("d"),
+  ).toContain("C");
+  await expect(page.locator("[data-id=elbow] path")).toHaveCount(3);
+  expect(
+    (
+      await page.locator("[data-id=elbow] path").first().getAttribute("d")
+    )?.split("L").length,
+  ).toBe(4);
+  await expect(page.locator(".equation-number")).toHaveText("(3a)");
+  await expect(page.locator(".katex")).toHaveCount(1);
 });

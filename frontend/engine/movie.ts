@@ -1,7 +1,7 @@
 import { Deck, type Obj, type Plan } from "./plan";
 import { Display, subdeck } from "./display";
 import { Scene } from "./scene";
-import { ensureFonts } from "./media";
+import { ensureFonts, clipTime } from "./media";
 
 type Movie = { plan: Plan; options: Obj; width: number; height: number };
 type Moment = {
@@ -133,7 +133,7 @@ export async function prepareMovie(job: Movie) {
       }
       if (video.parentElement !== photo) photo.append(video);
       if (video.readyState < 2) await waitEvent(video, "loadeddata");
-      const dest = Math.min(Math.max(0, video.duration - 1e-3), ms / 1000);
+      const dest = clipTime(photo, ms / 1000, video.duration).time;
       if (Math.abs(video.currentTime - dest) > 1e-5) {
         const seek = waitEvent(video, "seeked");
         video.currentTime = dest;

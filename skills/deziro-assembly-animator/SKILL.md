@@ -5,7 +5,7 @@ description: 使用本地 DeziroSlides 与 dzs MCP 创作、接管或审阅可�
 
 # DeziroSlides · DZS 创作与交接
 
-本指南适配 v0.3.7。保留既有入口 `deziro-assembly-animator`。初次连接或处理并发修改时，按工作语言读 [中文示例](references/quickstart.zh.md) 或 [English examples](references/quickstart.en.md)。安装位置可由 `dzs --skill-path` 查询。MCP 配置见 `dzs mcp --help`。
+本指南适配 v0.4.0。保留既有入口 `deziro-assembly-animator`。初次连接或处理并发修改时，按工作语言读 [中文示例](references/quickstart.zh.md) 或 [English examples](references/quickstart.en.md)。安装位置可由 `dzs --skill-path` 查询。MCP 配置见 `dzs mcp --help`。
 
 ## 了解任务与现稿
 
@@ -19,6 +19,10 @@ description: 使用本地 DeziroSlides 与 dzs MCP 创作、接管或审阅可�
 2. 需要同步时用 `<<` 对齐起点。画面变化围绕讲解停顿安排。用相机突出局部，再回到全景。比较停驻画面 S 与下一步继承的 P，检查倒放和中途访问后的恢复。缩短讲解可派生路线，遇到未决选择保留该停驻或请作者决定。
 3. 按意图分组调用 `preflight_changes`，附文稿身份、当前修订、目标范围和本次保留条件。查看每组的影响、优先保留项、跳过字段和依赖。人工来源可编辑，锁定规则由本地作者管理。仅建议用 `suggest`，明确的局部提交用 `direct`，多处改版通常用 `proposal`。尊重已绑定的任务模式。
 4. 在候选稿上运行 `inspect_visuals`。直接编辑使用票据调用 `apply_changes`，提案调用 `create_proposal` 后把编号与摘要交给作者。待审表示尚未写入。重试先核对 `get_change_status`。冲突时核对基线、当前和候选值，保留有争议的字段，重做预检。不得只换修订号覆盖并发编辑。
+
+## 小范围修改
+
+用 `dzs commands TYPE --json` 离线查看命令，连接后核对当前服务的命令集。始终用场景和稳定 ID 定位。`edit_text_range` 使用可见文字的 Unicode 码点区间和 `expected`。用 `edit_part` 修改图表标签或局部样式，`edit_grid` 修改源数据，`edit_timeline` 修改动作或关键帧。共享数据先核对引用。保留裁切坐标和路径参数，检查演讲者备注及绑定仍指向正确的步骤。
 
 ## 验证和交付
 

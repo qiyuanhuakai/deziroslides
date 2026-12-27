@@ -18,6 +18,7 @@ type officeWriter struct {
 	n        int
 }
 type officeSlide struct {
+	fieldID                                              int
 	writer                                               *officeWriter
 	page                                                 *OfficePage
 	n                                                    int

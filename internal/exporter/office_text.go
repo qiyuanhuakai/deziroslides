@@ -41,7 +41,16 @@ func (s *officeSlide) run(run OfficeRun, scale, alpha float64) string {
 	if size <= 0 {
 		size = 26
 	}
-	fmt.Fprintf(&b, `<a:r><a:rPr lang="en-US" altLang="zh-CN" sz="%d"`, max(100, min(400000, s.point(size*scale))))
+	closeTag := "</a:r>"
+	switch run.Field {
+	case "datetime1", "datetime10", "datetime11":
+		s.fieldID++
+		fmt.Fprintf(&b, `<a:fld id="{%08X-0400-4000-8000-%012X}" type="%s">`, s.n, s.fieldID, run.Field)
+		closeTag = "</a:fld>"
+	default:
+		b.WriteString("<a:r>")
+	}
+	fmt.Fprintf(&b, `<a:rPr lang="en-US" altLang="zh-CN" sz="%d"`, max(100, min(400000, s.point(size*scale))))
 	if run.Bold {
 		b.WriteString(` b="1"`)
 	}
@@ -63,7 +72,7 @@ func (s *officeSlide) run(run OfficeRun, scale, alpha float64) string {
 	b.WriteString(">")
 	b.WriteString(solid(cmp.Or(run.Color, "#17223b"), alpha))
 	latin, east := typeface(run.Family)
-	fmt.Fprintf(&b, `<a:latin typeface="%s"/><a:ea typeface="%s"/><a:cs typeface="%s"/></a:rPr><a:t>%s</a:t></a:r>`, latin, east, latin, xmlSafe(run.Text))
+	fmt.Fprintf(&b, `<a:latin typeface="%s"/><a:ea typeface="%s"/><a:cs typeface="%s"/></a:rPr><a:t>%s</a:t>%s`, latin, east, latin, xmlSafe(run.Text), closeTag)
 	return b.String()
 }
 func (s *officeSlide) textBox(box *OfficeText, scale, alpha float64, cell bool) string {

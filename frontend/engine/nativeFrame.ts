@@ -1,3 +1,4 @@
+import { buildShape } from "./shapeGeometry";
 import { frameMatches, checkCamera } from "./preview";
 import {
   poseFor,
@@ -26,7 +27,7 @@ import {
 } from "./constraints";
 import { detailLevel } from "./semantics";
 import { countText } from "./motion/count";
-import { chartSVG } from "./chart";
+import { chartSVG, chartDraft } from "./chart";
 import { chartMotion } from "./motion/data";
 import { layoutPanes } from "./nativePanes";
 
@@ -95,6 +96,7 @@ function scene(
   }
   if (opts.handles) {
     const dragSpace: Record<string, number[]> = Object.create(null);
+    const groupPivots: Record<string, Point> = Object.create(null);
     const cam = frame.state.camera;
     for (const [id, g] of geo) {
       const o = frame.state.elements[id];
@@ -105,12 +107,23 @@ function scene(
           ? cam.zoom
           : (cam.zoom * cam.perspective) /
             Math.max(100, cam.perspective - g.depth);
+      if (o.type === "group") {
+        // A group has no intrinsic box. Its local origin can be far outside
+        // the selected children and may be nested in another transform.
+        const x = o.pivotX ?? 0,
+          y = o.pivotY ?? 0,
+          m = g.mat;
+        groupPivots[id] = [
+          w / 2 + z * (m.m11 * x + m.m21 * y + m.m41) + g.offset[0],
+          h / 2 + z * (m.m12 * x + m.m22 * y + m.m42) + g.offset[1],
+        ];
+      }
       dragSpace[id] = [
         ...localDelta(1, 0, o, geo, z || 1),
         ...localDelta(0, 1, o, geo, z || 1),
       ];
     }
-    Object.assign(out, { dragSpace });
+    Object.assign(out, { dragSpace, groupPivots });
   }
   const def = sceneDef(plan, out.scene);
   const stop = plan.stops?.[i]?.stepId ?? plan.document.steps[i - 1]?.id ?? "";
@@ -128,6 +141,7 @@ function scene(
           }
         : {}),
       master: !!o["x-master"] || undefined,
+      timeFields: (o["x-timeFields"] === true && !p?.back) || undefined,
       role: o["x-role"],
       autoFit: o["x-autoFit"],
       type: o.type,
@@ -253,6 +267,18 @@ export function bind(raw: string) {
   return (index: number, position: number, runtime?: string) => {
     const opts: Obj = runtime ? JSON.parse(runtime) : {};
     try {
+      if (opts.shapes)
+        return JSON.stringify({
+          version: SCENE_VERSION,
+          shapes: opts.shapes.map((v: Obj) =>
+            buildShape(v.shape, v.w, v.h, v.params),
+          ),
+        });
+      if (opts.chartDraft)
+        return JSON.stringify({
+          version: SCENE_VERSION,
+          chartDraft: chartDraft(opts.chartDraft),
+        });
       if (opts.preview) checkCamera(main, opts);
       // Native authoring uses the same camera fit, ancestor filtering and
       // transform order as live exploration. This branch only returns a draft.
@@ -313,15 +339,21 @@ export function bind(raw: string) {
         let sample =
           opts.contentOnly && page === deck
             ? emptyFrame(page.states[step].S)
-            : page.sample(step, time);
+            : opts.timelineDraft && page === deck
+              ? page.draft(step, time, opts.timelineDraft)
+              : page.sample(step, time);
         if (opts.edit && page === deck) {
           const start = sample.state;
           const elements = { ...sample.state.elements };
           for (const [id, patch] of Object.entries(
             opts.edit as Record<string, Obj>,
           )) {
-            if (Object.hasOwn(elements, id))
-              elements[id] = { ...elements[id], ...patch };
+            if (Object.hasOwn(elements, id)) {
+              const before = elements[id];
+              elements[id] = { ...before, ...patch };
+              if (patch.style)
+                elements[id].style = { ...before.style, ...patch.style };
+            }
           }
           sample = {
             ...sample,
@@ -350,7 +382,55 @@ export function bind(raw: string) {
         return sample;
       };
       const sample = get(deck, i, hostMs, loc);
-      const result: Obj = scene(deck, sample, i, issues, opts);
+      const editing = opts.canvasOverview
+        ? {
+            ...sample,
+            state: {
+              ...sample.state,
+              camera: {
+                ...sample.state.camera,
+                x: deck.width / 2,
+                y: deck.height / 2,
+                zoom: 1,
+                tiltX: 0,
+                tiltY: 0,
+                roll: 0,
+              },
+            },
+          }
+        : sample;
+      const result: Obj = scene(deck, editing, i, issues, opts);
+      // Timeline probes expose only requested geometry and editable style.
+      if (opts.canvasOverview) result.cameraState = sample.state.camera;
+      if (opts.timelineProbe) {
+        const probe: Record<string, Obj> = Object.create(null);
+        for (const id of opts.timelineProbe) {
+          const o = sample.state.elements[id];
+          if (!o) continue;
+          const row: Obj = {};
+          for (const key of [
+            "x",
+            "y",
+            "z",
+            "w",
+            "h",
+            "scale",
+            "rotateX",
+            "rotateY",
+            "rotateZ",
+            "opacity",
+            "visible",
+          ])
+            if (o[key] != null) row[key] = o[key];
+          if (o.style) {
+            row.style = {};
+            for (const key of ["bg", "color", "fontSize", "strokeWidth"])
+              if (o.style[key] != null) row.style[key] = o.style[key];
+          }
+          probe[id] = row;
+        }
+        result.timelineProbe = probe;
+      }
       if (loc && rows(info).length && !opts.noViews) {
         const stage = stages(info).find((s) => s.id === loc.stageId);
         const panes = layoutPanes(root, info, loc, sample.layout, opts);

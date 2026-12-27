@@ -16,6 +16,7 @@ import (
 	"github.com/qiyuanhuakai/deziro-ui/packages/ui-native/controls"
 	"github.com/qiyuanhuakai/deziro-ui/packages/ui-native/patterns"
 	"github.com/qiyuanhuakai/deziro-ui/packages/ui-native/theme"
+	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
 //go:embed strings.json
@@ -30,6 +31,14 @@ func init() {
 }
 
 type Prefs struct {
+	RecentShapes string `json:"recentShapes,omitempty"`
+	NoSnap       bool   `json:"noSnap,omitempty"`
+	Rulers       bool   `json:"rulers,omitempty"`
+	SnapOff      uint16 `json:"snapOff,omitempty"`
+	SnapGrid     bool   `json:"snapGrid,omitempty"`
+	SnapReach    int    `json:"snapReach,omitempty"`
+	GridStep     int    `json:"gridStep,omitempty"`
+	Margin       int    `json:"safeMargin,omitempty"`
 	Density      string `json:"density,omitempty"`
 	FontUnit     string `json:"fontUnit,omitempty"`
 	NoPreviews   bool   `json:"noPreviews,omitempty"`
@@ -86,13 +95,15 @@ type Object = map[string]any
 type Card struct {
 	ID, Title, Note string
 	Duration        int
-	Ops             []Object
+	Ops, Motion     []Object
 	Starts          map[string]int
 }
 type Model struct {
-	SourceKind string
-	Subscene   bool
-	Ordinary   bool
+	InlineText                  *store.TextFormat
+	InlineBold, InlineMixedBold bool
+	SourceKind                  string
+	Subscene                    bool
+	Ordinary                    bool
 	Prefs
 	PageID, PageTitle, Layout, Background, Transition, ThemeID, RouteID string
 	PageNumber, PageCount                                               int
@@ -119,24 +130,32 @@ type Shell struct {
 	Surface                    ui.Element
 	Model                      *ui.Signal[*Model]
 	Content                    func()
-	WideDialog                 *ui.Signal[bool]
-	Do                         Action
-	tab                        *ui.Signal[string]
-	settings                   *ui.Signal[bool]
-	densityFocus               string
-	optionScroll               *ui.ScrollState
-	spatial, camera            *ui.Signal[bool]
-	compactTimeline            *ui.Signal[bool]
-	timelinePage               string
-	hadSteps                   bool
-	selectedEffects            *ui.Signal[bool]
-	openEffect                 *ui.Signal[string]
-	effectContext              string
-	lastObject                 string
-	timeline, inspectorScroll  *ui.ScrollState
-	note                       *ui.Signal[string]
-	noteID, noteBase           string
-	lastIndex                  int
+	MotionDock                 func()
+	PartInspector              func() (string, func())
+	MotionInspector            func()
+	SelectMotion               func(string)
+	MotionName                 func(Object) string
+	// MotionValues is sampled only while the property inspector is visible.
+	MotionValues              func() (map[string]Object, Object)
+	MotionKey                 func(string) (string, string, func())
+	WideDialog                *ui.Signal[bool]
+	Do                        Action
+	tab                       *ui.Signal[string]
+	settings                  *ui.Signal[bool]
+	densityFocus              string
+	optionScroll              *ui.ScrollState
+	spatial, camera           *ui.Signal[bool]
+	compactTimeline           *ui.Signal[bool]
+	timelinePage              string
+	hadSteps                  bool
+	selectedEffects           *ui.Signal[bool]
+	openEffect                *ui.Signal[string]
+	effectContext             string
+	lastObject                string
+	timeline, inspectorScroll *ui.ScrollState
+	note                      *ui.Signal[string]
+	noteID, noteBase          string
+	lastIndex                 int
 }
 
 func New(m *Model, do Action) *Shell {
@@ -252,8 +271,14 @@ func (p panel) field(label string, initial any, key string) {
 func (p panel) valueField(label string, initial any, key string, mixed bool) {
 	size, numeric := initial.(float64)
 	points := numeric && key == "style.fontSize" && p.SizeUnit() == "pt"
+	if numeric && strings.HasPrefix(key, "prop.") && store.Geometric(strings.TrimPrefix(key, "prop.")) {
+		initial = math.Round(size*1000) / 1000
+	}
+	if numeric && key == "style.fontSize" {
+		initial = math.Round(size*1e4) / 1e4
+	}
 	if points {
-		initial = math.Round(size*0.75*1e6) / 1e6
+		initial = math.Round(size*.75*1e4) / 1e4
 	}
 	val := str(initial)
 	if mixed {
@@ -280,6 +305,21 @@ func (p panel) valueField(label string, initial any, key string, mixed bool) {
 			p.Do(key, next)
 		}
 	}).Style(s.MinWidth(0), s.Grow(1), s.Height(p.Metrics().Field), s.Padding(4, 8), s.FontSize(13))
+	p.keyButton(key, mixed)
+}
+func (p panel) keyButton(key string, mixed bool) {
+	if p.MotionKey == nil || p.InlineText != nil || !p.MotionOpen() {
+		return
+	}
+	glyph, help, run := p.MotionKey(strings.TrimPrefix(key, "prop."))
+	if run == nil {
+		return
+	}
+	if mixed {
+		glyph = "◩"
+		help = p.T("mixed") + " · " + help
+	}
+	p.button(glyph, glyph == "◆", run).Tooltip(help).Label(help).Style(s.NoShrink(true), s.Width(23), s.Height(24), s.MinWidth(0), s.Padding(0), s.FontSize(15))
 }
 func (p panel) fieldLabel(key string) {
 	ui.Text(p.T(key)).Style(s.Width(78), s.NoShrink(true), s.FontSize(12), s.TextColor(s.Palette.TextMuted)).TooltipTruncated()

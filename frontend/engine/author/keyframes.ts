@@ -9,6 +9,7 @@ export function expandPath(a: MotionAction): MotionAction | undefined {
   if (
     a.kind !== "path" ||
     a.locked ||
+    a.relativePath ||
     !points ||
     points.length < 2 ||
     points.some((p) => p.z != null || p.w != null || p.h != null)

@@ -500,6 +500,15 @@ func (k *keyEditor) intervalFields(row O) func(O) error {
 		options = append(options, desktop.Choice{ID: name, Label: label})
 	}
 	mode := k.pick("kf.interval", cmp.Or(store.Str(row["ease"]), "linear"), options)
+	type param struct {
+		mode, key   string
+		lo, hi, def float64
+		field       *inputValue
+	}
+	params := []param{{"spring", "stiffness", 1, 2000, 145, nil}, {"spring", "damping", .1, 300, 14, nil}, {"inertia", "inertia", .1, 50, 6, nil}}
+	for i, q := range params {
+		params[i].field = ui.NewSignal(numStr(store.Num(row[q.key], q.def)))
+	}
 	coords := [4]*inputValue{}
 	initial := store.List(row["bezier"])
 	for i, v := range []float64{.33, 0, .67, 1} {
@@ -510,6 +519,12 @@ func (k *keyEditor) intervalFields(row O) func(O) error {
 	}
 	ui.Dynamic(func() {
 		if mode.Get() != "bezier" {
+			for _, q := range params {
+				if q.mode == mode.Get() {
+					label := k.T("fx." + q.key)
+					ui.Row().Style(centeredRow).Children(func() { ui.Text(label).Style(s.FontSize(13)); k.Field(label, q.field).Style(fillRest) })
+				}
+			}
 			return
 		}
 		k.hint(k.T("kf.tangents"))
@@ -528,6 +543,18 @@ func (k *keyEditor) intervalFields(row O) func(O) error {
 		name := mode.Peek()
 		if name != "linear" || row["ease"] != nil {
 			out["ease"] = name
+		}
+		for _, q := range params {
+			delete(out, q.key)
+			if q.mode == name {
+				n, err := numberField(q.field, q.lo, q.hi)
+				if err != nil {
+					return fmt.Errorf("%s · %g … %g", k.T("fx."+q.key), q.lo, q.hi)
+				}
+				if store.Has(row, q.key) || n != q.def {
+					out[q.key] = n
+				}
+			}
 		}
 		if name != "bezier" {
 			delete(out, "bezier")
@@ -670,7 +697,7 @@ func (k *keyEditor) tangentGraph(coords [4]*inputValue) {
 		at := func(x, y float64) ui.Point {
 			return ui.Point{X: r.X + pad + w*float32(x), Y: r.Y + pad + h*(1-float32(y))}
 		}
-		segment := func(a, b ui.Point) { p.Line(a.X, a.Y, b.X, b.Y, 1.5, dot) }
+		segment := func(a, b ui.Point) { drawSegment(p, a.X, a.Y, b.X, b.Y, 1.5, dot) }
 		p0, p1, p2, p3 := at(0, 0), at(v[0], v[1]), at(v[2], v[3]), at(1, 1)
 		segment(p0, p1)
 		segment(p3, p2)
@@ -682,7 +709,7 @@ func (k *keyEditor) tangentGraph(coords [4]*inputValue) {
 			t := float64(i) / 64
 			f := func(a, b float64) float64 { return 3*t*(1-t)*(1-t)*a + 3*t*t*(1-t)*b + t*t*t }
 			pt := at(f(v[0], v[2]), f(v[1], v[3]))
-			p.Line(prev.X, prev.Y, pt.X, pt.Y, 2, line)
+			drawSegment(p, prev.X, prev.Y, pt.X, pt.Y, 2, line)
 			prev = pt
 		}
 	}).OnPointer(func(e ui.PointerEvent) {

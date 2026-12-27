@@ -9,6 +9,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/qiyuanhuakai/deziroslides/internal/resource"
 	"github.com/qiyuanhuakai/deziroslides/internal/stage"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 	desktop "github.com/qiyuanhuakai/deziroslides/internal/ui"
@@ -45,6 +46,27 @@ type guideSet struct {
 	x, y []float32
 }
 type nativeEditor struct {
+	seq                                  *motionTimeline
+	film                                 *canvasFilm
+	sourceBar                            *ui.Signal[*sourceStrip]
+	sourceRecent                         []string
+	sourceDocked                         bool
+	sheet                                *ui.Signal[*dataDock]
+	part                                 *canvasPart
+	gridGrant                            [3]string
+	chartFocus                           chartSelection
+	partDrag                             *partGesture
+	crop                                 *cropSession
+	brush                                *brushSession
+	placing, shapeKind                   string
+	context                              *canvasTools
+	lastSearch                           store.SearchQuery
+	carets                               map[[2]string]int
+	perf                                 *perfTrace
+	scaleDPI                             float32
+	viewStamp                            uint64
+	viewRecords                          map[uint64]editorPosition
+	restoring                            *editorPosition
 	keyMove                              *editGesture
 	group                                *ui.Signal[string]
 	h                                    *host
@@ -61,6 +83,8 @@ type nativeEditor struct {
 	clearHint                            func()
 	selection                            []string
 	hover                                string
+	below                                []string
+	keyObject                            string
 	panKey                               bool
 	cursor                               *ui.Signal[s.CursorShape]
 	scroll, lastScroll                   time.Time
@@ -99,13 +123,39 @@ type nativeEditor struct {
 }
 
 func newNativeEditor(h *host) *nativeEditor {
-	e := &nativeEditor{group: ui.NewSignal(""), h: h, starterHidden: ui.NewSignal(""), drafts: ui.NewSignal(0), api: &editorServices{h}, renderer: stage.NewRenderer(), state: ui.NewSignal[*CanvasView](nil),
+	e := &nativeEditor{sourceBar: ui.NewSignal[*sourceStrip](nil), sheet: ui.NewSignal[*dataDock](nil), context: newCanvasTools(), group: ui.NewSignal(""), h: h, starterHidden: ui.NewSignal(""), drafts: ui.NewSignal(0), api: &editorServices{h}, renderer: stage.NewRenderer(), state: ui.NewSignal[*CanvasView](nil),
 		cursor: ui.NewSignal(s.CursorDefault), display: ui.NewSignal(editorZoom{scale: 1}), pan: editorZoom{scale: 1}, saved: map[string]editorZoom{},
 		previewing: ui.NewSignal(false), progress: ui.NewSignal(1.), hint: ui.NewSignal(""), inline: ui.NewSignal[*inlineEdit](nil),
-		rulers: ui.NewSignal(false), snap: ui.NewSignal(true), guides: map[string]guideSet{}, picked: ui.NewSignal(0),
+		rulers: ui.NewSignal(h.prefs.Rulers), snap: ui.NewSignal(!h.prefs.NoSnap), guides: map[string]guideSet{}, picked: ui.NewSignal(0),
 		treeScroll: ui.NewScrollState(), linkScroll: ui.NewScrollState(), reviewScroll: ui.NewScrollState(), navFilter: ui.NewSignal(""), pageScroll: ui.NewScrollState(), sorterScroll: ui.NewScrollState(), sort: ui.NewSignal(false), collapsed: h.shell.FoldLeft, thumbSize: ui.NewSignal(float32(202)), thumbWidth: h.shell.LeftWidth,
 		dialog: ui.NewSignal[*editDialog](nil), dialogOpen: ui.NewSignal(false), reviews: ui.NewSignal(0)}
+	e.seq = newMotionTimeline(e)
+	h.shell.MotionDock = e.seq.draw
+	h.shell.MotionInspector = e.seq.inspector
+	h.shell.PartInspector = e.partInspector
+	h.shell.MotionName = func(o O) string { return (&seqLane{raw: o, kind: store.Str(o["kind"])}).visualName(e.seq) }
+	h.shell.SelectMotion = func(key string) {
+		if !h.shell.MotionOpen() {
+			h.shell.ShowMotion()
+		}
+		t := e.seq
+		if t.idx == 0 && t.source != 0 {
+			t.seek(1)
+		}
+		if l := t.lookup["m"+key]; l != nil {
+			t.selectLane(l, false, true)
+			t.reveal(l)
+		}
+	}
+	h.shell.MotionValues = e.seq.fieldValues
+	h.shell.MotionKey = e.seq.fieldKey
+	h.shell.BeforeWorkspace = e.seq.finishPose
 	h.shell.OnWorkspace = func() {
+		if !h.shell.MotionOpen() {
+			e.seq.leave()
+		} else if e.cv != nil {
+			e.seq.sync(false, true)
+		}
 		e.sort.Set(false)
 		if e.ctx != nil {
 			if h.shell.FocusMode.Peek() {
@@ -131,7 +181,21 @@ func (h *host) reviewsChanged() {
 	}
 }
 func (e *nativeEditor) close() {
+	if e.seq != nil {
+		e.seq.halt()
+	}
+	if e.drag != nil {
+		e.drag.stop()
+	}
+	e.endTrace()
+	e.stopFilm()
+	if d := e.editingSource(); d != nil {
+		d.stop()
+	}
+	e.sourceRecent = nil
 	e.thumbs.close()
+	e.renderer.Release()
+	resource.Shared.TrimIdle(time.Now())
 	if e.stopPreview != nil {
 		e.stopPreview()
 	}
@@ -143,6 +207,7 @@ func (e *nativeEditor) close() {
 func (e *nativeEditor) refresh(v CanvasView) {
 	prev := e.cv
 	workspace := prev == nil || prev.Navigator.Workspace != v.Navigator.Workspace
+	e.capturePosition(workspace)
 	changed := workspace || prev.Navigator.Scene != v.Navigator.Scene
 	// Finishing a paged open replaces the provisional plan without an edit.
 	// Its revision stays unchanged, but the page list and evaluator are new.
@@ -157,7 +222,17 @@ func (e *nativeEditor) refresh(v CanvasView) {
 	}
 	if changed {
 		if workspace {
+			e.gridGrant = [3]string{}
+			e.sourceRecent = nil
+			e.brush = nil
+			e.crop = nil
+			if prev != nil {
+				e.renderer.Reset()
+				resource.Shared.TrimIdle(time.Now())
+			}
 			clear(e.saved)
+			clear(e.carets)
+			e.lastSearch = store.SearchQuery{}
 			clear(e.guides)
 			e.sort.Set(false)
 			e.lastRevealed = [2]string{}
@@ -177,6 +252,8 @@ func (e *nativeEditor) refresh(v CanvasView) {
 		}
 		e.display.Set(e.pan)
 		e.wheel = 0
+		e.placing = ""
+		e.crop = nil
 		e.hover = ""
 	}
 	if changed || prev.Navigator.Current != v.Navigator.Current {
@@ -184,25 +261,61 @@ func (e *nativeEditor) refresh(v CanvasView) {
 			e.setPick(pagePick{anchor: v.Navigator.Current, ids: []string{v.Navigator.Current}})
 		}
 	}
+	if d := e.editingSource(); d != nil && !d.writing && (changed || prev.Index != v.Index) {
+		d.finish()
+	}
 	e.cv = &v
 	e.selection = slices.Clone(v.Selection)
+	if f := e.film; f != nil && (changed || prev.Index != v.Index || len(e.selection) != 1 || e.selection[0] != f.owner || f.clipID() != f.id) {
+		e.stopFilm()
+	}
+	if sample || len(e.selection) != 1 || e.chartFocus.source != nil && e.chartFocus.source.ID != e.selection[0] {
+		e.chartFocus = chartSelection{}
+	}
+	if e.part != nil && (changed || len(e.selection) != 1 || e.selection[0] != e.part.owner) {
+		e.clearPart()
+	}
+	if changed || !slices.Contains(e.selection, e.keyObject) {
+		e.keyObject = ""
+	}
 	if sample {
 		e.cancelPreview()
+		if e.drag != nil {
+			e.drag.stop()
+			e.snapped = guideSet{}
+			e.cursor.Set(s.CursorDefault)
+		}
 		e.drag = nil
+		e.toolDrag(false)
 		if update {
 			// Changing the current page alone keeps every rendered thumbnail valid.
 			if reloaded {
 				e.thumbs.sync(&v)
 			}
-			e.renderer.Bind(v.Plan)
-			var err error
-			e.eval, err = stage.NewEvaluator(v.Plan)
-			if err != nil {
-				e.problem = err.Error()
-				e.frame = nil
+			if workspace || e.eval == nil || prev.Plan != v.Plan {
+				e.renderer.Bind(v.Plan)
+				var err error
+				e.eval, err = stage.NewEvaluator(v.Plan)
+				if err != nil {
+					e.problem = err.Error()
+					e.frame = nil
+				}
 			}
 		}
 		e.sample(math.Inf(1), nil)
+	}
+	if e.seq != nil {
+		e.seq.sync(changed, sample)
+	}
+	e.finishPosition()
+	if e.sheet != nil {
+		if d := e.sheet.Peek(); d != nil && (sample || d.node() == nil) {
+			if workspace || changed {
+				d.close()
+			} else {
+				d.refresh()
+			}
+		}
 	}
 	e.state.Set(&v)
 	if e.h.files.panel == nil {
@@ -231,6 +344,13 @@ func (e *nativeEditor) sample(ms float64, patches map[string]O) {
 	if len(patches) > 0 {
 		opts["edit"] = patches
 	}
+	if e.perf != nil && e.perf.active {
+		if !math.IsInf(ms, 1) {
+			e.traceAction("perfSampling")
+		}
+		start := time.Now()
+		defer func() { e.perf.evaluation += time.Since(start) }()
+	}
 	f, err := e.eval.Sample(e.cv.Index, ms, opts)
 	if err != nil {
 		e.problem = err.Error()
@@ -240,7 +360,7 @@ func (e *nativeEditor) sample(ms float64, patches map[string]O) {
 	e.problem = ""
 	e.repaint()
 }
-func (e *nativeEditor) stateAt() store.State { return e.h.local(e.h.doc.Visible()).At(e.cv.Index).S }
+func (e *nativeEditor) stateAt() store.State { return e.cv.Plan.At(e.cv.Index).S }
 func (e *nativeEditor) repaint()             { e.plane.Repaint() }
 func (e *nativeEditor) notify(label string) {
 	if e.clearHint != nil {
@@ -252,14 +372,25 @@ func (e *nativeEditor) notify(label string) {
 	}
 }
 func (e *nativeEditor) fail(err error) {
-	if err != nil {
+	if err != nil && err != errDataDialog {
 		e.notify(e.h.fileError(err))
 	}
 }
 func (e *nativeEditor) do(k, v string) { e.fail(e.h.act(k, v)) }
 func (e *nativeEditor) tool(k string)  { e.do("author", k) }
 func (e *nativeEditor) selectObjects(ids []string) {
+	if e.film != nil && (len(ids) != 1 || ids[0] != e.film.owner) {
+		e.stopFilm()
+	}
 	e.selection = slices.Clone(ids)
+	if e.seq != nil {
+		e.seq.objectSelection()
+	}
+	e.chartFocus = chartSelection{}
+	e.toolsChanged()
+	if !slices.Contains(ids, e.keyObject) {
+		e.keyObject = ""
+	}
 	e.hover = ""
 	e.repaint()
 }
@@ -277,6 +408,11 @@ func (e *nativeEditor) cancelPreview() {
 	e.progress.Set(1)
 }
 func (e *nativeEditor) preview() {
+	if t := e.seq; t != nil && e.h.shell.MotionOpen() {
+		t.toggle(1)
+		return
+	}
+	e.stopFilm()
 	if e.previewing.Peek() {
 		e.cancelPreview()
 		e.sample(math.Inf(1), nil)
@@ -338,27 +474,38 @@ func (e *nativeEditor) content() {
 				e.quickBar(outer)
 				e.feedback()
 			})
+			e.dataPanel()
 		})
 	})
 	e.dialogs()
 }
 func (e *nativeEditor) canvas() {
 	p := e.h.prefs
-	e.plane = ui.Box().Focusable().FocusRing(false).Label(p.T("canvasMenu")).Style(fillRest, s.Width(s.Fill), s.Overflow(s.Clip), s.Dynamic(func() s.Attr { return s.Cursor(e.cursor.Get()) })).
+	e.plane = ui.Box().Focusable().TextClient(canvasClient{e}).FocusRing(false).Label(p.T("canvasMenu")).Style(fillRest, s.Width(s.Fill), s.Overflow(s.Clip), s.Dynamic(func() s.Attr { return s.Cursor(e.cursor.Get()) })).
 		Draw(e.paint).OnPointer(e.pointer).OnPointerMove(e.move).OnScroll(e.onScroll).OnKey(e.key).OnKeyUp(e.keyUp).OnFocus(func(on bool) {
 		if !on {
 			e.panKey = false
+			if e.partDrag != nil {
+				e.partPointer(ui.PointerEvent{Kind: ui.PointerCancel})
+			}
+			if e.drag != nil {
+				e.abandonDrag()
+			}
+			e.cursor.Set(s.CursorDefault)
 			e.fail(e.endNudge(true))
 		}
 	})
 	e.plane.OnHover(func(on bool) {
+		if !on && e.drag == nil {
+			e.cursor.Set(s.CursorDefault)
+		}
 		if !on && e.hover != "" {
 			e.hover = ""
 			e.repaint()
 		}
 	})
 	e.plane.OnMenuPress(func(at ui.Point) {
-		if e.text != nil {
+		if e.text != nil || e.editingSource() != nil {
 			if err := e.commitText(); err != nil {
 				e.fail(err)
 				return
@@ -366,13 +513,20 @@ func (e *nativeEditor) canvas() {
 		}
 		e.plane.Focus()
 		r := e.plane.Bounds()
+		e.below = e.objectsAt(at.X-r.X, at.Y-r.Y)
 		_, id := e.hit(at.X-r.X, at.Y-r.Y)
+		// Right-clicking a visible overlap keeps an explicitly chosen lower object.
+		if len(e.selection) == 1 && slices.Contains(e.below, e.selection[0]) {
+			return
+		}
 		e.choose(selectedIDs(e.selection, id, false))
 	})
 	p.ContextMenu(e.plane, nil, e.canvasMenu)
 	e.groupBar()
 	e.inlineView()
 	e.starter()
+	e.contextBar()
+	e.sourcePanel()
 }
 func (e *nativeEditor) feedback() {
 	p := e.h.prefs

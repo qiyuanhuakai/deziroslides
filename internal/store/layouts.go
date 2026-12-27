@@ -25,7 +25,7 @@ func Theme(id string) O {
 		"Title": O{"fontSize": 52, "fontWeight": 700}, "Heading": O{"fontSize": 35, "fontWeight": 700, "color": accent},
 		"Body": O{"fontSize": 28}, "Caption": O{"fontSize": 21, "color": muted}, "Citation": O{"fontSize": 18, "color": muted},
 		"Emphasis": O{"fontSize": 31, "fontWeight": 650, "color": accent}, "Code": O{"fontSize": 22, "fontFamily": "monospace"},
-		"Equation": O{"fontSize": 33}}
+		"Subtitle": O{"fontSize": 32, "color": muted}, "Label": O{"fontSize": 20, "fontWeight": 600, "color": accent}, "Annotation": O{"fontSize": 18, "italic": true, "color": muted}, "Equation": O{"fontSize": 33}}
 	fill := "#D7E4FF"
 	if id == "night" {
 		fill = "#28436a"

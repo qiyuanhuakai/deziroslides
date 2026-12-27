@@ -1,5 +1,5 @@
 import { clamp, mix, type MotionFrame } from "./types";
-import { curve, staggered } from "./math";
+import { curve, staggered, dataStagger } from "./math";
 import type { Obj } from "../plan";
 import type { Dataset } from "../data";
 
@@ -235,11 +235,13 @@ export function chartMotion(
     cols[1];
 
   const items = d.map((row, i) => {
-    const r = curve(
-      a,
-      staggered(shape.raw, shape.duration, i, n, a.staggerMs ?? 0),
-      true,
-    );
+    const r = a.dataOrder?.length
+      ? dataStagger(a, row.id, shape.raw, shape.duration)
+      : curve(
+          a,
+          staggered(shape.raw, shape.duration, i, n, a.staggerMs ?? 0),
+          true,
+        );
     const q = dataPose(
       i,
       n,

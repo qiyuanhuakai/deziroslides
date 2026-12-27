@@ -291,6 +291,7 @@ func verifyContainer(f *os.File) error {
 	if e != nil {
 		return e
 	}
+	defer a.Close()
 	_, e = compileArchive(a, true)
 	return e
 }
@@ -319,6 +320,13 @@ func ValidateTarget(path string, kind string, overwrite bool) error {
 	return nil
 }
 func WriteProject(ctx context.Context, t dzs.Transaction, d O, p dzs.Package) error {
+	return writeProject(ctx, t, d, p, nil)
+}
+
+// A captured editor snapshot is already compiled. Raw imports and conversions
+// have no such plan. In both cases verifyContainer reads back the new archive,
+// checks every entry and compiles the on-disk data before the atomic swap.
+func writeProject(ctx context.Context, t dzs.Transaction, d O, p dzs.Package, plan *Plan) error {
 	if err := ValidateTarget(t.Path, p.Kind, t.Overwrite); err != nil {
 		return err
 	}
@@ -329,11 +337,14 @@ func WriteProject(ctx context.Context, t dzs.Transaction, d O, p dzs.Package) er
 		}
 		t.Expected = &b
 	}
-	plan, e := Compile(d)
-	if e != nil {
-		return e
+	if plan == nil {
+		var e error
+		plan, e = Compile(d)
+		if e != nil {
+			return e
+		}
 	}
-	if e = ValidateReferences(plan); e != nil {
+	if e := ValidateReferences(plan); e != nil {
 		return e
 	}
 	t.Write = func(w io.Writer) error { return p.Write(ctx, w, d) }
@@ -553,11 +564,10 @@ func (s *Store) SaveSnapshot(ctx context.Context, path string, r Snapshot, opt S
 			}
 			s.current = rebind(s.current)
 			s.saved = rebind(s.saved)
-			for i, p := range s.undo {
-				s.undo[i] = rebind(p)
-			}
-			for i, p := range s.redo {
-				s.redo[i] = rebind(p)
+			for _, stack := range [][]historyEntry{s.undo, s.redo} {
+				for i := range stack {
+					stack[i].rebind(c.ID, rebind)
+				}
 			}
 		}
 		s.origin = &Origin{GitSource: gitSave, Container: c, Source: path, Fingerprint: stamp, SourceMode: r.Origin.SourceMode, Protected: r.Origin.Protected, RecoverySource: r.Origin.RecoverySource}
@@ -571,7 +581,10 @@ func (s *Store) SaveSnapshot(ctx context.Context, path string, r Snapshot, opt S
 	}
 	// A Save As forks the package identity. Reassociate private recordings
 	// in the destination without mutating a snapshot still used by a reader.
-	return WriteProject(ctx, t, recordingDomain(r.Doc, c.ID), c)
+	if len(List(r.Doc["recordings"])) > 0 {
+		return WriteProject(ctx, t, recordingDomain(r.Doc, c.ID), c)
+	}
+	return writeProject(ctx, t, r.Doc, c, r.Plan)
 }
 
 // Kind-aware codes cross IPC without carrying user text or absolute paths.

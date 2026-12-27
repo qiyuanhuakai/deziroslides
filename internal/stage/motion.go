@@ -47,11 +47,31 @@ func matchPart(m store.O, i int, id string) bool {
 	}
 	return true
 }
+func orderedAlpha(m store.O, i, n int, key string) float32 {
+	order := store.List(m["dataOrder"])
+	if len(order) == 0 {
+		return stagger(m, i, n)
+	}
+	idx := -1
+	for j, v := range order {
+		if v == key {
+			idx = j
+			break
+		}
+	}
+	if idx < 0 {
+		return 1
+	}
+	d := max(1, value(m, "duration", 1))
+	gap := min(.88*d/float32(max(1, len(order)-1)), value(m, "staggerMs", 0))
+	q := clamp((value(m, "raw", 0)*d - gap*float32(idx)) / (d - gap*float32(len(order)-1)))
+	return q * q * (3 - 2*q)
+}
 func itemAlpha(n *Node, i, total int, id string) float32 {
 	t := float32(1)
 	for _, m := range n.Motion {
 		if m["kind"] == "rows" && matchPart(m, i, id) {
-			t *= stagger(m, i, total)
+			t *= orderedAlpha(m, i, total, id)
 		}
 	}
 	return t
@@ -419,7 +439,7 @@ func particles(p *ui.Painter, n *Node, m store.O, alpha float32, budget int) int
 		for j := 1; j <= ticks && used < budget; j++ {
 			tail := t - float32(math.Copysign(float64(trail), float64(rate)))*float32(j)/float32(ticks)
 			u, v := pos(clamp(tail))
-			p.Line(x, y, u, v, .6*size, tint(color, 1-(float32(j)-.5)/float32(ticks)))
+			p.StrokePath(new(ui.Path).MoveTo(x, y).LineTo(u, v), .6*size, tint(color, 1-(float32(j)-.5)/float32(ticks)))
 			used++
 			x, y = u, v
 			if tail <= 0 || tail >= 1 {

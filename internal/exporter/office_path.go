@@ -37,6 +37,15 @@ func projectedGeometry(o *OfficeObject) string {
 }
 func wireGeometry(o *OfficeObject) string {
 	p, b := o.Node.Path, o.Box
+	if len(o.Node.Route) > 0 {
+		var body strings.Builder
+		body.WriteString("<a:moveTo>" + pt(float64(p[0])-b[0], float64(p[1])-b[1]) + "</a:moveTo>")
+		for _, a := range o.Node.Route {
+			body.WriteString("<a:lnTo>" + pt(float64(a[0])-b[0], float64(a[1])-b[1]) + "</a:lnTo>")
+		}
+		body.WriteString("<a:lnTo>" + pt(float64(p[4])-b[0], float64(p[5])-b[1]) + "</a:lnTo>")
+		return customPath(body.String(), b[2], b[3])
+	}
 	dot := func(i int) string { return pt(float64(p[i])-b[0], float64(p[i+1])-b[1]) }
 	return customPath("<a:moveTo>"+dot(0)+"</a:moveTo><a:quadBezTo>"+dot(2)+dot(4)+"</a:quadBezTo>", b[2], b[3])
 }
@@ -177,4 +186,32 @@ func (s *officeSlide) paths(o *OfficeObject) string {
 		return s.group(o, items.String())
 	}
 	return items.String()
+}
+
+// Build a normal editable DrawingML freeform, including connection sites.
+// X/Y guides use the actual shape extent, independent of path coordinates.
+func localGeometry(o *OfficeObject) string {
+	g := o.Node.Geometry
+	var data, defs, sites strings.Builder
+	for i, q := range g.Ports {
+		x, y := float64(q[0]), float64(q[1])
+		angle := math.Mod(math.Atan2(y-.5, x-.5)*180/math.Pi+360, 360)
+		fmt.Fprintf(&defs, `<a:gd name="sx%d" fmla="*/ w %d 100000"/><a:gd name="sy%d" fmla="*/ h %d 100000"/>`, i, int(math.Round(x*1e5)), i, int(math.Round(y*1e5)))
+		fmt.Fprintf(&sites, `<a:cxn ang="%d"><a:pos x="sx%d" y="sy%d"/></a:cxn>`, int(angle*60000), i, i)
+	}
+	for _, op := range g.Ops {
+		if op[0] == 4 {
+			data.WriteString("<a:close/>")
+			continue
+		}
+		tag := [...]string{"moveTo", "lnTo", "quadBezTo", "cubicBezTo"}[int(op[0])]
+		data.WriteString("<a:" + tag + ">")
+		for i := 1; i < len(op); i += 2 {
+			data.WriteString(pt(float64(op[i]), float64(op[i+1])))
+		}
+		data.WriteString("</a:" + tag + ">")
+	}
+	out := customPath(data.String(), float64(o.Node.Width), float64(o.Node.Height))
+	out = strings.Replace(out, "<a:gdLst/>", "<a:gdLst>"+defs.String()+"</a:gdLst>", 1)
+	return strings.Replace(out, "<a:cxnLst/>", "<a:cxnLst>"+sites.String()+"</a:cxnLst>", 1)
 }

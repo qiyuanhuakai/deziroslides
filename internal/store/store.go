@@ -25,7 +25,8 @@ type Snapshot struct {
 type Store struct {
 	mu             sync.RWMutex
 	current, saved *Plan
-	undo, redo     []*Plan
+	undo, redo     []historyEntry
+	stamp          uint64
 	revision       uint64
 	path           string
 	origin         *Origin
@@ -71,6 +72,7 @@ func (s *Store) Load(d O, path string) error {
 	s.origin = &Origin{sessionID: uuid.NewString()}
 	s.revision = serial.Add(1)
 	s.undo, s.redo = nil, nil
+	s.stamp = 0
 	return nil
 }
 func (s *Store) Change(rev uint64, preview bool, edit func(O, *Plan) error) (uint64, error) {
@@ -112,6 +114,7 @@ func (s *Store) changeAs(rev uint64, preview bool, source string, edit func(O, *
 	if source != "" && d["schemaVersion"] == PresentationVersion {
 		markOrigins(d, Differences(r.Doc, d), source)
 	}
+	shareTree(r.Doc, d)
 	p, err := recompile(d, r.Plan)
 	if err != nil {
 		return rev, err
@@ -127,20 +130,27 @@ func (s *Store) changeAs(rev uint64, preview bool, source string, edit func(O, *
 		return s.revision, issue("CONFLICT", "/expected_revision")
 	}
 	if !preview {
-		s.undo = append(s.undo, r.Plan)
+		s.undo = append(s.undo, s.archiveCurrent())
+		s.stamp = 0
 		if len(s.undo) > 100 {
-			s.undo = append([]*Plan{}, s.undo[len(s.undo)-100:]...)
+			s.undo[0] = historyEntry{}
+			s.undo = s.undo[1:]
 		}
 		s.redo = nil
+		s.trimPlans()
 		s.current = p
 		s.revision = serial.Add(1)
 	}
 	return s.revision, nil
 }
 func (s *Store) History(redo bool) bool {
+	changed, _ := s.ManualHistory(redo)
+	return changed
+}
+func (s *Store) ManualHistory(redo bool) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.history(redo)
+	return s.history(redo, false)
 }
 func (s *Store) HistoryAt(rev uint64, redo bool) (uint64, error) {
 	s.mu.Lock()
@@ -148,34 +158,35 @@ func (s *Store) HistoryAt(rev uint64, redo bool) (uint64, error) {
 	if rev != s.revision {
 		return s.revision, issue("CONFLICT", "/expected_revision")
 	}
-	stack := s.undo
-	if redo {
-		stack = s.redo
-	}
-	if len(stack) > 0 {
-		next := stack[len(stack)-1]
-		if err := enforceFields(s.current, next, Differences(s.current.Doc, next.Doc), Task{}, nil); err != nil {
-			return s.revision, err
-		}
-	}
-	s.history(redo)
-	return s.revision, nil
+	_, err := s.history(redo, true)
+	return s.revision, err
 }
-func (s *Store) history(redo bool) bool {
+func (s *Store) history(redo, check bool) (bool, error) {
 	from, to := &s.undo, &s.redo
 	if redo {
 		from, to = to, from
 	}
 	if len(*from) == 0 {
-		return false
+		return false, nil
 	}
-	*to = append(*to, s.current)
 	i := len(*from) - 1
-	s.current = (*from)[i]
-	(*from)[i] = nil
+	next, err := (*from)[i].restore(s.current)
+	if err != nil {
+		return false, err
+	}
+	if check {
+		if err = enforceFields(s.current, next, Differences(s.current.Doc, next.Doc), Task{}, nil); err != nil {
+			return false, err
+		}
+	}
+	*to = append(*to, s.archiveCurrent())
+	s.stamp = (*from)[i].stamp
+	s.current = next
+	(*from)[i] = historyEntry{}
 	*from = (*from)[:i]
+	s.trimPlans()
 	s.revision = serial.Add(1)
-	return true
+	return true, nil
 }
 
 // AtomicWrite keeps the previous project intact if writing or syncing fails.

@@ -1,7 +1,7 @@
 import { rich } from "../content";
 import type { Obj } from "../plan";
 import { clamp, type MotionFrame } from "./types";
-import { curve, staggered } from "./math";
+import { curve, staggered, dataStagger } from "./math";
 
 // Hash an individual paragraph, not its position in the text box. Duplicate
 // occurrences are disambiguated within the same object. Never split the model.
@@ -146,8 +146,9 @@ export function paintParts(
                   "%,transparent)",
               );
         } else {
-          const t =
-            a.index != null || a.rowId || a.columnId
+          const t = a.dataOrder?.length
+            ? dataStagger(a, id, m.raw, m.duration)
+            : a.index != null || a.rowId || a.columnId
               ? r
               : curve(
                   a,
@@ -196,11 +197,13 @@ export function paintParts(
           (a.columnId && a.columnId !== g.dataset.series)
         )
           continue;
-        const t = curve(
-          a,
-          staggered(m.raw, m.duration, i, items.length, a.staggerMs),
-          true,
-        );
+        const t = a.dataOrder?.length
+          ? dataStagger(a, g.dataset.item, m.raw, m.duration)
+          : curve(
+              a,
+              staggered(m.raw, m.duration, i, items.length, a.staggerMs),
+              true,
+            );
         if (k === "grow" && g.dataset.zero) {
           const base = Number(g.dataset.zero);
           for (const bar of g.querySelectorAll("rect")) {
@@ -209,7 +212,12 @@ export function paintParts(
           }
           for (const value of g.querySelectorAll("text"))
             style(value, "opacity", String(t));
-        } else style(g, "opacity", String(clamp(r * items.length - i)));
+        } else
+          style(
+            g,
+            "opacity",
+            String(a.dataOrder?.length ? t : clamp(r * items.length - i)),
+          );
       }
       if (k === "line")
         for (const line of face.querySelectorAll<SVGPathElement>(

@@ -26,9 +26,47 @@ func (h *host) flushNote() error {
 
 func (h *host) act(k, v string) error {
 	if h.editor != nil {
+		if k == "shortcutGuide" {
+			h.editor.shortcutGuide()
+			return nil
+		}
+		if k == "perfView" {
+			h.editor.showPerformance()
+			return nil
+		}
+		if h.editor.perf != nil && h.editor.perf.active {
+			label := "perfAction"
+			switch k {
+			case "save", "saveAs":
+				label = "perfSaving"
+			case "page.scene", "page.goto", "seek":
+				label = "perfNavigation"
+			case "select", "selection":
+				label = "perfSelection"
+			}
+			h.editor.traceAction(label)
+		}
+	}
+	if h.editor != nil {
+		if k == "findText" || k == "replaceText" || k == "replaceFonts" {
+			return h.editor.searchAction(k)
+		}
 		if handled, err := h.editor.beforeAction(k, v); handled || err != nil {
 			return err
 		}
+	}
+	if (k == "shapeLibrary" || k == "shapeMenu") && h.editor != nil && h.editor.eval != nil {
+		return h.editor.shapePicker(k == "shapeMenu")
+	}
+	if k == "placeText" {
+		if h.editor != nil && h.editor.eval != nil {
+			return h.editor.placeText()
+		}
+		// A shell-only host has no canvas to collect placement coordinates.
+		k = "text"
+	}
+	if k == "shapeLibrary" {
+		k = "shape"
 	}
 	if strings.HasPrefix(k, "files.") || k == "fileShare" || k == "fileInsert" || k == "fileLibrary" {
 		return h.fileAction(k, v)
@@ -154,10 +192,20 @@ func (h *host) act(k, v string) error {
 		return errors.New(t("readonly"))
 	}
 	root := h.doc.Read()
+	if k == "delStep" && h.index > 0 && root.Book != nil && h.editor != nil && h.editor.seq != nil && h.editor.cv != nil {
+		h.editor.seq.stepCommand(k)
+		return nil
+	}
 	r := h.local(root)
 	switch k {
 	case "undo", "redo":
-		h.doc.History(k == "redo")
+		changed, err := h.doc.ManualHistory(k == "redo")
+		if err != nil {
+			return err
+		}
+		if changed && h.editor != nil {
+			h.editor.restorePosition(h.doc.HistoryStamp())
+		}
 		h.refresh()
 		return nil
 	case "save", "saveAs":
@@ -166,6 +214,11 @@ func (h *host) act(k, v string) error {
 		return h.copyObjects(root)
 	case "duplicate", "paste":
 		return h.pasteObjects(root, k == "duplicate", v)
+	}
+	if h.editor != nil && h.editor.seq != nil {
+		if ok, err := h.editor.seq.input(k, v); ok {
+			return err
+		}
 	}
 	i, ids := h.index, h.selection
 	if k == "copyStyle" {
@@ -176,7 +229,7 @@ func (h *host) act(k, v string) error {
 		if o["type"] == "group" {
 			return errors.New(t("copyOne"))
 		}
-		h.format = store.Copy(store.Obj(o["style"]))
+		h.format = collectFormat(o)
 		if h.editor != nil {
 			h.editor.notify(h.prefs.T("paintReady"))
 		}
@@ -194,6 +247,9 @@ func (h *host) act(k, v string) error {
 	}
 	if k == "delete" && h.scope != "step-only" {
 		ids = removalIDs(r.At(i).S, ids)
+	}
+	if k == "ungroup" && (len(ids) != 1 || r.At(i).S.Elements[ids[0]]["type"] != "group") {
+		return errors.New(t("NOT_A_GROUP"))
 	}
 	if k == "delete" || k == "group" || k == "ungroup" || k == "effect" || strings.HasPrefix(k, "prop.") || strings.HasPrefix(k, "style.") {
 		if k == "delete" && (h.scope == "global" || i == 0) && slices.ContainsFunc(ids, func(key string) bool { return r.At(i).S.Elements[key]["x-plane"] == true }) {
@@ -266,7 +322,13 @@ func (h *host) act(k, v string) error {
 				if o["type"] == "group" || o["x-locked"] == true {
 					continue
 				}
-				if e := ed.Patch(id, O{"style": store.Copy(h.format)}, false); e != nil {
+				look := paintStyle(h.format, o)
+				if len(look) == 0 {
+					continue
+				}
+				patch := O{"style": look}
+				h.reflowText(id, patch)
+				if e := ed.Patch(id, patch, false); e != nil {
 					return e
 				}
 			}
@@ -375,10 +437,11 @@ func (h *host) act(k, v string) error {
 					return errors.New(t("unlockFirst"))
 				}
 				for key := range patch {
-					if !store.Editable(store.Str(scene.Elements[id]["type"]), key) {
+					if !store.DirectEditable(scene.Elements[id], key) {
 						return errors.New(t("invalid"))
 					}
 				}
+				h.reflowText(id, patch)
 				if e := ed.Patch(id, patch, false); e != nil {
 					return e
 				}
@@ -452,6 +515,7 @@ func (h *host) act(k, v string) error {
 						patch = O{"style": patch}
 						ed.FormatText(id, key, patch)
 					}
+					h.reflowText(id, patch)
 					if e := ed.Patch(id, patch, false); e != nil {
 						return e
 					}

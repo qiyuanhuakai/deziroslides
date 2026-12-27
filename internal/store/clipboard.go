@@ -54,6 +54,9 @@ func (e Edit) paste(objects []O, source, destination string) ([]string, error) {
 	return e.pasteMapped(objects, source, destination, false)
 }
 func (e Edit) pasteMapped(objects []O, source, destination string, isolated bool, mapping ...map[string]string) ([]string, error) {
+	return e.pasteAt(objects, source, destination, isolated, nil, mapping...)
+}
+func (e Edit) pasteAt(objects []O, source, destination string, isolated bool, positions map[string]O, mapping ...map[string]string) ([]string, error) {
 	names := make(map[string]string, len(objects))
 	if len(mapping) > 0 {
 		names = mapping[0]
@@ -94,13 +97,26 @@ func (e Edit) pasteMapped(objects []O, source, destination string, isolated bool
 			for _, k := range []string{"from", "to"} {
 				if endpoint := names[Str(o[k])]; endpoint != "" {
 					o[k] = endpoint
+				} else if Str(o[k]) == "" && !isolated {
+					a := Obj(o["anchor"])
+					if a == nil {
+						a = Obj(o["x-anchor"])
+					}
+					if q := Obj(a[k]); q != nil {
+						q["x"] = Num(q["x"], 0) + 24
+						q["y"] = Num(q["y"], 0) + 24
+					}
 				}
 			}
 		} else if parent := names[Str(o["parentId"])]; parent != "" {
 			o["parentId"] = parent
 		} else {
-			o["x"] = Num(o["x"], 0) + 24
-			o["y"] = Num(o["y"], 0) + 24
+			if at := positions[Str(src["id"])]; at != nil {
+				o["x"], o["y"] = at["x"], at["y"]
+			} else {
+				o["x"] = Num(o["x"], 0) + 24
+				o["y"] = Num(o["y"], 0) + 24
+			}
 			roots = append(roots, id)
 		}
 		e.Add(o)

@@ -5,6 +5,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/qiyuanhuakai/deziroslides/internal/resource"
 	"os"
 	"runtime"
 	"slices"
@@ -64,9 +65,11 @@ func (r desktopRun) pageBenchmark() O {
 			f := r.editor.frame
 			id := ids[requested]
 			e := r.editor.thumbs.entries[id]
-			if r.slideID == id && f != nil && len(f.Nodes) == 21 && f.ByID("marker") != nil && f.ByID("marker").Text == fmt.Sprintf("Page %d", requested+1) && e != nil && e.ready && e.bitmap != nil && e.generation == r.editor.thumbs.generation.Load() {
+			_, loaded := r.editor.thumbs.cache.Get(id)
+			if r.slideID == id && f != nil && len(f.Nodes) == 21 && f.ByID("marker") != nil && f.ByID("marker").Text == fmt.Sprintf("Page %d", requested+1) && e != nil && e.ready && loaded && e.generation == r.editor.thumbs.generation.Load() {
 				settled = time.Now()
-				thumbs = max(thumbs, len(r.editor.thumbs.order))
+				count, _ := resource.Shared.Measure(r.editor.thumbs.cache.Owner, resource.Thumbnails)
+				thumbs = max(thumbs, int(count))
 			}
 		})
 		close(installed)

@@ -32,7 +32,7 @@ func Editable(typ, k string) bool {
 		return typ != "group"
 	}
 	if typ == "edge" {
-		return k == "curve" || k == "label"
+		return k == "curve" || k == "label" || k == "from" || k == "to"
 	}
 	if Geometric(k) {
 		if k == "w" || k == "h" {
@@ -129,6 +129,14 @@ func compileScene(d O, old *Plan) (*Plan, error) {
 			ops[id] = true
 		}
 		reuse = reuse && i < len(old.Steps) && reflect.DeepEqual(v, List(old.Doc["steps"])[i])
+		if reuse && old.Steps[i].Window != nil {
+			reuse = false
+		}
+		if Has(o, "x-stopBefore") && len(List(o["ops"])) == 0 {
+			prev := plan.At(i)
+			plan.Steps = append(plan.Steps, Step{P: prev.P, S: prev.S, Tracks: []*Track{}})
+			continue
+		}
 		if reuse {
 			plan.Steps = append(plan.Steps, old.Steps[i])
 			for _, tr := range old.Steps[i].Tracks {
@@ -151,6 +159,12 @@ func references(s State, o O, path string) error {
 	if o["type"] == "edge" {
 		for _, key := range []string{"from", "to"} {
 			n := Str(o[key])
+			if n == "" {
+				a := Obj(Obj(o["x-anchor"])[key])
+				if math.Abs(Num(a["x"], 1e15)) <= 1e12 && math.Abs(Num(a["y"], 1e15)) <= 1e12 {
+					continue
+				}
+			}
 			t := s.Elements[n]["type"]
 			if t != "shape" && t != "text" {
 				return issue("DANGLING_REFERENCE", path+"/"+key, id, n)
@@ -207,6 +221,8 @@ func position(at any, prev *Track, end int) (int, bool) {
 		v, e := strconv.Atoi(n)
 		if prefix == "<<" {
 			end = prev.Start
+		} else if prefix == "<" {
+			end = prev.End
 		}
 		return end + v, e == nil && v >= 0 && end+v >= end
 	}
@@ -481,7 +497,13 @@ func (st *Step) finish(t *Track) error {
 			s.Order = slices.Delete(s.Order, i, i+1)
 		}
 	case "update", "camera", "hide":
-		st.S.set(id, withStyle(st.S.get(id)))
+		next := withStyle(st.S.get(id))
+		if next["type"] == "edge" {
+			if err := references(st.S, next, t.path+"/set"); err != nil {
+				return err
+			}
+		}
+		st.S.set(id, next)
 		if !t.Temp {
 			st.P.set(id, withStyle(st.P.get(id)))
 		}

@@ -52,11 +52,13 @@
     "collection":{"type":"array","items":{"$ref":"#/$defs/named"}},
     "fraction":{"type":"number","minimum":0,"maximum":1},
     "point":{"type":"object","properties":{
-      "u":{"$ref":"#/$defs/fraction"},"v":{"$ref":"#/$defs/fraction"}
+      "u":{"$ref":"#/$defs/fraction"},"v":{"$ref":"#/$defs/fraction"},
+      "x":{"type":"number"},"y":{"type":"number"},"port":{"type":"integer","minimum":0,"maximum":4095}
     }},
     "anchor":{"allOf":[{"$ref":"#/$defs/point"},{"properties":{
       "targetId":{"$ref":"#/$defs/id"},"dx":{"type":"number"},"dy":{"type":"number"},"fixed":{"type":"boolean"},
-      "arrow":{"type":"boolean"},"behind":{"type":"boolean"},
+      "arrow":{"type":"boolean"},"arrowStart":{"type":"boolean"},"behind":{"type":"boolean"},
+      "router":{"enum":["direct","elbow","curve"]},"bend":{"type":"number"},"vertical":{"type":"boolean"},
       "hidden":{"enum":["hide","boundary"]},"from":{"$ref":"#/$defs/point"},"to":{"$ref":"#/$defs/point"}
     }}]},
     "zoomLabel":{"oneOf":[{"type":"string"},{"const":false}]},
@@ -106,6 +108,8 @@
         "motion":{"type":"array","maxItems":1024,"items":{"$ref":"motion.schema.json#/$defs/action"}},
         "minDurationMs":{"type":"integer","minimum":0,"maximum":600000},
         "autoMotion":{"type":"boolean"},"enter":{"type":"boolean"},
+        "stopBefore":{"type":"object","required":["stepId","atMs"],"properties":{"stepId":{"$ref":"#/$defs/id"},"atMs":{"type":"integer","minimum":1,"maximum":600000}},"additionalProperties":false},
+        "joinNext":{"type":"integer","minimum":0,"maximum":600000},
         "ops":{"type":"array","items":{"type":"object","required":["op_id","action"]}}
       }}},
       "planes":{"$ref":"#/$defs/collection"},"layers":{"$ref":"#/$defs/collection"},
@@ -131,13 +135,43 @@
       "bindings":{"type":"array","items":{"type":"object","required":["targetId","property","expr"]}},
       "variables":{"type":"array","items":{"$ref":"#/$defs/variable"}},"containers":{"$ref":"#/$defs/collection"}
     }}]},
+    "sourceCrop":{
+      "description":"Fractions of the oriented source, before any fitting or mask. Legacy crops have no source-space marker.",
+      "if":{"type":"object","required":["space"],"properties":{"space":{"const":"source"}}},
+      "then":{"type":"object","required":["x","y","width","height"],"properties":{
+        "x":{"$ref":"#/$defs/fraction"},"y":{"$ref":"#/$defs/fraction"},
+        "width":{"type":"number","exclusiveMinimum":0,"maximum":1},"height":{"type":"number","exclusiveMinimum":0,"maximum":1}
+      }}
+    },
+    "elementStyle":{"type":"object","properties":{
+      "boxMode":{"enum":["grow","wrap","fixed","shrink"]},
+      "minFontSize":{"type":"number","exclusiveMinimum":0},"noWrap":{"type":"boolean"},
+      "brightness":{"type":"number","minimum":0},"contrast":{"type":"number","minimum":0},
+      "saturation":{"type":"number","minimum":0},"grayscale":{"type":"boolean"},
+      "codeTheme":{"enum":["light","dark","plain"]},"noWrap":{"type":"boolean"},
+      "flipX":{"type":"boolean"},"flipY":{"type":"boolean"},"borderDash":{"type":"number","minimum":0}
+    }},
+    "partMap":{"type":"object","additionalProperties":{"type":"object"}},
+    "displayData":{"type":"object","properties":{
+      "cellStyle":{"type":"object"},"headerStyle":{"type":"object"},
+      "cellStyles":{"$ref":"#/$defs/partMap","description":"Overrides keyed by JSON [rowId or null, columnId]."},
+      "columnStyles":{"$ref":"#/$defs/partMap"},"rowStyles":{"$ref":"#/$defs/partMap"},
+      "partStyles":{"$ref":"#/$defs/partMap","description":"Overrides keyed by JSON [kind, seriesId, rowId], with empty strings for unused dimensions."},
+      "labelOverrides":{"type":"object","additionalProperties":{"type":"string"}},
+      "playback":{"type":"object","properties":{
+        "startMs":{"type":"integer","minimum":0,"maximum":86400000},"endMs":{"type":"integer","minimum":0,"maximum":86400000},
+        "loop":{"type":"boolean"},"muted":{"type":"boolean"},"volume":{"$ref":"#/$defs/fraction"}
+      }}
+    }},
     "element":{"allOf":[{"$ref":"#/$defs/named"},{"required":["type"],"properties":{
       "type":{"enum":["text","shape","edge","group","markdown","equation","code","image","svg","table","chart","citation","reference","figure"]},
       "motionStyle":{"$ref":"motion.schema.json#/$defs/style"},"appearance":{"$ref":"motion.schema.json#/$defs/appearance"},
       "continuityId":{"$ref":"#/$defs/id"},"assetId":{"$ref":"#/$defs/id"},"planeId":{"$ref":"#/$defs/id"},
       "anchor":{"$ref":"#/$defs/anchor"},"semanticZoom":{"$ref":"#/$defs/semanticZoom"},"layerId":{"$ref":"#/$defs/id"},
       "billboard":{"type":"boolean"},"screenFixed":{"type":"boolean"},"slice":{"type":"boolean"},
-      "slotId":{"$ref":"#/$defs/id"},"role":{"type":"string"},"data":{"type":"object"},"style":{"type":"object"}
+      "slotId":{"$ref":"#/$defs/id"},"role":{"type":"string"},"data":{"$ref":"#/$defs/displayData"},"style":{"$ref":"#/$defs/elementStyle"},
+      "crop":{"$ref":"#/$defs/sourceCrop"},"datasetId":{"$ref":"#/$defs/id"},
+      "lockAspect":{"type":"boolean"},"x-timeFields":{"type":"boolean"}
     }}]},
     "asset":{"allOf":[{"$ref":"#/$defs/named"},{"required":["mediaType","digest","data"],"properties":{
       "mediaType":{"type":"string","minLength":1},"digest":{"type":"string","pattern":"^(sha256:)?[a-fA-F0-9]{64}$"},

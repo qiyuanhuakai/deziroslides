@@ -20,6 +20,8 @@ type PanelLayout struct {
 	NotesExpanded  bool    `json:"notesExpanded,omitempty"`
 	StepsCollapsed bool    `json:"stepsCollapsed,omitempty"`
 	NavigatorRight bool    `json:"navigatorRight,omitempty"`
+	ToolsPinned    bool    `json:"toolsPinned,omitempty"`
+	ToolsOff       bool    `json:"toolsOff,omitempty"`
 	TimelineTop    bool    `json:"timelineTop,omitempty"`
 }
 
@@ -92,18 +94,20 @@ type workspaceState struct {
 	workspaceAction               string
 	Navigation                    *ui.Signal[string]
 	LeftWidth                     *ui.Signal[float32]
+	ToolsPinned, ToolsOff         *ui.Signal[bool]
 	FoldLeft, FocusMode           *ui.Signal[bool]
 	NavigatorRight, TimelineTop   *ui.Signal[bool]
 	notesExpanded, stepsCollapsed *ui.Signal[bool]
 	LayoutChanged                 func(WorkspaceProfiles)
 	OnWorkspace                   func()
+	BeforeWorkspace               func() bool
 }
 
 func newWorkspaceState() workspaceState {
 	d := defaultsFor(EditWorkspace)
 	return workspaceState{
-		profiles:        ui.NewSignalFunc(WorkspaceProfiles{Active: EditWorkspace, Edit: d, Motion: defaultsFor(MotionWorkspace), Review: defaultsFor(ReviewWorkspace)}, WorkspaceProfiles.Equal),
-		workspaceDialog: ui.NewSignal(false), Navigation: ui.NewSignal(d.Left), LeftWidth: ui.NewSignal(d.LeftWidth),
+		profiles:    ui.NewSignalFunc(WorkspaceProfiles{Active: EditWorkspace, Edit: d, Motion: defaultsFor(MotionWorkspace), Review: defaultsFor(ReviewWorkspace)}, WorkspaceProfiles.Equal),
+		ToolsPinned: ui.NewSignal(false), ToolsOff: ui.NewSignal(false), workspaceDialog: ui.NewSignal(false), Navigation: ui.NewSignal(d.Left), LeftWidth: ui.NewSignal(d.LeftWidth),
 		NavigatorRight: ui.NewSignal(false), TimelineTop: ui.NewSignal(false), FoldLeft: ui.NewSignal(false), FocusMode: ui.NewSignal(false), notesExpanded: ui.NewSignal(false), stepsCollapsed: ui.NewSignal(false),
 	}
 }
@@ -115,7 +119,7 @@ func (w *Shell) LayoutSnapshot() WorkspaceProfiles {
 	// Keep previous snapshots immutable for change detection and the disk writer.
 	b.Custom = slices.Clone(b.Custom)
 	l := PanelLayout{
-		Left: w.Navigation.Get(), Right: w.tab.Get(), LeftWidth: w.LeftWidth.Get(), RightWidth: w.panelWidth.Get(),
+		ToolsPinned: w.ToolsPinned.Get(), ToolsOff: w.ToolsOff.Get(), Left: w.Navigation.Get(), Right: w.tab.Get(), LeftWidth: w.LeftWidth.Get(), RightWidth: w.panelWidth.Get(),
 		NavigatorRight: w.NavigatorRight.Get(), TimelineTop: w.TimelineTop.Get(), FoldLeft: w.FoldLeft.Get(), HideRight: w.inspectorHidden.Get(), NotesExpanded: w.notesExpanded.Get(), StepsCollapsed: w.stepsCollapsed.Get(),
 	}
 	*b.layout(b.Active) = normalizeLayout(b.base(), l)
@@ -134,8 +138,13 @@ func (w *Shell) RestoreWorkspaces(b WorkspaceProfiles) {
 }
 
 func (w *Shell) applyWorkspace(b WorkspaceProfiles) {
+	if w.BeforeWorkspace != nil && !w.BeforeWorkspace() {
+		return
+	}
 	w.profiles.Set(b)
 	l := *b.layout(b.Active)
+	w.ToolsPinned.Set(l.ToolsPinned)
+	w.ToolsOff.Set(l.ToolsOff)
 	w.FocusMode.Set(false)
 	w.Navigation.Set(l.Left)
 	w.LeftWidth.Set(l.LeftWidth)
@@ -194,6 +203,9 @@ func (w *Shell) preferredCollapse(steps bool) bool {
 	return !w.notesExpanded.Peek()
 }
 func (w *Shell) setTimeline(collapsed bool) {
+	if collapsed && w.BeforeWorkspace != nil && !w.BeforeWorkspace() {
+		return
+	}
 	if ordinary(w.Model.Peek()) {
 		w.notesExpanded.Set(!collapsed)
 	} else {
@@ -204,6 +216,9 @@ func (w *Shell) setTimeline(collapsed bool) {
 }
 
 func (w *Shell) ToggleFocus() {
+	if w.BeforeWorkspace != nil && !w.BeforeWorkspace() {
+		return
+	}
 	w.FocusMode.Set(!w.FocusMode.Peek())
 	if w.FocusMode.Peek() && w.OnWorkspace != nil {
 		w.OnWorkspace()
@@ -288,3 +303,20 @@ func (p panel) workspaceTools() {
 		ui.Divider()
 	}
 }
+
+func (w *Shell) MotionOpen() bool {
+	return w.profiles.Peek().base() == MotionWorkspace && !w.compactTimeline.Peek() && !w.FocusMode.Peek() && !w.Model.Peek().ReadOnly
+}
+func (w *Shell) ShowMotion() {
+	if w.profiles.Peek().base() != MotionWorkspace {
+		w.SwitchWorkspace(MotionWorkspace)
+	}
+	if w.profiles.Peek().base() != MotionWorkspace {
+		return
+	}
+	w.setTimeline(false)
+	if w.OnWorkspace != nil {
+		w.OnWorkspace()
+	}
+}
+func (w *Shell) CollapseMotion() { w.setTimeline(true) }

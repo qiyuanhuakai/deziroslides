@@ -3,6 +3,8 @@ package exporter
 import (
 	"cmp"
 	"fmt"
+	"regexp"
+	"time"
 
 	rt "github.com/egoist/mygo/ui/richtext"
 	"github.com/qiyuanhuakai/deziroslides/internal/stage"
@@ -44,6 +46,10 @@ func nativeOfficeText(n *stage.Node, text string, m stage.TextMetrics, ins [4]fl
 	// list prefixes and hard newlines. Soft breaks stay within a paragraph so
 	// PowerPoint can still address the correct paragraph in a build.
 	soft := map[int]bool{}
+	if n.TimeFields {
+		layout = false
+		block.NoWrap = false
+	}
 	if layout {
 		for _, line := range m.Lines {
 			soft[line.Start] = true
@@ -128,5 +134,49 @@ func nativeOfficeText(n *stage.Node, text string, m stage.TextMetrics, ins [4]fl
 		cursor++
 		block.Paragraphs = append(block.Paragraphs, para)
 	}
+	if n.TimeFields {
+		now := time.Now()
+		for i := range block.Paragraphs {
+			para := &block.Paragraphs[i]
+			para.Runs = officeTimeRuns(para.Runs, now)
+		}
+	}
 	return block
+}
+
+// Microsoft DrawingML reserves datetime1, datetime10 and datetime11 for
+// local date, 24-hour time and 24-hour time with seconds respectively.
+var timeRuns = regexp.MustCompile(`\{(datetime|date|time|time:seconds)\}`)
+
+func officeTimeRuns(src []OfficeRun, when time.Time) []OfficeRun {
+	var out []OfficeRun
+	for _, run := range src {
+		start := 0
+		add := func(text, field string) { r := run; r.Text = text; r.Field = field; out = append(out, r) }
+		for _, rng := range timeRuns.FindAllStringIndex(run.Text, -1) {
+			if start < rng[0] {
+				add(run.Text[start:rng[0]], "")
+			}
+			key := run.Text[rng[0]:rng[1]]
+			if key == "{date}" || key == "{datetime}" {
+				add(when.Format("2006-01-02"), "datetime1")
+			}
+			if key == "{datetime}" {
+				add(" ", "")
+			}
+			if key == "{time}" || key == "{datetime}" {
+				add(when.Format("15:04"), "datetime10")
+			}
+			if key == "{time:seconds}" {
+				add(when.Format("15:04:05"), "datetime11")
+			}
+			start = rng[1]
+		}
+		if start == 0 {
+			out = append(out, run)
+		} else if start < len(run.Text) {
+			add(run.Text[start:], "")
+		}
+	}
+	return out
 }

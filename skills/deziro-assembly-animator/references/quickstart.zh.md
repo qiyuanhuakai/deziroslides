@@ -1,4 +1,4 @@
-# DeziroSlides v0.3.7 快速上手
+# DeziroSlides v0.4.0 快速上手
 
 `dzs mcp --help` 给出客户端配置。用 `dzs mcp talk.dzs --output-dir out` 启动独立会话，`out` 需要预先存在。与作者同屏工作时加 `--gui`。在无窗口模式下，以文稿、场景和对象 ID 定位。升级后重新连接，重新查询能力。示例只在临时目录生成练习文件，不读取个人文稿。
 
@@ -40,6 +40,10 @@ node (Join-Path $root "scripts/mcp-workflows.mjs") (Get-Command dzs -CommandType
 ```
 
 有具名原路线时填 `source_route`，可用 `preserve_routes` 保护本次任务中的原路线。遇到 `UNRESOLVED_BRANCH`，检查手动选择，不能随意跳过。用票据创建提案，`inspect_visuals` 同时传 `proposal_id` 与 `route:"brief"`。预期是初始画面加两次停驻。`get_proposal` 核对摘要、冲突与关联组，正式稿仍为三步。实际使用时，作者在同一用户环境的桌面审阅并保存。示例把回执和待审稿隔离在临时目录中。
+
+### 调整选中的内容
+
+运行 `dzs commands edit_text_range --json` 查看范围编辑定义。用 `scene_id` 和 `element_id` 定位，`start` 包含起始码点，`end` 不含结束码点。传入 `expected` 校验原文。图表显示值用 `edit_part`，共享数据用 `edit_grid`。动画用 `edit_timeline`，属性键使用 `key_time`（0 到 1）。先预检再提交，冲突后只重新读取相关对象。
 
 ## 3. 并发冲突与恢复
 

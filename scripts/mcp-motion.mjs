@@ -17,6 +17,7 @@ await session("examples/route.deziro.json", async ({ tool, tools }) => {
   assert.equal(Object.keys(cap.catalog["x-catalog"]).length, 51);
   assert.ok(cap.features.includes("motion.timeline.v1"));
   assert.ok(cap.features.includes("motion.keyframes.v1"));
+  assert.ok(cap.features.includes("motion.sequence.v1"));
   assert.equal(cap.catalog["x-properties"]["camera.focus"].type, "vector");
   const targets = () =>
     tool("get_motion_targets", { scene_id: "sceneA", step_index: 0 });
@@ -121,6 +122,87 @@ await session("examples/route.deziro.json", async ({ tool, tools }) => {
     direction: "undo",
   });
   assert.deepEqual(await targets(), { ...before, revision: undone.revision });
+  const directory = await tool("get_capabilities");
+  for (const name of [
+    "edit_text_range",
+    "edit_part",
+    "edit_grid",
+    "edit_timeline",
+  ]) {
+    assert(directory.command_names.includes(name));
+  }
+  const changes = {
+    expected_revision: undone.revision,
+    scene_id: "sceneA",
+    commands: [
+      {
+        type: "edit_text_range",
+        element_id: "title",
+        start: 0,
+        end: 6,
+        expected: "Origin",
+        replacement: "Start",
+      },
+      {
+        type: "insert_step",
+        after_step_id: null,
+        step: {
+          id: "alpha",
+          ops: [],
+          motion: [
+            {
+              ...action,
+              keys: [
+                { t: 0, value: 1 },
+                { t: 1, value: 0 },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        type: "edit_timeline",
+        operation: "insert_key",
+        step_id: "alpha",
+        action_id: action.id,
+        key_time: 0.5,
+        patch: { value: 0.75 },
+      },
+    ],
+  };
+  await tool("validate_commands", changes);
+  const text = async (slide_id) =>
+    (await tool("get_step_state", { slide_id, step_index: 0 })).S.elements.title
+      .content;
+  assert.equal(await text("A"), "Origin");
+  const edited = await tool("mutate_scene", changes);
+  assert.equal(edited.applied, 3);
+  assert.equal((await targets()).steps[0].motion[0].keys[1].value, 0.75);
+  assert.equal(await text("A"), "Start");
+  assert.equal(await text("B"), "Motion");
+  await assert.rejects(
+    tool("mutate_scene", {
+      ...changes,
+      expected_revision: edited.revision,
+      commands: [
+        {
+          ...changes.commands[2],
+          operation: "patch_key",
+          expected: 0.75,
+          patch: { value: 0.9 },
+        },
+        { ...changes.commands[0], end: 5, expected: "stale" },
+      ],
+    }),
+    /CONFLICT/,
+  );
+  assert.equal((await targets()).steps[0].motion[0].keys[1].value, 0.75);
+  await tool("history", {
+    direction: "undo",
+    expected_revision: edited.revision,
+  });
+  assert.equal(await text("A"), "Origin");
+  assert.equal((await targets()).steps.length, 0);
   console.log(
     "Motion catalog, atomic plan, idempotent retry, three native samples and single undo passed",
   );

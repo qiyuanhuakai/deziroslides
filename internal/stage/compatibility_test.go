@@ -153,7 +153,7 @@ func TestNativeRichAndMath(t *testing.T) {
 	}
 	f.Nodes = []*Node{titleNode}
 	outputFrame(t, r, f, "chart")
-	if r.charts[titleNode.Chart] == nil {
+	if chart, ok := r.charts.Get(titleNode.Chart); !ok || chart == nil {
 		t.Fatal("invalid chart geometry")
 	}
 }

@@ -10,6 +10,7 @@ import type { Obj } from "./plan";
 import * as motion from "./author/model";
 import { expandPath } from "./author/keyframes";
 import { sampleKeys } from "./motion/keyframes";
+import { curve } from "./motion/math";
 import { keyTime, officeKeys } from "./author/keyframes";
 import { suggestions } from "./author/matches";
 export function suggest({ nodes, edges, algo, width, height }: Obj) {
@@ -86,6 +87,19 @@ export function bind() {
           return JSON.stringify({ action: expandPath(request.action) });
         case "officeKeys":
           return JSON.stringify({ points: officeKeys(request.action) });
+        case "keyClock":
+          return JSON.stringify({
+            times: request.action.keys.map((k: Obj) =>
+              keyTime(request.action, k.t),
+            ),
+            t: curve(request.action, request.t, true),
+          });
+        case "clockPositions":
+          return JSON.stringify({
+            keys: request.times.map((t: number) =>
+              curve(request.action, t, true),
+            ),
+          });
         case "keyTime":
           return JSON.stringify({ value: keyTime(request.action, request.t) });
         case "sampleKeys":

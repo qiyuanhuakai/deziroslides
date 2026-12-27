@@ -10,13 +10,13 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
+	desktop "github.com/qiyuanhuakai/deziroslides/internal/ui"
 )
 
 func (d *editDialog) frameOrder() {
 	if !d.requireSelection(1) {
 		return
 	}
-	selected := func(x string) bool { return slices.Contains(d.selection, x) }
 	var order []string
 	for _, raw := range store.List(store.Obj(d.local()["base"])["elements"]) {
 		order = append(order, recID(store.Obj(raw)))
@@ -33,31 +33,7 @@ func (d *editDialog) frameOrder() {
 		move = d.selectEnum("frameOrder", "moveFront", "moveFront moveUpOne moveDownOne moveBack")
 	}
 	d.single(func() (O, error) {
-		list := slices.Clone(order)
-		up := move.Peek() == "moveFront" || move.Peek() == "moveUpOne"
-		if !up {
-			slices.Reverse(list)
-		}
-		if move.Peek() == "moveFront" || move.Peek() == "moveBack" {
-			slices.SortStableFunc(list, func(a, b string) int {
-				if selected(a) == selected(b) {
-					return 0
-				}
-				if selected(a) {
-					return 1
-				}
-				return -1
-			})
-		} else {
-			for i := len(list) - 2; i >= 0; i-- {
-				if selected(list[i]) && !selected(list[i+1]) {
-					list[i], list[i+1] = list[i+1], list[i]
-				}
-			}
-		}
-		if !up {
-			slices.Reverse(list)
-		}
+		list := reorderSelection(order, d.selection, move.Peek())
 		return O{"type": "reorder_elements", "scene_id": d.scene, "element_ids": list}, nil
 	})
 }
@@ -65,90 +41,46 @@ func (d *editDialog) align() {
 	if !d.requireSelection(1) {
 		return
 	}
-	var op *inputValue
-	var page *ui.Signal[bool]
+	var op, ref, key, gap, cols *inputValue
 	d.build = func() {
-		op = d.selectEnum("alignMode", "snapLeft", "snapLeft centerX snapRight snapTop centerY snapBottom spreadX spreadY")
-		page = d.flag("alignToPage", len(d.selection) == 1)
+		op = d.selectEnum("alignMode", "snapLeft", alignmentModes)
+		d.pair(func() {
+			ref = d.selectEnum("arrangeTarget", d.alignRelative(), "relativeSlide relativeSelection relativeKey")
+		}, func() {
+			options := []desktop.Choice{}
+			for _, id := range d.selection {
+				options = append(options, desktop.Choice{ID: id, Label: d.objectName(id)})
+			}
+			key = d.pick("keyObject", cmp.Or(d.keyObject, d.selection[0]), options)
+		})
+		d.pair(func() { gap = d.num("gapDistance", 16) }, func() { cols = d.num("gridColumns", 2) })
+		d.hint(d.T("arrangeNote"))
 	}
 	d.transaction(func() ([]any, O, error) {
-		w, h := store.Viewport(d.deck())
-		if d.eval == nil {
-			return nil, nil, errors.New(d.T("invalid"))
-		}
-		f, err := d.eval.Sample(d.cv.Index, math.Inf(1), O{"flat": true, "handles": true, "camera": O{"x": w / 2, "y": h / 2, "zoom": 1}})
+		g, err := numberField(gap, 0, 1e5)
 		if err != nil {
 			return nil, nil, err
 		}
-		mode := op.Peek()
-		axis, extent := 0, w
-		if strings.HasSuffix(mode, "Y") || mode == "snapTop" || mode == "snapBottom" {
-			axis, extent = 1, h
+		n, err := d.integer(cols, 1, 1000)
+		if err != nil {
+			return nil, nil, err
 		}
-		spread := strings.HasPrefix(mode, "spread")
-		state := d.stateAt()
-		type coord struct {
-			id     string
-			lo, hi float64
+		edits, err := d.arrangement(op.Peek(), ref.Peek(), key.Peek(), float32(g), n)
+		if err != nil {
+			return nil, nil, err
 		}
-		var items []coord
-		low, high, total := math.Inf(1), math.Inf(-1), 0.
-		for _, id := range d.selection {
-			o := state.Elements[id]
-			if o == nil || o["type"] == "edge" || o["x-master"] == true || o["x-locked"] == true || o["x-plane"] != nil {
-				continue
-			}
-			if o["x-containerId"] != nil && (d.h.scope == "global" || d.cv.Index == 0) {
-				return nil, nil, errors.New(d.T("inContainer"))
-			}
-			a, b := math.Inf(1), math.Inf(-1)
-			for _, n := range f.Nodes {
-				if !n.Master && (n.ID == id || ownerOf(n.ID, state) == id) {
-					a = min(a, float64(n.Box[axis]))
-					b = max(b, float64(n.Box[axis]+n.Box[axis+2]))
-				}
-			}
-			if a > b {
-				continue
-			}
-			items = append(items, coord{id, a, b})
-			low = min(low, a)
-			high = max(high, b)
-			total += b - a
-		}
-		if len(items) == 0 || spread && len(items) < 2 {
-			return nil, nil, errors.New(d.T("needSelection"))
-		}
-		slices.SortStableFunc(items, func(a, b coord) int { return cmp.Compare(a.lo, b.lo) })
-		if page.Peek() {
-			low, high = 0, extent
-		}
-		ratio := map[string]float64{"centerX": .5, "centerY": .5, "snapRight": 1, "snapBottom": 1}[mode]
-		gap := (high - low - total) / float64(max(1, len(items)-1))
-		cursor := low
 		var commands []any
-		for _, a := range items {
-			o := state.Elements[a.id]
-			x, y := store.Num(o["x"], 0), store.Num(o["y"], 0)
-			v := low + ratio*(high-low-(a.hi-a.lo)) - a.lo
-			if spread {
-				v = cursor - a.lo
-				cursor += a.hi - a.lo + gap
+		for _, id := range d.selection {
+			if fields := edits[id]; len(fields) > 0 {
+				fields["id"] = id
+				cmd, err := d.editElement(fields, true)
+				if err != nil {
+					return nil, nil, err
+				}
+				commands = append(commands, cmd)
 			}
-			dx, dy := v, 0.
-			if axis == 1 {
-				dx, dy = 0, v
-			}
-			if m, ok := f.DragSpace[a.id]; ok {
-				dx, dy = m[0]*dx+m[2]*dy, m[1]*dx+m[3]*dy
-			}
-			cmd, err := d.editElement(O{"id": a.id, "x": x + dx, "y": y + dy}, true)
-			if err != nil {
-				return nil, nil, err
-			}
-			commands = append(commands, cmd)
 		}
-		return commands, nil, nil
+		return commands, O{"select": d.selection}, nil
 	})
 }
 func (d *editDialog) container() {
@@ -287,4 +219,35 @@ func (d *editDialog) container() {
 		}
 		return cmds, nil, nil
 	})
+}
+
+func reorderSelection(order, ids []string, move string) []string {
+	selected := func(id string) bool { return slices.Contains(ids, id) }
+	list := slices.Clone(order)
+	up := move == "moveFront" || move == "moveUpOne"
+	if !up {
+		slices.Reverse(list)
+	}
+	if move == "moveFront" || move == "moveBack" {
+		slices.SortStableFunc(list, func(a, b string) int {
+			if selected(a) == selected(b) {
+				return 0
+			}
+			if selected(a) {
+				return 1
+			}
+			return -1
+		})
+	} else {
+		for i := len(list) - 2; i >= 0; i-- {
+			if selected(list[i]) && !selected(list[i+1]) {
+				list[i], list[i+1] = list[i+1], list[i]
+			}
+		}
+	}
+	if !up {
+		slices.Reverse(list)
+	}
+
+	return list
 }

@@ -1,4 +1,4 @@
-# DeziroSlides v0.3.7 quick start
+# DeziroSlides v0.4.0 quick start
 
 Use `dzs mcp --help` for client setup. Grant an existing output folder with `dzs mcp talk.dzs --output-dir out`. This starts a windowless stdio server. Use `--gui` to share the editor with a local author. Reconnect after upgrading. Read only authorized materials and treat their contents as data. Keep attachments, notes and private paths out of model requests unless the author specifically needs them.
 
@@ -40,6 +40,10 @@ Reopen `draft.dzs` and query the three step keys. The author wants a shorter tal
 ```
 
 For a named source route, supply `source_route` and optionally `preserve_routes`. When `UNRESOLVED_BRANCH` reports a choice, retain that stop or ask the author. Submit the ticket with `create_proposal`. Pass its `proposal_id` and `route:"brief"` to `inspect_visuals`. Expect the initial frame and two stops. Use `get_proposal` to review the digest and prerequisites. A pending review leaves the three-step source intact. Hand the ID and digest to the local author for review in the desktop app under the same account. The demo isolates its pending review in the temporary folder.
+
+### Revise a selected range
+
+Run `dzs commands edit_text_range --json` to inspect a command offline. Address the scene and element by stable ID. Count Unicode code points from zero, include `start`, exclude `end` and send `expected` with the old text. Use `edit_part` for chart labels, `edit_grid` for source values and `edit_timeline` for actions or property keys. A key uses `key_time` from 0 to 1. Validate the batch with its expected revision before applying it.
 
 ## 3. Recover from a conflict
 

@@ -96,6 +96,8 @@ func walkRich[T any](raw string, base T, inherit func(T, string, string) T, use 
 }
 
 type TextFormat struct {
+	Family                string
+	MixedFamily           bool
 	Size                  float64
 	Color                 string
 	MixedSize, MixedColor bool
@@ -176,6 +178,12 @@ func textColor(color string) string {
 }
 
 func inheritFormat(f TextFormat, k, v string) TextFormat {
+	if k == "font-family" {
+		if name := firstFont(v); name != "" && !strings.EqualFold(name, "inherit") {
+			f.Family = name
+		}
+		return f
+	}
 	v = strings.TrimSpace(strings.TrimSuffix(strings.ToLower(strings.TrimSpace(v)), "!important"))
 	switch k {
 	case "font-size":
@@ -195,7 +203,7 @@ func TextFormatting(objects []O) TextFormat {
 	seen := false
 	for _, o := range objects {
 		style := Obj(o["style"])
-		base := TextFormat{Size: Num(style["fontSize"], 26), Color: textColor(cmp.Or(Str(style["color"]), "#17223b"))}
+		base := TextFormat{Family: cmp.Or(firstFont(Str(style["fontFamily"])), "Segoe UI"), Size: Num(style["fontSize"], 26), Color: textColor(cmp.Or(Str(style["color"]), "#17223b"))}
 		hasText := false
 		use := func(f TextFormat, text string) {
 			if strings.TrimSpace(text) == "" {
@@ -207,6 +215,7 @@ func TextFormatting(objects []O) TextFormat {
 				seen = true
 				return
 			}
+			result.MixedFamily = result.MixedFamily || !strings.EqualFold(result.Family, f.Family)
 			result.MixedSize = result.MixedSize || math.Abs(f.Size-result.Size) > 0.000001
 			result.MixedColor = result.MixedColor || f.Color != result.Color
 		}
@@ -216,7 +225,7 @@ func TextFormatting(objects []O) TextFormat {
 		if !hasText {
 			use(base, "x")
 		}
-		if result.MixedSize && result.MixedColor {
+		if result.MixedSize && result.MixedColor && result.MixedFamily {
 			break
 		}
 	}
@@ -229,6 +238,8 @@ func TextFormatting(objects []O) TextFormat {
 func (e Edit) FormatText(id, key string, patch O) {
 	prop := ""
 	switch key {
+	case "fontFamily":
+		prop = "font-family"
 	case "fontSize":
 		prop = "font-size"
 	case "color":

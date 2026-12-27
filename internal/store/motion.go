@@ -147,6 +147,33 @@ func validateMotionTargets(a O, st Step, prev Step, named map[string]O, path str
 			return issue("MOTION_TARGET", path+"/targets", id, key)
 		}
 	}
+	if order := List(a["dataOrder"]); len(order) > 0 {
+		if !slices.Contains([]string{"rows", "columns", "grow", "line", "dataMorph"}, k) {
+			return issue("MOTION_TARGET", path+"/dataOrder", id, k)
+		}
+		for _, target := range ids {
+			data := Obj(st.S.Elements[target]["x-dataset"])
+			if data == nil {
+				data = Obj(prev.S.Elements[target]["x-dataset"])
+			}
+			axis := "rows"
+			if k == "columns" {
+				axis = "columns"
+			}
+			members := map[string]bool{}
+			for _, v := range List(data[axis]) {
+				members[Str(Obj(v)["id"])] = true
+			}
+			for _, key := range order {
+				if !members[Str(key)] {
+					return issue("MOTION_TARGET", path+"/dataOrder", id, target, Str(key))
+				}
+			}
+			if col := Str(a["columnId"]); col != "" && indexOf(List(data["columns"]), "id", col) < 0 {
+				return issue("MOTION_TARGET", path+"/columnId", id, target, col)
+			}
+		}
+	}
 	switch k {
 	case "keyframes":
 		return validateProperty(a, st, prev, path)
@@ -211,8 +238,15 @@ func compileMotion(p *Plan) error {
 		s := Obj(raw)
 		st := &p.Steps[i]
 		st.Enter = s["x-enter"] == true
+		if Has(s, "x-joinNext") {
+			hold := int(Num(s["x-joinNext"], -1))
+			if hold < 0 || hold > 600000 || i+1 >= len(p.Steps) {
+				return issue("MOTION_TIME", fmt.Sprintf("/steps/%d/joinNext", i))
+			}
+			st.Join = &hold
+		}
 		st.Duration = max(st.Duration, int(Num(s["x-minDurationMs"], 0)))
-		if st.Enter && i > 0 {
+		if st.Enter && i > 0 && !Has(Obj(List(p.Doc["steps"])[i-1]), "x-stopBefore") {
 			return issue("MOTION_ENTRY", fmt.Sprintf("/steps/%d/enter", i))
 		}
 		list := List(s["x-motion"])
@@ -274,21 +308,10 @@ func compileMotion(p *Plan) error {
 					return err
 				}
 			}
-			at := a["at"]
-			if at == nil && last != nil {
-				switch a["trigger"] {
-				case "with":
-					at = "<<"
-				case "after":
-					at = "<"
-				}
-			}
-			start, ok := position(at, last, stop)
-			delay := int(Num(a["delayMs"], 0))
+			start, ok := MotionPosition(a, last, stop)
 			if !ok || start < 0 || start > 600000 {
 				return issue("MOTION_TIME", path+"/at", id)
 			}
-			start += delay
 			duration := int(math.Round(Num(spec["durationMs"], 280) / Num(spec["speed"], 1)))
 			end := start + duration
 			if end > 600000 || duration < 0 {
@@ -356,7 +379,7 @@ func compileMotion(p *Plan) error {
 		}
 		st.Duration = max(st.Duration, stop)
 	}
-	return nil
+	return resolveWindows(p)
 }
 
 // Step references can come from a different scene. Keep named stops intact

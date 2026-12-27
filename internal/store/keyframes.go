@@ -134,7 +134,8 @@ func validateProperty(a O, st, prev Step, path string) error {
 		}
 		ease := Str(key["ease"])
 		b := List(key["bezier"])
-		if (spec["type"] == "discrete" && ease != "" && ease != "hold") || (ease == "bezier") != Has(key, "bezier") ||
+		if (ease != "spring" && (Has(key, "stiffness") || Has(key, "damping"))) || ease != "inertia" && Has(key, "inertia") ||
+			(spec["type"] == "discrete" && ease != "" && ease != "hold") || (ease == "bezier") != Has(key, "bezier") ||
 			ease == "bezier" && (len(b) != 4 || Num(b[0], -1) < 0 || Num(b[2], -1) < 0 || Num(b[0], 2) > 1 || Num(b[2], 2) > 1) {
 			return issue("MOTION_CURVE", p+"/ease", id, property)
 		}

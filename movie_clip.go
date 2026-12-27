@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/video"
 	"github.com/qiyuanhuakai/deziroslides/internal/presenter"
+	"github.com/qiyuanhuakai/deziroslides/internal/stage"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
@@ -42,7 +43,7 @@ func (m *movieClip) bitmap(id string) *ui.Bitmap {
 
 var errMovieMedia = errors.New("MOVIE_MEDIA_UNAVAILABLE")
 
-func (m *movieClip) seek(ctx context.Context, plan *store.Plan, state *presenter.State) error {
+func (m *movieClip) seek(ctx context.Context, plan *store.Plan, state *presenter.State, nodes []*stage.Node) error {
 	if state == nil || state.ClipID == "" {
 		if m.reader != nil {
 			m.close()
@@ -70,7 +71,7 @@ func (m *movieClip) seek(ctx context.Context, plan *store.Plan, state *presenter
 		}
 		m.id = state.ClipID
 	}
-	at := max(0, time.Duration(state.ClipMS*float64(time.Millisecond)))
+	at, _ := clipIn(nodes, state.ClipID).at(time.Duration(state.ClipMS*float64(time.Millisecond)), m.reader.Duration())
 	pic, _, err := m.reader.Frame(at)
 	if err != nil || pic == nil {
 		m.close()

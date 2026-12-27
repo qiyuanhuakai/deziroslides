@@ -44,5 +44,6 @@ func Offscreen(p *store.Plan) (Selection, *Renderer, error) {
 		return Selection{}, nil, &store.Problem{Code: "TEXT_RENDERER_UNAVAILABLE", Path: "/target"}
 	}
 	selection, renderer := Select(p, "stageNative")
+	renderer.full = true
 	return selection, renderer, nil
 }

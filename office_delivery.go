@@ -172,6 +172,13 @@ func officeObjectLayer(r *stage.Renderer, o *exporter.OfficeObject, d *exporter.
 		dx += float64(o.Pose[0]) * k
 		dy += float64(o.Pose[1]) * k
 		if n.Kind == "edge" {
+			if n.Route != nil {
+				q := make([][2]float32, len(n.Route))
+				for j, a := range n.Route {
+					q[j] = [2]float32{(a[0] - o.Pose[0]) / o.Pose[2], (a[1] - o.Pose[1]) / o.Pose[2]}
+				}
+				n.Route = q
+			}
 			for j := 0; j < 6; j += 2 {
 				n.Path[j] = (n.Path[j] - o.Pose[0]) / o.Pose[2]
 				n.Path[j+1] = (n.Path[j+1] - o.Pose[1]) / o.Pose[2]

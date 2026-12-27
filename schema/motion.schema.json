@@ -145,7 +145,10 @@
             "rotateZ":{"type":"number","minimum":-36000,"maximum":36000}
           },"required":["x","y"],"additionalProperties":false}
         ]},
-        "ease": {"enum":["linear","hold","in","out","classic","smooth","smoother","bezier"]},
+        "ease": {"enum":["linear","hold","in","out","classic","smooth","smoother","bezier","spring","inertia"]},
+        "stiffness": {"type":"number","minimum":1,"maximum":2000},
+        "damping": {"type":"number","minimum":0.1,"maximum":300},
+        "inertia": {"type":"number","minimum":0.1,"maximum":50},
         "bezier": {"type":"array","items":{"type":"number","minimum":-8,"maximum":8},"minItems":4,"maxItems":4}
       },
       "required": ["t","value"],
@@ -216,6 +219,8 @@
         "path": {"type":"array","items":{"$ref":"#/$defs/point"},"maxItems":256},
         "lookPath": {"type":"array","items":{"$ref":"#/$defs/point"},"maxItems":256},
         "curve": {"enum":["linear","bezier"]},
+        "relativePath":{"type":"boolean"},
+        "dataOrder":{"type":"array","items":{"type":"string","minLength":1,"maxLength":512},"minItems":1,"maxItems":1024,"uniqueItems":true},
         "followId": {"type":"string","minLength":1,"maxLength":512},
         "viewId": {"type":"string","minLength":1,"maxLength":512},
         "viewIds": {"type":"array","items":{"type":"string","minLength":1,"maxLength":512},"maxItems":1024,"uniqueItems":true},
@@ -251,9 +256,30 @@
       "patternProperties": {"^x-":{}},
       "additionalProperties": false
     },
+    "pathVertex": {
+      "type":"object","required":["x","y"],
+      "properties":{
+        "x":{"type":"number","minimum":0,"maximum":1},"y":{"type":"number","minimum":0,"maximum":1},
+        "inX":{"type":"number","minimum":-2,"maximum":3},"inY":{"type":"number","minimum":-2,"maximum":3},
+        "outX":{"type":"number","minimum":-2,"maximum":3},"outY":{"type":"number","minimum":-2,"maximum":3}
+      },
+      "dependentRequired":{"inX":["inY"],"inY":["inX"],"outX":["outY"],"outY":["outX"]},
+      "additionalProperties":false
+    },
+    "shapeGeometry": {
+      "type":"object",
+      "properties":{
+        "adjust":{"type":"number","minimum":0,"maximum":1},
+        "mirrorX":{"type":"boolean"},"mirrorY":{"type":"boolean"},
+        "tailX":{"type":"number","minimum":0,"maximum":1},"tailY":{"type":"number","minimum":0,"maximum":1},
+        "closed":{"type":"boolean"},"points":{"type":"array","minItems":2,"maxItems":4096,"items":{"$ref":"#/$defs/pathVertex"}}
+      },
+      "additionalProperties":false
+    },
     "appearance": {
       "type": "object",
       "properties": {
+        "geometry": {"$ref":"#/$defs/shapeGeometry"},
         "shadow": {"type":"number","minimum":0,"maximum":256},
         "stroke": {"type":"number","minimum":0,"maximum":128},
         "strokeColor": {"type":"string","pattern":"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"},
