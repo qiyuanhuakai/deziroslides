@@ -1,0 +1,359 @@
+package main
+
+import (
+	"math"
+	"strings"
+	"time"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+	"github.com/qiyuanhuakai/deziroslides/internal/presenter"
+	"github.com/qiyuanhuakai/deziroslides/internal/stage"
+)
+
+const (
+	liveBudget    = time.Second / 60
+	monitorBudget = time.Second / 30
+)
+
+type sampleJob struct {
+	base           *stage.Delta
+	key            sampleKey
+	options        O
+	epoch, request uint64
+	at, input      time.Time
+	preview        bool
+	trace          *liveTrace // only the main thread reads or writes its fields
+}
+
+type liveSample struct {
+	sampleJob
+	frame                     *stage.Delta
+	err                       error
+	began, finished, accepted time.Time
+	stats                     stage.SampleStats
+	allocated, collections    uint64
+}
+
+// The leader clock owns the target. A continuous run may deliver an
+// intermediate sample while a newer time is queued. A stop, reverse, seek
+// or new interaction always closes the run, even on the very same step.
+type livePlayback struct {
+	metrics                   *liveTrace
+	epoch, request, committed uint64
+	visible                   sampleKey
+	ready                     *liveSample
+	interrupted               bool
+	input                     time.Time
+	monitor                   *stage.Delta
+	monitorAt                 time.Time
+	monitorTime, paintTime    time.Duration
+	skipMonitor               bool
+}
+
+func (k sampleKey) follows(old sampleKey) bool {
+	if k.layout < old.layout {
+		return false
+	}
+	if k.ms != old.ms && (k.status != "playing" || k.hold || (k.ms < old.ms) != (k.direction == "reverse")) {
+		return false
+	}
+	k.ms, k.layout = old.ms, old.layout
+	return k == old
+}
+
+func (a *audienceSurface) inputAt(in presenter.Input) {
+	switch in.Type {
+	case "jump", "hold", "pause", "next", "prev", "goto", "seek", "resume":
+		a.play.interrupted = true
+	case "event":
+		// The exploration serial invalidates changes to content or layout.
+		switch in.Event["type"] {
+		case "seek", "goto", "jump", "hold", "pause", "resume", "togglePause":
+			a.play.interrupted = true
+		}
+	default:
+		return
+	}
+	a.play.input = time.Now()
+}
+
+func (a *audienceSurface) request(job sampleJob) {
+	s := &a.play
+	cut := s.interrupted
+	s.interrupted = false
+	input := s.input
+	s.input = time.Time{}
+	if a.sampled && a.last == job.key {
+		a.offerPreview()
+		return
+	}
+	if !a.sampled || cut || !job.key.follows(a.last) {
+		s.epoch++
+		if s.ready != nil {
+			s.ready.drop("invalidated")
+			s.ready = nil
+		}
+	}
+	if !a.sampled || a.last.index != job.key.index {
+		a.next = nil
+		a.nextAt = -1
+		if a.show.speaker != nil {
+			a.nextPlane.Repaint()
+		}
+	}
+	a.sampled = true
+	a.last = job.key
+	s.request++
+	job.request, job.epoch = s.request, s.epoch
+	job.at = time.Now()
+	job.trace = a.liveMetrics()
+	if job.trace != nil {
+		job.trace.Requested++
+		job.input = input
+	}
+	// The base is the frame that finished the audience callback. No frame
+	// pending a repaint or sampled for the speaker can be acknowledged here.
+	if a.current != nil {
+		v := *a.current
+		job.base = &v
+	}
+	select {
+	case old := <-a.jobs:
+		if old.preview {
+			a.scheduledNext = false
+		} else {
+			old.drop("superseded")
+			if job.input.IsZero() && old.epoch == s.epoch {
+				job.input = old.input
+			}
+		}
+	default:
+	}
+	a.jobs <- job
+}
+
+// The same worker can use otherwise idle time for a preview. A new live
+// request evicts a queued preview. Never evaluate the next page before
+// committing the current one or create another full VM for the speaker.
+func (a *audienceSurface) offerPreview() {
+	s := &a.play
+	if a.show.speaker == nil || a.nextAt == a.last.index || a.scheduledNext || a.current == nil || s.committed == 0 || s.committed != s.request || s.ready != nil {
+		return
+	}
+	if a.last.index >= len(a.show.public.Steps) {
+		a.nextAt = a.last.index
+		return
+	}
+	if a.moving() && s.paintTime+s.monitorTime > liveBudget {
+		return
+	}
+	job := sampleJob{preview: true, key: a.last, request: s.committed, epoch: s.epoch, trace: a.liveMetrics(), at: time.Now()}
+	select {
+	case a.jobs <- job:
+		a.scheduledNext = true
+	default:
+	}
+}
+
+func (a *audienceSurface) run() {
+	sh := a.show
+	for {
+		select {
+		case <-sh.stop:
+			return
+		case job := <-a.jobs:
+			select {
+			case <-sh.stop:
+				return
+			default:
+			}
+			v := a.evaluate(job)
+			select {
+			case <-sh.stop:
+				return
+			default:
+			}
+			// MyGo RunOnMain is synchronous. One result may wait for the GUI,
+			// and only one complete candidate can wait for the actual paint.
+			mygo.RunOnMain(func() {
+				if sh.host.show == sh {
+					a.receive(v)
+				}
+			})
+		}
+	}
+}
+
+func (a *audienceSurface) evaluate(job sampleJob) *liveSample {
+	v := &liveSample{sampleJob: job}
+	a.eval.Profile = job.trace != nil
+	if job.trace != nil {
+		v.allocated, v.collections = runtimeCounters()
+	}
+	v.began = time.Now()
+	if job.preview {
+		next, err := a.eval.Sample(job.key.index+1, math.Inf(1), nil)
+		v.err = err
+		if next != nil {
+			v.frame = &stage.Delta{Frame: *next}
+		}
+	} else {
+		v.frame, v.err = a.eval.SampleDelta(job.key.index, job.key.ms, job.options, job.base)
+	}
+	v.finished = time.Now()
+	if v.err == nil {
+		v.stats = a.eval.LastSample()
+	}
+	if job.trace != nil {
+		alloc, gc := runtimeCounters()
+		v.allocated = alloc - min(alloc, v.allocated)
+		v.collections = gc - min(gc, v.collections)
+	}
+	return v
+}
+
+func (a *audienceSurface) receive(v *liveSample) {
+	s := &a.play
+	v.accepted = time.Now()
+	if v.preview {
+		a.scheduledNext = false
+		if v.trace != nil {
+			v.trace.preview(v)
+		}
+		if a.show.speaker != nil && a.last.index == v.key.index && a.last.revision == v.key.revision {
+			a.nextAt = v.key.index
+			a.next = v.frame
+			a.nextPlane.Repaint()
+		} else {
+			a.offerPreview()
+		}
+		return
+	}
+	if v.epoch != s.epoch || v.request <= s.committed || s.ready != nil && v.request <= s.ready.request {
+		v.drop("stale")
+		return
+	}
+	if v.err != nil || v.frame == nil {
+		v.drop("error")
+		if v.request == s.request && v.err != nil {
+			a.warning.Set(a.prefs.T("nativeFrameError") + " · " + v.err.Error())
+		}
+		return
+	}
+	if s.ready != nil {
+		if v.input.IsZero() {
+			v.input = s.ready.input
+		}
+		s.ready.drop("coalesced")
+	}
+	s.ready = v
+	a.plane.Repaint()
+}
+
+func (a *audienceSurface) clearMonitor() {
+	a.play.monitor = nil
+	a.play.monitorAt = time.Time{}
+	a.play.monitorTime = 0
+	a.play.skipMonitor = false
+	a.nextAt = -1
+	a.next = nil
+}
+
+func (a *audienceSurface) paintPreview(p *ui.Painter, box ui.Rect, f *stage.Delta) {
+	start := time.Now()
+	// Painting at the monitor's scale must not restart audience prewarming.
+	warm := a.renderer.PrewarmTraces
+	a.renderer.PrewarmTraces = false
+	a.renderer.Paint(p, box, f)
+	a.renderer.PrewarmTraces = warm
+	if tr := a.liveMetrics(); tr != nil {
+		tr.NextPaintUS += time.Since(start).Microseconds()
+	}
+}
+
+func (a *audienceSurface) paintScreen(p *ui.Painter, box ui.Rect, speaker bool) {
+	if box.W <= 0 || box.H <= 0 {
+		return
+	}
+	s := &a.play
+	var v *liveSample
+	f := a.current
+	if !speaker && s.ready != nil {
+		v = s.ready
+		if v.epoch != s.epoch {
+			v.drop("stale")
+			s.ready = nil
+			v = nil
+		} else {
+			f = v.frame
+			if s.committed != 0 && s.visible.index != v.key.index {
+				a.renderer.ResetDividers()
+			}
+		}
+	}
+	if f == nil {
+		return
+	}
+	// Viewport changes are local. Never mutate the acknowledged transport base.
+	displayed := *f
+	displayed.View.Zoom = float32(a.ink.View.Zoom)
+	displayed.View.Center = [2]float32{float32(a.ink.View.Center[0]), float32(a.ink.View.Center[1])}
+	began := time.Now()
+	warm := a.renderer.PrewarmTraces
+	if speaker {
+		a.renderer.PrewarmTraces = false
+	}
+	a.renderer.Paint(p, box, &displayed)
+	a.renderer.PrewarmTraces = warm
+	a.inkOn(p, box, &displayed)
+	end := time.Now()
+	if speaker {
+		s.monitorAt = end
+		s.monitor = &displayed
+		s.monitorTime = end.Sub(began)
+		if t := a.liveMetrics(); t != nil {
+			t.monitor(displayed.Sequence, s.monitorTime)
+		}
+		return
+	}
+	s.paintTime = end.Sub(began)
+	if v == nil {
+		// Repainting ink, chrome or locale does not replace the sampled frame.
+		a.current.View = displayed.View
+		return
+	}
+	a.current = &displayed
+	s.committed = v.request
+	s.visible = v.key
+	s.ready = nil
+	a.warning.Set(strings.Join(f.Issues, " · "))
+	if v.trace != nil && v.trace == a.liveMetrics() {
+		v.trace.painted(v, began, end, box, p.Scale(), p.Accelerated(), a.renderer.TraceStats(), a.show.speaker != nil)
+	}
+	if a.show.speaker != nil {
+		if s.refreshMonitor(end, a.moving()) {
+			a.monitor.Repaint()
+		} else if v.trace != nil {
+			v.trace.MonitorSkipped++
+		}
+		a.offerPreview()
+	}
+}
+
+func (s *livePlayback) refreshMonitor(now time.Time, moving bool) bool {
+	cost := s.paintTime + s.monitorTime
+	if cost > liveBudget {
+		s.skipMonitor = true
+	} else if cost < liveBudget*3/4 {
+		s.skipMonitor = false
+	}
+	if !moving || !s.skipMonitor || s.monitor == nil {
+		return true
+	}
+	interval := monitorBudget
+	if cost > monitorBudget {
+		interval = monitorBudget * 2
+	}
+	return now.Sub(s.monitorAt) >= interval
+}

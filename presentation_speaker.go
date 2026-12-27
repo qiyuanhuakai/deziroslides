@@ -104,8 +104,8 @@ func (a *audienceSurface) speakerContent() {
 						ui.Text(p.T("showNext") + "   ·   " + name).Style(smallLabel).Tooltip(name)
 					})
 					a.nextPlane = ui.Box().Label(p.T("showNext")).Style(s.Width(s.Fill), s.AspectRatio(16.0/9), s.MaxHeight(s.Percent(42)), s.Background(s.RGB(0, 0, 0)), s.Radius(8), s.Overflow(s.Clip)).Draw(func(d *ui.Painter, r ui.Rect) {
-						if a.next != nil {
-							a.renderer.Paint(d, r, a.next)
+						if a.next != nil && a.nextAt == a.index() {
+							a.paintPreview(d, r, a.next)
 						} else if a.index() == len(a.show.public.Steps) {
 							a.renderer.Label(d, r, p.T("showLast"), 14, 500, s.RGB(228, 231, 235), "center")
 						}

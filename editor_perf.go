@@ -31,6 +31,7 @@ type frameSample struct {
 	ElapsedMS, InputUS, EvaluateUS, PaintUS, LayoutUS, ImageUS int64
 }
 type perfTrace struct {
+	playback     *liveTrace
 	active       bool
 	stop         func()
 	began, input time.Time
@@ -137,6 +138,9 @@ func (e *nativeEditor) performanceJSON(v perfSample) string {
 	if e.perf != nil {
 		report["frames"] = e.perf.recent()
 		report["samples"] = e.perf.samples
+		if t := e.perf.playback; t != nil {
+			report["playback"] = t.report()
+		}
 	}
 	return indentJSON(report)
 }
@@ -176,6 +180,36 @@ func (e *nativeEditor) showPerformance() {
 		}
 		line("GPU", t("perfUnknown"))
 		d.hint(t("perfExplain"))
+		ui.Divider()
+		d.header("perfPlayback")
+		if e.perf != nil && e.perf.playback != nil {
+			p := e.perf.playback
+			line("perfSubmits", fmt.Sprintf("%d  /  %d  /  %d", p.Submitted, p.Requested, p.Stale+p.Superseded+p.Invalidated+p.Coalesced))
+			line("perfMonitor", fmt.Sprintf("%d  /  %d  /  %.1f ms", p.MonitorPaints, p.MonitorSkipped, float64(p.PrefetchUS)/1000))
+			trio := func(key string, v distribution) {
+				if v.Samples != 0 {
+					line(key, fmt.Sprintf("%.1f  /  %.1f  /  %.1f ms", float64(v.MedianUS)/1000, float64(v.P95US)/1000, float64(v.MaxUS)/1000))
+				}
+			}
+			recent := p.recent()
+			if len(recent) != 0 {
+				last := recent[len(recent)-1]
+				backend := "perfSW"
+				if last.Accelerated {
+					backend = "perfHW"
+				}
+				line("perfViewport", fmt.Sprintf("%d × %d   ·   %.2f×   ·   %s", last.Physical[0], last.Physical[1], last.PixelRatio, t(backend)))
+				line("perfTraceTile", fmt.Sprintf("%d / %d   ·   %d / %d", last.Traces.LayerHits, last.Traces.LayerBuilds, last.Traces.SoftwareRuns, last.Traces.SoftwarePixels))
+				d.hint(t("perfLiveMetrics"))
+				summary := groupLive(recent)["all"]
+				trio("perfLiveSample", summary.Sample)
+				trio("perfLiveWait", summary.MainWait)
+				trio("perfLivePaint", summary.Paint)
+				trio("perfLiveInterval", summary.Interval)
+				trio("perfLiveInput", summary.Input)
+			}
+		}
+		d.hint(t("perfLiveLimit"))
 		ui.Divider()
 		d.header("perfRecent")
 		if a := e.perf; a != nil {

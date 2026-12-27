@@ -2,8 +2,6 @@ package main
 
 import (
 	"fmt"
-	"math"
-	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -16,16 +14,13 @@ import (
 )
 
 type sampleKey struct {
-	index      int
-	serial, ms float64
-	layout     float32
-	scene      string
-}
-type sampleJob struct {
-	base     *stage.Delta
-	key      sampleKey
-	options  O
-	wantNext bool
+	index             int
+	serial, ms        float64
+	layout            float32
+	scene             string
+	status, direction string
+	hold              bool
+	revision          uint64
 }
 type livePointer struct {
 	down, moved   bool
@@ -49,6 +44,7 @@ type audienceSurface struct {
 	prefs                                                                    desktop.Prefs
 	renderer                                                                 *stage.Renderer
 	eval                                                                     *stage.Evaluator
+	play                                                                     livePlayback
 	jobs                                                                     chan sampleJob
 	plane, monitor, nextPlane                                                ui.Element
 	current, next                                                            *stage.Delta
@@ -176,10 +172,7 @@ func (a *audienceSurface) screen(speaker bool) ui.Element {
 				return s.Of()
 			})).
 		Draw(func(p *ui.Painter, r ui.Rect) {
-			if a.current != nil {
-				a.renderer.Paint(p, r, a.current)
-				a.drawInk(p, r)
-			}
+			a.paintScreen(p, r, speaker)
 			if a.ink.Status == "ended" {
 				p.Fill(r, s.RGBA(0, 0, 0, .83), 0)
 				a.renderer.Label(p, r, a.prefs.T("showEnded"), 22, 500, s.RGB(250, 250, 250), "center")
@@ -195,7 +188,7 @@ func (a *audienceSurface) screen(speaker bool) ui.Element {
 		if !in && a.ink.Laser.Active {
 			a.command("off")
 		}
-	}).OnScroll(func(e ui.ScrollEvent) bool { return a.scroll(el.Bounds(), e) })
+	}).OnScroll(func(e ui.ScrollEvent) bool { return a.scroll(el.Bounds(), e, speaker) })
 	if speaker {
 		a.prefs.ContextMenu(el, nil, a.privateMenu)
 	} else {
@@ -229,12 +222,8 @@ func (a *audienceSurface) repaint() {
 }
 func (a *audienceSurface) prepare(st presenter.State) sampleJob {
 	prev := a.ink
-	before := a.index()
 	a.ink = st
 	i := a.index()
-	if before != i {
-		a.renderer.ResetDividers()
-	}
 	local := a.local()
 	scene := store.Str(local["sceneId"])
 	mode := fmt.Sprint(local["mode"], local["active"], local["override"])
@@ -250,7 +239,7 @@ func (a *audienceSurface) prepare(st presenter.State) sampleJob {
 	if st.Explore != nil {
 		opts["explore"] = st.Explore
 	}
-	key := sampleKey{index: i, ms: st.Position, serial: store.Num(st.Explore["serial"], 0), scene: scene, layout: 1}
+	key := sampleKey{index: i, ms: st.Position, serial: store.Num(st.Explore["serial"], 0), scene: scene, layout: 1, status: st.Status, direction: st.Direction, hold: st.ClockHold, revision: st.Revision}
 	if a.layoutFrom != nil {
 		if elapsed := time.Since(a.layoutStart); elapsed < a.layoutDuration {
 			key.layout = float32(elapsed) / float32(a.layoutDuration)
@@ -259,10 +248,6 @@ func (a *audienceSurface) prepare(st presenter.State) sampleJob {
 		} else {
 			a.layoutFrom = nil
 		}
-	}
-	if a.current != nil {
-		a.current.View.Zoom = float32(st.View.Zoom)
-		a.current.View.Center = [2]float32{float32(st.View.Center[0]), float32(st.View.Center[1])}
 	}
 	// The red dot replaces the local cursor only while it is drawn. A
 	// temporary Ctrl laser can cover any tool without changing that tool.
@@ -286,29 +271,11 @@ func (a *audienceSurface) prepare(st presenter.State) sampleJob {
 			}
 		}
 	}
-	var base *stage.Delta
-	if a.current != nil {
-		v := *a.current
-		base = &v
-	}
-	return sampleJob{key: key, options: opts, base: base, wantNext: a.show.speaker != nil && a.nextAt != i}
+	return sampleJob{key: key, options: opts}
 }
 func (a *audienceSurface) update(st presenter.State) {
 	job := a.prepare(st)
-	if !a.sampled || job.key != a.last || job.wantNext && !a.scheduledNext {
-		a.last = job.key
-		a.sampled = true
-		if job.wantNext {
-			a.scheduledNext = true
-		}
-		// One active sample and one latest request. A slow frame never
-		// creates an unbounded queue or delays pointer/keyboard handling.
-		select {
-		case <-a.jobs:
-		default:
-		}
-		a.jobs <- job
-	}
+	a.request(job)
 	choosing := a.choices.Peek() || a.phaseOpen.Peek() || a.more.Peek() || a.slotOpen[0].Peek() || a.slotOpen[1].Peek()
 	if time.Since(a.wakeTime) > 2200*time.Millisecond && !a.hovered && !a.pinned.Peek() && !a.menu.Peek() && !choosing && !a.widget.Peek() {
 		a.awake.Set(false)
@@ -327,57 +294,15 @@ func (a *audienceSurface) update(st presenter.State) {
 		a.marks.Set(fmt.Sprint(a.bar.Peek(), a.pinned.Peek(), a.floating.Peek()))
 	}
 }
-func (a *audienceSurface) run() {
-	sh := a.show
-	for {
-		select {
-		case <-sh.stop:
-			return
-		case job := <-a.jobs:
-			f, err := a.eval.SampleDelta(job.key.index, job.key.ms, job.options, job.base)
-			var next *stage.Frame
-			if err == nil && job.wantNext && job.key.index < len(sh.public.Steps) {
-				next, _ = a.eval.Sample(job.key.index+1, math.Inf(1), nil)
-			}
-			select {
-			case <-sh.stop:
-				return
-			default:
-			}
-			mygo.RunOnMain(func() {
-				if sh.host.show != sh || a.last.index != job.key.index || a.last.scene != job.key.scene || a.last.serial != job.key.serial {
-					return
-				}
-				if err != nil {
-					a.warning.Set(a.prefs.T("nativeFrameError") + " · " + err.Error())
-					return
-				}
-				if job.wantNext {
-					a.nextAt = job.key.index
-					a.scheduledNext = false
-					a.next = nil
-					if next != nil {
-						a.next = &stage.Delta{Frame: *next}
-					}
-					if sh.speaker != nil {
-						a.nextPlane.Repaint()
-					}
-				}
-				a.current = f
-				a.current.View.Zoom = float32(a.ink.View.Zoom)
-				a.current.View.Center = [2]float32{float32(a.ink.View.Center[0]), float32(a.ink.View.Center[1])}
-				a.warning.Set(strings.Join(f.Issues, " · "))
-				a.repaint()
-			})
-		}
-	}
-}
 func (a *audienceSurface) moving() bool {
-	return a.ink.Status == "playing" || a.layoutFrom != nil || a.ink.ClipPlaying
+	return a.layoutFrom != nil || !a.ink.ClockHold && (a.ink.Status == "playing" || a.ink.ClipPlaying)
 }
 
 func (a *audienceSurface) drawInk(p *ui.Painter, box ui.Rect) {
-	state, f := a.ink, a.current
+	a.inkOn(p, box, a.current)
+}
+func (a *audienceSurface) inkOn(p *ui.Painter, box ui.Rect, f *stage.Delta) {
+	state := a.ink
 	if state.Blackout == "white" || state.Blackout == "black" {
 		shade := uint8(0)
 		if state.Blackout == "white" {

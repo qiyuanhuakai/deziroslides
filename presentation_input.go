@@ -387,32 +387,33 @@ func screenRect(b ui.Rect, w, h float32) ui.Rect {
 	return ui.Rect{X: (b.W - w*k) / 2, Y: (b.H - h*k) / 2, W: w * k, H: h * k}
 }
 func unit(v float64) float64 { return math.Max(0, math.Min(1, v)) }
-func (a *audienceSurface) coords(b ui.Rect, x, y float32) (presenter.Point, stage.Hit) {
-	if a.current == nil {
+func (a *audienceSurface) coords(b ui.Rect, x, y float32, speaker ...bool) (presenter.Point, stage.Hit) {
+	f := a.current
+	if len(speaker) > 0 && speaker[0] && a.play.monitor != nil {
+		f = a.play.monitor
+	}
+	if f == nil {
 		return presenter.Point{}, stage.Hit{}
 	}
-	f := a.current
 	rect := screenRect(b, f.Width, f.Height)
 	if rect.W <= 0 || rect.H <= 0 {
 		return presenter.Point{}, stage.Hit{}
 	}
 	pt := presenter.Point{unit(float64((x - rect.X) / rect.W)), unit(float64((y - rect.Y) / rect.H))}
-	u, v, z := a.slidePoint(pt)
+	u, v, z := framePoint(f, pt)
 	return pt, f.Hit(u, v, 4/float32(z), nil)
 }
-func (a *audienceSurface) slidePoint(pt presenter.Point) (float32, float32, float64) {
-	f := a.current
-	z := math.Max(1, a.ink.View.Zoom)
-	u := float32(a.ink.View.Center[0]+(pt[0]-.5)/z) * f.Width
-	v := float32(a.ink.View.Center[1]+(pt[1]-.5)/z) * f.Height
-	if a.ink.View.Zoom < 1 {
-		u = float32(pt[0]) * f.Width
-		v = float32(pt[1]) * f.Height
+func framePoint(f *stage.Delta, pt presenter.Point) (float32, float32, float64) {
+	z := math.Max(1, float64(f.View.Zoom))
+	if f.View.Zoom < 1 {
+		return float32(pt[0]) * f.Width, float32(pt[1]) * f.Height, z
 	}
+	u := float32(float64(f.View.Center[0])+(pt[0]-.5)/z) * f.Width
+	v := float32(float64(f.View.Center[1])+(pt[1]-.5)/z) * f.Height
 	return u, v, z
 }
 func (a *audienceSurface) divide(hit stage.Hit, pt presenter.Point) {
-	x, y, _ := a.slidePoint(pt)
+	x, y, _ := framePoint(a.current, pt)
 	if v := hit.Pane; v != nil && v.Pose[2] > 0 {
 		x, y = (x-v.Pose[0])/v.Pose[2], (y-v.Pose[1])/v.Pose[2]
 	}
@@ -487,7 +488,7 @@ func (a *audienceSurface) pointer(d *livePointer, b ui.Rect, e ui.PointerEvent, 
 	if a.current == nil {
 		return
 	}
-	pt, hit := a.coords(b, e.X, e.Y)
+	pt, hit := a.coords(b, e.X, e.Y, speaker)
 	switch e.Kind {
 	case ui.PointerPress:
 		if e.Button != 0 {
@@ -615,7 +616,7 @@ func (a *audienceSurface) move(d *livePointer, b ui.Rect, x, y float32, speaker 
 	if d.down || a.current == nil {
 		return
 	}
-	pt, hit := a.coords(b, x, y)
+	pt, hit := a.coords(b, x, y, speaker)
 	if a.ink.Tool == "laser" {
 		a.send(presenter.Input{Type: "laser", Point: pt})
 		return
@@ -675,8 +676,8 @@ func (a *audienceSurface) zoom(hit stage.Hit, pt presenter.Point, factor float64
 		a.send(presenter.Input{Type: "zoom", Value: z, Point: pt})
 	}
 }
-func (a *audienceSurface) scroll(b ui.Rect, e ui.ScrollEvent) bool {
-	pt, hit := a.coords(b, e.X, e.Y)
+func (a *audienceSurface) scroll(b ui.Rect, e ui.ScrollEvent, speaker ...bool) bool {
+	pt, hit := a.coords(b, e.X, e.Y, speaker...)
 	dy := e.DY
 	if a.prefs.ReverseWheel {
 		dy = -dy

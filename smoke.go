@@ -82,7 +82,20 @@ func requireDesktop(ok bool, message string) {
 func (r desktopRun) wait(name string, ready func() bool) {
 	for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); {
 		var ok bool
-		mygo.RunOnMain(func() { ok = ready() })
+		var pending *mygo.Window
+		mygo.RunOnMain(func() {
+			ok = ready()
+			// Isolated smoke windows are deliberately hidden. Some backends
+			// suppress their redraws entirely. Drive the real draw callback
+			// for a waiting sample, without acknowledging it in the test.
+			if !ok && r.show != nil && r.show.surface != nil && r.show.surface.play.ready != nil {
+				pending = r.show.audience
+			}
+		})
+		if pending != nil && !pending.IsDestroyed() {
+			_, err := pending.CapturePage()
+			checkDesktop(err)
+		}
 		if ok {
 			return
 		}
@@ -94,7 +107,7 @@ func (r desktopRun) wait(name string, ready func() bool) {
 			log.Printf("dialog %q: %q", d.kind, d.err.Peek())
 		}
 		if s := r.show; s != nil {
-			log.Printf("stage %d: %s", s.surface.index(), s.surface.warning.Peek())
+			log.Printf("stage %d target %d drawn %d candidate %t: %s", s.surface.index(), s.surface.play.request, s.surface.play.committed, s.surface.play.ready != nil, s.surface.warning.Peek())
 		}
 	})
 	log.Fatalf("native desktop timed out: %s", name)
@@ -171,7 +184,9 @@ func (r desktopRun) stage() {
 	requireDesktop(blue >= 20, "missing native chart")
 	r.capture("speaker", sh.speaker)
 	mygo.RunOnMain(func() { a.command("next") })
-	r.wait("first animation", func() bool { return a.current.Step == 1 && sh.leader.Status == "idle" })
+	r.wait("first animation", func() bool {
+		return a.current.Step == 1 && sh.leader.Status == "idle" && a.play.visible.status == "idle" && a.play.visible.ms == sh.leader.Position
+	})
 	mygo.RunOnMain(func() { sh.speaker.Destroy() })
 	r.wait("speaker closed", func() bool { return sh.speaker == nil })
 	mygo.RunOnMain(func() {

@@ -185,6 +185,7 @@ func (h *host) broadcast(s *show) {
 		case <-s.tick:
 		case <-timer.C:
 		}
+		tickStart := time.Now()
 		next := time.Millisecond * 140
 		mygo.RunOnMain(func() {
 			if h.show != s {
@@ -208,7 +209,9 @@ func (h *host) broadcast(s *show) {
 				next = max(16*time.Millisecond, min(next, time.Duration(s.leader.Remaining*1e6)))
 			}
 		})
-		timer.Reset(next)
+		// Include time spent waiting for the GUI in the next deadline.
+		// The leader still advances from its clock, never by frame count.
+		timer.Reset(max(time.Millisecond, next-time.Since(tickStart)))
 	}
 }
 
@@ -265,6 +268,7 @@ func (s *show) watchSpeaker() {
 			return
 		}
 		s.speaker = nil
+		s.surface.clearMonitor()
 		s.surface.speaker.setup.Set(false)
 		s.surface.speaker.more.Set(false)
 		s.surface.speaker.grid.Set(false)
@@ -389,6 +393,9 @@ func (h *host) input(session string, in presenter.Input) {
 	s := h.show
 	if s == nil || session != s.leader.Session {
 		return
+	}
+	if s.surface != nil {
+		s.surface.inputAt(in)
 	}
 	if s.review != nil {
 		if in.Type == "exit" {
