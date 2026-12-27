@@ -104,6 +104,7 @@ func newAudience(sh *show, prefs desktop.Prefs) (*audienceSurface, error) {
 	a.appearance = ui.NewSignal(0)
 	a.speaker.init()
 	r.Media = a.media.bitmap
+	r.PrewarmTraces = true
 	return a, nil
 }
 func (sh *show) createAudience(title string) error {

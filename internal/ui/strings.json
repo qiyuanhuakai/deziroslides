@@ -764,6 +764,7 @@
   "perfEncoded": ["源数据", "Source bytes"],
   "perfLayouts": ["排版", "Layouts"],
   "perfThumbnails": ["缩略图", "Thumbnails"],
+  "perfTraceMasks": ["描边与图层（含 GPU 估算）", "Strokes and layers (incl. GPU estimate)"],
   "perfSurfaces": ["合成表面", "Surfaces"],
   "perfCharts": ["图表", "Charts"],
   "perfPreviews": ["预览", "Previews"],

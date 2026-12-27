@@ -276,7 +276,7 @@ func (v *Pane) Chrome(alpha float32, noStep string) PaneChrome {
 	return chrome
 }
 
-func (r *Renderer) pane(p *ui.Painter, v *Pane, alpha float32, marks []store.O) {
+func (r *Renderer) pane(p *ui.Painter, v *Pane, alpha float32, marks []store.O, view ui.Matrix) {
 	cell := rect(v.Box)
 	a := v.Opacity * alpha
 	if a <= 0 || cell.W <= 0 || cell.H <= 0 {
@@ -291,7 +291,7 @@ func (r *Renderer) pane(p *ui.Painter, v *Pane, alpha float32, marks []store.O) 
 				p.Transform(ui.Matrix{A: v.Pose[2], D: v.Pose[2], X: v.Pose[0], Y: v.Pose[1]}, func() {
 					previous := r.renderScale
 					r.renderScale *= v.Pose[2]
-					r.paintFrame(p, v.Frame, a, marks)
+					r.paintFrame(p, v.Frame, a, marks, ui.Matrix{A: v.Pose[2], D: v.Pose[2], X: v.Pose[0], Y: v.Pose[1]}.Then(view))
 					r.renderScale = previous
 				})
 			})
@@ -307,8 +307,14 @@ func (r *Renderer) pane(p *ui.Painter, v *Pane, alpha float32, marks []store.O) 
 	})
 }
 
-func (r *Renderer) paintFrame(p *ui.Painter, f *Frame, alpha float32, marks []store.O) {
-	for _, n := range f.Nodes {
+func (r *Renderer) paintFrame(p *ui.Painter, f *Frame, alpha float32, marks []store.O, view ui.Matrix) {
+	for i := 0; i < len(f.Nodes); {
+		if j := r.paintTraceRun(p, f, i, alpha, marks, view); j > i {
+			i = j
+			continue
+		}
+		n := f.Nodes[i]
+		i++
 		if n.ComparisonOnly || n.Alpha <= 0 {
 			continue
 		}
@@ -337,6 +343,6 @@ func (r *Renderer) paintFrame(p *ui.Painter, f *Frame, alpha float32, marks []st
 	}
 	r.effects(p, f, alpha)
 	for _, v := range f.Panes {
-		r.pane(p, v, alpha, marks)
+		r.pane(p, v, alpha, marks, view)
 	}
 }

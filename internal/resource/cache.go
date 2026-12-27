@@ -16,6 +16,7 @@ type Kind string
 
 const (
 	Pixels     Kind = "pixels"
+	Traces     Kind = "traceMasks"
 	Encoded    Kind = "encoded"
 	Thumbnails Kind = "thumbnails"
 	Previews   Kind = "previews"
@@ -28,7 +29,7 @@ const (
 	Codec      Kind = "codec"
 )
 
-var shares = map[Kind]int64{Pixels: 64, Encoded: 24, Thumbnails: 13, Previews: 5, SVG: 12, Charts: 4, Layouts: 7, Surfaces: 14, Textures: 12, Scenes: 9, Codec: 4}
+var shares = map[Kind]int64{Pixels: 64, Traces: 72, Encoded: 24, Thumbnails: 13, Previews: 5, SVG: 12, Charts: 4, Layouts: 7, Surfaces: 14, Textures: 12, Scenes: 9, Codec: 4}
 
 // Scope 0 is only for immutable content-addressed values. View-specific data
 // (in particular MyGo bitmaps with mutable mip levels) stays in its own scope.

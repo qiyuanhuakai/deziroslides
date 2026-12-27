@@ -34,6 +34,7 @@ type bitmapView struct {
 	frame  uint64
 }
 type bitmapViews struct {
+	primer tracePrimer
 	owner  resource.Scope
 	images map[string]bitmapView
 }
@@ -45,6 +46,7 @@ func (c *bitmapViews) release(id string) {
 	}
 }
 func (c *bitmapViews) releaseAll() {
+	c.primer.stop()
 	for id := range c.images {
 		c.release(id)
 	}

@@ -16,29 +16,33 @@ import (
 // Renderer is per show. Bitmap identity and shaped glyph layouts survive
 // scrubbing and camera moves; no pixels persist in the editable document.
 type Renderer struct {
-	Trace       *PaintTiming
-	contours    map[string][]vectorShape
-	blends      map[vectorPair][]vectorBlend
-	rasterized  resource.Table[svgKey, *ui.Bitmap]
-	formulas    resource.Table[formulaKey, formulaBox]
-	scope       resource.Scope
-	cache       *bitmapViews
-	cleanup     runtime.Cleanup
-	renderScale float32
-	full        bool
-	frameID     uint64
-	resources   store.O
-	identities  map[string]string
-	fonts       map[string]string
-	vectors     map[string]*ui.SVG
-	charts      resource.Table[string, *ui.SVG]
-	failed      map[string]error
-	NoStep      string
-	splits      map[[3]string]float32
-	Media       func(string) *ui.Bitmap
-	composites  resource.Table[string, *ui.Canvas]
-	used        int
-	layouts     resource.Table[layoutKey, *textLayout]
+	strokes traceCache
+	// PrewarmTraces is set on the live audience renderer. Static exports and
+	// editor previews should not start speculative work.
+	PrewarmTraces bool
+	Trace         *PaintTiming
+	contours      map[string][]vectorShape
+	blends        map[vectorPair][]vectorBlend
+	rasterized    resource.Table[svgKey, *ui.Bitmap]
+	formulas      resource.Table[formulaKey, formulaBox]
+	scope         resource.Scope
+	cache         *bitmapViews
+	cleanup       runtime.Cleanup
+	renderScale   float32
+	full          bool
+	frameID       uint64
+	resources     store.O
+	identities    map[string]string
+	fonts         map[string]string
+	vectors       map[string]*ui.SVG
+	charts        resource.Table[string, *ui.SVG]
+	failed        map[string]error
+	NoStep        string
+	splits        map[[3]string]float32
+	Media         func(string) *ui.Bitmap
+	composites    resource.Table[string, *ui.Canvas]
+	used          int
+	layouts       resource.Table[layoutKey, *textLayout]
 }
 
 func NewRenderer() *Renderer {
@@ -293,9 +297,18 @@ func (r *Renderer) paint(p *ui.Painter, box ui.Rect, f *Delta, alpha bool) {
 		return
 	}
 	r.used = 0
+	r.strokes.stats = TraceStats{}
 	scale := min(box.W/f.Width, box.H/f.Height)
 	r.frameID++
+	for key, last := range r.strokes.seen {
+		if last+1 < r.frameID {
+			delete(r.strokes.seen, key)
+		}
+	}
 	r.renderScale = scale * max(1, p.Scale()) * max(1, f.View.Zoom)
+	if r.PrewarmTraces {
+		r.primeTraces(p, &f.Frame)
+	}
 	defer r.finishFrame()
 	w, h := f.Width*scale, f.Height*scale
 	dest := ui.Rect{X: box.X + (box.W-w)/2, Y: box.Y + (box.H-h)/2, W: w, H: h}
@@ -314,7 +327,7 @@ func (r *Renderer) paint(p *ui.Painter, box ui.Rect, f *Delta, alpha bool) {
 				p.Fill(stage, colorOf(f.Background, "#fff", 1), 0)
 			}
 			p.Clip(stage, 0, func() {
-				r.paintFrame(p, &f.Frame, 1, f.Highlights)
+				r.paintFrame(p, &f.Frame, 1, f.Highlights, origin)
 			})
 		})
 	})

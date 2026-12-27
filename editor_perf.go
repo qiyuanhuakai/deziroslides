@@ -169,9 +169,9 @@ func (e *nativeEditor) showPerformance() {
 		ui.Divider()
 		line("perfCache", fmt.Sprintf("%.1f / %.1f MiB   ·   ↑ %.1f", float64(v.Pool.Total)/1048576, float64(v.Pool.Limit)/1048576, float64(v.Pool.Peak)/1048576))
 		d.hint(t("perfFields"))
-		for i, k := range []resource.Kind{resource.Pixels, resource.Encoded, resource.Thumbnails, resource.Layouts, resource.Charts, resource.SVG, resource.Surfaces, resource.Previews, resource.Codec} {
+		for i, k := range []resource.Kind{resource.Pixels, resource.Encoded, resource.Thumbnails, resource.Layouts, resource.Charts, resource.SVG, resource.Surfaces, resource.Traces, resource.Previews, resource.Codec} {
 			u := v.Pool.ByKind[k]
-			label := []string{"perfPixels", "perfEncoded", "perfThumbnails", "perfLayouts", "perfCharts", "SVG", "perfSurfaces", "perfPreviews", "perfCodec"}[i]
+			label := []string{"perfPixels", "perfEncoded", "perfThumbnails", "perfLayouts", "perfCharts", "SVG", "perfSurfaces", "perfTraceMasks", "perfPreviews", "perfCodec"}[i]
 			line(label, fmt.Sprintf("%.2f   ·   %.2f   ·   %.2f   ·   %d / %d   ·   %d", float64(u.Active)/1048576, float64(u.Cold)/1048576, float64(u.Pending)/1048576, u.Hits, u.Misses, u.Evictions))
 		}
 		line("GPU", t("perfUnknown"))

@@ -1,0 +1,127 @@
+package stage
+
+import (
+	"sync"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/qiyuanhuakai/deziroslides/internal/resource"
+	"github.com/qiyuanhuakai/deziroslides/internal/store"
+)
+
+type primeKey struct {
+	scene  string
+	step   int
+	scale  float32
+	device bool
+}
+
+type tracePrimer struct {
+	key    primeKey
+	active bool
+	batch  *traceWarm
+}
+
+// One speculative batch at a time per audience. Workers see only copies of
+// coordinates, never a live document, painter, renderer or presentation.
+type traceWarm struct {
+	mu      sync.Mutex
+	stopped bool
+	done    chan struct{}
+}
+
+func (w *traceWarm) cancel() {
+	w.mu.Lock()
+	w.stopped = true
+	w.mu.Unlock()
+}
+
+func (pr *tracePrimer) stop() {
+	if pr.batch != nil {
+		pr.batch.cancel()
+	}
+	*pr = tracePrimer{}
+}
+
+func (r *Renderer) primeTraces(p *ui.Painter, f *Frame) {
+	pr := &r.cache.primer
+	id := primeKey{f.Scene, f.Step, p.Scale(), p.Accelerated()}
+	if pr.active && id == pr.key {
+		return
+	}
+	pr.stop()
+	if !resource.Shared.PrefetchOK() {
+		return
+	}
+	pr.active, pr.key = true, id
+	var plan traceCache
+	marked := map[traceKey]bool{}
+	var scan func(*Frame)
+	scan = func(frame *Frame) {
+		for _, n := range frame.Nodes {
+			if len(plan.points) >= 1<<17 || len(plan.draws) >= 256 {
+				return
+			}
+			if !traceCandidate(n, frame.Scene, f.Highlights) || n.Motion[0]["kind"] == "particles" || n.ComparisonOnly {
+				continue
+			}
+			m := n.Motion[0]
+			if n.Alpha > 0 && traceFraction(m) > 0 {
+				continue
+			}
+			if len(store.List(m["controlPoints"]))+len(plan.points) > 1<<17 {
+				continue
+			}
+			d := plan.readTrace(m, id.scale)
+			d.key.device = id.device
+			if marked[d.key] || r.strokes.lookup(d.key) != nil {
+				continue
+			}
+			marked[d.key] = true
+			plan.draws = append(plan.draws, d)
+		}
+		for _, v := range frame.Panes {
+			if v != nil && v.Frame != nil {
+				scan(v.Frame)
+			}
+		}
+	}
+	scan(f)
+	if len(plan.draws) == 0 || len(plan.points) < 512 && len(plan.draws) < 12 {
+		return
+	}
+	w := &traceWarm{done: make(chan struct{})}
+	pr.batch = w
+	release := resource.Shared.Reserve(resource.Traces, int64(len(plan.points))*24+2*resource.MiB)
+	go w.run(r.strokes.pages, plan.draws, release)
+}
+
+func (w *traceWarm) run(pages resource.Table[traceKey, *traceStencil], draws []traceDraw, release func()) {
+	defer close(w.done)
+	defer release()
+	for i := range draws {
+		w.mu.Lock()
+		stop := w.stopped
+		w.mu.Unlock()
+		if stop || !resource.Shared.PrefetchOK() {
+			return
+		}
+		d := &draws[i]
+		if _, ok := pages.Get(d.key); ok {
+			continue
+		}
+		curve := traceGeometry(d.key, d.coords)
+		if curve == nil {
+			continue
+		}
+		q := &traceStencil{curve, curve.pack(curve.tiles, curve.cut(1))}
+		// Cancellation and publication share a short critical section. No
+		// asynchronous result can reinsert a page after scope disposal.
+		w.mu.Lock()
+		if !w.stopped && resource.Shared.PrefetchOK() {
+			if _, ok := pages.Get(d.key); !ok {
+				pages.Put(d.key, q, q.cost())
+			}
+		}
+		w.mu.Unlock()
+	}
+}

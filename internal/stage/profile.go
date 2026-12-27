@@ -11,6 +11,7 @@ import (
 // CacheBytes reports local references, not an extra charge for shared pixels.
 func (r *Renderer) CacheBytes() map[string]int64 {
 	defer runtime.KeepAlive(r)
+	_, traces := resource.Shared.Measure(r.scope, resource.Traces)
 	_, svg := resource.Shared.Measure(r.scope, resource.SVG)
 	_, layouts := resource.Shared.Measure(r.scope, resource.Layouts)
 	_, surfaces := resource.Shared.Measure(r.scope, resource.Surfaces)
@@ -20,12 +21,13 @@ func (r *Renderer) CacheBytes() map[string]int64 {
 		w, h := v.bitmap.Size()
 		pixels += int64(w) * int64(h) * 4
 	}
-	return map[string]int64{"decoded": pixels, "svg": svg, "layouts": layouts, "surfaces": surfaces, "charts": charts}
+	return map[string]int64{"traceMasks": traces, "decoded": pixels, "svg": svg, "layouts": layouts, "surfaces": surfaces, "charts": charts}
 }
 func (r *Renderer) initCaches() {
 	r.failed = map[string]error{}
 	r.vectors = map[string]*ui.SVG{}
 	r.scope = resource.NewScope()
+	r.strokes.init(r.scope)
 	r.cache = &bitmapViews{owner: r.scope, images: map[string]bitmapView{}}
 	r.charts = resource.Table[string, *ui.SVG]{Owner: r.scope, Kind: resource.Charts}
 	r.layouts = resource.Table[layoutKey, *textLayout]{Owner: r.scope, Kind: resource.Layouts}

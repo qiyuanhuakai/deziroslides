@@ -102,6 +102,10 @@ func traceLine(p *ui.Painter, n *Node, m store.O, path *ui.Path) {
 	if portion == 0 {
 		return
 	}
+	p.StrokePath(path.Trim(0, portion), value(m, "amount", 3), traceInk(n, m, n.Alpha))
+}
+
+func traceInk(n *Node, m store.O, alpha float32) s.Color {
 	ink := m["color"]
 	if ink == nil {
 		ink = n.Style["border"]
@@ -109,5 +113,5 @@ func traceLine(p *ui.Painter, n *Node, m store.O, path *ui.Path) {
 	if ink == nil {
 		ink = n.Style["color"]
 	}
-	p.StrokePath(path.Trim(0, portion), value(m, "amount", 3), colorOf(ink, "#529cef", n.Alpha))
+	return colorOf(ink, "#529cef", alpha)
 }

@@ -1,0 +1,325 @@
+package stage
+
+import (
+	"image"
+	"math"
+	"strconv"
+	"testing"
+	"time"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	"github.com/qiyuanhuakai/deziroslides/internal/resource"
+	"github.com/qiyuanhuakai/deziroslides/internal/store"
+)
+
+func traceDemo(count int) *Delta {
+	d := &Delta{Frame: Frame{Scene: "arcs", Width: 132, Height: 88, Background: "#07172b"}, Sequence: 1}
+	for i := 0; i < count; i++ {
+		angle := float64(i) * .083
+		var verts []any
+		for j := 0; j <= 64; j++ {
+			a := float64(j)*2*math.Pi/64 + angle
+			verts = append(verts, store.O{"x": 59 + 44*math.Cos(a), "y": 38 + (22+float64(i%3))*math.Sin(2*a)})
+		}
+		id := "r" + strconv.Itoa(i)
+		n := &Node{ID: id, Source: id, Kind: "shape", Shape: "rect", Alpha: .51, Width: d.Width, Height: d.Height, Style: store.O{"bg": "transparent"}, Transform: [8]float32{1, .04, -.04, 1, 3, 2}}
+		tone := "#50ccff"
+		if i%2 == 0 {
+			tone = "#ff5959"
+		}
+		n.Motion = []store.O{{"kind": "trace", "r": 1.0, "color": tone, "amount": 2.25, "controlPoints": verts}}
+		d.Nodes = append(d.Nodes, n)
+	}
+	return d
+}
+
+func checkTracePixels(t *testing.T, expected, actual *image.RGBA, tolerance int) {
+	t.Helper()
+	if expected.Bounds() != actual.Bounds() {
+		t.Fatal("different surface bounds")
+	}
+	worst, i := 0, 0
+	for y := 0; y < expected.Bounds().Dy(); y++ {
+		for x := 0; x < expected.Bounds().Dx()*4; x++ {
+			delta := int(expected.Pix[y*expected.Stride+x]) - int(actual.Pix[y*actual.Stride+x])
+			if k := max(delta, -delta); k > worst {
+				worst = k
+				i = y*expected.Stride + x
+			}
+		}
+	}
+	if worst > tolerance {
+		t.Fatalf("max channel error %d at (%d,%d), want <= %d", worst, (i%expected.Stride)/4, i/expected.Stride, tolerance)
+	}
+}
+
+// Exercise the instance program with MyGo's software shader interpreter
+// too, so this comparison runs on CI machines without any display or GPU.
+func TestTraceCoverage(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		frac, scale float32
+		reverse     bool
+	}{
+		{"self-crossing", 1, 1, false}, {"extending", .71, 1.5, false}, {"reverse", .41, 1.25, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := traceDemo(1)
+			n := d.Nodes[0]
+			m := n.Motion[0]
+			m["r"], m["reverse"] = float64(tc.frac), tc.reverse
+			pose := ui.Matrix{A: tc.scale, D: tc.scale}
+			const w, h = 200, 135
+			draw := func(mode int) *image.RGBA {
+				ren := NewRenderer()
+				defer ren.Release()
+				c := &ren.strokes
+				c.collect(n, 1, 1)
+				c.draws[0].key.device = mode == 2
+				if mode != 0 {
+					c.prepare(c.draws)
+				}
+				return ui.RenderDraw(w, h, 1, func(p *ui.Painter, b ui.Rect) {
+					p.Fill(b, s.RGB(7, 23, 43), 0)
+					switch mode {
+					case 0:
+						p.Transform(n.Matrix().Then(pose), func() { traceLine(p, n, m, tracePath(n, m)) })
+					case 1:
+						p.ImageRegion(c.composite(c.draws, pose, w, h), ui.Rect{}, b)
+					case 2:
+						c.record(p, c.draws, ui.Identity, pose)
+					}
+				})
+			}
+			expected := draw(0)
+			checkTracePixels(t, expected, draw(1), 4)
+			checkTracePixels(t, expected, draw(2), 4)
+		})
+	}
+}
+
+func TestTraceLayerBoundariesAndInvalidation(t *testing.T) {
+	d := traceDemo(12)
+	r := NewRenderer()
+	defer r.Release()
+	cold := r.Render(d, 198, 132)
+	if q := r.TraceStats(); q.Builds != 12 || q.LayerBuilds != 0 || q.Tiles == 0 {
+		t.Fatalf("cold %+v", q)
+	}
+	checkTracePixels(t, cold, r.Render(d, 198, 132), 0)
+	if r.TraceStats().LayerBuilds != 1 {
+		t.Fatal("did not store a complete run")
+	}
+	checkTracePixels(t, cold, r.Render(d, 198, 132), 0)
+	if r.TraceStats().LayerHits != 1 {
+		t.Fatal("missing hit")
+	}
+	// A moving transparent carrier doesn't displace any stroke. Its
+	// particles are rendered independently in the effects pass.
+	carrier := &Node{ID: "live", Kind: "shape", Shape: "rect", Width: 100, Height: 50, Transform: [8]float32{1, 0, 0, 1}, Style: store.O{"bg": "transparent"}, Motion: []store.O{{"kind": "particles"}}}
+	d.Nodes = append(d.Nodes, nil)
+	copy(d.Nodes[7:], d.Nodes[6:])
+	d.Nodes[6] = carrier
+	r.Render(d, 198, 132)
+	if r.TraceStats().LayerHits != 1 {
+		t.Fatal("no-paint carrier invalidated the surface")
+	}
+	// Make a real face: preserving draw order takes precedence over batching.
+	carrier.Alpha = 1
+	carrier.Style["bg"] = "#00ff00"
+	carrier.Motion = nil
+	split := r.Render(d, 198, 132)
+	if r.TraceStats().LayerHits != 0 || split.RGBAAt(35, 35).G < 120 {
+		t.Fatalf("batched through opaque item: %+v", r.TraceStats())
+	}
+	d.Nodes = append(d.Nodes[:6], d.Nodes[7:]...)
+	checkTracePixels(t, cold, r.Render(d, 198, 132), 0)
+	for _, change := range []func(){
+		func() { d.Nodes[0].Motion[0]["color"] = "#ffee66" },
+		func() { d.Nodes[1].Alpha = .91 },
+		func() { d.Nodes[3].Transform[5] += 7.25 },
+		func() { d.Nodes[0], d.Nodes[1] = d.Nodes[1], d.Nodes[0] },
+		func() { d.View.Zoom = 1.1; d.View.Center = [2]float32{.5, .5} },
+	} {
+		change()
+		r.Render(d, 198, 132)
+		if q := r.TraceStats(); q.LayerHits != 0 || q.Builds != 0 || q.Hits != 12 {
+			t.Fatalf("stale layer or rebuilt geometry: %+v", q)
+		}
+		r.Render(d, 198, 132)
+	}
+	pts := store.List(d.Nodes[4].Motion[0]["controlPoints"])
+	store.Obj(pts[0])["y"] = 62
+	r.Render(d, 198, 132)
+	if q := r.TraceStats(); q.Builds != 1 || q.Hits != 11 || q.LayerHits != 0 {
+		t.Fatalf("edited path: %+v", q)
+	}
+	d.Highlights = []store.O{{"sceneId": d.Scene, "elementId": d.Nodes[7].ID}}
+	if traceCandidate(d.Nodes[7], d.Scene, d.Highlights) {
+		t.Fatal("highlight swallowed by batch")
+	}
+}
+
+func TestTraceProgressIsAbsolute(t *testing.T) {
+	d := traceDemo(12)
+	r := NewRenderer()
+	defer r.Release()
+	paint := func(f float64) *image.RGBA {
+		for _, node := range d.Nodes {
+			node.Motion[0]["r"] = f
+		}
+		return r.Render(d, 132, 88)
+	}
+	mid := paint(.52)
+	finished := paint(1)
+	paint(.86)
+	if q := r.TraceStats(); q.TipTiles == 0 || q.TipTiles >= q.Tiles || q.Builds != 0 {
+		t.Fatalf("did not restrict updates to advancing tips: %+v", q)
+	}
+	checkTracePixels(t, mid, paint(.52), 0)
+	checkTracePixels(t, finished, paint(1), 0)
+	first := store.List(d.Nodes[0].Motion[0]["controlPoints"])
+	if len(first) != 65 || store.Obj(first[0])["x"] != float64(103) {
+		t.Fatal("motion source was trimmed in place")
+	}
+	for _, n := range d.Nodes {
+		n.Motion[0]["reverse"] = true
+	}
+	checkTracePixels(t, finished, paint(0), 0)
+}
+
+func TestTracePrimerAndScope(t *testing.T) {
+	d := traceDemo(12)
+	r := NewRenderer()
+	defer r.Release()
+	for _, n := range d.Nodes {
+		n.Motion[0]["r"] = 0
+	}
+	r.Render(d, 132, 88)
+	if r.cache.primer.batch != nil {
+		t.Fatal("offline renderer started speculative work")
+	}
+	r.PrewarmTraces = true
+	r.Render(d, 132, 88)
+	wait := func(w *traceWarm) {
+		t.Helper()
+		if w == nil {
+			t.Fatal("missing speculative batch")
+		}
+		select {
+		case <-w.done:
+		case <-time.After(10 * time.Second):
+			t.Fatal("stuck preparing reusable geometry")
+		}
+	}
+	wait(r.cache.primer.batch)
+	for _, n := range d.Nodes {
+		n.Motion[0]["r"] = .7
+	}
+	r.Render(d, 132, 88)
+	if q := r.TraceStats(); q.Hits != 12 || q.Builds != 0 {
+		t.Fatalf("warm paths weren't reused: %+v", q)
+	}
+	old := r.scope
+	r.Release()
+	if _, n := resource.Shared.Measure(old, resource.Traces); n != 0 {
+		t.Fatal("retained masks after release")
+	}
+	r = NewRenderer()
+	r.PrewarmTraces = true
+	for _, n := range d.Nodes {
+		n.Motion[0]["r"] = 0
+	}
+	r.Render(d, 132, 88)
+	job := r.cache.primer.batch
+	old = r.scope
+	r.Release()
+	wait(job)
+	if _, n := resource.Shared.Measure(old, resource.Traces); n != 0 {
+		t.Fatal("late publication after cancellation")
+	}
+}
+
+func TestTraceGeometryLimitsAndDeduplication(t *testing.T) {
+	r := NewRenderer()
+	defer r.Release()
+	d := traceDemo(1)
+	for range 12 {
+		r.strokes.collect(d.Nodes[0], 1, 1)
+	}
+	r.strokes.prepare(r.strokes.draws)
+	if r.TraceStats().Builds != 1 {
+		t.Fatal("identical paths built more than once")
+	}
+	for _, item := range r.strokes.draws {
+		if item.page == nil || item.page != r.strokes.draws[0].page {
+			t.Fatal("missing shared stencil")
+		}
+	}
+	k := traceKey{width: 2, scale: 1}
+	for _, points := range [][]ui.Point{
+		{{}, {X: 1 << 20, Y: 1 << 20}}, {{}, {X: float32(math.NaN())}}, {{}, {X: float32(math.Inf(1))}}, {{}, {}},
+	} {
+		if traceGeometry(k, points) != nil {
+			t.Fatal("unbounded or empty geometry accepted")
+		}
+	}
+}
+
+func TestTraceDeviceLayerReplay(t *testing.T) {
+	d := traceDemo(4)
+	r := NewRenderer()
+	defer r.Release()
+	view := ui.Matrix{A: 1.2, D: 1.2, X: 4.5, Y: 2.25}
+	const density = float32(1.25)
+	render := func(ordinary bool) *image.RGBA {
+		r.used = 0
+		r.frameID++
+		c := &r.strokes
+		c.stats = TraceStats{}
+		c.draws = c.draws[:0]
+		c.points = c.points[:0]
+		for _, n := range d.Nodes {
+			c.collect(n, 1, density)
+			c.draws[len(c.draws)-1].key.device = true
+		}
+		return ui.RenderDraw(215, 144, density, func(p *ui.Painter, b ui.Rect) {
+			p.Fill(b, s.RGB(7, 23, 43), 0)
+			p.Transform(view, func() {
+				if ordinary {
+					for _, n := range d.Nodes {
+						p.Transform(n.Matrix(), func() { traceLine(p, n, n.Motion[0], tracePath(n, n.Motion[0])) })
+					}
+					return
+				}
+				if !r.traceLayer(p, &d.Frame, c.draws, view, true, true) {
+					c.prepare(c.draws)
+					c.record(p, c.draws, inverseTrace(view), view.Then(ui.Matrix{A: density, D: density}))
+				}
+			})
+		})
+	}
+	ref := render(true)
+	first := render(false)
+	checkTracePixels(t, ref, first, 6)
+	second := render(false)
+	if q := r.TraceStats(); q.LayerBuilds != 1 || q.Builds != 0 {
+		t.Fatalf("device submission %+v", q)
+	}
+	checkTracePixels(t, first, second, 4)
+	checkTracePixels(t, second, render(false), 0)
+	if r.TraceStats().LayerHits != 1 {
+		t.Fatal("layer unavailable on replay")
+	}
+	// The atlas is still reachable and budgeted with the retained canvas.
+	if count, _ := resource.Shared.Measure(r.scope, resource.Traces); count != 1 {
+		t.Fatalf("retained both cached paths and the layer: %d", count)
+	}
+	d.Nodes[0].Transform[4] += 4
+	changed := render(false)
+	if q := r.TraceStats(); q.Hits != 4 || q.Builds != 0 || q.LayerHits != 0 {
+		t.Fatalf("wrong mask lifetime: %+v", q)
+	}
+	checkTracePixels(t, render(true), changed, 6)
+}
