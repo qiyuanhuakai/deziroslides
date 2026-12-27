@@ -22,6 +22,7 @@ type sampleKey struct {
 	scene      string
 }
 type sampleJob struct {
+	base     *stage.Delta
 	key      sampleKey
 	options  O
 	wantNext bool
@@ -285,7 +286,12 @@ func (a *audienceSurface) prepare(st presenter.State) sampleJob {
 			}
 		}
 	}
-	return sampleJob{key: key, options: opts, wantNext: a.show.speaker != nil && a.nextAt != i}
+	var base *stage.Delta
+	if a.current != nil {
+		v := *a.current
+		base = &v
+	}
+	return sampleJob{key: key, options: opts, base: base, wantNext: a.show.speaker != nil && a.nextAt != i}
 }
 func (a *audienceSurface) update(st presenter.State) {
 	job := a.prepare(st)
@@ -328,7 +334,7 @@ func (a *audienceSurface) run() {
 		case <-sh.stop:
 			return
 		case job := <-a.jobs:
-			f, err := a.eval.Sample(job.key.index, job.key.ms, job.options)
+			f, err := a.eval.SampleDelta(job.key.index, job.key.ms, job.options, job.base)
 			var next *stage.Frame
 			if err == nil && job.wantNext && job.key.index < len(sh.public.Steps) {
 				next, _ = a.eval.Sample(job.key.index+1, math.Inf(1), nil)
@@ -357,7 +363,7 @@ func (a *audienceSurface) run() {
 						a.nextPlane.Repaint()
 					}
 				}
-				a.current = &stage.Delta{Frame: *f}
+				a.current = f
 				a.current.View.Zoom = float32(a.ink.View.Zoom)
 				a.current.View.Center = [2]float32{float32(a.ink.View.Center[0]), float32(a.ink.View.Center[1])}
 				a.warning.Set(strings.Join(f.Issues, " · "))

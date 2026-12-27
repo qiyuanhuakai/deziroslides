@@ -392,8 +392,19 @@ func seedAt(seed, index uint32) float32 {
 	return float32(x) / 4294967296
 }
 func particles(p *ui.Painter, n *Node, m store.O, alpha float32, budget int) int {
-	path := store.List(m["path"])
+	points, _ := m["path"].(*motionPoints)
+	var path []any
+	if points == nil {
+		path = store.List(m["path"])
+	}
 	pos := func(t float32) (float32, float32) {
+		if points != nil && len(points.coords) > 1 {
+			v := clamp(t) * float32(len(points.coords)-1)
+			i := min(len(points.coords)-2, int(v))
+			a, b := points.coords[i], points.coords[i+1]
+			f := v - float32(i)
+			return a.X + (b.X-a.X)*f, a.Y + (b.Y-a.Y)*f
+		}
 		if len(path) > 1 {
 			v := clamp(t) * float32(len(path)-1)
 			i := min(len(path)-2, int(v))

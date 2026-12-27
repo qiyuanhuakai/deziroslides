@@ -30,8 +30,19 @@ func (p *Problem) Error() string {
 func issue(code, path string, ids ...string) *Problem {
 	return &Problem{Code: code, Path: path, IDs: ids}
 }
-func Obj(v any) O      { x, _ := v.(O); return x }
-func List(v any) []any { x, _ := v.([]any); return x }
+func Obj(v any) O { x, _ := v.(O); return x }
+
+// List also accepts a compact, read-only sequence supplied by the renderer.
+// Materialize conventional JSON values only when a generic consumer asks.
+func List(v any) []any {
+	if x, ok := v.([]any); ok {
+		return x
+	}
+	if x, ok := v.(interface{ JSONList() []any }); ok {
+		return x.JSONList()
+	}
+	return nil
+}
 func Str(v any) string { x, _ := v.(string); return x }
 func Num(v any, def float64) float64 {
 	switch x := v.(type) {

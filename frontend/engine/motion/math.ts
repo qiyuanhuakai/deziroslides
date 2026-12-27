@@ -170,17 +170,45 @@ const pathCache = new WeakMap<
   Point[],
   Map<string, { path: Point[]; dist: number[] }>
 >();
+// Compiled path arrays are immutable (edits and drafts bind new arrays).
+// Distinguish a normal timestamp track from legacy, unsorted timestamps.
+// Never reorder points: equal timestamps select the first incoming segment.
+const timeOrder = new WeakMap<Point[], "none" | "ordered" | "legacy">();
+function pathOrder(points: Point[]) {
+  let kind = timeOrder.get(points);
+  if (!kind) {
+    if (
+      points[0].t !== 0 ||
+      points.at(-1)!.t !== 1 ||
+      !points.every((p) => p.t != null)
+    )
+      kind = "none";
+    else
+      kind = points.every((p, i) => !i || p.t! >= points[i - 1].t!)
+        ? "ordered"
+        : "legacy";
+    timeOrder.set(points, kind);
+  }
+  return kind;
+}
 export function pathAt(control: Point[], t: number, mode = "bezier") {
   if (control.length < 2) return control[0];
-  if (
-    control.every((p) => p.t != null) &&
-    control[0].t === 0 &&
-    control.at(-1)!.t === 1
-  ) {
-    const i = Math.max(
-      1,
-      control.findIndex((p) => p.t! >= clamp(t)),
-    );
+  const order = pathOrder(control);
+  if (order !== "none") {
+    const q = clamp(t);
+    let i = 1;
+    if (order === "ordered") {
+      let hi = control.length - 1;
+      while (i < hi) {
+        const mid = (i + hi) >>> 1;
+        if (control[mid].t! < q) i = mid + 1;
+        else hi = mid;
+      }
+    } else
+      i = Math.max(
+        1,
+        control.findIndex((p) => p.t! >= q),
+      );
     const a = control[i - 1],
       b = control[i];
     return lerpPoint(a, b, clamp((t - a.t!) / Math.max(1e-7, b.t! - a.t!)));

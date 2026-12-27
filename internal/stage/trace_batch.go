@@ -93,7 +93,7 @@ func traceCandidate(n *Node, scene string, marks []store.O) bool {
 			return false
 		}
 		width := value(m, "amount", 3)
-		size := len(store.List(m["controlPoints"]))
+		size := pointCount(m["controlPoints"])
 		return width > 0 && width <= 80 && size >= 2 && size <= maxTracePoints
 	}
 	return false
@@ -117,22 +117,30 @@ func (c *traceCache) collect(n *Node, alpha, scale float32) {
 	c.draws = append(c.draws, d)
 }
 
-func (c *traceCache) readTrace(m store.O, scale float32) traceDraw {
-	pts := store.List(m["controlPoints"])
-	off := len(c.points)
+func traceDigest(points []ui.Point) uint64 {
 	h := maphash.Hash{}
 	h.SetSeed(traceSeed)
 	var buf [8]byte
-	for _, item := range pts {
-		xy := store.Obj(item)
-		x, y := value(xy, "x", 0), value(xy, "y", 0)
-		c.points = append(c.points, ui.Point{X: x, Y: y})
-		binary.LittleEndian.PutUint32(buf[:], math.Float32bits(x))
-		binary.LittleEndian.PutUint32(buf[4:], math.Float32bits(y))
+	for _, pt := range points {
+		binary.LittleEndian.PutUint32(buf[:], math.Float32bits(pt.X))
+		binary.LittleEndian.PutUint32(buf[4:], math.Float32bits(pt.Y))
 		h.Write(buf[:])
 	}
-	key := traceKey{digest: h.Sum64(), count: len(pts), width: value(m, "amount", 3), scale: scale}
-	return traceDraw{key: key, coords: c.points[off:]}
+	return h.Sum64()
+}
+
+func (c *traceCache) readTrace(m store.O, scale float32) traceDraw {
+	width := value(m, "amount", 3)
+	if pts, ok := m["controlPoints"].(*motionPoints); ok {
+		return traceDraw{key: traceKey{digest: pts.digest, count: len(pts.coords), width: width, scale: scale}, coords: pts.coords}
+	}
+	off := len(c.points)
+	for _, item := range store.List(m["controlPoints"]) {
+		xy := store.Obj(item)
+		c.points = append(c.points, ui.Point{X: value(xy, "x", 0), Y: value(xy, "y", 0)})
+	}
+	pts := c.points[off:]
+	return traceDraw{key: traceKey{digest: traceDigest(pts), count: len(pts), width: width, scale: scale}, coords: pts}
 }
 
 // Device layers can retain the bitmaps backing their replay commands.
@@ -411,7 +419,7 @@ func (r *Renderer) paintTraceRun(p *ui.Painter, f *Frame, i int, alpha float32, 
 	for ; j < len(f.Nodes) && traceCandidate(f.Nodes[j], f.Scene, marks); j++ {
 		m := f.Nodes[j].Motion[0]
 		if m["kind"] != "particles" {
-			count += len(store.List(m["controlPoints"]))
+			count += pointCount(m["controlPoints"])
 		}
 		if count > 1<<18 || j-i >= 511 {
 			j++

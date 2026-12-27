@@ -30,9 +30,17 @@ import { countText } from "./motion/count";
 import { chartSVG, chartDraft } from "./chart";
 import { chartMotion } from "./motion/data";
 import { layoutPanes } from "./nativePanes";
+import {
+  MotionCatalog,
+  FrameStream,
+  NativeMemo,
+  SampleProbe,
+  type CueAddress,
+} from "./nativeWire";
 
 // Only data crosses into the painter. All sampling uses the common motion,
 // constraint, layout and interaction engines. Neither side needs a DOM.
+const memos = new WeakMap<Deck, NativeMemo>();
 function scene(
   deck: Deck,
   sample: Frame,
@@ -40,19 +48,41 @@ function scene(
   issues: string[],
   opts: Obj,
   scale = 1,
+  catalog?: MotionCatalog,
+  streaming = false,
+  probe?: SampleProbe,
 ) {
   const { width: w, height: h, plan } = deck;
   if (!sample.constrained)
     sample = constrain(sample, plan.stops?.[i]?.stepIndex ?? i, w, h);
   const { frame, settings, quality } = stageFrame(plan, sample, i, !!opts.flat);
-  const geo = geometry(frame, w, h, !!opts.flat, (id): Point => {
-    const track = frame.fx.get(id)!.spawn!;
-    const source = track.anim!.source;
-    const initial = deck.sample(i, track.start, track);
-    const g = geometry(initial, w, h, !!opts.flat).get(source.elementId);
-    return g ? g.point(0.5, 0.5) : [0, 0];
-  });
-  const out = makeFrame(plan, i, frame, w, h, geo, issues);
+  probe?.mark(1);
+  let memo: NativeMemo | undefined;
+  if (streaming && !opts.preview) {
+    memo = memos.get(deck);
+    if (!memo) {
+      memo = new NativeMemo();
+      memos.set(deck, memo);
+    }
+  }
+  const reuse = memo?.prepare(frame, i, settings, !!opts.flat);
+  const geo = geometry(
+    frame,
+    w,
+    h,
+    !!opts.flat,
+    (id): Point => {
+      const track = frame.fx.get(id)!.spawn!;
+      const source = track.anim!.source;
+      const initial = deck.sample(i, track.start, track);
+      const g = geometry(initial, w, h, !!opts.flat).get(source.elementId);
+      return g ? g.point(0.5, 0.5) : [0, 0];
+    },
+    reuse?.geo,
+    false,
+  );
+  probe?.mark(2);
+  const out = makeFrame(plan, i, frame, w, h, geo, issues, reuse?.ready);
   // A relation editor samples the same world transforms and layout as the
   // visible frame, including constrained and screen-space labels.
   if (opts.placement) {
@@ -129,9 +159,11 @@ function scene(
   const stop = plan.stops?.[i]?.stepId ?? plan.document.steps[i - 1]?.id ?? "";
   const events = eventsAt(def, stop).map((e) => e.on);
   for (const n of out.nodes) {
+    if (reuse?.ready.get(n.id) === n) continue;
     const o = frame.state.elements[n.id],
       p = geo.get(n.id);
     const motion = frame.motion?.get(n.id);
+    const motionCues = motion && catalog?.rows(motion);
     Object.assign(n, {
       ...(opts.preview
         ? {
@@ -146,16 +178,19 @@ function scene(
       autoFit: o["x-autoFit"],
       type: o.type,
       appearance: o["x-appearance"],
-      motion: motion?.map((m) => ({
-        ...m.a,
-        r: m.r,
-        raw: m.raw,
-        t: m.t,
-        duration: m.duration,
-        active: m.active,
-        past: m.past,
-        future: m.future,
-      })),
+      motionCues,
+      motion: motionCues
+        ? undefined
+        : motion?.map((m) => ({
+            ...m.a,
+            r: m.r,
+            raw: m.raw,
+            t: m.t,
+            duration: m.duration,
+            active: m.active,
+            past: m.past,
+            future: m.future,
+          })),
     });
     if (!p || n.kind === "edge") continue;
     const comparison = motion?.findLast(
@@ -165,7 +200,11 @@ function scene(
       const { a, r } = comparison;
       const key = Array.isArray(a.to) ? a.to[0] : a.to;
       const target = key && key !== n.id && out.nodes.find((v) => v.id === key);
-      if (target) Object.assign(target, { comparisonOnly: true });
+      if (target)
+        out.nodes[out.nodes.indexOf(target)] = Object.assign(
+          { ...target },
+          { comparisonOnly: true },
+        );
       Object.assign(n, {
         comparison: {
           id: a.id,
@@ -249,6 +288,8 @@ function scene(
         spawn: { ...fx.spawn.anim.source, progress: fx.progress },
       });
   }
+  reuse?.save(out.nodes);
+  probe?.mark(3);
   out.issues = out.issues.filter(
     (v) => !v.startsWith("BACK_FACE:") && !v.startsWith("TEXT_ANCHOR:"),
   );
@@ -261,10 +302,25 @@ function scene(
 }
 
 export function bind(raw: string) {
-  const ir: SceneIR = JSON.parse(raw);
+  const ir: SceneIR & { cueIndex?: CueAddress[] } = JSON.parse(raw);
   if (ir.version !== SCENE_VERSION) throw Error("SCENE_VERSION");
+  const catalog = ir.cueIndex?.length
+    ? new MotionCatalog(ir.plan, ir.cueIndex)
+    : undefined;
   const main = new Deck(ir.plan);
-  return (index: number, position: number, runtime?: string) => {
+  const stream = new FrameStream();
+  return (
+    index: number,
+    position: number,
+    runtime?: string,
+    sequence = 0,
+    base = 0,
+    measure = 0,
+  ) => {
+    const probe =
+      measure && typeof Date !== "undefined" && typeof Date.now === "function"
+        ? new SampleProbe()
+        : undefined;
     const opts: Obj = runtime ? JSON.parse(runtime) : {};
     try {
       if (opts.shapes)
@@ -330,6 +386,7 @@ export function bind(raw: string) {
       const issues: string[] = [];
       const camera = cameraOverride(root, index, opts, x?.local.sceneId);
       let edits: ReturnType<typeof constraintDrag> | undefined;
+      probe?.mark(0);
       const get = (
         page: Deck,
         step: number,
@@ -399,7 +456,17 @@ export function bind(raw: string) {
             },
           }
         : sample;
-      const result: Obj = scene(deck, editing, i, issues, opts);
+      const result: Obj = scene(
+        deck,
+        editing,
+        i,
+        issues,
+        opts,
+        1,
+        catalog,
+        sequence > 0,
+        probe,
+      );
       // Timeline probes expose only requested geometry and editable style.
       if (opts.canvasOverview) result.cameraState = sample.state.camera;
       if (opts.timelineProbe) {
@@ -464,6 +531,9 @@ export function bind(raw: string) {
             [],
             opts,
             pane.pose[2],
+            catalog,
+            sequence > 0,
+            probe,
           );
           issues.push(...frame.issues);
           pane.frame = frame;
@@ -515,7 +585,8 @@ export function bind(raw: string) {
           stack: x?.stack.map((f) => f.local.sceneId),
         };
       if (edits) result.edits = edits;
-      return JSON.stringify(result);
+      const packed = sequence ? stream.encode(result, sequence, base) : result;
+      return probe ? probe.finish(packed) : JSON.stringify(packed);
     } catch (e) {
       if (!opts.preview) throw e;
       const code =

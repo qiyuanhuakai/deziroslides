@@ -75,6 +75,13 @@ func roundedPath(w, h, r float32) *ui.Path {
 }
 
 func tracePath(n *Node, m store.O) *ui.Path {
+	if pts, ok := m["controlPoints"].(*motionPoints); ok && len(pts.coords) > 1 {
+		path := new(ui.Path).MoveTo(pts.coords[0].X, pts.coords[0].Y)
+		for _, pt := range pts.coords[1:] {
+			path.LineTo(pt.X, pt.Y)
+		}
+		return path
+	}
 	if pts := store.List(m["controlPoints"]); len(pts) > 1 {
 		path := new(ui.Path)
 		for i, pt := range pts {

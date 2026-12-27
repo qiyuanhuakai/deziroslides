@@ -147,6 +147,26 @@ test("motion curves clamp data and use arc length, keyed travel is explicit", ()
   );
   assert.ok(Math.abs(pathAt(pts, 0.25).x - 25) < 0.01);
 });
+test("timestamped paths preserve the incoming segment on ties and reverse seeks", () => {
+  const track = (times: number[]) =>
+    times.map((t, i) => ({ t, x: i * 10, y: 0 }));
+  const timed = track([0, 0.1, 0.5, 0.5, 0.9, 1]);
+  for (const t of [1, 0.5, 0.49, 0, 0.1, 0.75, 0.5, -1, 2]) {
+    const i = Math.max(
+      1,
+      timed.findIndex((p) => p.t >= Math.max(0, Math.min(1, t))),
+    );
+    const a = timed[i - 1],
+      b = timed[i];
+    const x =
+      a.x +
+      (b.x - a.x) *
+        Math.max(0, Math.min(1, (t - a.t) / Math.max(1e-7, b.t - a.t)));
+    assert.equal(pathAt(timed, t).x, x);
+  }
+  assert.equal(pathAt(track([0, 0.8, 0.2, 1]), 0.4).x, 5);
+  assert.equal(pathAt(track([0, 0.25, 0.5, 1]), 0.5).x, 20);
+});
 test("branch identities and source visibility are recovered on reverse seek", () => {
   const split = new Deck(
     plan(

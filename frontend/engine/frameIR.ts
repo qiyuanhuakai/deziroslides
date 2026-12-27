@@ -192,6 +192,7 @@ export function makeFrame(
   height: number,
   geo = geometry(frame, width, height),
   issues: string[] = [],
+  reusable?: Map<string, PaintNode>,
 ): FrameIR {
   const elements = frame.state.elements;
   const scene =
@@ -201,6 +202,12 @@ export function makeFrame(
   for (const id of frame.state.order) {
     const o = elements[id];
     if (o.type === "group") continue;
+    const cached = reusable?.get(id);
+    if (cached && cached.z === orderKey(o, geo.get(id)!.depth, pos)) {
+      nodes.push(cached);
+      pos++;
+      continue;
+    }
     const prev = frame.mix?.prev.get(id);
     const owner = prev ? plan.stops?.[i - 1]?.sceneId : scene;
     const source = (owner ?? "") + "/" + (prev ?? id);
@@ -252,10 +259,10 @@ export function makeFrame(
     }
     const p = geo.get(id);
     if (!p || p.alpha <= 0) continue;
-    const quad = p.corners.map(([x, y]): Point => [
-      x + p.offset[0],
-      y + p.offset[1],
-    ]);
+    const quad =
+      p.offset[0] === 0 && p.offset[1] === 0
+        ? p.corners
+        : p.corners.map(([x, y]): Point => [x + p.offset[0], y + p.offset[1]]);
     const w = o.w || 1,
       h = o.h || 1;
     if (p.back) issues.push("BACK_FACE:" + id);

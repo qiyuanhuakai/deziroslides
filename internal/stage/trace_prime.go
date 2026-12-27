@@ -5,7 +5,6 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/qiyuanhuakai/deziroslides/internal/resource"
-	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
 type primeKey struct {
@@ -54,11 +53,12 @@ func (r *Renderer) primeTraces(p *ui.Painter, f *Frame) {
 	}
 	pr.active, pr.key = true, id
 	var plan traceCache
+	count := 0
 	marked := map[traceKey]bool{}
 	var scan func(*Frame)
 	scan = func(frame *Frame) {
 		for _, n := range frame.Nodes {
-			if len(plan.points) >= 1<<17 || len(plan.draws) >= 256 {
+			if count >= 1<<17 || len(plan.draws) >= 256 {
 				return
 			}
 			if !traceCandidate(n, frame.Scene, f.Highlights) || n.Motion[0]["kind"] == "particles" || n.ComparisonOnly {
@@ -68,10 +68,11 @@ func (r *Renderer) primeTraces(p *ui.Painter, f *Frame) {
 			if n.Alpha > 0 && traceFraction(m) > 0 {
 				continue
 			}
-			if len(store.List(m["controlPoints"]))+len(plan.points) > 1<<17 {
+			if pointCount(m["controlPoints"])+count > 1<<17 {
 				continue
 			}
 			d := plan.readTrace(m, id.scale)
+			count += d.key.count
 			d.key.device = id.device
 			if marked[d.key] || r.strokes.lookup(d.key) != nil {
 				continue
@@ -86,12 +87,12 @@ func (r *Renderer) primeTraces(p *ui.Painter, f *Frame) {
 		}
 	}
 	scan(f)
-	if len(plan.draws) == 0 || len(plan.points) < 512 && len(plan.draws) < 12 {
+	if len(plan.draws) == 0 || count < 512 && len(plan.draws) < 12 {
 		return
 	}
 	w := &traceWarm{done: make(chan struct{})}
 	pr.batch = w
-	release := resource.Shared.Reserve(resource.Traces, int64(len(plan.points))*24+2*resource.MiB)
+	release := resource.Shared.Reserve(resource.Traces, int64(count)*24+2*resource.MiB)
 	go w.run(r.strokes.pages, plan.draws, release)
 }
 

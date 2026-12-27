@@ -6,11 +6,8 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"math"
 	"slices"
 
-	"github.com/MoeForge/moejs"
 	"github.com/qiyuanhuakai/deziroslides/internal/jsruntime"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
@@ -80,6 +77,7 @@ type Node struct {
 	CropRect       store.O       `json:"cropRect,omitempty"`
 	Appearance     store.O       `json:"appearance,omitempty"`
 	Motion         []store.O     `json:"motion,omitempty"`
+	MotionCues     [][6]float64  `json:"motionCues,omitempty"`
 	Spawn          store.O       `json:"spawn,omitempty"`
 	Blur           float32       `json:"blur,omitempty"`
 	Parents        []string      `json:"parents,omitempty"`
@@ -145,6 +143,7 @@ type Frame struct {
 // depth, including when a wire or master layer is added or removed.
 type Delta struct {
 	Frame
+	receipt  *streamReceipt
 	Sequence uint64   `json:"sequence"`
 	Base     uint64   `json:"base"`
 	Order    []string `json:"order"`
@@ -161,6 +160,9 @@ func (d *Delta) Resolve(last *Delta) error {
 	entries := map[string]*Node{}
 	if d.Base != 0 {
 		for _, p := range last.Nodes {
+			if p == nil || p.ID == "" {
+				return errors.New("FRAME_REFERENCE")
+			}
 			entries[p.ID] = p
 		}
 		if d.Order == nil {
@@ -194,14 +196,26 @@ var bundle string
 var program = jsruntime.Bundle("frame.js", bundle)
 
 type Evaluator struct {
-	eval  *jsruntime.Instance
-	count int
+	// Profile enables the stage-by-stage clock inside the evaluator.
+	Profile      bool
+	revision     *streamRevision
+	sequence     uint64
+	acknowledged uint64
+	latest       SampleStats
+	eval         *jsruntime.Instance
+	cues         []store.O
+	count        int
 }
 
 // NewEvaluator binds the same scene data Deck consumes on the Web. Asset
 // bytes reside only in the target's resource table. No timers or host APIs.
 func NewEvaluator(p *store.Plan) (*Evaluator, error) {
-	spec, err := json.Marshal(store.O{"version": Version, "plan": withoutResources(p)})
+	plan := withoutResources(p)
+	catalog, err := indexMotion(plan)
+	if err != nil {
+		return nil, err
+	}
+	spec, err := json.Marshal(store.O{"version": Version, "plan": plan, "cueIndex": catalog.addresses})
 	if err != nil {
 		return nil, err
 	}
@@ -209,7 +223,7 @@ func NewEvaluator(p *store.Plan) (*Evaluator, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Evaluator{run, len(p.Steps)}, nil
+	return &Evaluator{revision: new(streamRevision), eval: run, count: len(p.Steps), cues: catalog.specs}, nil
 }
 func withoutResources(p *store.Plan) *store.Plan {
 	clone := *p
@@ -235,32 +249,11 @@ func withoutResources(p *store.Plan) *store.Plan {
 
 // Sample is random-access. Each evaluator belongs to one goroutine.
 func (e *Evaluator) Sample(index int, ms float64, options store.O) (*Frame, error) {
-	if index < 0 || index > e.count && options["subplan"] == nil || ms < 0 || math.IsNaN(ms) {
-		return nil, errors.New("INVALID_TIME")
-	}
-	raw := ""
-	if len(options) > 0 {
-		b, err := json.Marshal(options)
-		if err != nil {
-			return nil, err
-		}
-		raw = string(b)
-	}
-	out, err := e.eval.Call(moejs.Int(int64(index)), moejs.Number(ms), moejs.String(raw))
+	d, err := e.sample(index, ms, options, 0, nil)
 	if err != nil {
 		return nil, err
 	}
-	var result Frame
-	if err := json.Unmarshal(out, &result); err != nil {
-		return nil, fmt.Errorf("FRAME_DECODE: %w", err)
-	}
-	if code := store.Str(result.Preview["error"]); code != "" {
-		return nil, &store.Problem{Code: code, Path: "/interactions"}
-	}
-	if result.Version != Version {
-		return nil, errors.New("FRAME_VERSION")
-	}
-	return &result, nil
+	return &d.Frame, nil
 }
 func (f *Frame) ByID(id string) *Node {
 	i := slices.IndexFunc(f.Nodes, func(n *Node) bool { return n.ID == id })

@@ -23,6 +23,10 @@ export function geometry(
   height: number,
   flat = false,
   spawn?: (id: string, p: Projection) => Point,
+  reusable?: Map<string, Projection>,
+  // The native painter consumes transform directly. CSS is only needed by
+  // browser consumers, where it remains part of every projection.
+  css = true,
 ) {
   const { state: s, fx } = frame,
     c = s.camera;
@@ -33,7 +37,7 @@ export function geometry(
       .rotateSelf(c.tiltX, 0, 0)
       .rotateSelf(0, c.tiltY, 0);
   cam.translateSelf(-c.x, -c.y);
-  const result = new Map<string, Projection>();
+  const result = reusable ?? new Map<string, Projection>();
   const active = new Set<string>();
   const mix = frame.mix;
   const project = (state: Frame["state"]) =>
@@ -257,16 +261,17 @@ export function geometry(
         gx,
         gy,
       ];
-      g.css =
-        "translate(" +
-        offset[0] +
-        "px," +
-        offset[1] +
-        "px) matrix3d(" +
-        [A, B, 0, u / w, C, D, 0, v / h, 0, 0, 1, 0, tl[0], tl[1], 0, 1].join(
-          ",",
-        ) +
-        ")";
+      if (css)
+        g.css =
+          "translate(" +
+          offset[0] +
+          "px," +
+          offset[1] +
+          "px) matrix3d(" +
+          [A, B, 0, u / w, C, D, 0, v / h, 0, 0, 1, 0, tl[0], tl[1], 0, 1].join(
+            ",",
+          ) +
+          ")";
     }
     if (mix && w && h)
       g.point = (s, t) => {
