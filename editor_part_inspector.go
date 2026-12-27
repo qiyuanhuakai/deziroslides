@@ -19,7 +19,10 @@ func (e *nativeEditor) partInspector() (string, func()) {
 		return "", nil
 	}
 	e.context.generation.Get()
-	if e.part == nil && e.crop == nil || e.frame == nil || e.previewing.Get() {
+	if e.frame == nil || e.previewing.Get() {
+		return "", nil
+	}
+	if e.part == nil && e.crop == nil && (len(e.selection) != 1 || contextKind(e.stateAt().Elements[e.selection[0]]) != "table") {
 		return "", nil
 	}
 	if e.seq != nil {
@@ -40,6 +43,14 @@ func (e *nativeEditor) partInspector() (string, func()) {
 	key := t.kind
 	if t.child != nil {
 		key += "\x00" + t.child.key
+	}
+	if n.Kind == "table" && (t.kind == "table" || t.kind == "tableCell") {
+		tabs := e.context.tableTab
+		if t.child != nil {
+			tabs = e.context.cellTab
+		}
+		tab := tabs.Get()
+		return key + "\x00" + tab, func() { t.tablePanel(n, tabs, tab) }
 	}
 	return key, func() { t.partPanel(n) }
 }

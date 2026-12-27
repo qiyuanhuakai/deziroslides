@@ -14,15 +14,16 @@ import (
 )
 
 type canvasTools struct {
-	preview    *toolPreview
-	generation *ui.Signal[uint64]
-	dragging   *ui.Signal[bool]
-	anchor     ui.Rect
-	row        ui.Element
+	tableTab, cellTab *ui.Signal[string]
+	preview           *toolPreview
+	generation        *ui.Signal[uint64]
+	dragging          *ui.Signal[bool]
+	anchor            ui.Rect
+	row               ui.Element
 }
 
 func newCanvasTools() *canvasTools {
-	return &canvasTools{generation: ui.NewSignal(uint64(0)), dragging: ui.NewSignal(false)}
+	return &canvasTools{tableTab: ui.NewSignal("gridDesign"), cellTab: ui.NewSignal("tableCell"), generation: ui.NewSignal(uint64(0)), dragging: ui.NewSignal(false)}
 }
 func (e *nativeEditor) toolsChanged() {
 	if t := e.context; t != nil {
