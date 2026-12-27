@@ -120,6 +120,7 @@ type motionTimeline struct {
 	clipboardKeys                                []any
 	clipboardProp                                string
 	keyIndex                                     int
+	keyTarget                                    string
 	keyMulti                                     []int
 	editPoint                                    int
 	pose                                         *seqPose
@@ -190,6 +191,7 @@ func (t *motionTimeline) sync(sceneChange, sample bool) {
 			t.selected = nil
 			t.pose = nil
 			t.keyIndex = -1
+			t.keyTarget = ""
 			t.keyMulti = nil
 			t.editPoint = -1
 			t.mode = "seqObject"
@@ -323,6 +325,7 @@ func (t *motionTimeline) objectSelection() {
 		t.leave()
 	}
 	t.selected = nil
+	t.keyTarget = ""
 	t.top = 0
 	t.keyIndex = -1
 	t.keyMulti = nil
@@ -393,6 +396,7 @@ func (t *motionTimeline) selectLane(l *seqLane, extend, seek bool) {
 	}
 	t.keyIndex = -1
 	t.keyMulti = nil
+	t.keyTarget = t.focusTarget(l)
 	t.editPoint = -1
 	t.pose = nil
 	t.mode = "seqAction"

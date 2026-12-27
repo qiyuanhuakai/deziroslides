@@ -299,12 +299,18 @@ func (k *keyEditor) insertKey() error {
 	if !(t > k.at(i) && t < k.at(i+1)) {
 		return errors.New(k.T("MOTION_KEY_TIME"))
 	}
-	data, err := stage.AuthorMotion("sampleKeys", O{"keys": k.keys, "property": k.name, "t": t})
+	data, err := stage.AuthorMotion("splitKey", O{"keys": k.keys, "property": k.name, "t": t, "action": k.action})
 	if err != nil {
 		return err
 	}
-	row := store.With(recAt(k.keys, i), O{"t": t, "value": data["value"]})
-	k.keys = slices.Insert(k.keys, i+1, any(row))
+	if data["exact"] != true {
+		if data["rounded"] == true {
+			k.msg.Set(k.T("seqKeyRounded"))
+		} else {
+			k.msg.Set(k.T("seqKeyApprox"))
+		}
+	}
+	k.keys = store.List(data["keys"])
 	k.point = i + 1
 	return nil
 }

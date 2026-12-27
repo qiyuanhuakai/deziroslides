@@ -20,6 +20,16 @@
 
 输入法尚在组字、时间输入无效或来源已被其他编辑者替换时，先保留草稿再提示。切换步骤、时间和选区不会修改文稿。撤销和重做会恢复关联的编辑位置。编辑位置只在当前会话中保留。
 
+## 在此插键与区间中点
+
+拖到希望固定的时刻，在属性区的「在此插键」菜单选择通道，或用动画编排的菱形按钮。同一毫秒已存在键时直接选中。关键帧编辑器的「在区间中点插键」仍使用相邻键之间的中点。两者都保留相邻区间之外的键。
+
+插键从目标自己的起点、错峰延迟和外层缓动计算通道进度。倒放到同一帧时，仍使用这个位置。多对象共享同一轨道要选择时间参照对象，预览会提示对其他目标的影响。新增键取通道的插值，在相机投影前计算。
+
+直线、保持、常用三次缓动、可表示的贝塞尔和惯性区间按两侧分别拆分。有些弹簧或高次曲线无法用原格式精确拆分，色值也有舍入。此时先对照曲线和实际画面，确认后才修改。曲线折返时，同一通道时刻可能对应多个播放时间。
+
+在单一可写轨道上可直接修改当前键，或在两键之间指定「调整起点」「调整终点」。数值通道还可选择「整体偏移」，修改量会作用到全部键。共享、叠加和锁定轨道需要先在动画编排中指定来源。普通修改不会自动打键。
+
 ## 预览的范围
 
 时间尺不触发页面导航、外部动作或音频。视频按片段裁切范围和步内时间静音估算，交互触发时刻可能与现场不同。最多同时使用两个 1080p 预览解码器，超过容量或无法解码的片段显示封面。诊断报告包含定位次数、跳过的中间请求、上次取样和绘制延迟、缓存项数，不收集正文。
@@ -33,3 +43,9 @@ Content view retains the normal slide or scene stop. At 0 ms instantaneous chang
 Use **Field sources** to inspect the controller for each property. **Edit source** changes the existing definition or operation for its effective interval. **From this time** adds an immediate override and respects later writes. Choose **From here** or **This step** independently for inheritance. An incompatible scope or a change to prior timing is rejected. Pick an endpoint for interpolated updates. Follow a motion source to its track for driven properties.
 
 Scrubbing does not run actions or play sound. Clip previews are approximate and muted, with up to two 1080p decoders. Additional or unreadable clips retain their posters. Selection guides and the playhead remain outside presentation and export.
+
+## Insert a key here
+
+Choose the channel in **Insert key here**, or use the diamond in the motion workspace. An occupied time selects the existing key. **Insert at midpoint** remains a separate operation in the key editor. Insertion accounts for each target’s start, stagger and easing, using the sampled channel value before projection. Shared tracks ask which target sets the time. A review dialog shows the affected interval and curves for approximate splits, color rounding or a clock with multiple crossings.
+
+Edit one key directly, pick an adjacent endpoint or offset an entire numeric channel. For shared, layered or locked tracks, inspect the source in the motion workspace first.

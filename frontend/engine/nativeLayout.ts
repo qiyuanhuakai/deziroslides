@@ -9,6 +9,7 @@ import {
 import type { Obj } from "./plan";
 import * as motion from "./author/model";
 import { expandPath } from "./author/keyframes";
+import { foldedClock, splitKey } from "./author/splitKey";
 import { sampleKeys } from "./motion/keyframes";
 import { curve } from "./motion/math";
 import { keyTime, officeKeys } from "./author/keyframes";
@@ -87,6 +88,11 @@ export function bind() {
           return JSON.stringify({ action: expandPath(request.action) });
         case "officeKeys":
           return JSON.stringify({ points: officeKeys(request.action) });
+        case "splitKey":
+          return JSON.stringify({
+            ...splitKey(request.property, request.keys, request.t),
+            folded: foldedClock(request.action ?? {}),
+          });
         case "keyClock":
           return JSON.stringify({
             times: request.action.keys.map((k: Obj) =>

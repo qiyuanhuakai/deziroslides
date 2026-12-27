@@ -14,13 +14,24 @@ export function bezier(
   const f = (u: number, a: number, b: number) =>
     3 * u * (1 - u) * ((1 - u) * a + u * b) + u * u * u;
   let lo = 0,
-    hi = 1;
+    hi = 1,
+    left = 0,
+    right = 1;
   for (let i = 0; i < 19; i++) {
     const u = (hi + lo) * 0.5;
-    if (f(u, x1, x2) < t) lo = u;
-    else hi = u;
+    const x = f(u, x1, x2);
+    if (x === t) return f(u, y1, y2);
+    if (x < t) {
+      lo = u;
+      left = x;
+    } else {
+      hi = u;
+      right = x;
+    }
   }
-  return f((lo + hi) * 0.5, y1, y2);
+  // Interpolate within the final time bracket. Its midpoint quantizes
+  // the original and subdivided curves on different parameter grids.
+  return f(lo + ((t - left) * (hi - lo)) / (right - left), y1, y2);
 }
 export function curve(a: Obj, t: number, bounded = false) {
   if (t <= 0 || t >= 1) return clamp(t);

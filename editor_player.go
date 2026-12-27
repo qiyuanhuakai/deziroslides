@@ -150,6 +150,9 @@ func (d *editDialog) planPlayer(left, right *store.Plan, initial int) {
 		}
 		tick()
 	}
+	if !pair && d.previewMS != nil && initial > 0 && initial <= len(left.Steps) {
+		pos.Set(min(1., max(0., float64(*d.previewMS)/float64(max(1, left.At(initial).Duration)))))
+	}
 	if !pair && d.keyCursor != nil {
 		ui.Dynamic(func() {
 			cursor := d.keyCursor.Get()

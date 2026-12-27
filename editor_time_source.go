@@ -31,18 +31,7 @@ func (e *nativeEditor) writeMoment(ed store.Edit, id string, patch O) error {
 	if e.clock.revision != e.cv.Revision || ed.Plan.ID(ed.I) != e.clock.address.step {
 		return outputProblem("CONFLICT")
 	}
-	for key, v := range patch {
-		if key == "style" {
-			for sub := range store.Obj(v) {
-				if e.timeDriver(id, "style."+sub) != nil {
-					return errors.New(e.h.prefs.T("seqDriven"))
-				}
-			}
-		} else if e.timeDriver(id, key) != nil {
-			return errors.New(e.h.prefs.T("seqDriven"))
-		}
-	}
-	return ed.PatchSource(e.clock.ms, id, patch, e.writeMode())
+	return e.writeTimedProperties(ed, id, patch)
 }
 
 func (e *nativeEditor) clockSource(id, key string) store.TimedField {
@@ -60,7 +49,10 @@ func (e *nativeEditor) clockSource(id, key string) store.TimedField {
 // to be rewritten under a path or a property track.
 type clockDriver struct {
 	*store.MotionTrack
-	source int
+	source    int
+	keyMS     int
+	keyInfo   *channelPoint
+	keyRatios []float64
 }
 
 func (e *nativeEditor) timeDriver(id, key string) *clockDriver {
@@ -83,7 +75,7 @@ func (e *nativeEditor) timeDriver(id, key string) *clockDriver {
 			for j := range s.Motion {
 				m := &s.Motion[j]
 				if id == "" || slices.Contains(store.List(m.Spec["targets"]), any(id)) {
-					list = append(list, &clockDriver{m, i})
+					list = append(list, &clockDriver{MotionTrack: m, source: i})
 				}
 			}
 		}
@@ -101,7 +93,7 @@ func (e *nativeEditor) timeDriver(id, key string) *clockDriver {
 		switch a["kind"] {
 		case "keyframes":
 			k := store.Str(a["property"])
-			if prop == k || slices.Contains(store.List(store.Obj(propertyCatalog[k])["components"]), any(prop)) {
+			if prop == k || (id == "" && cameraProperty(prop) == k) || slices.Contains(store.List(store.Obj(propertyCatalog[k])["components"]), any(prop)) {
 				found = m
 			}
 		case "path", "follow":
@@ -134,6 +126,18 @@ func (e *nativeEditor) fieldExplanation(id, key string) (string, string, int) {
 		if src, _ := stepTiming(e.cv.Plan, e.cv.Index); m.source != src {
 			label = fmt.Sprintf("%s %d · %s", p.T("step"), m.source, label)
 			off = 0
+		}
+		if m.Spec["kind"] == "keyframes" {
+			q := e.timeChannel(id, m)
+			if q.index >= 0 {
+				label = p.T("timeKeyPoint") + " " + clockText(max(0, q.from)) + " s"
+			} else {
+				label = p.T("timeKeys") + " " + clockText(max(0, q.from)) + "–" + clockText(max(0, q.to)) + " s"
+			}
+			if m.source != srcStep(e.cv) {
+				label = fmt.Sprintf("%s %d · %s", p.T("step"), m.source, label)
+			}
+			return label, "m" + recID(m.Spec), q.local
 		}
 		return fmt.Sprintf("%s %s s", label, clockText(max(0, m.Start-off))), "m" + recID(m.Spec), max(0, m.Start-off)
 	}
@@ -193,11 +197,28 @@ func (e *nativeEditor) timeInspector() {
 			return
 		}
 		if len(e.selection) == 0 {
+			e.channelChoices("")
 			return
 		}
 		var modes []desktop.Choice
+		offsetOK := false
+		for _, id := range e.selection {
+			e.timeDriver(id, "")
+			for _, m := range c.drivers[id] {
+				if m.Spec["kind"] == "keyframes" && m.Spec["blend"] != "add" && len(store.List(m.Spec["targets"])) < 2 && slices.Contains([]string{"number", "vector", "transform"}, store.Str(store.Obj(propertyCatalog[store.Str(m.Spec["property"])])["type"])) {
+					offsetOK = true
+					break
+				}
+			}
+			if offsetOK {
+				break
+			}
+		}
 		mode := e.writeMode()
-		for _, key := range []string{"timeSource", "timeFrom", "timeOrigin", "timeTarget"} {
+		for _, key := range []string{"timeSource", "timeFrom", "timeOrigin", "timeTarget", "timeOffset"} {
+			if key == "timeOffset" && !offsetOK && mode != key {
+				continue
+			}
 			modes = append(modes, desktop.Choice{ID: key, Label: t(key), Selected: mode == key})
 		}
 		ui.Row().Style(centeredRow).Children(func() {
@@ -207,6 +228,7 @@ func (e *nativeEditor) timeInspector() {
 		ui.Text(t(mode+"Note")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Width(s.Fill))
 		if len(e.selection) == 1 {
 			id := e.selection[0]
+			e.channelChoices(id)
 			o := e.stateAt().Elements[id]
 			var rows []desktop.Choice
 			for _, key := range []string{"content", "text", "x", "y", "w", "h", "style.fontSize", "style.color", "style.bg", "opacity", "visible", "style.strokeWidth"} {
@@ -298,8 +320,14 @@ func (e *nativeEditor) timeDragBlock(d *editGesture) string {
 	}
 	for _, id := range d.ids {
 		for _, key := range props {
-			if e.timeDriver(id, key) != nil {
-				return "seqDriven"
+			if m := e.timeDriver(id, key); m != nil {
+				if _, reason := e.channelIndex(m, id, key); reason != "" {
+					return reason
+				}
+				continue
+			}
+			if e.writeMode() == "timeOffset" {
+				return "seqNotKey"
 			}
 			f := e.clockSource(id, key)
 			if e.writeMode() == "timeFrom" {

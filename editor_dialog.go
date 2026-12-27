@@ -21,6 +21,7 @@ type editDialog struct {
 	player      *ui.Signal[*draftPlayback]
 	previewStop *ui.Signal[string]
 	keyCursor   *ui.Signal[keyframeCursor]
+	previewMS   *int
 	*nativeEditor
 	desktop.Prefs
 	kind, title, ok string
@@ -47,7 +48,7 @@ func (d *editDialog) show() {
 	}
 	d.previewImage = ui.NewSignal[*ui.Bitmap](nil)
 	switch d.kind {
-	case "seqMoveStep", "seqTiming", "seqOffsetKeys", "seqSpreadKeys", "seqStagger", "seqScale", "seqDuration", "seqRetarget", "seqReanchor", "seqJoin", "seqKeyValue", "spaceMotion", "motionEditor", "motionAdvanced", "motionTransition", "changeTransition", "motionArrange", "motionStyle", "motionLibrary", "timeEditor":
+	case "seqMoveStep", "seqTiming", "seqOffsetKeys", "seqSpreadKeys", "seqStagger", "seqScale", "seqDuration", "seqRetarget", "seqReanchor", "seqJoin", "seqKeyValue", "seqReviewKey", "spaceMotion", "motionEditor", "motionAdvanced", "motionTransition", "changeTransition", "motionArrange", "motionStyle", "motionLibrary", "timeEditor":
 		d.player = ui.NewSignal[*draftPlayback](nil)
 		d.width = 1040
 	}

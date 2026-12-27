@@ -103,7 +103,7 @@ func nodeRatios(a O) []float64 {
 		keys[i] = O{"t": t}
 	}
 	// Invert with the animation engine, including custom easing.
-	if o, err := stage.AuthorMotion("keyClock", O{"action": O{"ease": a["ease"], "keys": keys, "kind": a["kind"]}, "t": 0}); err == nil {
+	if o, err := stage.AuthorMotion("keyClock", O{"action": store.With(a, O{"keys": keys}), "t": 0}); err == nil {
 		for i, v := range store.List(o["times"]) {
 			if i < len(r) {
 				r[i] = store.Num(v, r[i])

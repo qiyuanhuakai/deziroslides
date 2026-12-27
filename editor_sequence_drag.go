@@ -30,13 +30,14 @@ func (t *motionTimeline) keyTimes(l *seqLane, a seqTime) []int {
 		keys = d.keys
 		times = d.keyClock
 	}
+	lo, hi := t.keyBounds(l, a)
 	xs := make([]int, 0, len(keys))
 	for i, v := range keys {
 		ratio := store.Num(store.Obj(v)["t"], 0)
 		if i < len(times) {
 			ratio = store.Num(times[i], ratio)
 		}
-		xs = append(xs, a.start+int(math.Round(ratio*float64(a.end-a.start))))
+		xs = append(xs, int(math.Round(lo+ratio*(hi-lo))))
 	}
 	return xs
 }
@@ -266,7 +267,8 @@ func (t *motionTimeline) dragging(ev ui.PointerEvent) {
 		from = l.end
 	}
 	if d.mode == "keys" {
-		from = l.start + int(math.Round(l.displayRatio(t.keyIndex)*float64(l.end-l.start)))
+		lo, hi := t.keyBounds(l, seqTime{l.start, l.end})
+		from = int(math.Round(lo + l.displayRatio(t.keyIndex)*(hi-lo)))
 	}
 	to := t.snapTime(from+dx, ev, d.anchors)
 	if d.mode == "shift" && from+dx == to {

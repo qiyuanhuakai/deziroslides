@@ -60,6 +60,9 @@ func (t *motionTimeline) fieldKey(prop string) (string, string, func()) {
 	glyph, tip := "", ""
 	for _, id := range ids {
 		o := t.cv.Plan.At(t.source).S.Elements[id]
+		if t.inTime() {
+			o = t.stateAt().Elements[id]
+		}
 		if !store.PropertyAvailable(prop, o) || o["x-locked"] == true {
 			return none()
 		}
@@ -105,6 +108,9 @@ func (t *motionTimeline) newKeyTracks(prop string, ids []string, rev uint64) err
 		cmds = append(cmds, O{"type": "insert_step", "after_step_id": nil, "step": O{"id": step, "ops": []any{}}})
 	}
 	st := t.cv.Plan.At(t.source).S
+	if t.inTime() {
+		st = t.stateAt()
+	}
 	span := t.duration + t.offset
 	if w := t.cv.Plan.At(t.idx).Window; w != nil {
 		span = w.Total
@@ -123,6 +129,15 @@ func (t *motionTimeline) newKeyTracks(prop string, ids []string, rev uint64) err
 	sample, err := t.eval.Sample(index, float64(t.head), O{"timelineProbe": ids})
 	if err != nil {
 		return err
+	}
+	if len(ids) == 1 && t.idx > 0 {
+		if l := t.fieldTrack(ids[0], prop); l != nil && !t.locked(l) && t.head+t.offset >= l.start && t.head+t.offset <= l.end {
+			t.keyTarget = ids[0]
+			t.selectLane(l, false, false)
+			t.reveal(l)
+			t.insertAtHead(l)
+			return nil
+		}
 	}
 	focus := []string{}
 	jump := -1

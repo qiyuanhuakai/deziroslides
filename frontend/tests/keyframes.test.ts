@@ -8,6 +8,7 @@ import {
   type Property,
 } from "../engine/motion/types";
 import { expandPath } from "../engine/author/keyframes";
+import { foldedClock, splitKey } from "../engine/author/splitKey";
 import { makeRows } from "../engine/author/model";
 
 const camera = {
@@ -291,4 +292,97 @@ test("Interval dynamics use local time and stop at authored values", () => {
   assert.equal(sampleKeys("x", keys, 0.5), 20);
   assert.equal(sampleKeys("x", keys, 1), 40);
   assert.equal(sampleKeys("x", keys, 0), 0);
+});
+
+test("splitting a timed segment preserves both sides and exterior keys", () => {
+  for (const easing of [
+    { ease: "linear" },
+    { ease: "hold" },
+    { ease: "smooth" },
+    { ease: "in" },
+    { ease: "out" },
+    { ease: "classic" },
+    { ease: "inertia", inertia: 4 },
+    { ease: "bezier", bezier: [0.12, 0.02, 0.78, 0.93] },
+  ]) {
+    const keys = [
+      { t: 0, value: 0 },
+      { t: 0.1, value: 20, ...easing },
+      { t: 0.9, value: 80, ease: "spring" },
+      { t: 1, value: 90 },
+    ];
+    const saved = JSON.stringify(keys);
+    const result = splitKey("x", keys, easing.ease === "classic" ? 0.5 : 0.367);
+    assert.equal(result.exact, true, easing.ease);
+    assert.equal(result.index, 2);
+    assert.equal(result.keys[0], keys[0]);
+    assert.equal(result.keys[3], keys[2]);
+    assert.equal(result.keys[4], keys[3]);
+    assert.equal(JSON.stringify(keys), saved);
+    for (let i = 0; i <= 700; i++) {
+      const x = sampleKeys("x", keys, i / 700) as number;
+      const y = sampleKeys("x", result.keys, i / 700) as number;
+      assert.ok(
+        Math.abs(x - y) < 0.0004,
+        easing.ease + " time " + i + " Δ " + (x - y),
+      );
+    }
+  }
+});
+test("a short split on a steep easing keeps slide-scale coordinates", () => {
+  const keys = [
+    { t: 0, value: 0 },
+    {
+      t: 0.14481282248161734,
+      value: 10,
+      ease: "bezier",
+      bezier: [
+        0.9784315186552703, 1.327383746067062, 0.36380257084965706,
+        0.8785606968682259,
+      ],
+    },
+    { t: 0.9658383940579369, value: 1250 },
+    { t: 1, value: 550 },
+  ];
+  const split = splitKey("x", keys, 0.19394054144259598);
+  assert.equal(split.exact, true);
+  for (const time of [0.16, 0.20505103981122375, 0.5, 0.94]) {
+    const before = Number(sampleKeys("x", keys, time));
+    const after = Number(sampleKeys("x", split.keys, time));
+    assert.ok(Math.abs(before - after) < 0.000001);
+  }
+});
+test("the inserted value stays in channel coordinates and lossy splits are reported", () => {
+  const pair = [
+    { t: 0, value: { x: 1, y: 2 }, ease: "smooth" },
+    { t: 1, value: { x: 25, y: 32 } },
+  ];
+  const vector = splitKey("position", pair, 0.25);
+  assert.deepEqual(vector.keys[1].value, sampleKeys("position", pair, 0.25));
+  for (const ease of ["spring", "smoother", "classic"]) {
+    const r = splitKey(
+      "x",
+      [
+        { t: 0, value: 10, ease },
+        { t: 1, value: 50 },
+      ],
+      0.34,
+    );
+    assert.equal(r.exact, false);
+    assert.notDeepEqual(r.before, r.after);
+  }
+  assert.equal(
+    splitKey(
+      "style.color",
+      [
+        { t: 0, value: "#000" },
+        { t: 1, value: "#fff" },
+      ],
+      0.5,
+    ).rounded,
+    true,
+  );
+  assert.equal(foldedClock({ ease: "spring" } as MotionAction), true);
+  assert.equal(foldedClock({ ease: "smooth" } as MotionAction), false);
+  assert.throws(() => splitKey("position", pair, 1));
 });

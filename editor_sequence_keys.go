@@ -24,7 +24,8 @@ func (l *seqLane) displayRatio(i int) float64 {
 func (t *motionTimeline) adjustKeys(l *seqLane, dx int, stretch bool) ([]any, error) {
 	keys := slices.Clone(store.List(l.raw["keys"]))
 	n := len(keys)
-	span := float64(max(1, l.end-l.start))
+	start, end := t.keyBounds(l, seqTime{l.start, l.end})
+	span := max(1., end-start)
 	pick := t.keyMulti
 	if len(pick) == 0 {
 		pick = []int{t.keyIndex}
@@ -100,56 +101,37 @@ func (t *motionTimeline) validateKeys(keys []any) error {
 	return nil
 }
 func (t *motionTimeline) keyFraction(l *seqLane) float64 {
-	v := max(0., min(1., float64(t.offset+t.head-l.start)/float64(max(1, l.end-l.start))))
-	if l.spec["ease"] != "linear" {
-		if got, err := stage.AuthorMotion("keyClock", O{"action": l.spec, "t": v}); err == nil {
-			return min(1., max(0., store.Num(got["t"], v)))
-		}
-	}
-	return v
+	return t.keyMoment(l).ratio
 }
 func (t *motionTimeline) keyAt(l *seqLane) int {
-	ms := t.offset + t.head
+	at := t.head + t.offset
 	for i, x := range t.keyTimes(l, seqTime{l.start, l.end}) {
-		if ms == x {
+		if x == at {
 			return i
+		}
+	}
+	if l.spec["ease"] == "spring" || l.spec["ease"] == "bezier" {
+		m := t.keyMoment(l)
+		if m.inside {
+			for i, v := range store.List(l.raw["keys"]) {
+				if math.Abs(store.Num(store.Obj(v)["t"], 0)-m.ratio) < 1e-8 {
+					return i
+				}
+			}
 		}
 	}
 	return -1
 }
+
 func (t *motionTimeline) keyEdit(l *seqLane, value any, overwrite bool) (O, int, error) {
-	keys := slices.Clone(store.List(l.raw["keys"]))
-	if len(keys) < 2 || t.offset+t.head < l.start || t.offset+t.head > l.end {
-		return nil, -1, errors.New(t.msg("seqOutside"))
+	k, err := t.planKey(l, value, overwrite)
+	if err != nil {
+		return nil, k.index, err
 	}
-	if t.locked(l) || l.disabled {
-		return nil, -1, errors.New(t.msg("seqLocked"))
+	if k.review && !overwrite {
+		return nil, -1, errors.New(t.msg("seqReviewCurve"))
 	}
-	x := t.keyFraction(l)
-	i := t.keyAt(l)
-	if i < 0 {
-		i = slices.IndexFunc(keys, func(v any) bool { return store.Num(store.Obj(v)["t"], 0) >= x })
-		if i < 1 || math.Abs(x-store.Num(recAt(keys, i)["t"], 0)) < 1e-8 {
-			return nil, -1, errors.New(t.msg("MOTION_KEY_TIME"))
-		}
-		if value == nil {
-			result, err := stage.AuthorMotion("sampleKeys", O{"keys": keys, "property": l.raw["property"], "t": x})
-			if err != nil {
-				return nil, -1, err
-			}
-			value = result["value"]
-		}
-		keys = slices.Insert(keys, i, any(store.With(recAt(keys, i-1), O{"t": x, "value": value})))
-	} else {
-		if !overwrite || value == nil {
-			return nil, i, errors.New(t.msg("seqOccupied"))
-		}
-		keys[i] = store.With(recAt(keys, i), O{"value": value})
-	}
-	if err := t.validateKeys(keys); err != nil {
-		return nil, -1, err
-	}
-	return l.patch(O{"keys": keys}, "preset"), i, nil
+	return k.command, k.index, nil
 }
 func (t *motionTimeline) keyCommand(op string, l *seqLane) {
 	if op == "seqKey" && (l == nil || l.kind != "keyframes") {
@@ -208,21 +190,7 @@ func (t *motionTimeline) keyCommand(op string, l *seqLane) {
 	}
 	switch op {
 	case "seqKey":
-		if t.keyAt(l) >= 0 {
-			t.keyIndex = t.keyAt(l)
-			t.editKeyValue(l)
-			return
-		}
-		cmd, i, err := t.keyEdit(l, nil, false)
-		if err != nil {
-			t.report(err)
-			return
-		}
-		if t.commit([]any{cmd}) {
-			t.keyIndex = i
-			t.keyMulti = nil
-			t.touch()
-		}
+		t.insertAtHead(l)
 	case "seqKeyValue":
 		t.editKeyValue(l)
 	case "seqPasteKeys":
