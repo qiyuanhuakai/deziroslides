@@ -27,6 +27,7 @@ func nativeEditorTest(t *testing.T, d O, lang string, width, height float32) (*n
 	})
 	h.editor = newNativeEditor(h)
 	h.shell.Content = h.editor.content
+	h.shell.Logo, _ = ui.DecodeBitmap(icon)
 	a := ui.NewTester(h.shell.View, width, height)
 	t.Cleanup(func() { h.editor.close(); a.Close() })
 	a.SetLocale(h.prefs.Locale())

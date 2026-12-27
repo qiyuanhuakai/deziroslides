@@ -45,55 +45,57 @@ type guideSet struct {
 	x, y []float32
 }
 type nativeEditor struct {
-	keyMove            *editGesture
-	group              *ui.Signal[string]
-	h                  *host
-	api                *editorServices
-	ctx                *ui.Context
-	plane              ui.Element
-	cv                 *CanvasView
-	state              *ui.Signal[*CanvasView]
-	renderer           *stage.Renderer
-	eval               *stage.Evaluator
-	frame              *stage.Delta
-	problem            string
-	hint               *ui.Signal[string]
-	clearHint          func()
-	selection          []string
-	hover              string
-	panKey             bool
-	cursor             *ui.Signal[s.CursorShape]
-	scroll, lastScroll time.Time
-	wheel              float32
-	drag               *editGesture
-	pan                editorZoom
-	display            *ui.Signal[editorZoom]
-	text               *inlineEdit
-	inline             *ui.Signal[*inlineEdit]
-	previewing         *ui.Signal[bool]
-	progress           *ui.Signal[float64]
-	stopPreview        func()
-	snapped            guideSet
-	guides             map[string]guideSet
-	rulers, snap       *ui.Signal[bool]
-	saved              map[string]editorZoom
-	pick               pagePick
-	picked             *ui.Signal[int]
-	sort, collapsed    *ui.Signal[bool]
-	thumbSize          *ui.Signal[float32]
-	thumbWidth         *ui.Signal[float32]
-	thumbs             thumbnailBank
-	pageScroll         *ui.ScrollState
-	sorterScroll       *ui.ScrollState
-	lastRevealed       [2]string
-	dialog             *ui.Signal[*editDialog]
-	dialogOpen         *ui.Signal[bool]
-	reviews            *ui.Signal[int]
-	sectionField, slot string
-	lastPanel          string
-	starterHidden      *ui.Signal[string]
-	drafts             *ui.Signal[int]
-	generation         int
+	keyMove                              *editGesture
+	group                                *ui.Signal[string]
+	h                                    *host
+	api                                  *editorServices
+	ctx                                  *ui.Context
+	plane                                ui.Element
+	cv                                   *CanvasView
+	state                                *ui.Signal[*CanvasView]
+	renderer                             *stage.Renderer
+	eval                                 *stage.Evaluator
+	frame                                *stage.Delta
+	problem                              string
+	hint                                 *ui.Signal[string]
+	clearHint                            func()
+	selection                            []string
+	hover                                string
+	panKey                               bool
+	cursor                               *ui.Signal[s.CursorShape]
+	scroll, lastScroll                   time.Time
+	wheel                                float32
+	drag                                 *editGesture
+	pan                                  editorZoom
+	display                              *ui.Signal[editorZoom]
+	text                                 *inlineEdit
+	inline                               *ui.Signal[*inlineEdit]
+	previewing                           *ui.Signal[bool]
+	progress                             *ui.Signal[float64]
+	stopPreview                          func()
+	snapped                              guideSet
+	guides                               map[string]guideSet
+	rulers, snap                         *ui.Signal[bool]
+	saved                                map[string]editorZoom
+	pick                                 pagePick
+	picked                               *ui.Signal[int]
+	sort, collapsed                      *ui.Signal[bool]
+	thumbSize                            *ui.Signal[float32]
+	thumbWidth                           *ui.Signal[float32]
+	thumbs                               thumbnailBank
+	pageScroll                           *ui.ScrollState
+	sorterScroll                         *ui.ScrollState
+	lastRevealed                         [2]string
+	treeScroll, linkScroll, reviewScroll *ui.ScrollState
+	navFilter                            *ui.Signal[string]
+	dialog                               *ui.Signal[*editDialog]
+	dialogOpen                           *ui.Signal[bool]
+	reviews                              *ui.Signal[int]
+	sectionField, slot                   string
+	lastPanel                            string
+	starterHidden                        *ui.Signal[string]
+	drafts                               *ui.Signal[int]
+	generation                           int
 }
 
 func newNativeEditor(h *host) *nativeEditor {
@@ -101,8 +103,23 @@ func newNativeEditor(h *host) *nativeEditor {
 		cursor: ui.NewSignal(s.CursorDefault), display: ui.NewSignal(editorZoom{scale: 1}), pan: editorZoom{scale: 1}, saved: map[string]editorZoom{},
 		previewing: ui.NewSignal(false), progress: ui.NewSignal(1.), hint: ui.NewSignal(""), inline: ui.NewSignal[*inlineEdit](nil),
 		rulers: ui.NewSignal(false), snap: ui.NewSignal(true), guides: map[string]guideSet{}, picked: ui.NewSignal(0),
-		pageScroll: ui.NewScrollState(), sorterScroll: ui.NewScrollState(), sort: ui.NewSignal(false), collapsed: ui.NewSignal(false), thumbSize: ui.NewSignal(float32(202)), thumbWidth: ui.NewSignal(float32(184)),
+		treeScroll: ui.NewScrollState(), linkScroll: ui.NewScrollState(), reviewScroll: ui.NewScrollState(), navFilter: ui.NewSignal(""), pageScroll: ui.NewScrollState(), sorterScroll: ui.NewScrollState(), sort: ui.NewSignal(false), collapsed: h.shell.FoldLeft, thumbSize: ui.NewSignal(float32(202)), thumbWidth: h.shell.LeftWidth,
 		dialog: ui.NewSignal[*editDialog](nil), dialogOpen: ui.NewSignal(false), reviews: ui.NewSignal(0)}
+	h.shell.OnWorkspace = func() {
+		e.sort.Set(false)
+		if e.ctx != nil {
+			if h.shell.FocusMode.Peek() {
+				// Wait for menu dismissal and the canvas to return from slide
+				// sorter view. In-place text editors keep their own Escape behavior.
+				e.ctx.Post(func() {
+					if h.shell.FocusMode.Peek() && !e.sort.Peek() && e.text == nil && !e.dialogOpen.Peek() {
+						e.plane.Focus()
+					}
+				})
+			}
+			e.repaint()
+		}
+	}
 	e.thumbs.init(e)
 	e.refresh(h.canvas())
 	return e
@@ -144,6 +161,10 @@ func (e *nativeEditor) refresh(v CanvasView) {
 			clear(e.guides)
 			e.sort.Set(false)
 			e.lastRevealed = [2]string{}
+			e.navFilter.Set("")
+			e.treeScroll.ScrollTo(0, 0)
+			e.linkScroll.ScrollTo(0, 0)
+			e.reviewScroll.ScrollTo(0, 0)
 			e.pageScroll.ScrollTo(0, 0)
 			e.sorterScroll.ScrollTo(0, 0)
 			e.pick = pagePick{}
@@ -285,11 +306,11 @@ func (e *nativeEditor) preview() {
 }
 func (e *nativeEditor) content() {
 	e.ctx = ui.Current()
-	root := ui.Row().Style(fillRest, s.Align(s.Stretch), s.Overflow(s.Clip))
+	root := ui.Row().Style(fillRest, s.Align(s.Stretch), s.Overflow(s.Clip), e.h.shell.DockOrientation())
 	root.Children(func() {
 		hasNav := ui.NewMemo(func() bool { return len(e.state.Get().Navigator.Sections) > 0 })
 		ui.Dynamic(func() {
-			if hasNav.Get() && !e.sort.Get() {
+			if hasNav.Get() && !e.sort.Get() && !e.h.shell.FocusMode.Get() {
 				e.sidebar()
 			}
 		})

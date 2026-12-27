@@ -40,7 +40,13 @@ func (m *motionStudio) actionsPanel() {
 		a := actionAt(m.list, i)
 		title := m.effectName(store.Str(a["kind"]))
 		if targets := vals(store.List(a["targets"])); len(targets) > 0 {
-			title += " · " + d.elementTitle(lookup(m.objects, targets[0]))
+			// Extract plain text before the track label is clipped. Rich
+			// text may start with a long span of formatting markup.
+			name := cmp.Or(objectName(lookup(m.objects, targets[0])), targets[0])
+			title += " · " + name
+			if name != targets[0] {
+				title += " · " + targets[0]
+			}
 		}
 		if a["muted"] == true {
 			title = "○ " + title
@@ -99,7 +105,11 @@ func (m *motionStudio) actionsPanel() {
 		})
 		d.Button(d.T("motionPreview"), false, false, d.showDraft)
 	})
-	tab := ui.NewSignal("fx.time")
+	initialPane := "fx.time"
+	if m.advanced && pathAction(a) {
+		initialPane = "motionDetails"
+	}
+	tab := ui.NewSignal(initialPane)
 	panes := []string{"fx.time", "fx.targets", "motionDetails", "fx.detail"}
 	d.tabs(tab, panes)
 	inputs := effectInputs{}

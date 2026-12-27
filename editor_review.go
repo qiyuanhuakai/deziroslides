@@ -27,12 +27,13 @@ type proposalView struct {
 	repairs       []O
 	diagnostics   O
 	redraw        *ui.Signal[int]
+	requested     O
 }
 
 func (d *editDialog) proposals() {
 	d.title = d.T("proposalEditor")
 	d.width = 888
-	v := &proposalView{editDialog: d, scene: d.scene, redraw: ui.NewSignal(0)}
+	v := &proposalView{editDialog: d, scene: d.scene, requested: store.Obj(d.request["extra"]), redraw: ui.NewSignal(0)}
 	d.build = func() {
 		ui.Watch(d.dialogOpen.Get, func(open, _ bool) {
 			if open {
@@ -95,7 +96,16 @@ func (v *proposalView) run(action string, more O) {
 			v.list, _ = result["proposals"].([]O)
 			v.proposal = nil
 			v.change()
-			if len(v.list) > 0 {
+			if wanted := store.Str(v.requested["proposal"]); wanted != "" {
+				for _, row := range v.list {
+					if row["proposal_id"] == wanted && row["digest"] == v.requested["digest"] {
+						v.load(row)
+						return
+					}
+				}
+				v.requested = nil
+				v.report(errors.New(v.T("navProposalChanged")))
+			} else if len(v.list) > 0 {
 				v.load(v.list[0])
 			}
 			return
@@ -105,25 +115,36 @@ func (v *proposalView) run(action string, more O) {
 				v.report(errors.New("REVIEW_REQUIRED"))
 				return
 			}
+			requested := store.Str(v.requested["group"])
+			if requested != "" && (!slices.Contains(proposal.All(), requested) || proposal.ID != v.requested["proposal"] || proposal.Digest != v.requested["digest"]) {
+				v.requested = nil
+				v.proposal = nil
+				v.change()
+				v.report(errors.New(v.T("navProposalChanged")))
+				return
+			}
 			v.proposal = proposal
 			v.decisions = O{}
 			v.conflicts = nil
 			v.selected = proposal.Reviewable()
+			v.requested = nil
+			if requested != "" {
+				// Review only the chosen group. Show any unmet dependencies
+				// and leave the decision to include them to the author.
+				v.selected = []string{requested}
+			}
 			for _, g := range proposal.Groups {
+				if requested != "" && g.ID != requested {
+					continue
+				}
 				for _, f := range g.Changes {
-					if sid, ok := strings.CutPrefix(f.Path, "/scenes/@"); ok {
-						sid, _, _ = strings.Cut(sid, "/")
-						if sid != "" {
-							v.scene = sid
-						}
+					if sid, _ := navPath(f.Path); sid != "" {
+						v.scene = sid
 						break
 					}
 				}
 			}
-			v.change()
-			if len(v.selected) > 0 {
-				v.run("compare", nil)
-			}
+			v.selectGroups()
 			return
 		case "compare":
 			if rev != v.redraw.Peek() {

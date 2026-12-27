@@ -18,7 +18,8 @@ type draftPlayback struct {
 	index int
 }
 type editDialog struct {
-	player *ui.Signal[*draftPlayback]
+	player      *ui.Signal[*draftPlayback]
+	previewStop *ui.Signal[string]
 	*nativeEditor
 	desktop.Prefs
 	kind, title, ok string
@@ -211,7 +212,15 @@ func (e *nativeEditor) dialogs() {
 								}
 							}
 							if state != nil {
-								d.planPlayer(state.plan, nil, state.index)
+								index := state.index
+								if d.previewStop != nil {
+									if key := d.previewStop.Get(); key != "" {
+										if current := state.plan.Index(key); current > 0 {
+											index = current
+										}
+									}
+								}
+								d.planPlayer(state.plan, nil, index)
 							}
 							d.hint(d.T("manualDraftHint"))
 						})

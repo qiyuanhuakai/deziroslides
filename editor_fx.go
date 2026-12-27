@@ -30,6 +30,39 @@ type motionStudio struct {
 }
 
 func actionAt(rows []any, i int) O { return store.Obj(recAt(rows, i)["action"]) }
+func pathAction(a O) bool {
+	k := store.Str(a["kind"])
+	return k == "path" || strings.HasPrefix(k, "camera.")
+}
+
+// An explicit timeline cue wins over an object match. The advanced
+// editor prefers that object's editable paths, then the current step.
+// The authored order of the actions is never changed by navigation.
+func initialMotionRow(rows []any, selection []string, target, step string, advanced bool) int {
+	best, score := -1, -1
+	for i := range rows {
+		action := actionAt(rows, i)
+		if target != "" && recID(action) == target {
+			return i
+		}
+		same := slices.ContainsFunc(vals(store.List(action["targets"])), func(id string) bool { return slices.Contains(selection, id) })
+		if !same && (len(selection) > 0 || !advanced) {
+			continue
+		}
+		rank := 0
+		if advanced && pathAction(action) {
+			rank += 2
+		}
+		if step != "" && recAt(rows, i)["step"] == step {
+			rank++
+		}
+		if rank > score {
+			best, score = i, rank
+		}
+	}
+	return best
+}
+
 func (d *editDialog) motionEditor() {
 	raw := d.local()
 	doc := O{"scene": raw, "meta": d.deck()["meta"], "datasets": d.deck()["datasets"]}
@@ -52,13 +85,10 @@ func (d *editDialog) motionEditor() {
 		}
 		m.objects = append(m.objects, o)
 	}
-	for i := range m.list {
-		a := actionAt(m.list, i)
-		if recID(a) == store.Str(d.request["target"]) || slices.ContainsFunc(vals(store.List(a["targets"])), func(id string) bool { return slices.Contains(d.selection, id) }) {
-			m.index = i
-			m.panel = "motionList"
-			break
-		}
+	stop := recID(recAt(store.List(raw["steps"]), d.h.index-1))
+	if i := initialMotionRow(m.list, d.selection, store.Str(d.request["target"]), stop, m.advanced); i >= 0 {
+		m.index = i
+		m.panel = "motionList"
 	}
 	if d.kind == "motionArrange" {
 		m.panel = "motionArrange"
@@ -67,6 +97,9 @@ func (d *editDialog) motionEditor() {
 	}
 	if len(m.targets) == 0 && m.panel == "motionList" {
 		m.targets = vals(store.List(actionAt(m.list, m.index)["targets"]))
+	}
+	if m.advanced {
+		d.previewStop = ui.NewSignal(store.Str(recAt(m.list, m.index)["step"]))
 	}
 	d.build = m.studio
 	d.transaction(m.compile)
@@ -93,6 +126,9 @@ func (m *motionStudio) switchTo(panel string, save bool, change func()) {
 	m.msg.Set("")
 	m.sync = nil
 	m.preview = nil
+	if m.previewStop != nil && panel == "motionList" {
+		m.previewStop.Set(store.Str(recAt(m.list, m.index)["step"]))
+	}
 	m.refresh.Set(m.refresh.Peek() + 1)
 }
 func (m *motionStudio) studio() {

@@ -193,6 +193,8 @@ func (e *nativeEditor) key(ev ui.KeyEvent) bool {
 			e.abandonDrag()
 		} else if e.group.Peek() != "" {
 			e.leaveGroup()
+		} else if e.h.shell.FocusMode.Peek() {
+			e.h.shell.ToggleFocus()
 		} else {
 			e.choose(nil)
 		}

@@ -87,9 +87,9 @@ func (p panel) densityPicker() {
 	})
 }
 
-// In the touch layout make the actions themselves as tall as the
-// triggers. The native menu still owns dismissal, focus and type-ahead.
-func (p Prefs) touchMenu(open *ui.Signal[bool], label string, choices []Choice, run func(string)) ui.Element {
+// Bound long, flat menus to the available screen, including user-defined
+// workspace lists. The native menu handles dismissal, focus and type-ahead.
+func (p Prefs) scrollMenu(open *ui.Signal[bool], label string, choices []Choice, run func(string)) ui.Element {
 	c := ui.Current()
 	disabled := !slices.ContainsFunc(choices, func(q Choice) bool { return !q.Disabled })
 	trigger := p.Button(label, false, disabled, func() {}).Label(label)
@@ -97,11 +97,15 @@ func (p Prefs) touchMenu(open *ui.Signal[bool], label string, choices []Choice, 
 	menu.Popup(func(panel ui.Element) {
 		p.appearance().kit.PaintDialog(c, panel)
 		v := p.workbench()
-		panel.Scrollbars(true).ScrollbarStyle(p.Scrollbars()).Style(s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Width(260), s.MaxHeight(max(140, c.Size().Get().Height-164)), s.Padding(6), s.Gap(0), s.Align(s.Stretch), s.Radius(10), s.Overflow(s.Scroll))
+		// Use the space on the larger side of the trigger. The file menu
+		// starts higher than workspace actions and fits more rows.
+		bounds := trigger.Bounds()
+		room := max(bounds.Y, c.Size().Get().Height-bounds.Y-bounds.H)
+		panel.Scrollbars(true).ScrollbarStyle(p.Scrollbars()).Style(s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Width(260), s.MaxHeight(max(100, room-22)), s.Padding(6), s.Gap(0), s.Align(s.Stretch), s.Radius(10), s.Overflow(s.Scroll))
 		for _, q := range choices {
 			item := menu.Item().Label(q.Label).Tooltip(q.Label).Disabled(q.Disabled).FocusRing(true)
 			item.Style(s.Padding(0, 14), s.Height(p.Metrics().Control), s.NoShrink(true), s.Radius(6), s.Align(s.Center), s.Justify(s.Start), s.Cursor(s.CursorPointer),
-				s.Focused(s.Background(v.selected), s.TextColor(v.selectedText)), s.Pressed(s.Background(v.pressed)), s.Disabled(s.Cursor(s.CursorDefault))).
+				s.Hover(s.Background(v.hover)), s.Focused(s.Background(v.selected), s.TextColor(v.selectedText)), s.Pressed(s.Background(v.pressed)), s.Disabled(s.Cursor(s.CursorDefault))).
 				OnClick(func() { run(q.ID) }).Children(func() {
 				ui.Text(q.Label).Style(flex, s.FontSize(14), s.SingleLine(true)).PassThrough(true)
 				if q.Selected {

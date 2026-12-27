@@ -30,13 +30,13 @@ func (w *Shell) inspectorGrip() {
 					return
 				}
 				if e.Clicks == 2 {
-					change(defaultInspector)
+					change(defaultsFor(w.profiles.Peek().base()).RightWidth)
 					return
 				}
 				start, width, dragging = e.Window.X, w.panelWidth.Peek(), true
 			case ui.PointerMove:
 				if dragging {
-					change(width + start - e.Window.X)
+					change(width + w.PaneDelta(start-e.Window.X))
 				}
 			case ui.PointerCancel, ui.PointerRelease:
 				dragging = false
@@ -44,11 +44,11 @@ func (w *Shell) inspectorGrip() {
 		}).OnKey(func(e ui.KeyEvent) bool {
 		switch e.Key {
 		case ui.KeyLeft:
-			change(w.panelWidth.Peek() + 12)
+			change(w.panelWidth.Peek() + w.PaneDelta(12))
 		case ui.KeyRight:
-			change(w.panelWidth.Peek() - 12)
+			change(w.panelWidth.Peek() - w.PaneDelta(12))
 		case ui.KeyEnter:
-			change(defaultInspector)
+			change(defaultsFor(w.profiles.Peek().base()).RightWidth)
 		default:
 			return false
 		}
@@ -96,9 +96,6 @@ func (p panel) inspectorTabs(hasPage bool) {
 	if hasPage {
 		tabs = []string{"properties", "motion", "relationsTab", "layers"}
 	}
-	if !slices.Contains(tabs, p.tab.Peek()) {
-		p.tab.Set("properties")
-	}
 	ui.Column().Style(s.Align(s.Stretch), s.Padding(p.Metrics().Padding, 10), s.NoShrink(true)).Children(func() {
 		p.PanelTabs("inspector", tabs, p.tab, func() { p.inspectorScroll.ScrollTo(0, 0) })
 	})
@@ -106,6 +103,11 @@ func (p panel) inspectorTabs(hasPage bool) {
 }
 func (p panel) inspector() {
 	tab := p.tab.Get()
+	// PanelTabs displays the first available tab in single-scene files.
+	// Keep the preferred tab so opening a book restores its links view.
+	if tab == "relationsTab" && p.PageID == "" {
+		tab = "properties"
+	}
 	if tab == "properties" {
 		id := strings.Join(p.Selected, "\x00")
 		if p.lastObject != id {
@@ -116,6 +118,9 @@ func (p panel) inspector() {
 	ui.ScrollView().TrackScroll(p.inspectorScroll).ScrollbarStyle(p.Scrollbars()).Style(flex, s.Padding(p.Metrics().PanelInset-2, p.Metrics().PanelInset), s.Gap(p.Metrics().Gap)).Children(func() {
 		switch tab {
 		case "motion":
+			if p.Workspace() == MotionWorkspace {
+				p.workspaceTools()
+			}
 			if p.PageID != "" {
 				ui.Row().Style(row).Children(func() {
 					p.button("eventsEditor", false, func() { p.Do("author", "eventsEditor") }).Disabled(p.ReadOnly)
@@ -124,6 +129,9 @@ func (p panel) inspector() {
 			}
 			p.effects()
 		case "relationsTab":
+			if p.Workspace() == ReviewWorkspace {
+				p.workspaceTools()
+			}
 			p.heading("semanticDesign")
 			for _, v := range []string{"semanticObject", "relationEditor", "componentEditor", "controlEditor", "guardEditor"} {
 				p.button(v, false, func() { p.Do("author", v) }).Disabled(p.ReadOnly)
@@ -131,6 +139,9 @@ func (p panel) inspector() {
 			ui.Divider()
 			p.heading("collaborate")
 			for _, v := range []string{"briefEditor", "beatEditor", "proposalEditor", "visualEditor", "layoutProblems"} {
+				if p.Workspace() == ReviewWorkspace && (v == "proposalEditor" || v == "layoutProblems") {
+					continue
+				}
 				p.button(v, false, func() { p.Do("author", v) }).Disabled(p.ReadOnly)
 			}
 		case "layers":
@@ -306,7 +317,8 @@ func (p panel) layers() {
 
 func (p panel) object(o Object) {
 	typ := displayKind(o)
-	if o["x-locked"] == true {
+	sel := p.selectedObjects()
+	if slices.ContainsFunc(sel, func(o Object) bool { return o["x-locked"] == true }) {
 		p.caption("unlockFirst")
 		p.button("lockObject", false, p.run("lockObject")).Disabled(p.ReadOnly)
 		return
@@ -345,74 +357,74 @@ func (p panel) object(o Object) {
 		})
 	}
 	if !picture && p.selectedKinds("shape", "text") {
-		p.typography(o, style)
+		p.typography(o, sel)
 		ui.Divider()
 	}
-	if p.selectedKinds("edge") && !multi {
-		p.property("label", o["label"], "prop.label")
-		p.property("curve", store.Num(o["curve"], 0), "prop.curve")
-		p.colorField("color", "stroke", style)
+	if p.selectedKinds("edge") {
+		if !multi {
+			p.property("label", o["label"], "prop.label")
+		}
+		ui.Row().Style(row).Children(func() {
+			p.fieldLabel("curve")
+			p.valueField("curve", store.Num(o["curve"], 0), "prop.curve", sel.mixed("curve"))
+		})
+		p.colorValue("color", "stroke", str(style["color"]), sel.mixed("color"))
 	}
-	if p.selectedKinds("shape") {
+	if p.selectedKinds("shape") && !picture {
 		ui.Row().Style(row).Children(func() {
 			p.fieldLabel("shape")
-			p.choice("shape", []string{"rect", "pill", "ellipse", "diamond"}, cmp.Or(str(o["shape"]), "rect"), func(v string) { p.Do("prop.shape", v) })
+			p.choiceValue("shape", []string{"rect", "pill", "ellipse", "diamond"}, selectionValue(o, "shape"), sel.mixed("shape"), func(v string) { p.Do("prop.shape", v) })
 		})
 	}
 	if !picture && p.selectedKinds("shape", "text") {
-		p.colorField("bg", "bg", style)
-		p.colorField("border", "border", style)
+		p.colorValue("bg", "bg", str(style["bg"]), sel.mixed("bg"))
+		p.colorValue("border", "border", str(style["border"]), sel.mixed("border"))
 	}
-	if !multi && typ != "edge" {
+	if p.selectedKinds("shape", "text", "group") {
 		ui.Divider()
 		p.heading("geometry")
-		p.pair(o, "prop.", "x", "y")
-		if typ != "group" {
-			p.pair(o, "prop.", "w", "h")
+		p.selectionPair(o, sel, "prop.", "x", "y")
+		if p.selectedKinds("shape", "text") {
+			p.selectionPair(o, sel, "prop.", "w", "h")
 		}
 		p.disclosure("spatial", p.spatial, func() {
-			p.pair(o, "prop.", "z", "scale")
-			p.pair(o, "prop.", "rotateX", "rotateY", "rotateZ")
-			if typ == "group" {
-				p.pair(o, "prop.", "pivotX", "pivotY")
-			} else {
+			p.selectionPair(o, sel, "prop.", "z", "scale")
+			p.selectionPair(o, sel, "prop.", "rotateX", "rotateY", "rotateZ")
+			if p.selectedKinds("group") {
+				p.selectionPair(o, sel, "prop.", "pivotX", "pivotY")
+			} else if !multi {
 				p.property("backContent", o["backContent"], "prop.backContent")
 			}
 		})
 	}
 	ui.Divider()
-	p.property("opacity", store.Num(o["opacity"], 1), "prop.opacity")
+	ui.Row().Style(row).Children(func() {
+		p.fieldLabel("opacity")
+		p.valueField("opacity", store.Num(o["opacity"], 1), "prop.opacity", sel.mixed("opacity"))
+	})
 	visible, locked := true, true
-	for _, entry := range p.Objects {
-		if slices.Contains(p.Selected, str(entry["id"])) {
-			visible = visible && entry["visible"] != false
-			locked = locked && store.Obj(entry["meta"])["lockedLayout"] == true
-		}
+	for _, entry := range sel {
+		visible = visible && entry["visible"] != false
+		locked = locked && store.Obj(entry["meta"])["lockedLayout"] == true
 	}
-	p.toggle("visible", visible)
+	p.toggleValue("visible", visible, sel.mixed("visible"))
 	if p.selectedKinds("shape", "text", "group") {
-		p.toggle("lockedLayout", locked)
+		p.toggleValue("lockedLayout", locked, sel.mixed("lockedLayout"))
 	}
 }
 
-func (p panel) typography(o, style Object) {
-	var selected []Object
-	for _, obj := range p.Objects {
-		if slices.Contains(p.Selected, str(obj["id"])) {
-			selected = append(selected, obj)
-		}
-	}
-	format := store.TextFormatting(selected)
+func (p panel) typography(o Object, sel objectSelection) {
+	format := store.TextFormatting(sel)
 	ui.Row().Style(row).Children(func() {
 		p.fieldLabel("fontFamily")
-		font := cmp.Or(str(style["fontFamily"]), "Segoe UI")
+		font := selectionValue(o, "fontFamily")
 		fonts := []string{font}
 		for _, f := range p.Fonts {
 			if !strings.EqualFold(f, font) {
 				fonts = append(fonts, f)
 			}
 		}
-		p.choice("fontFamily", fonts, font, func(v string) { p.Do("style.fontFamily", v) })
+		p.choiceValue("fontFamily", fonts, font, sel.mixed("fontFamily"), func(v string) { p.Do("style.fontFamily", v) })
 	})
 	ui.Row().Style(row, s.Gap(5)).Children(func() {
 		p.fieldLabel("fontSize")
@@ -425,33 +437,31 @@ func (p panel) typography(o, style Object) {
 				p.Do("fontUnit", "pt")
 			}
 		}).Tooltip(p.T("fontUnit")).Style(s.Width(p.Metrics().Target(34)), s.Height(p.Metrics().Field), s.Padding(0, 3), s.NoShrink(true))
-		bold := store.Num(style["fontWeight"], 400) >= 600 || style["fontWeight"] == "bold"
-		p.iconButton("bold", bold, p.ReadOnly, func() {
+		mixed := sel.mixed("fontWeight")
+		bold := !mixed && selectionValue(o, "fontWeight") == "true"
+		b := p.iconButton("bold", bold, p.ReadOnly, func() {
 			weight := "700"
 			if bold {
 				weight = "400"
 			}
 			p.Do("style.fontWeight", weight)
 		})
+		if mixed {
+			label := p.T("bold") + " · " + p.T("mixed")
+			b.Label(label).Tooltip(label)
+		}
 	})
 	ui.Row().Style(row, s.Gap(5)).Children(func() {
 		p.fieldLabel("paragraphAlign")
-		align := str(style["textAlign"])
-		if align == "" {
-			align = "left"
-			if o["type"] == "shape" {
-				align = "center"
-			}
+		align := selectionValue(o, "textAlign")
+		if sel.mixed("textAlign") {
+			align = ""
 		}
 		for _, option := range []struct{ key, value string }{{"alignLeft", "left"}, {"alignCenter", "center"}, {"alignRight", "right"}} {
 			p.iconButton(option.key, align == option.value, p.ReadOnly, func() { p.Do("style.textAlign", option.value) })
 		}
 	})
 	p.colorValue("color", "color", format.Color, format.MixedColor)
-}
-
-func (p panel) colorField(key, label string, style Object) {
-	p.colorValue(key, label, str(style[key]), false)
 }
 
 func (p panel) colorValue(key, label, val string, mixed bool) {

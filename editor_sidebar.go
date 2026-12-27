@@ -246,6 +246,9 @@ func (e *nativeEditor) sidebar() {
 	p, t := e.h.prefs, e.h.prefs.T
 	m := p.Metrics()
 	minWidth := max(136, 3*m.Control+42)
+	if e.h.shell.Workspace() == desktop.ReviewWorkspace {
+		minWidth = max(minWidth, 192)
+	}
 	width := ui.NewMemo(func() float32 {
 		if e.collapsed.Get() {
 			return m.Rail
@@ -253,30 +256,54 @@ func (e *nativeEditor) sidebar() {
 		return max(e.thumbWidth.Get(), minWidth)
 	})
 	body := ui.Column().Style(s.Dynamic(func() s.Attr { return s.Width(s.Length(width.Get())) }), s.NoShrink(true), p.Chrome(), s.Overflow(s.Clip))
-	body.OnKey(e.pageKey).Children(func() {
+	body.OnKey(func(ev ui.KeyEvent) bool {
+		if e.collapsed.Peek() || e.h.shell.Navigation.Peek() == "slidesNav" {
+			return e.pageKey(ev)
+		}
+		return false
+	}).Children(func() {
 		ui.Dynamic(func() {
 			compact := e.collapsed.Get()
 			ui.Row().Style(centeredRow, s.Padding(m.Padding-1, 5), s.Gap(2), s.Justify(s.Center)).Children(func() {
+				nav := e.h.shell.Navigation.Get()
 				if !compact && width.Get() >= 3*m.Control+66 {
-					ui.Text(t("pages")).Style(fillRest, s.SingleLine(true), s.FontSize(13), s.FontWeight(s.Bold))
+					ui.Text(t("navHeader")).Style(fillRest, s.SingleLine(true), s.FontSize(13), s.FontWeight(s.Bold))
 				}
-				p.ToolIcon("add", t("newSlide"), false, e.state.Get().ReadOnly, func() { e.do("page.add", "") })
-				if !compact {
-					p.ToolIcon("book", t("newSection"), false, e.cv.ReadOnly, func() { e.do("page.section", "") })
+				ro := e.state.Get().ReadOnly
+				if compact || nav == "slidesNav" {
+					p.ToolIcon("add", t("newSlide"), false, ro, func() { e.do("page.add", "") })
+					if !compact {
+						p.ToolIcon("book", t("newSection"), false, ro, func() { e.do("page.section", "") })
+					}
+				} else {
+					switch nav {
+					case "treeNav":
+						p.ToolIcon("semanticObject", t("semanticObject"), false, ro, func() { e.tool("semanticObject") })
+					case "linksNav":
+						p.ToolIcon("relationEditor", t("relationEditor"), false, ro, func() { e.tool("relationEditor") })
+					case "reviewNav":
+						p.ToolIcon("proposalEditor", t("proposalEditor"), false, ro, func() { e.tool("proposalEditor") })
+					}
 				}
 				id, label := "collapse", "collapsePages"
 				if compact {
 					id, label = "expand", "expandPages"
 				}
+				if e.h.shell.NavigatorRight.Get() {
+					id = "expand"
+					if compact {
+						id = "collapse"
+					}
+				}
 				p.ToolIcon(id, t(label), false, false, func() { e.collapsed.Set(!compact) })
 			})
 		})
 		ui.Divider()
-		e.pageList(false)
+		e.navigation()
 	})
 	var start, initial float32
 	var dragging bool
-	ui.Box().Role(ui.RoleSplitter).Label(t("resizePages")).Focusable().Style(s.Width(m.Splitter), s.NoShrink(true), s.Cursor(s.CursorResizeEW), s.Hover(s.Background(s.Palette.Accent))).
+	ui.Box().Role(ui.RoleSplitter).Label(t("resizePages")).Tooltip(t("resizePages")).Focusable().Style(s.Width(m.Splitter), s.NoShrink(true), s.Cursor(s.CursorResizeEW), s.Hover(s.Background(s.Palette.Accent))).
 		OnPointer(func(v ui.PointerEvent) {
 			if v.Kind == ui.PointerCancel || v.Kind == ui.PointerRelease {
 				dragging = false
@@ -291,21 +318,32 @@ func (e *nativeEditor) sidebar() {
 				initial = width.Peek()
 				if v.Clicks == 2 {
 					dragging = false
-					e.thumbWidth.Set(184)
-					e.collapsed.Set(false)
+					e.h.shell.ResetNavigationWidth()
 				}
 			}
 			if v.Kind == ui.PointerMove && dragging {
-				n := initial + v.Window.X - start
+				n := initial + e.h.shell.PaneDelta(v.Window.X-start)
 				e.collapsed.Set(n < 110)
-				e.thumbWidth.Set(max(minWidth, min(380, n)))
+				if n >= 110 {
+					e.thumbWidth.Set(max(minWidth, min(380, n)))
+				}
 			}
 		}).OnKey(func(v ui.KeyEvent) bool {
 		switch v.Key {
-		case ui.KeyLeft:
-			e.thumbWidth.Set(max(minWidth, width.Peek()-14))
-		case ui.KeyRight:
-			e.thumbWidth.Set(min(380, max(minWidth, e.thumbWidth.Peek())+14))
+		case ui.KeyLeft, ui.KeyRight:
+			delta := e.h.shell.PaneDelta(14)
+			if v.Key == ui.KeyLeft {
+				delta = -delta
+			}
+			if e.collapsed.Peek() {
+				if delta > 0 {
+					e.collapsed.Set(false)
+				}
+			} else if delta < 0 && width.Peek() <= minWidth {
+				e.collapsed.Set(true)
+			} else {
+				e.thumbWidth.Set(max(minWidth, min(380, width.Peek()+delta)))
+			}
 		case ui.KeyEnter:
 			e.collapsed.Set(!e.collapsed.Peek())
 		default:

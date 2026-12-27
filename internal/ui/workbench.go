@@ -68,8 +68,8 @@ func (p Prefs) ToolMenu(label string, items []Choice, run func(string)) ui.Eleme
 	open := ui.NewSignal(false)
 	v := p.workbench()
 	var button ui.Element
-	if p.Metrics().Touch && !slices.ContainsFunc(items, func(x Choice) bool { return x.Children != nil }) {
-		button = p.touchMenu(open, label, items, run)
+	if (p.Metrics().Touch || len(items) > 12) && !slices.ContainsFunc(items, func(x Choice) bool { return x.Children != nil }) {
+		button = p.scrollMenu(open, label, items, run)
 	} else {
 		button = p.Menu(open, label, items, run)
 	}

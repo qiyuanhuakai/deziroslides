@@ -453,22 +453,48 @@ func (c ReviewCache) Load(doc, id string) (*Proposal, error) {
 	p.stamp = stamp
 	return &p, nil
 }
-func (c ReviewCache) List(doc string) []O {
-	a := []O{}
-	if doc == "" || c.Dir == "" {
-		return a
+
+// Visit yields a verified proposal once at a time. Consumers can retain
+// summaries without keeping full operations in memory or reading a file
+// twice. A view that closes or changes document can cancel the scan.
+func (c ReviewCache) Visit(ctx context.Context, doc string, visit func(*Proposal)) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
 	}
-	entries, _ := os.ReadDir(filepath.Join(c.Dir, Digest(doc)))
+	if doc == "" || c.Dir == "" {
+		return nil
+	}
+	entries, err := os.ReadDir(filepath.Join(c.Dir, Digest(doc)))
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
 	for _, v := range entries {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		if v.IsDir() || !strings.HasSuffix(v.Name(), ".json") {
 			continue
 		}
-		p, e := c.Load(doc, strings.TrimSuffix(v.Name(), ".json"))
-		if e != nil {
+		p, err := c.Load(doc, strings.TrimSuffix(v.Name(), ".json"))
+		if err != nil {
 			continue
 		}
-		a = append(a, O{"proposal_id": p.ID, "digest": p.Digest, "task_id": p.Task.ID, "created": p.Created, "group_count": len(p.Groups), "base_revision": p.Base, "title": cmp.Or(p.Task.Reason, p.Task.ID)})
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		visit(p)
 	}
+	return ctx.Err()
+}
+
+func (c ReviewCache) List(doc string) []O {
+	a := []O{}
+	_ = c.Visit(context.Background(), doc, func(p *Proposal) {
+		a = append(a, O{"proposal_id": p.ID, "digest": p.Digest, "task_id": p.Task.ID, "created": p.Created, "group_count": len(p.Groups), "base_revision": p.Base, "title": cmp.Or(p.Task.Reason, p.Task.ID)})
+	})
 	slices.SortFunc(a, func(x, y O) int { return cmp.Compare(y["created"].(int64), x["created"].(int64)) })
 	return a
 }

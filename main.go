@@ -262,6 +262,7 @@ func runEditor(args []string) {
 		h.initRecovery()
 		h.shell = desktop.New(h.model(), h.do)
 		h.editor = newNativeEditor(h)
+		flushWorkspace := bindWorkspaceFile(h.shell, workspacePath())
 		if h.mcpArgs == nil && testWindowOptions == nil {
 			h.editor.drafts.Set(len(h.drafts.List()))
 		}
@@ -289,7 +290,9 @@ func runEditor(args []string) {
 		h.win.OnClose(func(e *mygo.CloseEvent) {
 			if h.files.cancel != nil || !h.discard() {
 				e.PreventDefault()
+				return
 			}
+			flushWorkspace()
 		})
 		h.win.OnClosed(func() { h.editor.close(); h.cancelWrite(); h.drafts.Close(); mygo.App.Quit() })
 		h.win.OnFileDrop(func(event *mygo.FileDropEvent) {

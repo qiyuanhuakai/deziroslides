@@ -36,50 +36,56 @@ var symbols = map[string]string{
 	"play":       "M6 3L20 12L6 21Z",
 	"rotate":     "M20 10A8 8 0 1 0 20 16 M20 4V10H14",
 
-	"hideInspector":    "M3 4H21V20H3Z M15 4V20 M7 9L10 12L7 15",
-	"showInspector":    "M3 4H21V20H3Z M15 4V20 M10 9L7 12L10 15",
-	"minWindow":        "M4 12H20",
-	"maxWindow":        "M5 5H19V19H5Z",
-	"restoreWindow":    "M5 8H16V19H5Z M8 8V5H19V16H16",
-	"closeWindow":      "M5 5L19 19 M19 5L5 19",
-	"fromPage":         "M3 5H21V17H3Z M12 17V21 M8 21H16 M10 8L15 11L10 14Z",
-	"image":            "M3 4H21V20H3Z M3 15L9 9L17 20 M14 16L17 12L21 17 M15 8H17",
-	"chart":            "M3 3V21H21 M8 16V11 M13 16V4 M18 16V8",
-	"table":            "M2 4H22V20H2Z M2 10H22 M2 15H22 M9 10V20 M15 10V20",
-	"equation":         "M19 8V4H5L13 12L5 20H19V16",
-	"code":             "M8 6L2 12L8 18 M16 6L22 12L16 18 M14 3L10 21",
-	"figure":           "M3 3H10V10H3Z M14 3H21V10H14Z M3 14H10V21H3Z M14 14H21V21H14Z",
-	"citation":         "M4 6H10V13L6 18H4L7 13H4Z M14 6H20V13L16 18H14L17 13H14Z",
-	"reference":        "M10 14L14 10 M9 7L7 7Q2 7 2 12Q2 17 7 17H10 M14 7H17Q22 7 22 12Q22 17 17 17H15",
-	"undo":             "M9 5L3 11L9 17 M3 11H14C18 11 21 13 21 19",
-	"redo":             "M15 5L21 11L15 17 M21 11H10C6 11 3 13 3 19",
-	"save":             "M4 3H16L21 8V21H3V3Z M8 3V9H15V3 M7 21V14H17V21",
-	"text":             "M4 8V4H20V8 M12 4V20 M8 20H16",
-	"shape":            "M3 3H15V15H3Z M10 17A6 6 0 1 0 17 10",
-	"edge":             "M4 19L19 4 M8 4H19V15 M3 17V21H7",
-	"group":            "M3 3H7V7H3Z M17 3H21V7H17Z M3 17H7V21H3Z M17 17H21V21H17Z M7 5H17 M19 7V17 M17 19H7 M5 17V7",
-	"ortho":            "M3 3H21V21H3Z M3 12H21 M12 3V21",
-	"bold":             "M6 4H14A4 4 0 0 1 14 12H6Z M6 12H15A4 4 0 0 1 15 20H6Z",
-	"alignLeft":        "M4 5H20 M4 10H14 M4 15H20 M4 20H11",
-	"alignCenter":      "M4 5H20 M7 10H17 M4 15H20 M8 20H16",
-	"alignRight":       "M4 5H20 M10 10H20 M4 15H20 M13 20H20",
-	"show":             "M2 12Q12 -4 22 12Q12 28 2 12Z M9 12A3 3 0 1 0 15 12A3 3 0 1 0 9 12",
-	"hide":             "M3 3L21 21 M9 5Q17 3 22 12L19 16 M5 8L2 12Q8 22 16 18 M10 10A3 3 0 0 0 14 14",
-	"duplicate":        "M9 9H21V21H9Z M5 15H3V3H15V5",
-	"ungroup":          "M3 3H10V10H3Z M14 14H21V21H14Z M15 4H20V9 M4 15V20H9",
-	"preview":          "M6 3L20 12L6 21Z",
-	"export":           "M4 14V20H20V14 M12 15V3 M6 9L12 3L18 9",
-	"settings":         "M3 6H7 M12 6H21 M3 17H12 M17 17H21 M7 4H12V9H7Z M12 15H17V20H12Z",
-	"add":              "M4 12H20 M12 4V20",
-	"prev":             "M15 5L8 12L15 19",
-	"next":             "M9 5L16 12L9 19",
-	"delStep":          "M3 6H21 M9 6V3H15V6 M5 6L6 21H18L19 6 M10 10V17 M14 10V17",
-	"notes":            "M4 3H20V16L15 21H4Z M14 21V15H20 M8 8H16 M8 12H13",
-	"timeline":         "M3 6H21 M3 12H13 M3 18H18 M7 3V21",
-	"collapseTimeline": "M5 9L12 16L19 9",
-	"expandTimeline":   "M5 15L12 8L19 15",
-	"expandOp":         "M9 5L16 12L9 19",
-	"collapseOp":       "M5 9L12 16L19 9",
+	"hideInspector":     "M3 4H21V20H3Z M15 4V20 M7 9L10 12L7 15",
+	"hideInspectorLeft": "M3 4H21V20H3Z M9 4V20 M17 9L14 12L17 15",
+	"showInspectorLeft": "M3 4H21V20H3Z M9 4V20 M14 9L17 12L14 15",
+	"showInspector":     "M3 4H21V20H3Z M15 4V20 M10 9L7 12L10 15",
+	"minWindow":         "M4 12H20",
+	"maxWindow":         "M5 5H19V19H5Z",
+	"restoreWindow":     "M5 8H16V19H5Z M8 8V5H19V16H16",
+	"closeWindow":       "M5 5L19 19 M19 5L5 19",
+	"fromPage":          "M3 5H21V17H3Z M12 17V21 M8 21H16 M10 8L15 11L10 14Z",
+	"image":             "M3 4H21V20H3Z M3 15L9 9L17 20 M14 16L17 12L21 17 M15 8H17",
+	"chart":             "M3 3V21H21 M8 16V11 M13 16V4 M18 16V8",
+	"table":             "M2 4H22V20H2Z M2 10H22 M2 15H22 M9 10V20 M15 10V20",
+	"equation":          "M19 8V4H5L13 12L5 20H19V16",
+	"code":              "M8 6L2 12L8 18 M16 6L22 12L16 18 M14 3L10 21",
+	"figure":            "M3 3H10V10H3Z M14 3H21V10H14Z M3 14H10V21H3Z M14 14H21V21H14Z",
+	"citation":          "M4 6H10V13L6 18H4L7 13H4Z M14 6H20V13L16 18H14L17 13H14Z",
+	"reference":         "M10 14L14 10 M9 7L7 7Q2 7 2 12Q2 17 7 17H10 M14 7H17Q22 7 22 12Q22 17 17 17H15",
+	"undo":              "M9 5L3 11L9 17 M3 11H14C18 11 21 13 21 19",
+	"redo":              "M15 5L21 11L15 17 M21 11H10C6 11 3 13 3 19",
+	"save":              "M4 3H16L21 8V21H3V3Z M8 3V9H15V3 M7 21V14H17V21",
+	"text":              "M4 8V4H20V8 M12 4V20 M8 20H16",
+	"shape":             "M3 3H15V15H3Z M10 17A6 6 0 1 0 17 10",
+	"edge":              "M4 19L19 4 M8 4H19V15 M3 17V21H7",
+	"group":             "M3 3H7V7H3Z M17 3H21V7H17Z M3 17H7V21H3Z M17 17H21V21H17Z M7 5H17 M19 7V17 M17 19H7 M5 17V7",
+	"ortho":             "M3 3H21V21H3Z M3 12H21 M12 3V21",
+	"bold":              "M6 4H14A4 4 0 0 1 14 12H6Z M6 12H15A4 4 0 0 1 15 20H6Z",
+	"alignLeft":         "M4 5H20 M4 10H14 M4 15H20 M4 20H11",
+	"alignCenter":       "M4 5H20 M7 10H17 M4 15H20 M8 20H16",
+	"alignRight":        "M4 5H20 M10 10H20 M4 15H20 M13 20H20",
+	"show":              "M2 12Q12 -4 22 12Q12 28 2 12Z M9 12A3 3 0 1 0 15 12A3 3 0 1 0 9 12",
+	"hide":              "M3 3L21 21 M9 5Q17 3 22 12L19 16 M5 8L2 12Q8 22 16 18 M10 10A3 3 0 0 0 14 14",
+	"duplicate":         "M9 9H21V21H9Z M5 15H3V3H15V5",
+	"ungroup":           "M3 3H10V10H3Z M14 14H21V21H14Z M15 4H20V9 M4 15V20H9",
+	"preview":           "M6 3L20 12L6 21Z",
+	"export":            "M4 14V20H20V14 M12 15V3 M6 9L12 3L18 9",
+	"settings":          "M3 6H7 M12 6H21 M3 17H12 M17 17H21 M7 4H12V9H7Z M12 15H17V20H12Z",
+	"add":               "M4 12H20 M12 4V20",
+	"prev":              "M15 5L8 12L15 19",
+	"next":              "M9 5L16 12L9 19",
+	"delStep":           "M3 6H21 M9 6V3H15V6 M5 6L6 21H18L19 6 M10 10V17 M14 10V17",
+	"notes":             "M4 3H20V16L15 21H4Z M14 21V15H20 M8 8H16 M8 12H13",
+	"timeline":          "M3 6H21 M3 12H13 M3 18H18 M7 3V21",
+	"motionEditor":      "M1 17L4 14L7 17L4 20Z M7 17C15 17 9 6 17 6 M17 6L20 3L23 6L20 9Z",
+	"semanticObject":    "M3 3H9V9H3Z M6 9V18H13 M6 12H13 M13 10H21V14H13Z M13 17H21V21H13Z",
+	"relationEditor":    "M7 9L4 12C-1 17 7 25 12 20L15 17 M9 7L12 4C17 -1 25 7 20 12L17 15 M8 16L16 8",
+	"proposalEditor":    "M5 3H19V21H5Z M8 8H16 M8 12H12 M9 16L11 18L16 13",
+	"collapseTimeline":  "M5 9L12 16L19 9",
+	"expandTimeline":    "M5 15L12 8L19 15",
+	"expandOp":          "M9 5L16 12L9 19",
+	"collapseOp":        "M5 9L12 16L19 9",
 }
 var icons = map[string]*ui.SVG{}
 
@@ -126,6 +132,12 @@ func (w *Shell) panelFor(m *Model) panel {
 func (w *Shell) View() {
 	c := ui.Current()
 	c.SetMenuPresentation(ui.PopoverMenus)
+	ui.Shortcut(0, ui.KeyF6, w.ToggleFocus)
+	ui.WatchFunc(w.LayoutSnapshot, func(current, _ WorkspaceProfiles) {
+		if w.LayoutChanged != nil {
+			w.LayoutChanged(current)
+		}
+	}, WorkspaceProfiles.Equal)
 	for key, name := range map[ui.Key]string{ui.KeyS: "save", ui.KeyO: "open", ui.KeyN: "new", ui.KeyZ: "undo", ui.KeyY: "redo", ui.KeyD: "duplicate", ui.KeyG: "group"} {
 		ui.Shortcut(ui.Cmd, key, func() { w.Do(name, "") })
 	}
@@ -156,6 +168,7 @@ func (w *Shell) View() {
 			// Rebuild the editor at its new dimensions, while keeping the
 			// settings dialog, keyboard scope and scroll position mounted.
 			ui.Dynamic(func() { density.Get(); w.content() })
+			w.Model.Peek().Prefs.Dialog(w.workspaceDialog, func(dialog ui.Element) { w.panelFor(w.Model.Peek()).workspaceEditor(dialog) })
 			ui.Dialog(w.settings, func(dialog ui.Element) {
 				p := w.Model.Peek().appearance()
 				if p.recipe != "" {
@@ -219,19 +232,28 @@ func (w *Shell) content() {
 		return 0
 	})
 	ui.Dynamic(func() { menu.Get(); w.panelFor(w.Model.Peek()).header(tools.Get(), compact.Get(), small.Get()) })
-	ui.Dynamic(func() { w.panelFor(w.Model.Peek()).toolBar(tools.Get(), small.Get()) })
-	ui.Row().Style(flex, s.Align(s.Stretch)).Children(func() {
-		ui.Column().Style(flex).Children(func() {
+	ui.Dynamic(func() {
+		if !w.FocusMode.Get() {
+			w.panelFor(w.Model.Peek()).toolBar(tools.Get(), small.Get())
+		}
+	})
+	ui.Row().Style(flex, s.Align(s.Stretch), w.DockOrientation()).Children(func() {
+		ui.Column().Style(flex, s.Dynamic(func() s.Attr { return s.Reverse(w.TimelineTop.Get()) })).Children(func() {
 			w.Surface = ui.Column().Style(flex)
 			if w.Content != nil {
 				w.Surface.Children(w.Content)
 			}
-			ui.Divider()
 			bottom := ui.NewMemoFunc(w.Model.Get, sameBottom)
-			ui.Dynamic(func() { w.panelFor(bottom.Get()).bottom(rail.Get()) })
+			ui.Dynamic(func() {
+				if w.FocusMode.Get() {
+					return
+				}
+				ui.Divider()
+				w.panelFor(bottom.Get()).bottom(rail.Get())
+			})
 		})
 		ui.Dynamic(func() {
-			if w.inspectorHidden.Get() {
+			if w.FocusMode.Get() || w.inspectorHidden.Get() {
 				return
 			}
 			w.inspectorGrip()
@@ -318,6 +340,9 @@ func (p panel) header(state toolState, compact, small bool) {
 		if !small && p.Available != "" {
 			p.button(p.Available, false, func() { p.settings.Set(true) }).Tooltip(p.T("available"))
 		}
+		if p.FocusMode.Get() {
+			p.ToolAction("restoreWindow", p.T("exitFocus"), false, p.ToggleFocus).Tooltip(p.T("exitFocus") + "  F6")
+		}
 		p.iconButton("settings", p.Available != "", false, func() { p.settings.Set(true) })
 		if !small || !m.Touch {
 			p.iconButton("export", false, false, p.run("export"))
@@ -393,6 +418,8 @@ func (p panel) toolBar(state toolState, small bool) {
 			})
 			ui.Spacer()
 		}
+		p.workspaceMenu(small)
+		p.toolDivider()
 		if p.PageID != "" {
 			kind := "motionTransition"
 			if state.selected || p.Subscene {
@@ -412,7 +439,11 @@ func (p panel) toolBar(state toolState, small bool) {
 			if hidden {
 				key = "showInspector"
 			}
-			p.iconButton(key, false, false, func() { p.inspectorHidden.Set(!hidden) })
+			iconID := key
+			if p.NavigatorRight.Get() {
+				iconID += "Left"
+			}
+			p.ToolIcon(iconID, p.T(key), false, false, func() { p.inspectorHidden.Set(!hidden) })
 		})
 	})
 	ui.Divider()
@@ -426,7 +457,7 @@ func (p panel) bottom(rail int) {
 	}
 	if p.PageID != "" && (p.timelinePage == "" || (p.timelinePage != p.PageID && !ordinary(p.Model)) || p.hadSteps != (!ordinary(p.Model))) {
 		p.timelinePage, p.hadSteps = p.PageID, !ordinary(p.Model)
-		p.compactTimeline = ui.NewSignal(!p.hadSteps)
+		p.compactTimeline.Set(p.preferredCollapse(p.hadSteps))
 		p.lastIndex = -1
 	}
 	static := ordinary(p.Model)
@@ -456,7 +487,13 @@ func (p panel) bottom(rail int) {
 						toggle = "expandNotes"
 					}
 				}
-				p.iconButton(toggle, false, false, func() { p.lastIndex = -1; p.compactTimeline.Set(!compact) })
+				ui.Dynamic(func() {
+					iconID := "collapseTimeline"
+					if compact != p.TimelineTop.Get() {
+						iconID = "expandTimeline"
+					}
+					p.ToolIcon(iconID, p.T(toggle), false, false, func() { p.setTimeline(!compact) })
+				})
 				if ordinary(p.Model) {
 					p.heading("notes")
 					ui.Text(func() string {
@@ -482,11 +519,11 @@ func (p panel) bottom(rail int) {
 						if title == "" {
 							title = p.T("addPageNote")
 						}
-						ui.ButtonBase().Style(flex, s.Align(s.Center), s.Padding(3, 8), s.Height(m.Control), s.Radius(6), s.Hover(s.Background(s.Hex(p.palette.Selected)))).Label(title).Tooltip(p.T("expandNotes")).FocusRing(true).OnClick(func() { p.compactTimeline.Set(false) }).Children(func() {
+						ui.ButtonBase().Style(flex, s.Align(s.Center), s.Padding(3, 8), s.Height(m.Control), s.Radius(6), s.Hover(s.Background(s.Hex(p.palette.Selected)))).Label(title).Tooltip(p.T("expandNotes")).FocusRing(true).OnClick(func() { p.setTimeline(false) }).Children(func() {
 							ui.Text(title).Style(flex, s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.FontSize(13))
 						})
 					} else {
-						ui.ButtonBase().Label(p.T("expandNotes")).Tooltip(title).FocusRing(true).Style(flex, s.Height(m.Control), s.Padding(0, 6), s.Radius(6), s.Hover(s.Background(s.Palette.Border))).OnClick(func() { p.compactTimeline.Set(false) }).Children(func() {
+						ui.ButtonBase().Label(p.T("expandNotes")).Tooltip(title).FocusRing(true).Style(flex, s.Height(m.Control), s.Padding(0, 6), s.Radius(6), s.Hover(s.Background(s.Palette.Border))).OnClick(func() { p.setTimeline(false) }).Children(func() {
 							ui.Text(title).Style(s.FontSize(13), s.SingleLine(true), s.MinWidth(0), s.FontWeight(s.Bold))
 							if card.Note != "" {
 								ui.Text("  "+card.Note).Style(flex, s.FontSize(12), s.SingleLine(true), s.TextColor(s.Palette.TextMuted))

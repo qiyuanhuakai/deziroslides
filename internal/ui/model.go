@@ -111,6 +111,7 @@ type Model struct {
 }
 type Action func(name, value string)
 type Shell struct {
+	workspaceState
 	Logo                       *ui.Bitmap
 	Window                     *mygo.Window
 	Maximized, inspectorHidden *ui.Signal[bool]
@@ -139,7 +140,7 @@ type Shell struct {
 }
 
 func New(m *Model, do Action) *Shell {
-	return &Shell{Maximized: ui.NewSignal(false), inspectorHidden: ui.NewSignal(false), panelWidth: ui.NewSignal(defaultInspector), Model: ui.NewSignal(m), Do: do, WideDialog: ui.NewSignal(false),
+	return &Shell{workspaceState: newWorkspaceState(), Maximized: ui.NewSignal(false), inspectorHidden: ui.NewSignal(false), panelWidth: ui.NewSignal(defaultInspector), Model: ui.NewSignal(m), Do: do, WideDialog: ui.NewSignal(false),
 		tab: ui.NewSignal("properties"), settings: ui.NewSignal(false), timeline: ui.NewScrollState(),
 		spatial: ui.NewSignal(false), camera: ui.NewSignal(false), compactTimeline: ui.NewSignal(false),
 		selectedEffects: ui.NewSignal(false), openEffect: ui.NewSignal(""),
@@ -181,6 +182,9 @@ func (p panel) menu(name string, keys []string, pick func(string)) ui.Element {
 	return p.Kit.Menu(ui.Current(), ui.NewSignal(false), p.T(name), p.menuChoices(keys), pick).Style(s.Height(p.Metrics().Control))
 }
 func (p panel) choice(key string, options []string, cur string, fn func(string)) {
+	p.choiceValue(key, options, cur, false, fn)
+}
+func (p panel) choiceValue(key string, options []string, cur string, mixed bool, fn func(string)) {
 	label := func(value string) string {
 		if (key == "route" || key == "pageLayout") && p.Labels[key+"."+value] != "" {
 			return p.Labels[key+"."+value]
@@ -205,6 +209,10 @@ func (p panel) choice(key string, options []string, cur string, fn func(string))
 			choices[i].FontFamily = o
 		}
 	}
+	if mixed {
+		cur = ""
+		choices = append([]patterns.SelectOption{{Value: "", Label: p.T("mixed"), Disabled: true}}, choices...)
+	}
 	c, inputs, v := ui.Current(), p.appearance().inputs, ui.NewSignal(cur)
 	var field ui.Element
 	if key == "fontFamily" {
@@ -218,7 +226,14 @@ func (p panel) choice(key string, options []string, cur string, fn func(string))
 	field.Style(s.Grow(1), s.MinWidth(0), s.Height(p.Metrics().Field))
 }
 func (p panel) toggle(key string, on bool) {
-	p.appearance().form.Toggle(ui.Current(), ui.NewSignal(on), p.T(key)).
+	p.toggleValue(key, on, false)
+}
+func (p panel) toggleValue(key string, on, mixed bool) {
+	label := p.T(key)
+	if mixed {
+		label += " · " + p.T("mixed")
+	}
+	p.appearance().form.Toggle(ui.Current(), ui.NewSignal(on), label).
 		Disabled(p.ReadOnly && (key == "lockedLayout" || key == "visible")).OnChange(p.run(key)).Style(s.MinHeight(p.Metrics().Target(0)))
 }
 func str(v any) string {
@@ -344,6 +359,9 @@ func (p panel) property(name string, val any, key string) {
 	})
 }
 func (p panel) pair(o Object, prefix string, keys ...string) {
+	p.selectionPair(o, nil, prefix, keys...)
+}
+func (p panel) selectionPair(o Object, sel objectSelection, prefix string, keys ...string) {
 	ui.Row().Style(row).Children(func() {
 		for _, k := range keys {
 			ui.Row().Style(s.Grow(1), s.Width(0), s.Align(s.Center), s.Gap(4)).Children(func() {
@@ -366,7 +384,7 @@ func (p panel) pair(o Object, prefix string, keys ...string) {
 					caption = p.T(k)
 				}
 				p.caption(caption)
-				p.field(k, v, prefix+k)
+				p.valueField(k, v, prefix+k, sel.mixed(k))
 			})
 		}
 	})
