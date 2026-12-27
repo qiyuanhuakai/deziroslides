@@ -1,4 +1,4 @@
-import { mediaURL, clipTime } from "../engine/media";
+import { mediaURL, clipTime } from "../engine/mediaSource";
 import type { Obj } from "../engine/plan";
 import type { State } from "./protocol";
 
@@ -7,6 +7,7 @@ import type { State } from "./protocol";
 export class Movie {
   private video?: HTMLVideoElement;
   private reachedEnd = false;
+  private requestedTime?: number;
   private last?: { snapshot: State; at: number };
   constructor(
     private root: HTMLElement,
@@ -44,6 +45,7 @@ export class Movie {
     const v = this.video;
     if (!v) return;
     this.video = undefined;
+    this.requestedTime = undefined;
     this.reachedEnd = false;
     v.parentElement?.removeAttribute("data-running");
     v.onended = v.onerror = v.onloadedmetadata = null;
@@ -64,6 +66,7 @@ export class Movie {
       v.style.cssText = poster.style.cssText;
       v.style.position = "absolute";
       v.playsInline = true;
+      v.preload = "auto";
       v.poster = poster.src;
       v.volume = Number(host.dataset.clipVolume ?? 1);
       v.muted = this.speaker || host.dataset.clipMuted === "true";
@@ -77,13 +80,13 @@ export class Movie {
         }
       };
       v.onended = () => delete host.dataset.running;
-      v.onloadedmetadata = () => this.align();
+      v.onloadedmetadata = () => this.align(true);
       host.append(v);
       v.src = mediaURL(this.assets[s.clipId]);
     }
     this.align();
   }
-  private align() {
+  private align(initial = false) {
     if (!this.last || !this.video || this.video.error) return;
     const v = this.video,
       { snapshot: s, at } = this.last;
@@ -100,17 +103,28 @@ export class Movie {
         v.duration,
       );
       this.reachedEnd = ended;
+      // A sync tick can land before the decoder finishes the last seek.
+      // Reissuing it every tick can starve the first frame. A new pause
+      // position can supersede it once, even if playback is still seeking.
+      const running = !!s.clipPlaying && !ended;
+      const pending = v.seeking && this.requestedTime !== undefined;
+      const moved = Math.abs(t - (this.requestedTime ?? t)) > 0.001;
+      const adjust = initial || !pending || (!running && moved);
+      const tolerance = initial ? 0.001 : running ? 0.16 : 0.02;
+      if (
+        adjust &&
+        (Math.abs(t - v.currentTime) > tolerance ||
+          (pending && moved && !running) ||
+          (v.ended && running))
+      ) {
+        this.requestedTime = t;
+        v.currentTime = t;
+      }
       if (ended) {
         v.pause();
-        if (Math.abs(v.currentTime - t) > 0.02) v.currentTime = t;
         delete v.parentElement?.dataset.running;
         return;
       }
-      if (
-        Math.abs(t - v.currentTime) > (s.clipPlaying ? 0.16 : 0.02) ||
-        v.ended
-      )
-        v.currentTime = t;
     }
     if (!s.clipPlaying) {
       v.pause();

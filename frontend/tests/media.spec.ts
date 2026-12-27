@@ -269,10 +269,34 @@ test("embedded movie keeps its poster offline and follows the speaker's controls
   await expect(other).toHaveCount(1);
   await expect(movie).toHaveJSProperty("volume", 0.25);
   await expect(other).toHaveJSProperty("muted", true);
+  // The fixture is AVC High profile, level 1.0. Capability reporting is
+  // only a hint; verify real decoded frames in both windows as well.
   const capable = await movie.evaluate(
-    (v: HTMLVideoElement) => !!v.canPlayType('video/mp4;codecs="avc1.42E01E"'),
+    (v: HTMLVideoElement) => !!v.canPlayType('video/mp4;codecs="avc1.64000A"'),
   );
   if (capable) {
+    const decoder = (v: HTMLVideoElement) => ({
+      decoded: v.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA,
+      readyState: v.readyState,
+      seeking: v.seeking,
+      error: v.error?.message ?? null,
+      size: [v.videoWidth, v.videoHeight],
+    });
+    const ready = expect.objectContaining({
+      decoded: true,
+      error: null,
+      size: [48, 32],
+    });
+    await expect
+      .poll(
+        () => Promise.all([movie.evaluate(decoder), other.evaluate(decoder)]),
+        {
+          timeout: 15000,
+          message:
+            "Decode the selected clip in both windows before checking trim and sync",
+        },
+      )
+      .toEqual([ready, ready]);
     await expect
       .poll(() => movie.evaluate((v: HTMLVideoElement) => v.currentTime))
       .toBeGreaterThan(0.475);
