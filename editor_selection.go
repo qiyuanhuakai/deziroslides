@@ -46,7 +46,7 @@ func (e *nativeEditor) choicesAt(filter func(*stage.Node) bool) []string {
 func (e *nativeEditor) objectsAt(x, y float32) []string {
 	tr := e.tr()
 	at := tr.local(x, y)
-	ids := e.choicesAt(func(n *stage.Node) bool { return n.On(at.X, at.Y, 4/tr.k) })
+	ids := e.choicesAt(func(n *stage.Node) bool { return n.On(at.X, at.Y, 4/tr.k) && e.insidePicture(n, at.X, at.Y) })
 	slices.Reverse(ids)
 	return ids
 }
@@ -184,7 +184,7 @@ func (e *nativeEditor) paintMembers(p *ui.Painter, tr canvasTransform, ink s.Col
 		if chosen && len(e.selection) == 1 && selected[n.ID] {
 			continue
 		}
-		points := nodeCorners(tr, n)
+		points := nodeCorners(tr, e.interactionNode(n))
 		if n.Kind == "text" {
 			points = outsetQuad(points, 1.9)
 		}

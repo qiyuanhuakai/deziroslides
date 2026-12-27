@@ -321,7 +321,7 @@ func (e *nativeEditor) pointer(ev ui.PointerEvent) {
 				if n.Master || n.Alpha <= .01 {
 					continue
 				}
-				b := trRect(d.tr, n)
+				b := trRect(d.tr, e.interactionNode(n))
 				if b.X > box.X+box.W || b.Y > box.Y+box.H || b.X+b.W < box.X || b.Y+b.H < box.Y {
 					continue
 				}

@@ -91,7 +91,7 @@ func (e *nativeEditor) hit(x, y float32) (stage.Hit, string) {
 	}
 	tr := e.tr()
 	pt := tr.local(x, y)
-	h := e.frame.Hit(pt.X, pt.Y, 5/tr.k, nil)
+	h := e.frame.Hit(pt.X, pt.Y, 5/tr.k, func(n *stage.Node) bool { return e.insidePicture(n, pt.X, pt.Y) })
 	if h.Pane != nil {
 		return h, ""
 	}
@@ -109,15 +109,8 @@ func (e *nativeEditor) selectedBox(tr canvasTransform, ids []string) (ui.Rect, *
 			continue
 		}
 		if slices.Contains(ids, n.ID) || slices.Contains(ids, e.member(n.ID, state)) {
+			n = e.interactionNode(n)
 			if len(ids) == 1 && ids[0] == n.ID {
-				if e.crop != nil && e.crop.node.ID == n.ID {
-					n = partNode(n, e.crop.window)
-				} else if (n.Kind == "image" || n.Kind == "svg") && n.Fit != "stretch" && n.Fit != "cover" && n.Caption == "" && e.renderer != nil {
-					_, visible, _ := e.renderer.PictureRects(n)
-					if visible.W > 0 && visible.H > 0 {
-						n = partNode(n, visible)
-					}
-				}
 				current = n
 			}
 			box = mergeBounds(box, tr.rect(n.Box))
