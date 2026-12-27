@@ -37,9 +37,9 @@ func (seg *Segment) Rests() []Rest {
 		switch state.Status {
 		case "playing":
 			if state.Direction == "reverse" {
-				start += state.Position
+				start += state.Position / event.Pose.rate()
 			} else {
-				start += state.Duration - state.Position
+				start += (state.Duration - state.Position) / event.Pose.rate()
 			}
 		case "paused", "idle":
 		default:

@@ -19,8 +19,17 @@ type Stop struct {
 	Index int
 }
 type Segment struct {
-	Visit Visit
-	Poses map[int]Stop
+	Visit  Visit
+	Poses  map[int]Stop
+	Faults []Fault
+}
+
+// Fault identifies the broken pose within a visit, including its half-open
+// video interval. Ink and laser samples do not interrupt source motion.
+type Fault struct {
+	Event int
+	Code  string
+	End   float64
 }
 type Replay struct {
 	Segments []Segment
@@ -107,7 +116,7 @@ func locate(plan *store.Plan, a Address, local O) (index int, duration float64, 
 	}
 	return index, duration, ""
 }
-func resolvePose(plan *store.Plan, p *Pose) (Stop, string) {
+func resolvePose(plan *store.Plan, p *Pose, cache sourceCache) (Stop, string) {
 	s := presenter.State{Position: p.Position, Duration: p.Duration, Status: p.Status, Direction: p.Direction, View: p.View, Blackout: p.Blackout, Tool: "pointer", ClipID: p.Clip, ClipMS: p.ClipTime, ClipPlaying: p.ClipPlaying}
 	if p.Explore != nil {
 		s.Explore = store.Copy(p.Explore)
@@ -143,8 +152,8 @@ func resolvePose(plan *store.Plan, p *Pose) (Stop, string) {
 	if p.Position < 0 || p.Duration < 0 || p.Position > p.Duration+1 || s.View.Zoom < 0 || s.View.Zoom > 32 {
 		return Stop{}, "INVALID_RECORDING"
 	}
-	if p.Duration+1 < dur && (s.Status == "playing" || s.Status == "paused") {
-		return Stop{}, "RECORDING_MOTION_LONGER"
+	if code := p.checkSource(cache.stamp(activeAddress(p).key(plan, i))); code != "" {
+		return Stop{}, code
 	}
 	if s.Status == "idle" && math.Abs(s.Position-s.Duration) < 1 && store.Obj(s.Explore["local"])["soloClock"] == nil {
 		s.Position, s.Duration = dur, dur
@@ -153,6 +162,7 @@ func resolvePose(plan *store.Plan, p *Pose) (Stop, string) {
 }
 func Resolve(plan *store.Plan, t Take) *Replay {
 	r := &Replay{}
+	cache := sourceCache{}
 	for _, v := range t.Visits {
 		seg := Segment{Visit: v, Poses: map[int]Stop{}}
 		code := ""
@@ -171,16 +181,27 @@ func Resolve(plan *store.Plan, t Take) *Replay {
 			if e.Pose == nil {
 				continue
 			}
-			if e.Pose.SceneID != v.SceneID || e.Pose.SlideID != v.SlideID {
-				code = "RECORDING_STOP_MISSING"
-				break
+			if n := len(seg.Faults); n > 0 && seg.Faults[n-1].End < 0 {
+				seg.Faults[n-1].End = e.At
 			}
+			issue := "RECORDING_STOP_MISSING"
 			var state Stop
-			state, code = resolvePose(plan, e.Pose)
-			if code != "" {
-				break
+			if e.Pose.SceneID == v.SceneID && e.Pose.SlideID == v.SlideID {
+				state, issue = resolvePose(plan, e.Pose, cache)
+			}
+			if issue != "" {
+				seg.Faults = append(seg.Faults, Fault{Event: i, Code: issue, End: -1})
+				continue
 			}
 			seg.Poses[i] = state
+		}
+		if n := len(seg.Faults); n > 0 {
+			if seg.Faults[n-1].End < 0 {
+				seg.Faults[n-1].End = v.Duration
+			}
+			if code == "" {
+				code = seg.Faults[0].Code
+			}
 		}
 		if code != "" {
 			r.Issues = append(r.Issues, *problem(code, t.ID, v.ID, v.SlideID, v.SceneID))
@@ -196,6 +217,7 @@ type Cursor struct {
 	segment  *Segment
 	next     int
 	clock    float64
+	rate     float64
 	snapshot Stop
 	laser    presenter.Laser
 	ink      []presenter.Stroke
@@ -214,6 +236,10 @@ func (c *Cursor) At(seg *Segment, ms float64) Stop {
 		if s, ok := seg.Poses[c.next]; ok {
 			c.snapshot = s
 			c.clock = e.At
+			c.rate = 1
+			if e.Pose != nil {
+				c.rate = e.Pose.rate()
+			}
 		}
 		if e.Laser != nil {
 			c.laser = *e.Laser
@@ -248,6 +274,7 @@ func (c *Cursor) At(seg *Segment, ms float64) Stop {
 		s.ClipMS += dt
 	}
 	if s.Status == "playing" {
+		dt *= c.rate
 		if s.Direction == "reverse" {
 			s.Position = math.Max(0, s.Position-dt)
 		} else {

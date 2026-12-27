@@ -79,3 +79,78 @@ test("offline waits for Start, holds after animation, exports a rehearsal and re
   await expect(page.locator("[data-cmd=start]")).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("visible slides keep time when the browser suspends animation frames", async ({
+  page,
+}, info) => {
+  const data = JSON.parse(
+    readFileSync("../examples/route.deziro.json", "utf8"),
+  );
+  data.scenes[0].steps = [
+    {
+      id: "reveal",
+      ops: [],
+      motion: [
+        {
+          id: "enter",
+          version: 1,
+          kind: "float",
+          durationMs: 800,
+          targets: ["title"],
+        },
+      ],
+    },
+  ];
+  const file = info.outputPath("frames.deziro.json");
+  const html = info.outputPath("frames.html");
+  writeFileSync(file, JSON.stringify(data));
+  execFileSync(cli, ["export", file, html], { windowsHide: true });
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.clock.install({ time: new Date("2026-05-01T09:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-05-01T09:00:01Z"));
+  await page.goto(pathToFileURL(html).href);
+  const frame = page.locator("#screen .frame");
+  const position = async () =>
+    Number(await frame.getAttribute("data-position-ms"));
+  await page.clock.runFor(64);
+  // Delay delivery, then resume the original frame callbacks. JS timers
+  // remain active and document.visibilityState stays visible throughout.
+  expect(
+    await page.evaluate(() => {
+      const request = window.requestAnimationFrame.bind(window);
+      const resume = performance.now() + 3200;
+      window.requestAnimationFrame = function schedule(cb) {
+        return request((now) => {
+          if (performance.now() < resume) schedule(cb);
+          else cb(now);
+        });
+      };
+      return document.visibilityState;
+    }),
+  ).toBe("visible");
+  await page.clock.runFor(64);
+  await page.keyboard.press("ArrowRight");
+  await page.clock.runFor(490);
+  expect(await position()).toBeGreaterThan(0);
+  expect(await position()).toBeLessThan(800);
+  await page.keyboard.press("k");
+  const paused = await position();
+  await page.clock.runFor(510);
+  expect(await frame.getAttribute("data-playback")).toBe("paused");
+  expect(await position()).toBe(paused);
+  await page.keyboard.press("k");
+  await page.clock.runFor(660);
+  expect(await position()).toBe(800);
+  expect(await frame.getAttribute("data-playback")).toBe("idle");
+  await page.keyboard.press("ArrowLeft");
+  await page.clock.runFor(1150);
+  expect(await frame.getAttribute("data-step-index")).toBe("0");
+  await page.clock.runFor(670);
+  expect(await frame.getAttribute("data-step-index")).toBe("0");
+  await page.keyboard.press("ArrowRight");
+  await page.clock.runFor(80);
+  expect(await position()).toBeGreaterThan(0);
+  expect(await position()).toBeLessThan(130);
+  expect(errors).toEqual([]);
+});

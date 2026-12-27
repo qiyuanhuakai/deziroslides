@@ -41,6 +41,8 @@ type Address struct {
 }
 type Pose struct {
 	Address
+	Source      *sourceStamp   `json:"sourceRef,omitempty"`
+	PlayRate    float64        `json:"playRate,omitempty"`
 	Position    float64        `json:"positionMs"`
 	Duration    float64        `json:"durationMs"`
 	Direction   string         `json:"direction"`
@@ -160,6 +162,7 @@ type Capture struct {
 	prevStatus, prevDir   string
 	prevPos, prevDuration float64
 	prevSerial            float64
+	sources               sourceCache
 }
 
 func New(plan *store.Plan, docID string, revision uint64, route, title string) *Capture {
@@ -243,6 +246,10 @@ func (c *Capture) Sample(ms float64, s presenter.State, in presenter.Input) {
 			e.Kind = "enter"
 		}
 		e.Pose = pose(c.plan, s, idx)
+		if c.sources == nil {
+			c.sources = sourceCache{}
+		}
+		e.Pose.Source = c.sources.stamp(activeAddress(e.Pose).key(c.plan, idx))
 		if open || idx != c.prevIndex || in.Type == "event" || in.Type == "jump" || in.Type == "prev" || in.Type == "next" || in.Type == "sync" {
 			ink := cloneInk(s.Strokes)
 			e.Ink = &ink

@@ -78,40 +78,18 @@ func Replace(t Take, visit string, fresh Take, allowCut bool) (Take, error) {
 	return t, nil
 }
 
-// Rebind explicitly selected stop identities. A changed branch, a longer
-// motion or a missing nested target still has to pass the normal resolver.
+// Rebind is the visit-level shorthand for an affected top-level step.
 func Rebind(plan *store.Plan, t Take, visit, oldStep string, newIndex int) (Take, error) {
 	i := VisitIndex(t, visit)
-	if i < 0 || newIndex < 0 || newIndex >= len(plan.Stops) {
+	if i < 0 {
 		return Take{}, problem("INVALID_VISITS", visit)
 	}
-	target := plan.Stops[newIndex]
-	v := t.Visits[i]
-	if target.SlideID != v.SlideID || target.SceneID != v.SceneID {
-		return Take{}, problem("RECORDING_STOP_MISSING", visit)
-	}
-	v.Events = slices.Clone(v.Events)
-	changed := false
-	for j, e := range v.Events {
-		if e.Pose == nil || e.Pose.StepID != oldStep {
-			continue
+	for j, e := range t.Visits[i].Events {
+		if e.Pose != nil && e.Pose.StepID == oldStep && !activeAddress(e.Pose).nested {
+			return Repair(plan, t, visit, j, oldStep, newIndex, true)
 		}
-		p := *e.Pose
-		p.StepID = target.StepID
-		p.Occurrence = address(plan, newIndex, nil).Occurrence
-		if p.LocalID == "" && len(p.Columns) == 0 && p.Status == "idle" {
-			p.Position = float64(plan.At(newIndex).Duration)
-			p.Duration = p.Position
-		}
-		v.Events[j].Pose = &p
-		changed = true
 	}
-	if !changed {
-		return Take{}, problem("RECORDING_STOP_MISSING", visit)
-	}
-	t.Visits = slices.Clone(t.Visits)
-	t.Visits[i] = v
-	return t, nil
+	return Take{}, problem("RECORDING_STOP_MISSING", visit)
 }
 
 // Report contains labels and stable references only, never audio or poses.
@@ -141,28 +119,18 @@ func Report(plan *store.Plan, t Take) O {
 			}
 			row["rests"] = rests
 		}
-		oldIDs := []string{}
-		for _, event := range v.Events {
-			if p := event.Pose; p != nil && !slices.Contains(oldIDs, p.StepID) {
-				oldIDs = append(oldIDs, p.StepID)
-			}
-		}
-		row["oldSteps"] = oldIDs
-		targets := []O{}
 		if plan != nil {
-			_, err := Entry(plan, t, v.ID)
-			row["canRetake"] = err == nil
-			for index, stop := range plan.Stops {
+			seg := &replay.Segments[i]
+			_, ok := seg.Poses[0]
+			row["canRetake"] = ok
+			seg.describeFaults(plan, row, starts)
+			for _, stop := range plan.Stops {
 				if stop.SlideID == v.SlideID && stop.SceneID == v.SceneID {
-					row["title"] = stop.Title
-					row["page"] = stop.Number
-					if issues[v.ID] != "" {
-						targets = append(targets, O{"index": index, "stepId": stop.StepID, "step": stop.Index})
-					}
+					row["title"], row["page"] = stop.Title, stop.Number
+					break
 				}
 			}
 		}
-		row["targets"] = targets
 		starts += v.Duration
 		voice = voice || v.Audio != ""
 		rows = append(rows, row)

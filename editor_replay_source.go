@@ -79,6 +79,18 @@ func (e *nativeEditor) openReplaySource(at *replayReturn) error {
 	if snap.Book == nil || at.workspace != h.token || h.readonly {
 		return errors.New("RECORDING_CONFLICT")
 	}
+	if err := e.focusRecordedSource(b); err != nil {
+		return err
+	}
+	e.returnTo.Set(at)
+	return nil
+}
+func (e *nativeEditor) focusRecordedSource(b recording.Bookmark) error {
+	h := e.h
+	snap := h.doc.Read()
+	if snap.Book == nil || h.readonly {
+		return errors.New("RECORDING_CONFLICT")
+	}
 	plan := snap.Book.Scenes[b.SceneID]
 	if plan == nil || plan.Index(b.StepID) < 0 {
 		return errors.New("RECORDING_RETURN_MISSING")
@@ -99,7 +111,6 @@ func (e *nativeEditor) openReplaySource(at *replayReturn) error {
 	if step > 0 && !e.seekMoment(int(math.Round(b.SourceMS))) {
 		return errors.New("RECORDING_RETURN_MISSING")
 	}
-	e.returnTo.Set(at)
 	return nil
 }
 func (e *nativeEditor) resumeReplay(at *replayReturn) {

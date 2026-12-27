@@ -73,3 +73,21 @@ In **Record presentation**, replay a take or preview a visit. The video and step
 In **Record presentation**, choose **Hold time** for a visit. Select the interval by its video time and step, enter seconds or milliseconds (e.g. `625ms`), review the difference and choose **Apply to visit**. Undo and redo work on the selected change. Later video timestamps move by the difference. Source animations, live pacing and other visit durations stay intact.
 
 A hold begins after a pause or a completed action and any subsequent annotation. Interrupted motion and playing clips are excluded. On narrated visits only the final hold can change, keeping the audio intact.
+
+## 检查录制与源步骤
+
+进入「演讲录制」时按当前文稿核对各次访问。步骤重排后仍按原 ID 查找。步骤移除、合并、拆分、改变动画目标或改变进行中的动作时长，都可能使一段访问失效。先在「受影响的视频区间」查看访问序号、原步骤、方向、视频起止时间和原步内位置。
+
+1. 选择当前文稿中的目标步骤。只有原步骤 ID 与访问位置仍然匹配时才会预选。删除原步骤不会自动跳到相邻步骤。
+2. 核对「改绑后」。例如原先在 5.300 秒的动作中暂停于 3.100 秒，动作延长到 10.600 秒后，对应位置为 6.200 秒。选择「定位到步骤」可关闭对话框，在主画布检查该位置，不修改录制。
+3. 点「重新绑定」只更新所选区间。也可以明确选择本次访问里同一个源步骤的全部受影响区间。正放和倒放按原进度映射，停留、批注、语音和后续访问保留原视频时间。没有对应的页面或视图时，先恢复来源或补录。
+
+新录制用步骤 ID、源时长和动画目标摘要核对引用。改文字、样式或曲线数值不影响目标摘要。旧录制可以核对已有的步骤和时间，缺少原始目标摘要时无法反推目标变化。改绑后的变速片段请用 v0.4.16 或更新版本回放。
+
+## Repair a recorded interval
+
+Open **Record presentation** to check the recording against the current deck. Each affected interval shows the original visit, step, direction and both time ranges. Reordered steps keep their stable IDs. A missing step never picks its neighbor.
+
+Choose a destination and check the projected position. **Go to step** opens the source without changing the recording. **Rebind** applies to the selected interval. You can explicitly include all affected intervals of that source in this visit. Recorded forward and reverse progress scales to the new duration while pauses, annotation times, audio and visit boundaries stay fixed. Restore the original source or retake when a page or view is no longer available.
+
+New captures store source duration and a digest of animated target identities. Older recordings cannot reveal past target changes without this digest. Use v0.4.16 or later to replay retimed intervals.

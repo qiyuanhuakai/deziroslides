@@ -325,7 +325,9 @@ if (child) {
     };
   };
   let last = 0;
+  let lastFrame = performance.now();
   const tick = (now: number) => {
+    lastFrame = now;
     const s = leader!.state;
     if (
       s.status === "playing" ||
@@ -350,6 +352,15 @@ if (child) {
       peer = null;
       connected = false;
     }
-    if (document.hidden) sync();
+    // A visible window can stop receiving animation frames while its
+    // timers and input still work. Sample the same clock and let the
+    // original frame callbacks resume without starting a second loop.
+    if (
+      !disposed &&
+      (document.hidden || performance.now() - lastFrame >= 200)
+    ) {
+      sync();
+      last = performance.now();
+    }
   }, 200);
 }

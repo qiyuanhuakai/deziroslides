@@ -39,7 +39,9 @@ func (d *editDialog) recordingsForm() {
 			selected = recID(args)
 			result = normalizeData[O](result)
 			data.Set(&result)
-			if action == "rest" {
+			if action == "rebind" {
+				d.msg.Set(d.T("recRebound"))
+			} else if action == "rest" {
 				d.msg.Set(d.T("recRestSaved"))
 			} else if action == "save" {
 				d.msg.Set(d.T("recSaved"))
@@ -191,25 +193,10 @@ func (d *editDialog) takeDetail(row O, draft bool, act func(string, O)) {
 			}
 		})
 		if code != "" {
-			d.hint(d.T(code))
-			var old, targets []desktop.Choice
-			for _, step := range normalizeData[[]string](v["oldSteps"]) {
-				old = append(old, desktop.Choice{ID: step, Label: cmp.Or(step, d.T("recBegin"))})
-			}
-			for _, raw := range store.List(v["targets"]) {
-				o := store.Obj(raw)
-				targets = append(targets, desktop.Choice{ID: fmt.Sprint(o["index"]), Label: fmt.Sprintf("%v · %s", o["step"], cmp.Or(store.Str(o["stepId"]), d.T("recBegin")))})
-			}
-			if !draft && len(old) > 0 && len(targets) > 0 {
-				var from, to *inputValue
-				d.pair(func() { from = d.pick("recOld", old[0].ID, old) }, func() { to = d.pick("recTarget", "", targets) })
-				ui.Dynamic(func() {
-					d.Button(d.T("recRebind"), false, to.Get() == "", func() {
-						if n, err := strconv.Atoi(to.Peek()); err == nil {
-							act("rebind", O{"id": id, "visit": vid, "stepId": from.Peek(), "index": n})
-						}
-					})
-				})
+			if !draft && issue == "" && len(store.List(v["intervals"])) > 0 {
+				d.repairControls(id, i+1, v, act)
+			} else {
+				d.hint(d.T(code))
 			}
 		}
 	}

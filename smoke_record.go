@@ -123,6 +123,28 @@ func (r desktopRun) recording() {
 	delta := updated.Duration() - take.Duration()
 	requireDesktop(delta > 124.999 && delta < 125.001, "hold did not persist")
 	log.Print("Edited a recorded hold without retiming the source")
+	snap := r.doc.Read()
+	plan, err := snap.Playback(false)
+	checkDesktop(err)
+	entry := updated.Visits[0].Events[0].Pose
+	index := -1
+	for i, stop := range plan.Stops {
+		if stop.SlideID == entry.SlideID && stop.SceneID == entry.SceneID && stop.StepID == entry.StepID {
+			index = i
+			break
+		}
+	}
+	requireDesktop(index >= 0, "recorded entry could not be located")
+	entry.StepID = "removed-for-test"
+	broken, err := updated.Object()
+	checkDesktop(err)
+	_, err = r.doc.EditRecording(snap.Revision, take.ID, broken, nil)
+	checkDesktop(err)
+	run("rebind", O{"id": take.ID, "visit": take.Visits[0].ID, "event": 0, "stepId": entry.StepID, "index": index})
+	fixed, err := recording.Read(r.doc.Read().Book.Get("recordings", take.ID))
+	checkDesktop(err)
+	requireDesktop(fixed.Duration() == updated.Duration() && len(recording.Resolve(plan, fixed).Issues) == 0, "repair changed recording time or failed to restore references")
+	log.Print("Repaired a broken recorded interval")
 	run("retake", q)
 	mygo.RunOnMain(func() {
 		requireDesktop(r.show.take.visit != "", "missing retake")

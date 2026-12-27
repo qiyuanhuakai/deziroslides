@@ -301,7 +301,11 @@ func (b *editorServices) Recordings(rev uint64, action, raw string) (O, error) {
 					}
 					t, err = recording.SetRest(public, r.Book, t, visit, int(event), store.Num(q["durationMs"], -1))
 				} else {
-					t, err = recording.Rebind(public, t, visit, store.Str(q["stepId"]), int(store.Num(q["index"], -1)))
+					index, event := store.Num(q["index"], -1), store.Num(q["event"], -1)
+					if index < 0 || float64(int(index)) != index || event < 0 || float64(int(event)) != event {
+						return nil, errors.New("INVALID_ARGUMENT")
+					}
+					t, err = recording.Repair(public, t, visit, int(event), store.Str(q["stepId"]), int(index), q["all"] == true)
 				}
 				if err != nil {
 					return nil, err
