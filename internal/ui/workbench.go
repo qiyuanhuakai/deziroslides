@@ -67,12 +67,7 @@ func (p Prefs) ToolAction(id, label string, disabled bool, run func()) ui.Elemen
 func (p Prefs) ToolMenu(label string, items []Choice, run func(string)) ui.Element {
 	open := ui.NewSignal(false)
 	v := p.workbench()
-	var button ui.Element
-	if (p.Metrics().Touch || len(items) > 12) && !slices.ContainsFunc(items, func(x Choice) bool { return x.Children != nil }) {
-		button = p.scrollMenu(open, label, items, run)
-	} else {
-		button = p.Menu(open, label, items, run)
-	}
+	button := p.Menu(open, label, items, run)
 	return p.quiet(button, false).Style(s.Padding(0, min(8, p.Metrics().ToolInset)), s.MinWidth(p.Metrics().Target(0)), s.Dynamic(func() s.Attr {
 		if open.Get() {
 			return s.Background(v.pressed)

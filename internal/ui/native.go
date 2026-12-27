@@ -52,7 +52,7 @@ func (p Prefs) Menu(open *ui.Signal[bool], label string, items []Choice, run fun
 	if open == nil {
 		open = ui.NewSignal(false)
 	}
-	return p.appearance().kit.Menu(ui.Current(), open, label, items, run).Style(s.Height(32), s.FontSize(13), s.Padding(0, 10), s.SingleLine(true))
+	return p.scrollMenu(open, label, items, run).Style(s.Height(32), s.FontSize(13), s.Padding(0, 10), s.SingleLine(true))
 }
 
 // Use the same scalable chevron as deziro-ui's Select control. Keep it
@@ -82,7 +82,7 @@ func (p Prefs) Select(label, cur string, items []Choice, run func(string)) ui.El
 			opts = append(opts, patterns.SelectOption{Value: item.ID, Label: item.Label})
 		}
 	}
-	return p.appearance().inputs.Select(ui.Current(), v, label, opts, len(opts) == 0).OnChange(func() { run(v.Peek()) }).Style(s.Height(32), s.MinWidth(0), s.FontSize(13))
+	return p.scrollSelect(label, v, opts, len(opts) == 0).OnChange(func() { run(v.Peek()) }).Style(s.Height(32), s.MinWidth(0), s.FontSize(13))
 }
 func (p Prefs) Dialog(open *ui.Signal[bool], body func(ui.Element)) {
 	ui.Dialog(open, func(panel ui.Element) {

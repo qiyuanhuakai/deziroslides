@@ -198,7 +198,7 @@ func (p panel) menuChoices(keys []string) []Choice {
 	return items
 }
 func (p panel) menu(name string, keys []string, pick func(string)) ui.Element {
-	return p.Kit.Menu(ui.Current(), ui.NewSignal(false), p.T(name), p.menuChoices(keys), pick).Style(s.Height(p.Metrics().Control))
+	return p.Prefs.Menu(nil, p.T(name), p.menuChoices(keys), pick).Style(s.Height(p.Metrics().Control))
 }
 func (p panel) choice(key string, options []string, cur string, fn func(string)) {
 	p.choiceValue(key, options, cur, false, fn)
@@ -240,7 +240,7 @@ func (p panel) choiceValue(key string, options []string, cur string, mixed bool,
 			Value: v, Choices: choices, OnChange: fn, Disabled: disabled,
 		})
 	} else {
-		field = inputs.Select(c, v, p.T(key), choices, disabled).OnChange(func() { fn(v.Peek()) })
+		field = p.scrollSelect(p.T(key), v, choices, disabled).OnChange(func() { fn(v.Peek()) })
 	}
 	field.Style(s.Grow(1), s.MinWidth(0), s.Height(p.Metrics().Field))
 }
