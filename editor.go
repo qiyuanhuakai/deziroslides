@@ -47,6 +47,7 @@ type guideSet struct {
 }
 type nativeEditor struct {
 	clock                                editClock
+	returnTo                             *ui.Signal[*replayReturn]
 	gpu                                  graphicsDisplay
 	seq                                  *motionTimeline
 	film                                 *canvasFilm
@@ -133,6 +134,7 @@ func newNativeEditor(h *host) *nativeEditor {
 		treeScroll: ui.NewScrollState(), linkScroll: ui.NewScrollState(), reviewScroll: ui.NewScrollState(), navFilter: ui.NewSignal(""), pageScroll: ui.NewScrollState(), sorterScroll: ui.NewScrollState(), sort: ui.NewSignal(false), collapsed: h.shell.FoldLeft, thumbSize: ui.NewSignal(float32(202)), thumbWidth: h.shell.LeftWidth,
 		dialog: ui.NewSignal[*editDialog](nil), dialogOpen: ui.NewSignal(false), reviews: ui.NewSignal(0)}
 	e.clock.changed = ui.NewSignal(uint64(0))
+	e.returnTo = ui.NewSignal[*replayReturn](nil)
 	e.seq = newMotionTimeline(e)
 	h.shell.MotionDock = e.seq.draw
 	h.shell.MotionInspector = e.seq.inspector
@@ -231,6 +233,9 @@ func (e *nativeEditor) refresh(v CanvasView) {
 	}
 	if changed {
 		if workspace {
+			if e.returnTo != nil {
+				e.returnTo.Set(nil)
+			}
 			e.gridGrant = [3]string{}
 			e.sourceRecent, e.typstRecent = nil, nil
 			e.brush = nil
@@ -515,6 +520,7 @@ func (e *nativeEditor) content() {
 				e.quickBar(outer)
 				e.feedback()
 			})
+			e.recordingBar()
 			e.timeBar()
 			e.dataPanel()
 		})

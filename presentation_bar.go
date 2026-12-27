@@ -78,7 +78,7 @@ func (a *audienceSurface) icon(id string) ui.Element {
 	switch id {
 	case "hold":
 		icon = "pause"
-		if a.ink.Status == "paused" || a.show.review != nil && a.show.review.paused {
+		if a.transportPaused() {
 			icon = "play"
 		}
 	case "speaker":
@@ -137,6 +137,13 @@ func (a *audienceSurface) bottom() {
 		}
 		width := size.Get().Width
 		p := a.prefs
+		if a.show.review != nil && width < 855 {
+			ui.Row().Style(s.Position(s.Absolute), s.Bottom(78), s.Left(0), s.Right(0), s.Justify(s.Center)).Children(func() {
+				ui.Dynamic(func() {
+					ui.Text(a.clock.Get()).Style(p.Chrome(), s.Padding(5, 10), s.SingleLine(true), s.Radius(8), s.FontSize(13))
+				})
+			})
+		}
 		ui.Row().Style(s.Position(s.Absolute), s.Bottom(15), s.Left(0), s.Right(0), s.Justify(s.Center)).Children(func() {
 			row := ui.Row().Style(p.Chrome(), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(14), s.Padding(7, 9), s.MaxWidth(s.Percent(99)), s.Align(s.Center), s.Gap(4))
 			row.OnHover(func(on bool) { a.hovered = on; a.wake() })
@@ -150,6 +157,12 @@ func (a *audienceSurface) bottom() {
 				a.icon("next")
 				if a.show.review != nil {
 					ui.Dynamic(func() { a.bar.Get(); a.icon("hold") })
+					if width >= 855 {
+						ui.Dynamic(func() { ui.Text(a.clock.Get()).Style(smallLabel, s.SingleLine(true)) })
+					}
+					if width >= 565 && a.canEditReplay() {
+						p.Button(p.T("recEditSource"), false, false, a.editReplaySource)
+					}
 				} else {
 					if width > 530 {
 						a.icon("grid")

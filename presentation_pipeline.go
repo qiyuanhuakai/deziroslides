@@ -18,6 +18,7 @@ const (
 )
 
 type sampleJob struct {
+	videoMS        float64
 	base           *stage.Delta
 	key            sampleKey
 	options        O
@@ -87,6 +88,10 @@ func (a *audienceSurface) request(job sampleJob) {
 	input := s.input
 	s.input = time.Time{}
 	if a.sampled && a.last == job.key {
+		// Recorded pauses advance video time while the committed source geometry holds.
+		if s.committed != 0 && s.visible == job.key {
+			a.commitReplayTime(job)
+		}
 		a.offerPreview()
 		return
 	}
@@ -331,6 +336,7 @@ func (a *audienceSurface) paintScreen(p *ui.Painter, box ui.Rect, speaker bool) 
 	a.current = &displayed
 	s.committed = v.request
 	s.visible = v.key
+	a.commitReplayTime(v.sampleJob)
 	s.ready = nil
 	a.warning.Set(strings.Join(f.Issues, " · "))
 	if v.trace != nil && v.trace == a.liveMetrics() {

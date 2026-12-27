@@ -31,6 +31,9 @@ type takeDraft struct {
 	problem      string
 }
 type liveReplay struct {
+	source    replaySource
+	videoMS   float64
+	displayed bool
 	track     *recording.SoundTrack
 	preview   []byte
 	mu        sync.Mutex

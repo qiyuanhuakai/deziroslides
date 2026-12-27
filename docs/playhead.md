@@ -49,3 +49,15 @@ Scrubbing does not run actions or play sound. Clip previews are approximate and 
 Choose the channel in **Insert key here**, or use the diamond in the motion workspace. An occupied time selects the existing key. **Insert at midpoint** remains a separate operation in the key editor. Insertion accounts for each target’s start, stagger and easing, using the sampled channel value before projection. Shared tracks ask which target sets the time. A review dialog shows the affected interval and curves for approximate splits, color rounding or a clock with multiple crossings.
 
 Edit one key directly, pick an adjacent endpoint or offset an entire numeric channel. For shared, layered or locked tracks, inspect the source in the motion workspace first.
+
+## 从放映记录返回源文稿
+
+1. 在「放映记录」中回放整次录制，或试听一次访问。底栏同时显示视频时间和源步骤内的时间。倒放时视频时间继续前进，步内时间倒退。原演示暂停时，多个视频时刻可以指向同一幅画面。
+2. 在底栏或右键菜单选「编辑源步骤」。编辑器会打开刚显示的源步骤，标出访问序号、方向和两个时间。进页转场定位到页面入口，单列独立播放定位到对应子场景。编辑器按毫秒定位。
+3. 编辑文字、样式或动画后选「返回回放」。播放器从当前文稿重新求值并暂停在原访问的位置。调整前一段的时长后，仍按该次访问内的事件和偏移量返回。访问、步骤或方向已失效时会提示检查记录。
+
+回放定位只在当前编辑窗口保留。关闭定位条不改录制。修改源内容会影响引用同一源状态的每一次访问。临时画笔、现场参数及黑屏等仅属于回放，没有写入源页面。替换片段的补录草稿需要先确认替换或放弃，以免在修改源步骤后覆盖旧记录。
+
+## Editing a recorded frame
+
+In Recordings, replay a take or preview a visit. The video and step clocks can move in opposite directions. Use **Edit source step** in the playback bar or context menu, then **Return to replay** after making edits. Playback resolves the current deck and pauses at the original visit and event offset. A missing bookmark produces a warning. Repeated visits to the same source share edits. Temporary ink and live controls stay in the recording. Finish or discard a pending retake before editing its source.

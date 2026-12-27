@@ -271,7 +271,7 @@ func (a *audienceSurface) prepare(st presenter.State) sampleJob {
 			}
 		}
 	}
-	return sampleJob{key: key, options: opts}
+	return sampleJob{key: key, options: opts, videoMS: st.Timer.Value}
 }
 func (a *audienceSurface) update(st presenter.State) {
 	job := a.prepare(st)

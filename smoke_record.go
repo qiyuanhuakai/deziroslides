@@ -83,9 +83,32 @@ func (r desktopRun) recording() {
 	r.capture("record-saved", r.win)
 	take, err := recording.Read(store.Obj(store.List(r.doc.Read().Doc["recordings"])[0]))
 	checkDesktop(err)
+	mygo.RunOnMain(func() {
+		if d := r.editor.dialog.Peek(); d != nil && r.editor.dialogOpen.Peek() {
+			d.dismiss()
+		}
+	})
 	run("play", O{"id": take.ID})
+	anchor := take.Duration() / 2
 	mygo.RunOnMain(func() {
 		requireDesktop(r.show.review != nil && r.show.speaker == nil, "replay exposed private views")
+		r.show.review.paused, r.show.review.pauseTime = true, anchor
+		r.show.emit()
+	})
+	r.wait("reviewed frame", func() bool {
+		return r.show != nil && r.show.review.displayed && r.show.review.videoMS == anchor
+	})
+	mygo.RunOnMain(func() {
+		r.show.surface.choose("recEditSource")
+		requireDesktop(r.show == nil && r.editor.returnTo.Peek() != nil, "source bookmark was not retained")
+		r.editor.resumeReplay(r.editor.returnTo.Peek())
+	})
+	r.wait("returned to reviewed frame", func() bool {
+		return r.show != nil && r.show.review != nil && r.show.review.displayed && r.show.review.videoMS == anchor && r.editor.returnTo.Peek() == nil
+	})
+	mygo.RunOnMain(func() {
+		requireDesktop(r.show.review.paused, "return resumed playback")
+		r.show.surface.command("hold")
 	})
 	r.wait("replay completed", func() bool { return r.show == nil })
 	q := O{"id": take.ID, "visit": take.Visits[0].ID}

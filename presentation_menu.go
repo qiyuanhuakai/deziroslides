@@ -31,7 +31,7 @@ func (a *audienceSurface) label(id string) string {
 	if id == "pin" && a.pinned.Peek() {
 		key = "showUnpin"
 	}
-	if id == "hold" && (a.ink.Status == "paused" || a.show.review != nil && a.show.review.paused) {
+	if id == "hold" && a.transportPaused() {
 		key = "resumeFrame"
 	}
 	return a.prefs.T(key)
@@ -187,7 +187,11 @@ func (a *audienceSurface) viewOptions() []desktop.Choice {
 func (a *audienceSurface) options() []desktop.Choice {
 	st, t := a.ink, a.prefs.T
 	if a.show.review != nil {
-		return a.opts("hold", "prev", "next", "fullscreen", "exit")
+		ids := []string{"hold", "prev", "next"}
+		if a.canEditReplay() {
+			ids = append(ids, "recEditSource")
+		}
+		return a.opts(append(ids, "fullscreen", "exit")...)
 	}
 	if st.Blackout == "black" || st.Blackout == "white" {
 		return []desktop.Choice{{ID: st.Blackout, Label: t("menuUnmask")}, {ID: "exit", Label: t("menuExit")}}
@@ -240,6 +244,8 @@ func (a *audienceSurface) choose(cmd string) {
 	a.wake()
 	kind, id, _ := strings.Cut(cmd, ":")
 	switch kind {
+	case "recEditSource":
+		a.editReplaySource()
 	case "mode":
 		var ids []string
 		for _, raw := range store.List(a.local()["active"]) {

@@ -101,7 +101,7 @@ func (b *editorServices) Recordings(rev uint64, action, raw string) (O, error) {
 	var launched bool
 	start := func(index int, mode presentationMode, prepare func(*show) error) {
 		mygo.RunOnMain(func() {
-			if db != h.doc || h.doc.Visible().Revision != r.Revision || pending != h.pendingTake || h.readonly {
+			if db != h.doc || h.doc.Visible().Revision != r.Revision || pending != h.pendingTake || h.readonly || q["bookmark"] != nil && (h.show != nil || store.Str(q["workspace"]) != h.token) {
 				e = errors.New("CONFLICT")
 				return
 			}
@@ -222,9 +222,17 @@ func (b *editorServices) Recordings(rev uint64, action, raw string) (O, error) {
 				return nil
 			})
 		} else {
+			source := replaySource{takeID: id, draft: action == "preview", voice: voice, only: visit, locked: action == "preview" && pending != nil && pending.prior != ""}
 			if visit != "" {
 				if recording.VisitIndex(t, visit) < 0 || action == "preview" {
 					return nil, errors.New("INVALID_VISITS")
+				}
+				for _, seg := range t.Visits {
+					if seg.ID == visit {
+						break
+					}
+					source.start += seg.Duration
+					source.before++
 				}
 				t, e = recording.Select(t, visit)
 				if e != nil {
@@ -235,14 +243,26 @@ func (b *editorServices) Recordings(rev uint64, action, raw string) (O, error) {
 			if len(replay.Issues) > 0 {
 				return nil, &replay.Issues[0]
 			}
+			var position float64
+			if q["bookmark"] != nil {
+				var mark recording.Bookmark
+				if json.Unmarshal([]byte(jsonText(q["bookmark"])), &mark) != nil {
+					return nil, errors.New("RECORDING_RETURN_MISSING")
+				}
+				position, e = replay.ReturnMS(mark)
+				if e != nil {
+					return nil, e
+				}
+			}
 			var track *recording.SoundTrack
 			if voice && len(pcm) == 0 {
 				if track, err = replay.Track(r.Book); err != nil {
 					return nil, err
 				}
 			}
-			start(replay.Segments[0].Poses[0].Index, replayShow, func(s *show) error {
-				s.review = &liveReplay{replay: replay, track: track, book: r.Book, voice: voice, paused: voice, preview: pcm}
+			start(replay.Segments[replay.Index(position)].Poses[0].Index, replayShow, func(s *show) error {
+				source.workspace = h.token
+				s.review = &liveReplay{replay: replay, track: track, book: r.Book, voice: voice, paused: voice || q["bookmark"] != nil, preview: pcm, source: source, pauseTime: position}
 				return nil
 			})
 		}
