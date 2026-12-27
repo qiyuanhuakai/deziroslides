@@ -62,13 +62,14 @@ func (v *voiceDecoder) Read(out []float32) (int, error) {
 }
 
 type nativeMedia struct {
-	id           string
-	img          *ui.Bitmap
-	duration     time.Duration
-	stop         chan struct{}
-	seek         chan time.Duration
-	last         time.Duration
-	voice, track *audio.Player
+	id            string
+	img           *ui.Bitmap
+	duration      time.Duration
+	stop          chan struct{}
+	seek          chan time.Duration
+	last          time.Duration
+	voice, track  *audio.Player
+	silentPreview bool
 }
 
 func (m *nativeMedia) bitmap(id string) *ui.Bitmap {
@@ -195,17 +196,23 @@ func (m *nativeMedia) decode(asset O, stop chan struct{}, seek <-chan time.Durat
 		return
 	}
 	defer os.Remove(path)
-	reader, err := video.NewReader(path, video.ReaderOptions{MaxWidth: 3840, MaxHeight: 2160})
+	bounds := video.ReaderOptions{MaxWidth: 3840, MaxHeight: 2160}
+	if m.silentPreview {
+		bounds.MaxWidth, bounds.MaxHeight = 1920, 1080
+	}
+	reader, err := video.NewReader(path, bounds)
 	if err != nil {
 		failed()
 		return
 	}
 	defer reader.Close()
 	var sound *audio.Player
-	if f, e := os.Open(path); e == nil {
-		sound, e = audio.OpenStream(f)
-		if e != nil {
-			_ = f.Close()
+	if !m.silentPreview {
+		if f, e := os.Open(path); e == nil {
+			sound, e = audio.OpenStream(f)
+			if e != nil {
+				_ = f.Close()
+			}
 		}
 	}
 	duration := reader.Duration()
@@ -231,14 +238,14 @@ func (m *nativeMedia) decode(asset O, stop chan struct{}, seek <-chan time.Durat
 				failed()
 				return
 			}
-			if last == pic {
+			if last == pic && !m.silentPreview {
 				continue
 			}
 			last = pic
 			painted := make(chan struct{})
 			post(func() {
 				defer close(painted)
-				if !active() {
+				if !active() || m.silentPreview && m.last != at {
 					return
 				}
 				if m.img == nil {

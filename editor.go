@@ -46,6 +46,7 @@ type guideSet struct {
 	x, y []float32
 }
 type nativeEditor struct {
+	clock                                editClock
 	gpu                                  graphicsDisplay
 	seq                                  *motionTimeline
 	film                                 *canvasFilm
@@ -98,6 +99,7 @@ type nativeEditor struct {
 	previewing                           *ui.Signal[bool]
 	progress                             *ui.Signal[float64]
 	stopPreview                          func()
+	previewFromBase                      bool
 	snapped                              guideSet
 	guides                               map[string]guideSet
 	rulers, snap                         *ui.Signal[bool]
@@ -130,9 +132,11 @@ func newNativeEditor(h *host) *nativeEditor {
 		rulers: ui.NewSignal(h.prefs.Rulers), snap: ui.NewSignal(!h.prefs.NoSnap), guides: map[string]guideSet{}, picked: ui.NewSignal(0),
 		treeScroll: ui.NewScrollState(), linkScroll: ui.NewScrollState(), reviewScroll: ui.NewScrollState(), navFilter: ui.NewSignal(""), pageScroll: ui.NewScrollState(), sorterScroll: ui.NewScrollState(), sort: ui.NewSignal(false), collapsed: h.shell.FoldLeft, thumbSize: ui.NewSignal(float32(202)), thumbWidth: h.shell.LeftWidth,
 		dialog: ui.NewSignal[*editDialog](nil), dialogOpen: ui.NewSignal(false), reviews: ui.NewSignal(0)}
+	e.clock.changed = ui.NewSignal(uint64(0))
 	e.seq = newMotionTimeline(e)
 	h.shell.MotionDock = e.seq.draw
 	h.shell.MotionInspector = e.seq.inspector
+	h.shell.TimeInspector = e.timeInspector
 	h.shell.PartInspector = e.partInspector
 	h.shell.MotionName = func(o O) string { return (&seqLane{raw: o, kind: store.Str(o["kind"])}).visualName(e.seq) }
 	h.shell.SelectMotion = func(key string) {
@@ -182,6 +186,8 @@ func (h *host) reviewsChanged() {
 	}
 }
 func (e *nativeEditor) close() {
+	e.clock.pause()
+	e.clock.cancelSeek()
 	if e.seq != nil {
 		e.seq.halt()
 	}
@@ -189,6 +195,7 @@ func (e *nativeEditor) close() {
 		e.drag.stop()
 	}
 	e.endTrace()
+	e.clearTimeMovies()
 	e.stopFilm()
 	if d := e.editingSource(); d != nil {
 		d.stop()
@@ -209,7 +216,8 @@ func (e *nativeEditor) refresh(v CanvasView) {
 	prev := e.cv
 	workspace := prev == nil || prev.Navigator.Workspace != v.Navigator.Workspace
 	e.capturePosition(workspace)
-	changed := workspace || prev.Navigator.Scene != v.Navigator.Scene
+	changed := workspace || prev.Navigator.Scene != v.Navigator.Scene || prev.Navigator.Current != v.Navigator.Current ||
+		!slices.EqualFunc(prev.Navigator.Trail, v.Navigator.Trail, func(a, b SceneCrumb) bool { return a.ID == b.ID })
 	// Finishing a paged open replaces the provisional plan without an edit.
 	// Its revision stays unchanged, but the page list and evaluator are new.
 	reloaded := workspace || prev.Revision != v.Revision || prev.Navigator.Indexing != v.Navigator.Indexing
@@ -257,13 +265,20 @@ func (e *nativeEditor) refresh(v CanvasView) {
 		e.crop = nil
 		e.hover = ""
 	}
-	if changed || prev.Navigator.Current != v.Navigator.Current {
+	if changed {
 		if !slices.Contains(e.pick.ids, v.Navigator.Current) || e.pick.sections {
 			e.setPick(pagePick{anchor: v.Navigator.Current, ids: []string{v.Navigator.Current}})
 		}
 	}
 	if d := e.editingSource(); d != nil && !d.writing && (changed || prev.Index != v.Index) {
 		d.finish()
+	}
+	if sample {
+		e.clearTimeMovies()
+		e.clock.prepare(&v, e.restoring)
+		if e.seq != nil {
+			e.seq.halt()
+		}
 	}
 	e.cv = &v
 	e.selection = slices.Clone(v.Selection)
@@ -318,7 +333,7 @@ func (e *nativeEditor) refresh(v CanvasView) {
 			}
 		}
 	}
-	e.state.Set(&v)
+	e.state.Set(e.cv)
 	if e.h.files.panel == nil {
 		if d := e.dialog.Peek(); d != nil && d.kind == "file" && d.active() {
 			d.dismiss()
@@ -332,6 +347,13 @@ func (e *nativeEditor) refresh(v CanvasView) {
 func (e *nativeEditor) sample(ms float64, patches map[string]O) {
 	if e.eval == nil {
 		return
+	}
+	if math.IsInf(ms, 1) && e.clock.enabled && e.cv.Index > 0 {
+		if len(patches) == 0 {
+			e.drawMoment(e.clock.ms)
+			return
+		}
+		ms = float64(e.clock.ms)
 	}
 	opts := O{"handles": true}
 	// Resting on an ordinary slide always exposes its authored objects.
@@ -361,8 +383,8 @@ func (e *nativeEditor) sample(ms float64, patches map[string]O) {
 	e.problem = ""
 	e.repaint()
 }
-func (e *nativeEditor) stateAt() store.State { return e.cv.Plan.At(e.cv.Index).S }
-func (e *nativeEditor) repaint()             { e.plane.Repaint() }
+
+func (e *nativeEditor) repaint() { e.plane.Repaint() }
 func (e *nativeEditor) notify(label string) {
 	if e.clearHint != nil {
 		e.clearHint()
@@ -380,10 +402,19 @@ func (e *nativeEditor) fail(err error) {
 func (e *nativeEditor) do(k, v string) { e.fail(e.h.act(k, v)) }
 func (e *nativeEditor) tool(k string)  { e.do("author", k) }
 func (e *nativeEditor) selectObjects(ids []string) {
+	if e.inTime() {
+		e.clock.ghost = nil
+		e.clock.focus = slices.Clone(ids)
+		ids = e.timeSelection(ids)
+		e.h.selection = slices.Clone(ids)
+	}
 	if e.film != nil && (len(ids) != 1 || ids[0] != e.film.owner) {
 		e.stopFilm()
 	}
 	e.selection = slices.Clone(ids)
+	if e.inTime() {
+		e.clock.signal()
+	}
 	if e.seq != nil {
 		e.seq.objectSelection()
 	}
@@ -396,7 +427,7 @@ func (e *nativeEditor) selectObjects(ids []string) {
 	e.repaint()
 }
 func (e *nativeEditor) choose(ids []string) {
-	if !slices.Equal(ids, e.selection) {
+	if !slices.Equal(ids, e.selection) || e.inTime() && !slices.Equal(ids, e.clock.focus) {
 		e.do("selection", jsonText(ids))
 	}
 }
@@ -406,35 +437,44 @@ func (e *nativeEditor) cancelPreview() {
 		e.stopPreview = nil
 	}
 	e.previewing.Set(false)
+	e.previewFromBase = false
 	e.progress.Set(1)
 }
 func (e *nativeEditor) preview() {
+	e.clock.pause()
+	e.clock.cancelSeek()
 	if t := e.seq; t != nil && e.h.shell.MotionOpen() {
 		t.toggle(1)
 		return
 	}
 	e.stopFilm()
 	if e.previewing.Peek() {
+		base := e.previewFromBase
 		e.cancelPreview()
+		if base {
+			e.do("seek", "0")
+			return
+		}
 		e.sample(math.Inf(1), nil)
 		return
 	}
-	if e.ctx == nil || e.cv.Index == 0 {
+	base := e.cv != nil && e.cv.Index == 0
+	if e.ctx == nil || clockIndex(e.cv) == 0 || !e.beginClock() {
 		return
 	}
-	duration := max(1, float64(e.cv.Plan.At(e.cv.Index).Duration))
+	duration := float64(e.cv.Plan.At(e.cv.Index).Duration)
 	start := time.Now()
+	e.clearTimeMovies()
+	e.previewFromBase = base
 	e.previewing.Set(true)
 	var next func()
 	next = func() {
 		ms := min(duration, time.Since(start).Seconds()*1000)
-		e.progress.Set(ms / duration)
+		e.progress.Set(ms / max(1, duration))
 		e.sample(ms, nil)
 		if ms >= duration {
 			e.cancelPreview()
-			if e.cv.Plan.OrdinarySlide() {
-				e.sample(math.Inf(1), nil)
-			}
+			e.drawMoment(int(duration))
 			return
 		}
 		e.stopPreview = e.ctx.After(16*time.Millisecond, next)
@@ -475,6 +515,7 @@ func (e *nativeEditor) content() {
 				e.quickBar(outer)
 				e.feedback()
 			})
+			e.timeBar()
 			e.dataPanel()
 		})
 	})

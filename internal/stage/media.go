@@ -69,8 +69,12 @@ func (r *Renderer) face(p *ui.Painter, n *Node, b ui.Rect) {
 func (r *Renderer) picture(p *ui.Painter, n *Node, box ui.Rect) {
 	var img *ui.Bitmap
 	var vector *ui.SVG
-	if id := store.Str(n.Data["videoAssetId"]); id != "" && r.Media != nil {
-		img = r.Media(id)
+	if id := store.Str(n.Data["videoAssetId"]); id != "" {
+		if r.Media != nil {
+			img = r.Media(id)
+		} else if r.PreviewMedia != nil {
+			img = r.PreviewMedia(n.ID, id)
+		}
 	}
 	if img == nil {
 		if err := r.ensureSize(n.Asset, r.pictureLimit(n, box)); err != nil {

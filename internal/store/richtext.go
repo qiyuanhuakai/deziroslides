@@ -236,6 +236,9 @@ func TextFormatting(objects []O) TextFormat {
 // later edits inherit the new value. Generic style patches, templates and
 // layout changes must retain authors' rich text.
 func (e Edit) FormatText(id, key string, patch O) {
+	e.FormatTextAt(id, key, patch, nil)
+}
+func (e Edit) FormatTextAt(id, key string, patch O, shown O) {
 	prop := ""
 	switch key {
 	case "fontFamily":
@@ -254,6 +257,9 @@ func (e Edit) FormatText(id, key string, patch O) {
 		if e.Scope == "from-step" {
 			o = state.P.Elements[id]
 		}
+	}
+	if shown != nil {
+		o = shown
 	}
 	if Str(o["x-kind"]) != "" {
 		return

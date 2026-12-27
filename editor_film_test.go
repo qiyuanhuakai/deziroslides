@@ -22,7 +22,8 @@ func TestClipTiming(t *testing.T) {
 		t.Fatal(at, end)
 	}
 }
-func TestEditorClipPreview(t *testing.T) {
+func filmDocument(t *testing.T) (O, string) {
+	t.Helper()
 	path := "frontend/tests/fixtures/fade.mp4"
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -38,6 +39,11 @@ func TestEditorClipPreview(t *testing.T) {
 	}
 	doc := shapeDoc(O{"id": "vid", "type": "image", "assetId": recID(poster), "x": 120, "y": 100, "w": 720, "h": 480, "data": O{"videoAssetId": recID(clip), "playback": O{"startMs": 60, "endMs": 2900, "muted": true}}})
 	doc["assets"] = []any{clip, poster}
+	return doc, path
+}
+
+func TestEditorClipPreview(t *testing.T) {
+	doc, path := filmDocument(t)
 	e, w := nativeEditorTest(t, doc, "en", 1450, 900)
 	e.choose([]string{"vid"})
 	w.Frame()
@@ -91,5 +97,40 @@ func TestEditorClipPreview(t *testing.T) {
 	w.Frame()
 	if e.film != nil || f.stop != nil || f.img != nil || e.renderer.Media != nil {
 		t.Fatal("decoder or timer was not released")
+	}
+}
+
+func TestEditClockSilentMovie(t *testing.T) {
+	d, path := filmDocument(t)
+	store.Find(d, "scenes", "s1")["steps"] = []any{O{"id": "read", "ops": []any{}, "minDurationMs": 3000.}}
+	e, w := nativeEditorTest(t, d, "en", 1450, 900)
+	e.do("seek", "1")
+	e.seekMoment(320)
+	f := e.clock.media["vid"]
+	if f == nil || e.film != nil || !f.silentPreview || e.clock.clipHint != "timeClip" {
+		t.Fatal("no local preview", e.clock.clipHint)
+	}
+	for j := 1; j <= 16; j++ {
+		e.seekMoment(320 + j*30)
+	}
+	if f != e.clock.media["vid"] || f.elapsed != 800*time.Millisecond {
+		t.Fatal("decoder not reused")
+	}
+	decoder, err := video.NewReader(path, video.ReaderOptions{Software: true})
+	if err == nil {
+		decoder.Close()
+		until := time.Now().Add(10 * time.Second)
+		for f.img == nil && !f.failed && time.Now().Before(until) {
+			time.Sleep(12 * time.Millisecond)
+			w.Frame()
+		}
+		if f.failed || f.img == nil || e.renderer.PreviewMedia("vid", f.id) != f.img || f.track != nil || f.voice != nil || f.last != 860*time.Millisecond {
+			t.Fatal("silent preview", f.failed, f.last)
+		}
+		saveNativeUI(t, w, "edit-movie")
+	}
+	e.contentView()
+	if f.stop != nil || e.renderer.PreviewMedia != nil || e.clock.media != nil || e.h.doc.Read().Dirty {
+		t.Fatal("movie retained after leaving")
 	}
 }

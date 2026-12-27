@@ -150,6 +150,11 @@ func (h *host) act(k, v string) error {
 		if err := json.Unmarshal([]byte(v), &ids); err != nil {
 			return err
 		}
+		if h.editor.inTime() {
+			h.editor.selectObjects(ids)
+			h.editor.publishTime()
+			return nil
+		}
 		h.selection = ids
 		h.shell.Model.Set(h.model())
 		if h.editor != nil {
@@ -157,6 +162,11 @@ func (h *host) act(k, v string) error {
 		}
 		return nil
 	case "select":
+		if h.editor.inTime() {
+			h.editor.selectObjects([]string{v})
+			h.editor.publishTime()
+			return nil
+		}
 		h.selection = []string{v}
 		h.refresh()
 		return nil
@@ -225,7 +235,7 @@ func (h *host) act(k, v string) error {
 		if len(ids) != 1 {
 			return errors.New(t("copyOne"))
 		}
-		o := r.At(i).S.Elements[ids[0]]
+		o := h.editorState(r).Elements[ids[0]]
 		if o["type"] == "group" {
 			return errors.New(t("copyOne"))
 		}
@@ -291,10 +301,25 @@ func (h *host) act(k, v string) error {
 		}
 		return err
 	}
-	scene := r.At(i).S
+	scene := h.editorState(r)
 	next, sel, scope := i, ids, h.scope
 	_, err := h.changeScene(r.Revision, h.sceneID, func(d O, plan *store.Plan) error {
 		ed := store.Edit{Doc: d, Plan: plan, I: i, Scope: scope, IDs: ids}
+		timed := h.editor.inTime()
+		apply := func(id string, patch O) error {
+			if timed {
+				e := h.editor
+				if e.cv.Revision != r.Revision || e.cv.Index != i || e.cv.Plan.ID(i) != plan.ID(i) || e.cv.Navigator.Scene != h.sceneID {
+					return outputProblem("CONFLICT")
+				}
+				return e.writeMoment(ed, id, patch)
+			}
+			if id == "" {
+				ed.Camera(patch)
+				return nil
+			}
+			return ed.Patch(id, patch, false)
+		}
 		steps := store.List(d["steps"])
 		meta := store.Obj(d["meta"])
 		w, height := store.Viewport(d)
@@ -328,7 +353,7 @@ func (h *host) act(k, v string) error {
 				}
 				patch := O{"style": look}
 				h.reflowText(id, patch)
-				if e := ed.Patch(id, patch, false); e != nil {
+				if e := apply(id, patch); e != nil {
 					return e
 				}
 			}
@@ -442,13 +467,13 @@ func (h *host) act(k, v string) error {
 					}
 				}
 				h.reflowText(id, patch)
-				if e := ed.Patch(id, patch, false); e != nil {
+				if e := apply(id, patch); e != nil {
 					return e
 				}
 			}
 		case "layerVisibility":
 			if o := scene.Elements[v]; o != nil {
-				return ed.Patch(v, O{"visible": o["visible"] == false}, false)
+				return apply(v, O{"visible": o["visible"] == false})
 			}
 			return errors.New(t("invalid"))
 		case "visible", "lockedLayout":
@@ -466,7 +491,7 @@ func (h *host) act(k, v string) error {
 				if k == "lockedLayout" {
 					o := store.Ensure(store.Definition(d, id), "meta")
 					o[k] = on
-				} else if err := ed.Patch(id, O{k: on}, false); err != nil {
+				} else if err := apply(id, O{k: on}); err != nil {
 					return err
 				}
 			}
@@ -503,8 +528,7 @@ func (h *host) act(k, v string) error {
 					return nil
 				}
 				if a == "camera" {
-					ed.Camera(O{key: val})
-					return nil
+					return apply("", O{key: val})
 				}
 				for _, id := range ids {
 					patch := O{key: val}
@@ -513,10 +537,14 @@ func (h *host) act(k, v string) error {
 							patch[key] = nil
 						}
 						patch = O{"style": patch}
-						ed.FormatText(id, key, patch)
+						if timed {
+							ed.FormatTextAt(id, key, patch, scene.Elements[id])
+						} else {
+							ed.FormatText(id, key, patch)
+						}
 					}
 					h.reflowText(id, patch)
-					if e := ed.Patch(id, patch, false); e != nil {
+					if e := apply(id, patch); e != nil {
 						return e
 					}
 				}

@@ -110,6 +110,7 @@ type Node struct {
 	Layer          string        `json:"layer,omitempty"`
 }
 type Frame struct {
+	EditFrame     *EditFrame            `json:"editFrame,omitempty"`
 	TimelineProbe map[string]store.O    `json:"timelineProbe,omitempty"`
 	Shapes        []*ShapeGeometry      `json:"shapes,omitempty"`
 	ChartDraft    *ChartScene           `json:"chartDraft,omitempty"`

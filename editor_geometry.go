@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -105,7 +106,7 @@ func (e *nativeEditor) selectedBox(tr canvasTransform, ids []string) (ui.Rect, *
 	}
 	state := e.stateAt()
 	for _, n := range e.frame.Nodes {
-		if n.Master || n.ComparisonOnly {
+		if n.Master || n.ComparisonOnly || e.inTime() && n.Alpha <= .002 {
 			continue
 		}
 		if slices.Contains(ids, n.ID) || slices.Contains(ids, e.member(n.ID, state)) {
@@ -271,8 +272,21 @@ func (e *nativeEditor) paint(p *ui.Painter, r ui.Rect) {
 	p.Fill(ui.Rect{X: sheet.X - 4, Y: sheet.Y - 2, W: sheet.W + 8, H: sheet.H + 8}, s.RGBA(15, 28, 46, .055), 5)
 	p.Fill(ui.Rect{X: sheet.X - 1, Y: sheet.Y - 1, W: sheet.W + 2, H: sheet.H + 2}, stroke, 1)
 	e.renderer.Paint(p, sheet, e.liveFrame())
+	if e.inTime() && !e.previewing.Peek() && e.drag == nil && e.frame.EditFrame != nil {
+		e.clock.drawn = drawnMoment{e.clock.address, e.cv.Revision, e.clock.ms, e.frame}
+	}
+	if c := &e.clock; c.enabled && !c.stats.queued.IsZero() {
+		c.stats.LastDrawLagUS = time.Since(c.stats.queued).Microseconds()
+		c.stats.queued = time.Time{}
+	}
 	if e.previewing.Peek() {
 		return
+	}
+	if g := e.clock.ghost; g != nil && g.hasBox && e.inTime() && len(e.selection) == 0 && slices.Contains(e.clock.focus, g.id) {
+		for i, pt := range g.corners {
+			next := g.corners[(i+1)%4]
+			dashed(p, tr.point(pt.X, pt.Y), tr.point(next.X, next.Y), accent, 1.35)
+		}
 	}
 	if t := e.seq; t != nil && t.active() && t.drawScene(p, tr, accent) {
 		return

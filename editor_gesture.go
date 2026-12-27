@@ -139,6 +139,9 @@ func (e *nativeEditor) pointer(ev ui.PointerEvent) {
 			e.traceAction("perfDrag")
 		}
 	}
+	if ev.Kind == ui.PointerPress && (e.clock.playing || e.clock.pending != nil) {
+		e.freezeDrawn()
+	}
 	if e.seq != nil && e.seq.playIndex != 0 {
 		e.seq.trialPointer(ev)
 		return
@@ -401,6 +404,14 @@ func (e *nativeEditor) dragTo(x, y float32, mods ui.Modifiers) {
 	dx, dy := x-d.start.X, y-d.start.Y
 	if !d.moved && dx*dx+dy*dy < 9 {
 		return
+	}
+	if !d.moved {
+		if reason := e.timeDragBlock(d); reason != "" {
+			d.toggle = ""
+			e.abandonDrag()
+			e.notify(e.h.prefs.T(reason))
+			return
+		}
 	}
 	d.mods = mods
 	if !d.moved && !d.final && (d.mode == "move" || d.mode == "size" || d.mode == "marquee") {

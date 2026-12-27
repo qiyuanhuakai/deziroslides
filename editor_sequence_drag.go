@@ -78,6 +78,8 @@ func (t *motionTimeline) pointer(ev ui.PointerEvent) {
 		}
 		return
 	case ui.PointerPress:
+		t.clock.pause()
+		t.clock.cancelSeek()
 		if !t.finishPose() {
 			return
 		}
@@ -211,6 +213,9 @@ func (t *motionTimeline) pointer(ev ui.PointerEvent) {
 }
 func (t *motionTimeline) abort() {
 	if d := t.drag; d != nil {
+		if d.mode == "ruler" {
+			t.clock.cancelSeek()
+		}
 		t.drag = nil
 		t.notice.Set("")
 		t.sampleAt(d.head, nil)
@@ -227,7 +232,10 @@ func (t *motionTimeline) dragging(ev ui.PointerEvent) {
 	final := ev.Kind == ui.PointerRelease
 	if d.mode == "ruler" {
 		ms := t.snapTime(t.at(ev.X), ev, d.anchors)
-		t.sampleAt(ms-t.offset, nil)
+		if ev.Mods&ui.Alt == 0 {
+			ms = t.offset + nearestTime(t.timePoints(), ms-t.offset, 7/float64(t.advance()))
+		}
+		t.scheduleSeek(ms-t.offset, final)
 		if final {
 			t.drag = nil
 			t.touch()
@@ -465,12 +473,8 @@ func (t *motionTimeline) key(ev ui.KeyEvent) bool {
 		} else {
 			t.leave()
 		}
-	case ui.KeyLeft:
-		t.run("seqPrevFrame")
-	case ui.KeyRight:
-		t.run("seqNextFrame")
-	case ui.KeySpace:
-		t.toggle(1)
+	case ui.KeyLeft, ui.KeyRight, ui.KeyHome, ui.KeyEnd, ui.KeySpace:
+		return t.rulerKey(ev)
 	case ui.KeyDelete, ui.KeyBackspace:
 		if t.keyIndex >= 0 {
 			t.run("seqDeleteKey")

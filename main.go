@@ -106,8 +106,17 @@ func (h *host) canvas() CanvasView {
 func (h *host) model() *desktop.Model {
 	root := h.doc.Visible()
 	r := h.local(root)
+	requested := h.index
 	h.index = min(max(0, h.index), len(r.Steps))
-	scene := r.At(h.index).S
+	if e := h.editor; e != nil && e.cv != nil && e.clock.enabled && e.restoring == nil &&
+		e.cv.Revision != r.Revision && e.cv.Navigator.Scene == h.sceneID && e.cv.Navigator.Current == h.slideID && e.cv.Index == requested && e.clock.address.step != r.Plan.ID(h.index) {
+		if idx := r.Plan.Index(e.clock.address.step); idx > 0 {
+			h.index = idx
+		} else if e.hint != nil {
+			e.notify(h.prefs.T("timeRemoved"))
+		}
+	}
+	scene := h.editorState(r)
 	if h.index == 0 {
 		h.scope = "global"
 	}

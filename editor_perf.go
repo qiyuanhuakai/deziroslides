@@ -139,6 +139,8 @@ func (e *nativeEditor) measureNow() perfSample {
 func (e *nativeEditor) performanceJSON(v perfSample) string {
 	report := O{"version": version, "go": runtime.Version(), "os": runtime.GOOS, "arch": runtime.GOARCH, "renderer": "MyGo Native", "graphics": e.gpu.info, "graphicsPreference": e.h.prefs.Graphics, "untracked": []string{"driver allocations", "native fonts", "JS", "hardware codecs", "OS surfaces"}, "snapshot": v}
 	if e.perf != nil {
+		report["editClock"] = e.clock.stats
+		report["editCache"] = O{"objects": len(e.clock.sources), "tracks": len(e.clock.drivers), "positions": len(e.clock.saved), "video": len(e.clock.media)}
 		report["frames"] = e.perf.recent()
 		report["samples"] = e.perf.samples
 		if t := e.perf.playback; t != nil {

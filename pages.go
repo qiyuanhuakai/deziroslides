@@ -15,10 +15,25 @@ import (
 const pageNoteKey = "\x00page"
 
 type pagePosition struct {
-	index     int
-	scope     string
-	selection []string
+	index       int
+	step, scope string
+	selection   []string
 }
+
+func pagePosKey(page, scene string) string { return page + "\x00" + scene }
+
+func (h *host) positionIndex(pos pagePosition, p *store.Plan) int {
+	if pos.step != "" {
+		if i := p.Index(pos.step); i > 0 {
+			return i
+		}
+		if h.editor != nil && h.editor.hint != nil {
+			h.editor.notify(h.prefs.T("timeRemoved"))
+		}
+	}
+	return min(max(pos.index, 0), len(p.Steps))
+}
+
 type workspace struct {
 	token                              string
 	starterRevision                    uint64
@@ -197,9 +212,9 @@ func (h *host) local(r store.Snapshot) store.Snapshot {
 		}
 		h.slideID = page.ID()
 		h.sceneID = page.SceneID()
-		pos := h.positions[h.sceneID]
+		pos := h.positions[pagePosKey(h.slideID, h.sceneID)]
 		h.selection = slices.Clone(pos.selection)
-		h.index = min(pos.index, len(b.Scenes[h.sceneID].Steps))
+		h.index = h.positionIndex(pos, b.Scenes[h.sceneID])
 		h.scope = cmp.Or(pos.scope, "global")
 	}
 	if b.Scenes[h.sceneID] == nil || b.Roots[h.sceneID] != nil && h.sceneID != page.SceneID() {
@@ -277,13 +292,17 @@ func (h *host) switchPage(id, scene string) error {
 	if h.positions == nil {
 		h.positions = map[string]pagePosition{}
 	}
-	h.positions[h.sceneID] = pagePosition{h.index, h.scope, slices.Clone(h.selection)}
+	posBefore := pagePosition{index: h.index, scope: h.scope, selection: slices.Clone(h.selection)}
+	if prev := r.Book.Scenes[h.sceneID]; prev != nil {
+		posBefore.step = prev.ID(h.index)
+	}
+	h.positions[pagePosKey(h.slideID, h.sceneID)] = posBefore
 	if h.slideID != "" && h.slideID != id {
 		h.visited = append(slices.DeleteFunc(h.visited, func(s string) bool { return s == h.slideID }), h.slideID)
 	}
-	pos := h.positions[scene]
+	pos := h.positions[pagePosKey(id, scene)]
 	h.slideID, h.sceneID = id, scene
-	h.index, h.scope, h.selection = min(pos.index, len(local.Steps)), cmp.Or(pos.scope, "global"), slices.Clone(pos.selection)
+	h.index, h.scope, h.selection = h.positionIndex(pos, local), cmp.Or(pos.scope, "global"), slices.Clone(pos.selection)
 	return nil
 }
 

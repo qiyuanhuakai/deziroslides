@@ -199,6 +199,9 @@ func (t *motionTimeline) sync(sceneChange, sample bool) {
 			t.scroll = 0
 		}
 		t.head = min(t.head, t.duration)
+		if t.clock.enabled && t.idx > 0 {
+			t.head = t.clock.ms
+		}
 		t.notice.Set("")
 		if t.h.shell.MotionOpen() {
 			t.readLanes()
@@ -415,7 +418,14 @@ func (t *motionTimeline) selectLane(l *seqLane, extend, seek bool) {
 	t.internal = false
 	t.owners = slices.Clone(ids)
 	if seek {
-		t.sampleAt(l.start-t.offset, nil)
+		ms := l.start - t.offset
+		if t.inTime() {
+			ms = t.clock.ms
+		}
+		t.sampleAt(ms, nil)
+		if l.owner != "" && !slices.Contains(t.selection, l.owner) {
+			t.warn("timeLocate")
+		}
 	}
 	t.touch()
 }
@@ -476,6 +486,7 @@ func (t *motionTimeline) frameAt(i, ms int, overrides map[string]O) error {
 		opts["simulate"] = true
 	}
 	if editing {
+		opts["editClock"] = true
 		opts["timelineProbe"] = t.selection
 		if t.overview {
 			opts["canvasOverview"] = true
@@ -504,6 +515,9 @@ func (t *motionTimeline) frameAt(i, ms int, overrides map[string]O) error {
 		return err
 	}
 	t.frame = &stage.Delta{Frame: *f}
+	if editing && i == t.cv.Index && len(overrides) == 0 && t.pose == nil {
+		t.acceptMoment(ms, t.frame)
+	}
 	t.problem = ""
 	t.repaint()
 	return nil
@@ -592,6 +606,8 @@ func (t *motionTimeline) toggle(dir int) {
 		t.report(err)
 		return
 	}
+	t.clock.pause()
+	t.clock.cancelSeek()
 	t.stopFilm()
 	t.cancelPreview()
 	t.plane.Focus()
@@ -658,7 +674,19 @@ func (t *motionTimeline) toggle(dir int) {
 					}
 					t.replayPreview(nil)
 				} else {
-					t.stopPlayback()
+					i := t.playIndex
+					ms := b.hi
+					if dir < 0 {
+						ms = b.lo
+					}
+					t.halt()
+					if t.idx != i {
+						if err := t.h.act("seek", strconv.Itoa(i)); err != nil {
+							t.report(err)
+							return
+						}
+					}
+					t.seekMoment(ms)
 				}
 				return
 			}
@@ -690,7 +718,10 @@ func (t *motionTimeline) label(id string) string {
 	if id == "" {
 		return t.msg("camera")
 	}
-	o := t.cv.Plan.At(t.source).S.Elements[id]
+	o := t.stateAt().Elements[id]
+	if o == nil {
+		o = store.Definition(t.cv.Plan.Doc, id)
+	}
 	if o == nil && t.source > 0 {
 		o = t.cv.Plan.At(t.source - 1).S.Elements[id]
 	}

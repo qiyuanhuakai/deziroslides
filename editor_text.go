@@ -41,6 +41,8 @@ type inlineEdit struct {
 	blink                    time.Time
 	id, scene, property, raw string
 	rev, initial             uint64
+	when                     editMoment
+	origin                   store.TimedField
 	doc                      *rt.Document
 	element                  ui.Element
 	box                      [4]float32
@@ -48,6 +50,21 @@ type inlineEdit struct {
 }
 
 func (e *nativeEditor) beforeAction(k, v string) (bool, error) {
+	if c := &e.clock; c.typing && c.field != nil && e.cv != nil {
+		switch k {
+		case "editTime", "seek", "page.goto", "page.scene", "selection", "select", "preview", "play", "current":
+			if c.field.Composing() {
+				return true, errors.New(e.h.prefs.T("imeFinish"))
+			}
+			if _, ok := readMilliseconds(c.input.Peek(), e.cv.Plan.At(clockIndex(e.cv)).Duration); !ok {
+				return true, errors.New(e.h.prefs.T("timeInvalid"))
+			}
+		}
+	}
+	if k != "editTime" {
+		e.clock.pause()
+		e.clock.cancelSeek()
+	}
 	if t := e.seq; t != nil && t.pose != nil && !t.writing {
 		switch k {
 		case "undo":
@@ -200,7 +217,12 @@ func (x *inlineEdit) patchText(text rt.Text) O {
 func (e *nativeEditor) textOnNode(n *stage.Node, obj O, prop string) *inlineEdit {
 	raw := store.Str(obj[prop])
 	doc := rt.NewDocument(inlineContent(raw, n.Style))
-	return &inlineEdit{e: e, blink: time.Now(), id: n.ID, scene: e.h.sceneID, rev: e.cv.Revision, doc: doc, property: prop, raw: raw, initial: doc.Version(), style: n.Style, initialStyle: store.Obj(obj["style"]), box: n.Box}
+	x := &inlineEdit{e: e, blink: time.Now(), id: n.ID, scene: e.h.sceneID, rev: e.cv.Revision, doc: doc, property: prop, raw: raw, initial: doc.Version(), style: n.Style, initialStyle: store.Obj(obj["style"]), box: n.Box}
+	if e.inTime() {
+		x.when = e.clock.clone()
+		x.origin = e.clockSource(n.ID, prop)
+	}
+	return x
 }
 
 func (e *nativeEditor) editObject(id string) { e.editAt(id, nil) }
@@ -315,6 +337,9 @@ func (e *nativeEditor) commitText() error {
 	}
 	if x.part != nil {
 		return e.commitPart(x)
+	}
+	if x.when.enabled && (!e.inTime() || x.when.address != e.clock.address || x.when.ms != e.clock.ms || !reflect.DeepEqual(x.origin, e.clockSource(x.id, x.property))) {
+		return errors.New(e.h.prefs.T("editConflict"))
 	}
 	patch := x.patch()
 	if n := x.node(); n != nil && x.base != nil && (n.Width != x.base.Width || n.Height != x.base.Height) {

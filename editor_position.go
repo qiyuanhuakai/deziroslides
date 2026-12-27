@@ -5,6 +5,7 @@ import "slices"
 type editorPosition struct {
 	page, scene, group, key, scope string
 	selected                       []string
+	when                           editMoment
 	pan                            editorZoom
 	index                          int
 }
@@ -19,7 +20,7 @@ func (e *nativeEditor) capturePosition(workspace bool) {
 		e.restoring = nil
 	} else if e.viewStamp != 0 && e.viewStamp != stamp {
 		v := e.cv
-		e.viewRecords[e.viewStamp] = editorPosition{v.Navigator.Current, v.Navigator.Scene, e.group.Peek(), e.keyObject, v.Scope, slices.Clone(e.selection), e.pan, v.Index}
+		e.viewRecords[e.viewStamp] = editorPosition{v.Navigator.Current, v.Navigator.Scene, e.group.Peek(), e.keyObject, v.Scope, slices.Clone(e.selection), e.clock.clone(), e.pan, v.Index}
 		if len(e.viewRecords) > 100 {
 			kept := e.h.doc.HistoryStamps()
 			for id := range e.viewRecords {

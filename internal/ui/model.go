@@ -135,6 +135,7 @@ type Shell struct {
 	Content                    func()
 	MotionDock                 func()
 	PartInspector              func() (string, func())
+	TimeInspector              func()
 	MotionInspector            func()
 	SelectMotion               func(string)
 	MotionName                 func(Object) string

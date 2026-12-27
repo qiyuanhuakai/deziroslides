@@ -228,11 +228,11 @@ func (t *motionTimeline) run(op string) {
 		t.loop = !t.loop
 		t.touch()
 	case "seqPrevFrame", "seqNextFrame":
-		step := max(1, int(1000/store.Num(store.Obj(t.cv.Plan.Doc["meta"])["fps"], 60)))
+		dir := 1
 		if op == "seqPrevFrame" {
-			step = -step
+			dir = -1
 		}
-		t.moveHead(t.head + step)
+		t.moveHead(frameTime(t.head, dir, store.Num(store.Obj(t.cv.Plan.Doc["meta"])["fps"], 60)))
 	case "seqFilter":
 		t.filter = !t.filter
 		t.top = 0

@@ -38,6 +38,34 @@ import {
   type CueAddress,
 } from "./nativeWire";
 
+// The editor asks for a logical snapshot of the same constrained sample
+// used for geometry. Transmit replacements relative to immutable authored
+// step state. Untouched point lists, image content and tables stay in Go.
+// A removed property differs from a property whose value is null.
+function editFrame(deck: Deck, step: number, frame: Frame) {
+  const base = deck.states[step].S.elements;
+  const fields: Record<string, Obj> = Object.create(null);
+  const unset: Record<string, string[]> = Object.create(null);
+  const { elements, order, camera } = frame.state;
+  for (const id of order) {
+    const row = elements[id];
+    if (!row || row === base[id]) continue;
+    const prior = base[id];
+    if (!prior) {
+      fields[id] = row;
+      continue;
+    }
+    for (const key of Object.keys(row)) {
+      if (row[key] !== prior[key])
+        (fields[id] ??= Object.create(null))[key] = row[key];
+    }
+    for (const key of Object.keys(prior)) {
+      if (!Object.hasOwn(row, key)) (unset[id] ??= []).push(key);
+    }
+  }
+  return { fields, unset, order, camera };
+}
+
 // Only data crosses into the painter. All sampling uses the common motion,
 // constraint, layout and interaction engines. Neither side needs a DOM.
 const memos = new WeakMap<Deck, NativeMemo>();
@@ -124,6 +152,8 @@ function scene(
       },
     });
   }
+  if (opts.editClock)
+    Object.assign(out, { editFrame: editFrame(deck, i, sample) });
   if (opts.handles) {
     const dragSpace: Record<string, number[]> = Object.create(null);
     const groupPivots: Record<string, Point> = Object.create(null);

@@ -40,9 +40,11 @@ type Renderer struct {
 	NoStep        string
 	splits        map[[3]string]float32
 	Media         func(string) *ui.Bitmap
-	composites    resource.Table[string, *ui.Canvas]
-	used          int
-	layouts       resource.Table[layoutKey, *textLayout]
+	// PreviewMedia belongs to the author clock. It distinguishes instances of the same clip.
+	PreviewMedia func(string, string) *ui.Bitmap
+	composites   resource.Table[string, *ui.Canvas]
+	used         int
+	layouts      resource.Table[layoutKey, *textLayout]
 }
 
 func NewRenderer() *Renderer {

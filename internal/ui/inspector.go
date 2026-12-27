@@ -155,6 +155,9 @@ func (p panel) inspector() {
 		case "layers":
 			p.layers()
 		default:
+			if p.TimeInspector != nil {
+				p.TimeInspector()
+			}
 			if part != nil {
 				part()
 				return
