@@ -99,9 +99,12 @@ func TestWorkspaceMenuAndFocus(t *testing.T) {
 				}
 				for _, k := range []string{"exitFocus", "play", "closeWindow"} {
 					r, ok := w.Find(m.T(k))
-					if !ok || r.W < 20 || r.X < 0 || r.X+r.W > 1075 {
+					if !ok || r.W < 20 || r.X < 0 || r.X+r.W > 1074 {
 						t.Fatal(k, r)
 					}
+				}
+				if b, ok := w.Find(m.T("exitFocus")); !ok || b.W != m.Metrics().Control || b.H != m.Metrics().Control {
+					t.Fatal("compact focus toggle must stay square", b)
 				}
 				click("exitFocus")
 				if shell.FocusMode.Peek() || !shell.LayoutSnapshot().Equal(before) {
@@ -116,6 +119,28 @@ func TestWorkspaceMenuAndFocus(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestWorkspaceReadOnlyFocus(t *testing.T) {
+	for _, lang := range []string{"en", "zh"} {
+		m := workbenchSlide(lang)
+		m.Density = "touch"
+		m.ReadOnly = true
+		m.Available = "v1.2.3"
+		m.SourceKind = "git"
+		shell := New(m, func(k, v string) { t.Fatal(k, v) })
+		w := ui.NewTester(shell.View, 1074, 630)
+		w.Frame()
+		shell.ToggleFocus()
+		w.Frame()
+		for _, k := range []string{"readOnlyBadge", "exitFocus", "play", "closeWindow"} {
+			b, ok := w.Find(m.T(k))
+			if !ok || b.W < 20 || b.X < 0 || b.X+b.W > 1074 {
+				t.Fatal(lang, k, b)
+			}
+		}
+		w.Close()
 	}
 }
 

@@ -42,6 +42,7 @@ var symbols = map[string]string{
 	"showInspector":     "M3 4H21V20H3Z M15 4V20 M10 9L7 12L10 15",
 	"minWindow":         "M4 12H20",
 	"maxWindow":         "M5 5H19V19H5Z",
+	"exitFocus":         "M3 9H9V3 M15 3V9H21 M21 15H15V21 M9 21V15H3",
 	"restoreWindow":     "M5 8H16V19H5Z M8 8V5H19V16H16",
 	"closeWindow":       "M5 5L19 19 M19 5L5 19",
 	"fromPage":          "M3 5H21V17H3Z M12 17V21 M8 21H16 M10 8L15 11L10 14Z",
@@ -315,9 +316,11 @@ func (p panel) header(state toolState, compact, small bool) {
 			}
 		})
 		p.toolDivider()
-		p.iconButton("save", false, p.ReadOnly, p.run("save")).Tooltip(p.T("save") + "  Ctrl+S")
-		p.iconButton("undo", false, p.ReadOnly || !p.Undo, p.run("undo")).Tooltip(p.T("undo") + "  Ctrl+Z")
-		p.iconButton("redo", false, p.ReadOnly || !p.Redo, p.run("redo")).Tooltip(p.T("redo") + "  Ctrl+Y")
+		if !compact || !p.ReadOnly {
+			p.iconButton("save", false, p.ReadOnly, p.run("save")).Tooltip(p.T("save") + "  Ctrl+S")
+			p.iconButton("undo", false, p.ReadOnly || !p.Undo, p.run("undo")).Tooltip(p.T("undo") + "  Ctrl+Z")
+			p.iconButton("redo", false, p.ReadOnly || !p.Redo, p.run("redo")).Tooltip(p.T("redo") + "  Ctrl+Y")
+		}
 		title := p.Title
 		if title == "" {
 			title = p.T("newTitle")
@@ -341,7 +344,14 @@ func (p panel) header(state toolState, compact, small bool) {
 			p.button(p.Available, false, func() { p.settings.Set(true) }).Tooltip(p.T("available"))
 		}
 		if p.FocusMode.Get() {
-			p.ToolAction("restoreWindow", p.T("exitFocus"), false, p.ToggleFocus).Tooltip(p.T("exitFocus") + "  F6")
+			// Reserve the window controls even with wide fallback fonts. Keep a
+			// square touch target and a localized accessible name in compact mode.
+			hint := p.T("exitFocus") + "  F6"
+			if compact {
+				p.iconButton("exitFocus", true, false, p.ToggleFocus).Tooltip(hint)
+			} else {
+				p.ToolAction("exitFocus", p.T("exitFocus"), false, p.ToggleFocus).Tooltip(hint)
+			}
 		}
 		p.iconButton("settings", p.Available != "", false, func() { p.settings.Set(true) })
 		if !small || !m.Touch {
