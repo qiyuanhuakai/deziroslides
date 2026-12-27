@@ -66,7 +66,7 @@ func (r desktopRun) recording() {
 		requireDesktop(s.now() == before && s.leader.Step != nil && *s.leader.Step == s.public.ID(1), "pause moved the show")
 		s.recordAction("resume", false)
 	})
-	r.wait("resume", func() bool { return s.now() > before+400 })
+	r.wait("resume", func() bool { return s.now() > before+400 && s.leader.Status == "idle" })
 	save := func() {
 		var draft string
 		mygo.RunOnMain(func() {
@@ -112,6 +112,17 @@ func (r desktopRun) recording() {
 	})
 	r.wait("replay completed", func() bool { return r.show == nil })
 	q := O{"id": take.ID, "visit": take.Visits[0].ID}
+	data := normalizeData[O](takeReport(r.doc.Read(), nil))
+	visit := recAt(store.List(recAt(store.List(data["takes"]), 0)["visits"]), 0)
+	holds := store.List(visit["rests"])
+	requireDesktop(len(holds) > 0, "recording has no adjustable hold")
+	last := recAt(holds, len(holds)-1)
+	run("rest", O{"id": take.ID, "visit": take.Visits[0].ID, "event": last["event"], "durationMs": store.Num(last["durationMs"], 0) + 125})
+	updated, err := recording.Read(r.doc.Read().Book.Get("recordings", take.ID))
+	checkDesktop(err)
+	delta := updated.Duration() - take.Duration()
+	requireDesktop(delta > 124.999 && delta < 125.001, "hold did not persist")
+	log.Print("Edited a recorded hold without retiming the source")
 	run("retake", q)
 	mygo.RunOnMain(func() {
 		requireDesktop(r.show.take.visit != "", "missing retake")

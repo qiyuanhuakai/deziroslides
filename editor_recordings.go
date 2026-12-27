@@ -39,7 +39,9 @@ func (d *editDialog) recordingsForm() {
 			selected = recID(args)
 			result = normalizeData[O](result)
 			data.Set(&result)
-			if action == "save" {
+			if action == "rest" {
+				d.msg.Set(d.T("recRestSaved"))
+			} else if action == "save" {
 				d.msg.Set(d.T("recSaved"))
 			} else {
 				d.msg.Set("")
@@ -168,15 +170,25 @@ func (d *editDialog) takeDetail(row O, draft bool, act func(string, O)) {
 		vid, code := recID(v), store.Str(v["issue"])
 		start := store.Num(v["startMs"], 0)
 		line := fmt.Sprintf("%02d  %s – %s    %s", i+1, elapsedTime(start), elapsedTime(start+store.Num(v["durationMs"], 0)), cmp.Or(store.Str(v["title"]), store.Str(v["slideId"]), store.Str(v["sceneId"])))
+		rests := store.List(v["rests"])
+		editing := ui.NewSignal(false)
 		ui.Divider()
 		ui.Row().Style(centeredRow).Children(func() {
 			ui.Text(line).Style(fillRest, s.SingleLine(true), s.FontSize(14)).Tooltip(line)
 			if draft {
 				return
 			}
+			if len(rests) > 0 && code == "" && issue == "" {
+				d.Button(d.T("recEditRest"), false, false, func() { editing.Set(!editing.Peek()) })
+			}
 			d.Button(d.T("recTry"), false, code != "" || issue != "", func() { act("play", O{"id": id, "visit": vid, "voice": voice.Peek() && v["voice"] == true}) })
 			d.Button(d.T("recRestart"), false, v["canRetake"] != true || issue != "", func() { act("retake", O{"id": id, "visit": vid}) })
 			d.confirmButton("recRemove", func() { act("clearVisit", O{"id": id, "visit": vid}) })
+		})
+		ui.Dynamic(func() {
+			if editing.Get() {
+				d.restControls(id, vid, rests, v["voice"] == true, act)
+			}
 		})
 		if code != "" {
 			d.hint(d.T(code))
@@ -200,5 +212,54 @@ func (d *editDialog) takeDetail(row O, draft bool, act func(string, O)) {
 				})
 			}
 		}
+	}
+}
+
+func (d *editDialog) restControls(id, visit string, rests []any, voice bool, act func(string, O)) {
+	var rows []desktop.Choice
+	for i, raw := range rests {
+		r := store.Obj(raw)
+		start := store.Num(r["startMs"], 0)
+		label := fmt.Sprintf("%02d   %s – %s   ·   %s", i+1, replayTime(start), replayTime(start+store.Num(r["durationMs"], 0)), cmp.Or(store.Str(r["stepId"]), d.T("recBegin")))
+		rows = append(rows, desktop.Choice{ID: strconv.Itoa(i), Label: label})
+	}
+	if len(rows) == 0 {
+		return
+	}
+	pick := d.pick("recRestWindow", rows[0].ID, rows)
+	ui.Dynamic(func() {
+		i, err := strconv.Atoi(pick.Get())
+		if err != nil || i < 0 || i >= len(rests) {
+			return
+		}
+		rest := store.Obj(rests[i])
+		current := store.Num(rest["durationMs"], 0)
+		ms := int(current + 0.5)
+		value := ui.NewSignal(clockText(ms))
+		ui.Row().Style(centeredRow).Children(func() {
+			d.header("recRestSeconds")
+			d.Field(d.T("recRestSeconds"), value).Style(fillRest)
+			ui.Dynamic(func() {
+				n, ok := readMilliseconds(value.Get(), 86400000)
+				if ok {
+					diff := float64(n) - current
+					if n == ms {
+						diff = 0
+					}
+					ui.Text(fmt.Sprintf("%+.3f s", diff/1000)).Style(smallLabel)
+				} else {
+					d.hint(d.T("timeInvalid"))
+				}
+				d.Button(d.T("recApplyRest"), true, !ok || n == ms, func() {
+					if ok && n != ms {
+						act("rest", O{"id": id, "visit": visit, "event": rest["event"], "durationMs": n})
+					}
+				})
+			})
+		})
+	})
+	d.hint(d.T("recRestHint"))
+	if voice {
+		d.hint(d.T("recRestNarration"))
 	}
 }

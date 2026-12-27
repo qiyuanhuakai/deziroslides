@@ -266,7 +266,7 @@ func (b *editorServices) Recordings(rev uint64, action, raw string) (O, error) {
 				return nil
 			})
 		}
-	case "delete", "clearVisit", "rebind", "rename":
+	case "delete", "clearVisit", "rebind", "rename", "rest":
 		if pending != nil {
 			return nil, errors.New("RECORDING_CONFLICT")
 		}
@@ -285,7 +285,7 @@ func (b *editorServices) Recordings(rev uint64, action, raw string) (O, error) {
 				t.Visits = slices.Delete(t.Visits, i, i+1)
 			case "rename":
 				t.Title = title
-			case "rebind":
+			case "rebind", "rest":
 				plan, err := r.Route(t.RouteID, false)
 				if err != nil {
 					return nil, err
@@ -294,7 +294,15 @@ func (b *editorServices) Recordings(rev uint64, action, raw string) (O, error) {
 				if err != nil {
 					return nil, err
 				}
-				t, err = recording.Rebind(public, t, visit, store.Str(q["stepId"]), int(store.Num(q["index"], -1)))
+				if action == "rest" {
+					event := store.Num(q["event"], -1)
+					if event < 0 || float64(int(event)) != event {
+						return nil, errors.New("RECORDING_REST_MISSING")
+					}
+					t, err = recording.SetRest(public, r.Book, t, visit, int(event), store.Num(q["durationMs"], -1))
+				} else {
+					t, err = recording.Rebind(public, t, visit, store.Str(q["stepId"]), int(store.Num(q["index"], -1)))
+				}
 				if err != nil {
 					return nil, err
 				}

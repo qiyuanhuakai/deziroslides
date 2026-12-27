@@ -120,17 +120,26 @@ func Report(plan *store.Plan, t Take) O {
 	starts := 0.
 	voice := false
 	issues := map[string]string{}
+	var replay *Replay
 	if plan != nil {
-		for _, issue := range Resolve(plan, t).Issues {
+		replay = Resolve(plan, t)
+		for _, issue := range replay.Issues {
 			if len(issue.IDs) > 1 {
 				issues[issue.IDs[1]] = issue.Code
 			}
 		}
 	}
-	for _, v := range t.Visits {
+	for i, v := range t.Visits {
 		row := O{"id": v.ID, "slideId": v.SlideID, "sceneId": v.SceneID, "startMs": starts, "durationMs": v.Duration, "voice": v.Audio != "", "issue": issues[v.ID]}
 		if plan == nil {
 			row["issue"] = "RECORDING_ROUTE_MISSING"
+		}
+		if replay != nil && issues[v.ID] == "" {
+			rests := []O{}
+			for _, h := range replay.Segments[i].Rests() {
+				rests = append(rests, O{"event": h.Event, "stepId": h.Step, "startMs": starts + h.Start, "durationMs": h.End - h.Start})
+			}
+			row["rests"] = rests
 		}
 		oldIDs := []string{}
 		for _, event := range v.Events {

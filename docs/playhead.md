@@ -52,7 +52,7 @@ Edit one key directly, pick an adjacent endpoint or offset an entire numeric cha
 
 ## 从放映记录返回源文稿
 
-1. 在「放映记录」中回放整次录制，或试听一次访问。底栏同时显示视频时间和源步骤内的时间。倒放时视频时间继续前进，步内时间倒退。原演示暂停时，多个视频时刻可以指向同一幅画面。
+1. 在「演讲录制」中回放整次录制，或试听一次访问。底栏同时显示视频时间和源步骤内的时间。倒放时视频时间继续前进，步内时间倒退。原演示暂停时，多个视频时刻可以指向同一幅画面。
 2. 在底栏或右键菜单选「编辑源步骤」。编辑器会打开刚显示的源步骤，标出访问序号、方向和两个时间。进页转场定位到页面入口，单列独立播放定位到对应子场景。编辑器按毫秒定位。
 3. 编辑文字、样式或动画后选「返回回放」。播放器从当前文稿重新求值并暂停在原访问的位置。调整前一段的时长后，仍按该次访问内的事件和偏移量返回。访问、步骤或方向已失效时会提示检查记录。
 
@@ -60,4 +60,16 @@ Edit one key directly, pick an adjacent endpoint or offset an entire numeric cha
 
 ## Editing a recorded frame
 
-In Recordings, replay a take or preview a visit. The video and step clocks can move in opposite directions. Use **Edit source step** in the playback bar or context menu, then **Return to replay** after making edits. Playback resolves the current deck and pauses at the original visit and event offset. A missing bookmark produces a warning. Repeated visits to the same source share edits. Temporary ink and live controls stay in the recording. Finish or discard a pending retake before editing its source.
+In **Record presentation**, replay a take or preview a visit. The video and step clocks can move in opposite directions. Use **Edit source step** in the playback bar or context menu, then **Return to replay** after making edits. Playback resolves the current deck and pauses at the original visit and event offset. A missing bookmark produces a warning. Repeated visits to the same source share edits. Temporary ink and live controls stay in the recording. Finish or discard a pending retake before editing its source.
+
+## 只改一次停留
+
+打开「演讲录制」，在访问片段旁选择「停留时间」。按视频起止时间和步骤选择区间，输入秒数或带 `ms` 的毫秒数。确认增减量，再点「应用到本次」。例如把第三次访问时的 1.300 秒改为 `625ms`，从这里起的后续视频内容会提前 675 毫秒。其他访问的时长、源动画和现场放映不变，可撤销和重做。
+
+停留从暂停或动作结束后算起。若有批注，保留到最后一条批注的时间。播放中的媒体和中途打断的动作不列为停留。有旁白的访问只允许改末尾停留，且不能裁掉已录制的声音。
+
+## Change a single hold
+
+In **Record presentation**, choose **Hold time** for a visit. Select the interval by its video time and step, enter seconds or milliseconds (e.g. `625ms`), review the difference and choose **Apply to visit**. Undo and redo work on the selected change. Later video timestamps move by the difference. Source animations, live pacing and other visit durations stay intact.
+
+A hold begins after a pause or a completed action and any subsequent annotation. Interrupted motion and playing clips are excluded. On narrated visits only the final hold can change, keeping the audio intact.
