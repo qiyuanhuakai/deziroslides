@@ -371,7 +371,7 @@ func (p panel) header(state toolState, compact, small bool) {
 		}
 		p.button("play", true, p.run("play")).Style(s.FontSize(13), s.FontWeight(s.Bold)).Tooltip(p.T("playStart") + "  F5")
 		if compact {
-			p.ToolMenu("﹀", []Choice{
+			p.ToolDropdown("", []Choice{
 				{ID: "play", Label: p.T("playStart") + "    F5"},
 				{ID: "current", Label: p.T(from) + "    Shift+F5"},
 				{ID: "reading", Label: p.T("readingView")},

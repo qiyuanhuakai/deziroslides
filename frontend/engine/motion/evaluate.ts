@@ -1,3 +1,4 @@
+import { applyKeys } from "./keyframes";
 import {
   fork,
   type Obj,
@@ -252,6 +253,10 @@ function cameraFor(
     const { a } = m,
       k = a.kind;
     const r = curve(a, m.raw, true);
+    if (k === "keyframes") {
+      applyKeys(a, r, camera);
+      continue;
+    }
     const src = { ...camera };
     let dest = { ...camera };
     if (k === "camera.restore") dest = stack.pop() ?? base;
@@ -371,7 +376,10 @@ export function applyMotion(
       }
       continue;
     }
-    if (k.startsWith("camera.")) {
+    if (
+      k.startsWith("camera.") ||
+      (k === "keyframes" && a.property?.startsWith("camera."))
+    ) {
       cameras.push(m);
       continue;
     }
@@ -390,6 +398,15 @@ export function applyMotion(
       const n = a.targets.length;
       const r = progress(m, i, n);
       const fx = { ...out.fx.get(id) };
+      if (k === "keyframes") {
+        if (m.future) continue;
+        const next = { ...o };
+        applyKeys(a, r, next, fx);
+        s.elements[id] = next;
+        if (a.property === "visible") visibility.add(id);
+        if (fx.labelOffset || fx.controlOffset) out.fx.set(id, fx);
+        continue;
+      }
       if (enter.has(k) || k === "collapse" || k === "fadeOut") {
         const entering = enter.has(k);
         if (m.future && (visibility.has(id) || !entering)) continue;

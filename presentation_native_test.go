@@ -150,7 +150,7 @@ func TestNativePhaseMenuStaysOpen(t *testing.T) {
 	var label string
 	for _, v := range items {
 		if v.Selected {
-			label = v.Label + "  ﹀"
+			label = v.Label
 		}
 	}
 	if err := v.Click(label); err != nil {

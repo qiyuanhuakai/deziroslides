@@ -23,7 +23,7 @@
 
 ### 沿用的运动与空间能力
 
-[动作 Schema](../schema/motion.schema.json) 定义动作版本、目标、参数与五套风格。写入时按照实际内容推导必需能力。时间线使用 `motion.timeline.v1`，几何变换使用 `motion.geometry.v1`，命名视角和空间地图使用 `space.map.v1`，动态布局使用 `views.layout.v1`。有静态回退的装饰可以只声明可选能力 `motion.decoration.v1`。GPU 后端由放映端选择。
+[动作 Schema](../schema/motion.schema.json) 定义动作版本、目标、参数与五套风格。写入时按照实际内容推导必需能力。时间线使用 `motion.timeline.v1`，[属性关键帧](keyframes.md) 还需 `motion.keyframes.v1`，几何变换使用 `motion.geometry.v1`，命名视角和空间地图使用 `space.map.v1`，动态布局使用 `views.layout.v1`。有静态回退的装饰可以只声明可选能力 `motion.decoration.v1`。GPU 后端由放映端选择。
 
 遇到不理解的必需能力，请保留原包并换用兼容的编辑器。默认离线 HTML 适合分享给只需要观看的人。另存 JSON 会保留动作字段，旧版播放器可能忽略它们。参阅[动画与交付指南](motion.md)。
 

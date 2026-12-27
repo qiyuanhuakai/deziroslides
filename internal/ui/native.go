@@ -54,6 +54,26 @@ func (p Prefs) Menu(open *ui.Signal[bool], label string, items []Choice, run fun
 	}
 	return p.appearance().kit.Menu(ui.Current(), open, label, items, run).Style(s.Height(32), s.FontSize(13), s.Padding(0, 10), s.SingleLine(true))
 }
+
+// Use the same scalable chevron as deziro-ui's Select control. Keep it
+// separate from the accessible label and let the menu own the whole hit area.
+func menuChevron(button ui.Element, label string) ui.Element {
+	size, gap := float32(16), float32(5)
+	if label == "" {
+		size, gap = 18, 0
+	}
+	return button.Style(s.Gap(gap), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+		ui.Icon(controls.Glyph("ChevronDown")).Style(s.Width(size), s.Height(size), s.NoShrink(true)).PassThrough(true)
+	})
+}
+
+func (p Prefs) DropMenu(open *ui.Signal[bool], label string, items []Choice, run func(string)) ui.Element {
+	return menuChevron(p.Menu(open, label, items, run), label)
+}
+func (p Prefs) ToolDropdown(label string, items []Choice, run func(string)) ui.Element {
+	return menuChevron(p.ToolMenu(label, items, run), label)
+}
+
 func (p Prefs) Select(label, cur string, items []Choice, run func(string)) ui.Element {
 	v := ui.NewSignal(cur)
 	opts := make([]patterns.SelectOption, 0, len(items))

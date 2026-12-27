@@ -97,8 +97,19 @@ func (a *audienceSurface) boardTools(w float32) {
 		return
 	}
 	ctx := ui.Current()
-	p.Menu(a.choices, p.T("compare_"+store.Str(a.local()["mode"]))+"  ﹀", a.modes(), a.choose).Style(s.MaxWidth(158))
-	if w >= 970 {
+	p.DropMenu(a.choices, p.T("compare_"+store.Str(a.local()["mode"])), a.modes(), a.choose).Style(s.MaxWidth(158))
+	if slots := a.slots(); len(slots) > 0 {
+		for i, slot := range slots {
+			for j, item := range slot.Children {
+				if !item.Selected {
+					continue
+				}
+				name := p.T([]string{"showFirstSlot", "showSecondSlot"}[i]) + " " + strconv.Itoa(j+1)
+				desc := slot.Label + " · " + item.Label
+				p.DropMenu(a.slotOpen[i], name, slot.Children, a.choose).Style(s.Padding(0, 7)).Label(desc).Tooltip(desc)
+			}
+		}
+	} else if w >= 970 {
 		for j, v := range views {
 			if j >= 4 {
 				break
@@ -113,7 +124,7 @@ func (a *audienceSurface) boardTools(w float32) {
 		if k := a.soloNumber(); k >= 0 {
 			label = p.T("step") + " " + strconv.Itoa(k)
 		}
-		p.Menu(a.phaseOpen, label+"  ﹀", phases, a.choose).Style(s.MaxWidth(114))
+		p.DropMenu(a.phaseOpen, label, phases, a.choose).Style(s.MaxWidth(114))
 	}
 }
 func (a *audienceSurface) bottom() {
@@ -173,7 +184,7 @@ func (a *audienceSurface) bottom() {
 				})
 				ui.Dynamic(func() {
 					a.marks.Get()
-					p.Menu(a.more, p.T("more")+"  ﹀", a.options(), a.choose).Style(s.MaxWidth(114))
+					p.DropMenu(a.more, p.T("showMenuShort"), a.options(), a.choose).Style(s.NoShrink(true)).Label(p.T("showMore"))
 				})
 				a.icon("exit")
 			})

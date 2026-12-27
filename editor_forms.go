@@ -276,7 +276,7 @@ func (d *editDialog) showDraft() {
 	player := d.player
 	targetPage := d.page
 	var playback *draftPlayback
-	var bitmap *ui.Bitmap
+	var bitmap preparedPreview
 	d.async(func() error {
 		var plan *store.Plan
 		var err error
@@ -323,17 +323,17 @@ func (d *editDialog) showDraft() {
 			playback = &draftPlayback{plan, max(0, min(index, len(plan.Steps)))}
 			return nil
 		}
-		bitmap, err = renderDraft(plan, max(0, min(index, len(plan.Steps))), math.Inf(1), nil)
+		bitmap, err = prepareDraft(plan, max(0, min(index, len(plan.Steps))), math.Inf(1), nil)
 		return err
 	}, func() {
 		if player != nil {
 			player.Set(playback)
 		} else {
-			d.previewImage.Set(bitmap)
+			d.previewImage.Set(bitmap.bitmap())
 		}
 	})
 }
-func renderDraft(plan *store.Plan, index int, ms float64, opts O) (*ui.Bitmap, error) {
+func prepareDraft(plan *store.Plan, index int, ms float64, opts O) (preparedPreview, error) {
 	ev, err := stage.NewEvaluator(plan)
 	if err != nil {
 		return nil, err
@@ -347,7 +347,9 @@ func renderDraft(plan *store.Plan, index int, ms float64, opts O) (*ui.Bitmap, e
 		return nil, fmt.Errorf("%s · %s · %s", err.Code, err.ID, err.Detail)
 	}
 	k := min(900/f.Width, 540/f.Height)
-	return ui.NewBitmap(renderer.Render(&stage.Delta{Frame: *f}, max(1, int(k*f.Width)), max(1, int(k*f.Height)))), nil
+	return stagePreview(func() *ui.Bitmap {
+		return ui.NewBitmap(renderer.Render(&stage.Delta{Frame: *f}, max(1, int(k*f.Width)), max(1, int(k*f.Height))))
+	}), nil
 }
 func showBitmap(bitmap *ui.Bitmap, height float32) {
 	ui.Box().Style(s.Height(s.Length(height)), s.NoShrink(true), s.Width(s.Fill), s.Overflow(s.Clip), s.Radius(7), s.Background(s.RGB(29, 34, 43))).Draw(func(p *ui.Painter, r ui.Rect) { p.Image(bitmap, r, ui.Contain) })

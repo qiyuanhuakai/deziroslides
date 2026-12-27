@@ -84,11 +84,15 @@ func (b *thumbnailBank) run() {
 			if item.generation != b.generation.Load() {
 				continue
 			}
-			img := drawThumbnail(item.db.Visible(), item.page, item.revision)
+			img := prepareThumbnail(item.db.Visible(), item.page, item.revision)
 			if item.generation != b.generation.Load() {
 				continue
 			}
+			// Apply backpressure. A blocked event loop should retain at most
+			// one prepared frame, not a full queue of decoded slide assets.
+			painted := make(chan struct{})
 			item.ctx.Post(func() {
+				defer close(painted)
 				if item.generation != b.generation.Load() {
 					return
 				}
@@ -96,7 +100,7 @@ func (b *thumbnailBank) run() {
 				if entry == nil {
 					return
 				}
-				entry.bitmap = img
+				entry.bitmap = img.bitmap()
 				entry.ready = true
 				for _, v := range entry.waiting {
 					v.Repaint()
@@ -109,16 +113,21 @@ func (b *thumbnailBank) run() {
 					b.order = b.order[1:]
 				}
 			})
+			select {
+			case <-painted:
+			case <-b.stop:
+				return
+			}
 		}
 	}
 }
-func drawThumbnail(r store.Snapshot, page string, rev uint64) *ui.Bitmap {
+func prepareThumbnail(r store.Snapshot, page string, rev uint64) preparedPreview {
 	if r.Revision != rev {
 		return nil
 	}
 	if data := r.ThumbnailBytes(page); len(data) > 0 {
 		if img, err := ui.DecodeBitmap(data); err == nil {
-			return img
+			return readyPreview(img)
 		}
 	}
 	p, err := thumbnailPlan(r, page, rev)
@@ -136,5 +145,8 @@ func drawThumbnail(r store.Snapshot, page string, rev uint64) *ui.Bitmap {
 	_, render := stage.Select(p, "stageNative")
 	k := 384 / max(frame.Width, frame.Height)
 	w, h := max(1, int(frame.Width*k+.5)), max(1, int(frame.Height*k+.5))
-	return ui.NewBitmap(render.Render(&stage.Delta{Frame: *frame}, w, h))
+	// Warm the decoder off-thread, but keep partial previews available for
+	// drafts with missing resources and other outstanding layout issues.
+	_ = render.Check(frame)
+	return stagePreview(func() *ui.Bitmap { return ui.NewBitmap(render.Render(&stage.Delta{Frame: *frame}, w, h)) })
 }

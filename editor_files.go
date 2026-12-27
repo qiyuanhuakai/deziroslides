@@ -66,7 +66,7 @@ func (d *editDialog) filePanel() {
 			return
 		}
 		var result O
-		var bitmap *ui.Bitmap
+		var bitmap preparedPreview
 		d.async(func() error {
 			out, err := d.api.reviewFileTask(task)
 			if err != nil {
@@ -74,14 +74,14 @@ func (d *editDialog) filePanel() {
 			}
 			result = out
 			if plan, ok := out["plan"].(*store.Plan); ok {
-				bitmap, err = renderDraft(plan, 0, math.Inf(1), nil)
+				bitmap, err = prepareDraft(plan, 0, math.Inf(1), nil)
 				delete(out, "plan")
 			} else if out["cover"] != nil {
-				bitmap = dataPicture(out["cover"])
+				bitmap = readyPreview(dataPicture(out["cover"]))
 				delete(out, "cover")
 			}
 			return err
-		}, func() { review.Set(&result); d.previewImage.Set(bitmap) })
+		}, func() { review.Set(&result); d.previewImage.Set(bitmap.bitmap()) })
 	}
 	params = func() (fileRequest, error) { return fileRequest{}, nil }
 	details := func() {

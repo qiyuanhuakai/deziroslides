@@ -12,6 +12,7 @@ const (
 	Protections = "authoring.protection.v1"
 	Controls    = "authoring.controls.v1"
 	Recording   = "recording.v1"
+	Keyframes   = "motion.keyframes.v1"
 	Timeline    = "motion.timeline.v1"
 	Geometry    = "motion.geometry.v1"
 	SpaceMap    = "space.map.v1"
@@ -22,7 +23,7 @@ const (
 func Supported(features []any) bool {
 	for _, v := range features {
 		switch v {
-		case Semantics, Components, Protections, Controls, Recording, Timeline, Geometry, SpaceMap, Layout, Decoration:
+		case Semantics, Components, Protections, Controls, Recording, Timeline, Keyframes, Geometry, SpaceMap, Layout, Decoration:
 		default:
 			return false
 		}
@@ -72,6 +73,9 @@ func Features(d Object) ([]any, []any) {
 				switch k {
 				case "glow", "shadow", "particles", "blur", "flow":
 					opt[Decoration] = true
+				case "keyframes":
+					req[Keyframes] = true
+					req[Timeline] = true
 				case "layout":
 					req[Layout] = true
 					req[Timeline] = true

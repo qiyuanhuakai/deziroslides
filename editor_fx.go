@@ -21,6 +21,7 @@ type motionStudio struct {
 	index                int
 	panel                string
 	refresh              *ui.Signal[int]
+	trackLabel           *ui.Signal[string]
 	sync                 func() error
 	preview              func() ([]any, error)
 	edits                map[string]O
@@ -32,7 +33,7 @@ type motionStudio struct {
 func actionAt(rows []any, i int) O { return store.Obj(recAt(rows, i)["action"]) }
 func pathAction(a O) bool {
 	k := store.Str(a["kind"])
-	return k == "path" || strings.HasPrefix(k, "camera.")
+	return k == "keyframes" || k == "path" || strings.HasPrefix(k, "camera.")
 }
 
 // An explicit timeline cue wins over an object match. The advanced
@@ -98,7 +99,8 @@ func (d *editDialog) motionEditor() {
 	if len(m.targets) == 0 && m.panel == "motionList" {
 		m.targets = vals(store.List(actionAt(m.list, m.index)["targets"]))
 	}
-	if m.advanced {
+	d.keyCursor = ui.NewSignal(m.initialCursor())
+	if m.advanced || actionAt(m.list, m.index)["kind"] == "keyframes" {
 		d.previewStop = ui.NewSignal(store.Str(recAt(m.list, m.index)["step"]))
 	}
 	d.build = m.studio
@@ -126,6 +128,7 @@ func (m *motionStudio) switchTo(panel string, save bool, change func()) {
 	m.msg.Set("")
 	m.sync = nil
 	m.preview = nil
+	m.keyCursor.Set(m.initialCursor())
 	if m.previewStop != nil && panel == "motionList" {
 		m.previewStop.Set(store.Str(recAt(m.list, m.index)["step"]))
 	}
@@ -142,6 +145,9 @@ func (m *motionStudio) studio() {
 						m.switchTo(k, true, nil)
 					}
 				})
+			}
+			if m.advanced {
+				d.Button(d.T("kf.addTrack"), false, false, m.addPropertyTrack)
 			}
 		})
 		switch m.panel {
@@ -200,7 +206,7 @@ func (m *motionStudio) compile() ([]any, O, error) {
 	return cmds, O{"previewAction": recID(actionAt(list, index))}, nil
 }
 func (m *motionStudio) create(kind, stop string, ids []string, replace, automatic bool) ([]any, error) {
-	if len(ids) == 0 && !strings.HasPrefix(kind, "camera.") && kind != "layout" {
+	if len(ids) == 0 && !strings.HasPrefix(kind, "camera.") && kind != "layout" && kind != "keyframes" {
 		return nil, errors.New(m.T("fx.requiresTargets"))
 	}
 	if len(ids) > 0 {

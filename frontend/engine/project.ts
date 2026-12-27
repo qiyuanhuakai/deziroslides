@@ -179,8 +179,12 @@ export function geometry(
       Math.max(tl[1], tr[1], br[1], bl[1]) - t,
     ];
     const offset: Point = [
-      (attached ? 0 : (p?.offset[0] ?? 0)) + (f?.dx ?? 0),
-      (attached ? 0 : (p?.offset[1] ?? 0)) + (f?.dy ?? 0),
+      (attached ? 0 : (p?.offset[0] ?? 0)) +
+        (f?.dx ?? 0) +
+        (f?.labelOffset?.x ?? 0),
+      (attached ? 0 : (p?.offset[1] ?? 0)) +
+        (f?.dy ?? 0) +
+        (f?.labelOffset?.y ?? 0),
     ];
     const g: Projection = {
       world: m,

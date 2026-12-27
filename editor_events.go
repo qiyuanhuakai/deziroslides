@@ -233,15 +233,15 @@ func (d *editDialog) simulateDraft(index int, events []O) {
 		return
 	}
 	payload := normalizeData[[]any](cmds)
-	var im *ui.Bitmap
+	var im preparedPreview
 	d.async(func() error {
 		plan, e := store.PreviewCommands(r.Plan, d.scene, payload)
 		if e != nil {
 			return e
 		}
-		im, e = renderDraft(plan, index, math.Inf(1), O{"interactions": events})
+		im, e = prepareDraft(plan, index, math.Inf(1), O{"interactions": events})
 		return e
-	}, func() { d.previewImage.Set(im) })
+	}, func() { d.previewImage.Set(im.bitmap()) })
 }
 func (v eventBuilder) defaultAction() O {
 	if list := v.childScenes(); len(list) > 0 {

@@ -39,6 +39,9 @@ func (m *motionStudio) actionsPanel() {
 	for i := range m.list {
 		a := actionAt(m.list, i)
 		title := m.effectName(store.Str(a["kind"]))
+		if a["kind"] == "keyframes" {
+			title = m.propertyLabel(store.Str(a["property"]))
+		}
 		if targets := vals(store.List(a["targets"])); len(targets) > 0 {
 			// Extract plain text before the track label is clipped. Rich
 			// text may start with a long span of formatting markup.
@@ -78,10 +81,21 @@ func (m *motionStudio) actionsPanel() {
 			m.index = j
 		})
 	}
-	d.trackList(names, m.index, selectItem, move)
 	selected := m.index
 	current := recAt(m.list, selected)
 	a := store.Obj(current["action"])
+	if a["kind"] == "keyframes" {
+		property := m.propertyLabel(store.Str(a["property"]))
+		label := ui.NewSignal(property)
+		m.trackLabel = label
+		ui.Dynamic(func() {
+			view := slices.Clone(names)
+			view[selected].label = strings.Replace(view[selected].label, property, label.Get(), 1)
+			d.trackList(view, selected, selectItem, move)
+		})
+	} else {
+		d.trackList(names, selected, selectItem, move)
+	}
 	locked := a["locked"] == true
 	ui.Row().Style(centeredRow, s.Wrap(true)).Children(func() {
 		d.Button("↑", false, locked || selected == 0, func() { move(selected, selected-1) })
@@ -106,7 +120,7 @@ func (m *motionStudio) actionsPanel() {
 		d.Button(d.T("motionPreview"), false, false, d.showDraft)
 	})
 	initialPane := "fx.time"
-	if m.advanced && pathAction(a) {
+	if a["kind"] == "keyframes" || m.advanced && pathAction(a) {
 		initialPane = "motionDetails"
 	}
 	tab := ui.NewSignal(initialPane)
@@ -129,7 +143,13 @@ func (m *motionStudio) actionsPanel() {
 			}
 		}
 		step = d.listSelect("fx.step", initial, stops, "fx.newStep")
-		inputs.fields(d, "action", a, "trigger durationMs delayMs staggerMs ease direction style speed muted solo reverse hold")
+		if a["kind"] == "keyframes" {
+			d.Button(d.T("kf.fit"), false, locked, func() { m.alignKeys(plan) })
+			d.hint(d.T("kf.alignHelp"))
+			inputs.fields(d, "action", a, "trigger durationMs delayMs staggerMs ease style speed muted solo")
+		} else {
+			inputs.fields(d, "action", a, "trigger durationMs delayMs staggerMs ease direction style speed muted solo reverse hold")
+		}
 		d.hint(d.T("fx.keepTiming"))
 	})
 	tabPane(tab, "fx.targets", func() {
@@ -201,6 +221,10 @@ func (m *motionStudio) actionsPanel() {
 func (m *motionStudio) detailFields(a O, inputs *effectInputs) {
 	d := m.editDialog
 	kind := store.Str(a["kind"])
+	if kind == "keyframes" {
+		m.propertyPanel(a, inputs)
+		return
+	}
 	d.hint(d.effectName(kind))
 	key := func(keys string) bool { return slices.Contains(strings.Fields(keys), kind) }
 	fields := func(keys string) { inputs.fields(d, "action", a, keys) }
@@ -280,6 +304,10 @@ func (m *motionStudio) detailFields(a O, inputs *effectInputs) {
 		fields("padding spacing tilt angle")
 		inputs.point(d, a, "camera", "x y zoom tiltX tiltY roll perspective")
 		inputs.point(d, a, "rect", "x y w h")
+	}
+	if kind == "path" {
+		d.Button(d.T("kf.expand"), false, a["locked"] == true, func() { m.convertKeys(false) })
+		d.hint(d.T("kf.expandHint"))
 	}
 	if camera || kind == "path" {
 		fields("curve")

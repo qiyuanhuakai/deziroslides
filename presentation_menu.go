@@ -115,6 +115,47 @@ func (a *audienceSurface) phases() []desktop.Choice {
 	}
 	return list
 }
+
+// Both windows use the active view IDs (in display order), even when
+// the board was entered from an independently advanced single view.
+func (a *audienceSurface) slots() []desktop.Choice {
+	l := a.local()
+	active := store.List(l["active"])
+	if l["mode"] != "pair" || len(active) != 2 {
+		return nil
+	}
+	views := a.panes()
+	slots := make([]desktop.Choice, 2)
+	for i, key := range []string{"viewLabel1", "viewLabel2"} {
+		slots[i].Label = a.prefs.T(key)
+		for j, v := range views {
+			slots[i].Children = append(slots[i].Children, desktop.Choice{
+				ID: fmt.Sprintf("slot%d:%s", i, v.ID), Label: fmt.Sprintf("%d · %s", j+1, v.Label),
+				Selected: active[i] == v.ID,
+			})
+		}
+	}
+	return slots
+}
+
+func (a *audienceSurface) setSlot(i int, id string) {
+	local := a.local()
+	active := store.List(local["active"])
+	if local["mode"] != "pair" || len(active) != 2 || !slices.ContainsFunc(a.panes(), func(p desktop.Choice) bool { return p.ID == id }) {
+		return
+	}
+	ids := []string{store.Str(active[0]), store.Str(active[1])}
+	if ids[i] == id {
+		return
+	}
+	// Selecting the other visible view exchanges the two positions.
+	if ids[1-i] == id {
+		ids[1-i] = ids[i]
+	}
+	ids[i] = id
+	a.compare("pair", ids...)
+}
+
 func (a *audienceSurface) viewOptions() []desktop.Choice {
 	t, l := a.prefs.T, a.local()
 	modes := a.modes()
@@ -126,6 +167,9 @@ func (a *audienceSurface) viewOptions() []desktop.Choice {
 	if len(single) > 0 {
 		modes[0].Children = single
 		modes[1].Children = pair
+		if slots := a.slots(); len(slots) > 0 {
+			modes = slices.Insert(modes, 2, slots...)
+		}
 	}
 	if l["beforeSolo"] != nil {
 		modes = append(modes, a.opts("backGroup")...)
@@ -202,6 +246,8 @@ func (a *audienceSurface) choose(cmd string) {
 			ids = append(ids, store.Str(raw))
 		}
 		a.compare(id, ids...)
+	case "slot0", "slot1":
+		a.setSlot(int(kind[4]-'0'), id)
 	case "focus", "pair":
 		a.focusView(id, kind == "pair")
 	case "sync":

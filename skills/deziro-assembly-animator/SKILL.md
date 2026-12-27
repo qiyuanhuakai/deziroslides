@@ -5,7 +5,7 @@ description: 使用本地 DeziroSlides 与 dzs MCP 创作、接管或审阅可�
 
 # DeziroSlides · DZS 创作与交接
 
-本指南适配 v0.3.5。保留既有入口 `deziro-assembly-animator`。初次连接或处理并发修改时，按工作语言读 [中文示例](references/quickstart.zh.md) 或 [English examples](references/quickstart.en.md)。安装位置可由 `dzs --skill-path` 查询。MCP 配置见 `dzs mcp --help`。
+本指南适配 v0.3.6。保留既有入口 `deziro-assembly-animator`。初次连接或处理并发修改时，按工作语言读 [中文示例](references/quickstart.zh.md) 或 [English examples](references/quickstart.en.md)。安装位置可由 `dzs --skill-path` 查询。MCP 配置见 `dzs mcp --help`。
 
 ## 了解任务与现稿
 
@@ -22,6 +22,7 @@ description: 使用本地 DeziroSlides 与 dzs MCP 创作、接管或审阅可�
 
 ## 验证和交付
 
+- 调整属性随时间的变化时，从 `get_motion_catalog` 核对可用属性和单位。用场景内目标 ID，镜头轨道用空目标数组。`keyframes` 的 `keys` 按 `t` 从 0 到 1 严格递增，缓动作用于下一段。先预检冲突，保留原稿中未要求改动的路径和预设。
 - 检查停驻、关键帧、运动中段、返回与比较布局。按需要用 `position_ms`、`stage`、`interactions` 和 `capture`。打开独立预览，并在 `finally` 调用 `release_preview`。核对实际后端、阻断项、人工复核项与未检查范围。优先调间距和标注，修复后复查邻近步骤。自动调整最多两轮，剩余判断交给作者。
 - 只把已接受的修订另存到授权目录。使用 `export_document` 导出，断网复演 HTML 的主线、全屏和分支。默认不发布备注、私有素材或录音。交接时说明可编辑源文件、播放方式、未解决问题和格式限制。
 

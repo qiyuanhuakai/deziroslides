@@ -8,6 +8,9 @@ import {
 } from "d3-force";
 import type { Obj } from "./plan";
 import * as motion from "./author/model";
+import { expandPath } from "./author/keyframes";
+import { sampleKeys } from "./motion/keyframes";
+import { keyTime, officeKeys } from "./author/keyframes";
 import { suggestions } from "./author/matches";
 export function suggest({ nodes, edges, algo, width, height }: Obj) {
   if (algo === "dagre") {
@@ -79,6 +82,16 @@ export function bind() {
       } = request;
       motion.beginBuild(namespace);
       switch (author) {
+        case "expandPath":
+          return JSON.stringify({ action: expandPath(request.action) });
+        case "officeKeys":
+          return JSON.stringify({ points: officeKeys(request.action) });
+        case "keyTime":
+          return JSON.stringify({ value: keyTime(request.action, request.t) });
+        case "sampleKeys":
+          return JSON.stringify({
+            value: sampleKeys(request.property, request.keys, request.t),
+          });
         case "read":
           return JSON.stringify({ rows: motion.rows(doc.scene) });
         case "new":

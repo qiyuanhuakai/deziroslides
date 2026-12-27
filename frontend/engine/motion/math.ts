@@ -185,6 +185,11 @@ export function pathAt(control: Point[], t: number, mode = "bezier") {
       b = control[i];
     return lerpPoint(a, b, clamp((t - a.t!) / Math.max(1e-7, b.t! - a.t!)));
   }
+  const data = pathSamples(control, mode);
+  return sampleLine(data.path, data.dist, clamp(t));
+}
+// Explicit preset expansion uses exactly the same arc-length table as playback.
+export function pathSamples(control: Point[], mode = "bezier") {
   let cache = pathCache.get(control);
   if (!cache) {
     cache = new Map();
@@ -203,7 +208,7 @@ export function pathAt(control: Point[], t: number, mode = "bezier") {
     data = { path, dist: distances(path) };
     cache.set(mode, data);
   }
-  return sampleLine(data.path, data.dist, clamp(t));
+  return data;
 }
 export function staggered(
   t: number,

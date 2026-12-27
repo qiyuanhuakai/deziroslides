@@ -249,7 +249,7 @@ func (p panel) workspaceMenu(small bool) {
 	if custom >= 0 {
 		actions = append(actions, Choice{ID: "renameWorkspace", Label: p.T("renameWorkspace")}, Choice{ID: "deleteWorkspace", Label: p.T("deleteWorkspace")})
 	}
-	p.ToolMenu(title+"  ﹀", actions, func(k string) {
+	p.ToolDropdown(title, actions, func(k string) {
 		switch k {
 		case "saveWorkspace", "renameWorkspace", "deleteWorkspace":
 			p.workspaceAction = k

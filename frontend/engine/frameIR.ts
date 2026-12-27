@@ -111,6 +111,11 @@ export function wire(
     d = t - 100;
     r = Math.atan2(v - d, u - c);
   }
+  if (f?.controlOffset) {
+    c += f.controlOffset.x;
+    d += f.controlOffset.y;
+    r = Math.atan2(v - d, u - c);
+  }
   if (!Number.isFinite(x + y + c + d + u + v + r)) return;
   return {
     x,

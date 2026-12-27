@@ -1,0 +1,485 @@
+{
+  "schemaVersion": "2.0.0",
+  "meta": {
+    "title": "Same distance, different pace",
+    "viewport": {
+      "width": 1280,
+      "height": 720
+    },
+    "fps": 60
+  },
+  "sections": [
+    {
+      "id": "example",
+      "title": "Motion",
+      "slideIds": [
+        "p1"
+      ]
+    }
+  ],
+  "slides": [
+    {
+      "id": "p1",
+      "title": "Same distance, different pace",
+      "sceneId": "pace",
+      "background": "#f8fafc",
+      "note": "Step forward once. Pause at 600 ms and compare the marker centers. At 1200 ms both are at 50%. Try changing the outgoing handles of the lower marker."
+    }
+  ],
+  "scenes": [
+    {
+      "id": "pace",
+      "base": {
+        "elements": [
+          {
+            "id": "label",
+            "type": "text",
+            "x": 72,
+            "y": 53,
+            "w": 1110,
+            "h": 32,
+            "content": "MOTION   /   INTERPOLATION",
+            "style": {
+              "fontSize": 18,
+              "color": "#155bcc",
+              "fontWeight": 700
+            }
+          },
+          {
+            "id": "headline",
+            "type": "text",
+            "x": 70,
+            "y": 96,
+            "w": 1140,
+            "h": 78,
+            "content": "Same distance, different pace",
+            "style": {
+              "fontSize": 54,
+              "color": "#122541",
+              "fontWeight": 700
+            }
+          },
+          {
+            "id": "intro",
+            "type": "text",
+            "x": 73,
+            "y": 185,
+            "w": 1140,
+            "h": 46,
+            "content": "Both markers travel for 2.4 seconds. The lower one starts slowly and catches up halfway.",
+            "style": {
+              "fontSize": 24,
+              "color": "#455e76"
+            }
+          },
+          {
+            "id": "mark0",
+            "type": "text",
+            "x": 283,
+            "y": 252,
+            "w": 86,
+            "h": 32,
+            "content": "0%",
+            "style": {
+              "fontSize": 19,
+              "color": "#586f87",
+              "textAlign": "center"
+            }
+          },
+          {
+            "id": "mark1",
+            "type": "text",
+            "x": 493,
+            "y": 252,
+            "w": 86,
+            "h": 32,
+            "content": "25%",
+            "style": {
+              "fontSize": 19,
+              "color": "#586f87",
+              "textAlign": "center"
+            }
+          },
+          {
+            "id": "mark2",
+            "type": "text",
+            "x": 703,
+            "y": 252,
+            "w": 86,
+            "h": 32,
+            "content": "50%",
+            "style": {
+              "fontSize": 19,
+              "color": "#586f87",
+              "textAlign": "center"
+            }
+          },
+          {
+            "id": "mark3",
+            "type": "text",
+            "x": 913,
+            "y": 252,
+            "w": 86,
+            "h": 32,
+            "content": "75%",
+            "style": {
+              "fontSize": 19,
+              "color": "#586f87",
+              "textAlign": "center"
+            }
+          },
+          {
+            "id": "mark4",
+            "type": "text",
+            "x": 1123,
+            "y": 252,
+            "w": 86,
+            "h": 32,
+            "content": "100%",
+            "style": {
+              "fontSize": 19,
+              "color": "#586f87",
+              "textAlign": "center"
+            }
+          },
+          {
+            "id": "linearTitle",
+            "type": "text",
+            "x": 72,
+            "y": 294,
+            "w": 232,
+            "h": 44,
+            "content": "Linear",
+            "style": {
+              "fontSize": 31,
+              "color": "#135bd4",
+              "fontWeight": 700
+            }
+          },
+          {
+            "id": "linearCaption",
+            "type": "text",
+            "x": 73,
+            "y": 344,
+            "w": 240,
+            "h": 40,
+            "content": "Constant speed",
+            "style": {
+              "fontSize": 20,
+              "color": "#455e76"
+            }
+          },
+          {
+            "id": "linearTrack",
+            "type": "shape",
+            "shape": "rect",
+            "x": 326,
+            "y": 327,
+            "w": 840,
+            "h": 4,
+            "style": {
+              "bg": "#bdcddd",
+              "radius": 0
+            }
+          },
+          {
+            "id": "linearTick0",
+            "type": "shape",
+            "shape": "rect",
+            "x": 325,
+            "y": 319,
+            "w": 2,
+            "h": 20,
+            "style": {
+              "bg": "#88a2bb",
+              "radius": 0
+            }
+          },
+          {
+            "id": "linearTick1",
+            "type": "shape",
+            "shape": "rect",
+            "x": 535,
+            "y": 319,
+            "w": 2,
+            "h": 20,
+            "style": {
+              "bg": "#88a2bb",
+              "radius": 0
+            }
+          },
+          {
+            "id": "linearTick2",
+            "type": "shape",
+            "shape": "rect",
+            "x": 745,
+            "y": 319,
+            "w": 2,
+            "h": 20,
+            "style": {
+              "bg": "#88a2bb",
+              "radius": 0
+            }
+          },
+          {
+            "id": "linearTick3",
+            "type": "shape",
+            "shape": "rect",
+            "x": 955,
+            "y": 319,
+            "w": 2,
+            "h": 20,
+            "style": {
+              "bg": "#88a2bb",
+              "radius": 0
+            }
+          },
+          {
+            "id": "linearTick4",
+            "type": "shape",
+            "shape": "rect",
+            "x": 1165,
+            "y": 319,
+            "w": 2,
+            "h": 20,
+            "style": {
+              "bg": "#88a2bb",
+              "radius": 0
+            }
+          },
+          {
+            "id": "linear",
+            "type": "shape",
+            "shape": "ellipse",
+            "x": 306,
+            "y": 309,
+            "w": 40,
+            "h": 40,
+            "style": {
+              "bg": "#135bd4",
+              "radius": 0
+            }
+          },
+          {
+            "id": "smoothTitle",
+            "type": "text",
+            "x": 72,
+            "y": 437,
+            "w": 232,
+            "h": 44,
+            "content": "Smooth",
+            "style": {
+              "fontSize": 31,
+              "color": "#bb3c24",
+              "fontWeight": 700
+            }
+          },
+          {
+            "id": "smoothCaption",
+            "type": "text",
+            "x": 73,
+            "y": 487,
+            "w": 240,
+            "h": 40,
+            "content": "Slow at both ends",
+            "style": {
+              "fontSize": 20,
+              "color": "#455e76"
+            }
+          },
+          {
+            "id": "smoothTrack",
+            "type": "shape",
+            "shape": "rect",
+            "x": 326,
+            "y": 470,
+            "w": 840,
+            "h": 4,
+            "style": {
+              "bg": "#bdcddd",
+              "radius": 0
+            }
+          },
+          {
+            "id": "smoothTick0",
+            "type": "shape",
+            "shape": "rect",
+            "x": 325,
+            "y": 462,
+            "w": 2,
+            "h": 20,
+            "style": {
+              "bg": "#88a2bb",
+              "radius": 0
+            }
+          },
+          {
+            "id": "smoothTick1",
+            "type": "shape",
+            "shape": "rect",
+            "x": 535,
+            "y": 462,
+            "w": 2,
+            "h": 20,
+            "style": {
+              "bg": "#88a2bb",
+              "radius": 0
+            }
+          },
+          {
+            "id": "smoothTick2",
+            "type": "shape",
+            "shape": "rect",
+            "x": 745,
+            "y": 462,
+            "w": 2,
+            "h": 20,
+            "style": {
+              "bg": "#88a2bb",
+              "radius": 0
+            }
+          },
+          {
+            "id": "smoothTick3",
+            "type": "shape",
+            "shape": "rect",
+            "x": 955,
+            "y": 462,
+            "w": 2,
+            "h": 20,
+            "style": {
+              "bg": "#88a2bb",
+              "radius": 0
+            }
+          },
+          {
+            "id": "smoothTick4",
+            "type": "shape",
+            "shape": "rect",
+            "x": 1165,
+            "y": 462,
+            "w": 2,
+            "h": 20,
+            "style": {
+              "bg": "#88a2bb",
+              "radius": 0
+            }
+          },
+          {
+            "id": "smooth",
+            "type": "shape",
+            "shape": "ellipse",
+            "x": 306,
+            "y": 452,
+            "w": 40,
+            "h": 40,
+            "style": {
+              "bg": "#bb3c24",
+              "radius": 0
+            }
+          },
+          {
+            "id": "rule",
+            "type": "shape",
+            "shape": "rect",
+            "x": 72,
+            "y": 551,
+            "w": 1128,
+            "h": 2,
+            "style": {
+              "bg": "#d8e2ee",
+              "radius": 0
+            }
+          },
+          {
+            "id": "compare",
+            "type": "text",
+            "x": 72,
+            "y": 592,
+            "w": 280,
+            "h": 55,
+            "content": "After 0.6 seconds",
+            "style": {
+              "fontSize": 24,
+              "color": "#122541",
+              "fontWeight": 700
+            }
+          },
+          {
+            "id": "result",
+            "type": "text",
+            "x": 371,
+            "y": 592,
+            "w": 826,
+            "h": 66,
+            "content": "The blue marker has covered 25% of the distance. The red marker has covered about 16%.",
+            "style": {
+              "fontSize": 23,
+              "color": "#29435b"
+            }
+          }
+        ]
+      },
+      "steps": [
+        {
+          "id": "run",
+          "title": "Compare motion",
+          "autoMotion": true,
+          "ops": [],
+          "motion": [
+            {
+              "version": 1,
+              "id": "linearMotion",
+              "targets": [
+                "linear"
+              ],
+              "kind": "keyframes",
+              "property": "x",
+              "at": 0,
+              "durationMs": 2400,
+              "keys": [
+                {
+                  "t": 0,
+                  "value": 306,
+                  "ease": "linear"
+                },
+                {
+                  "t": 1,
+                  "value": 1146
+                }
+              ]
+            },
+            {
+              "version": 1,
+              "id": "smoothMotion",
+              "targets": [
+                "smooth"
+              ],
+              "kind": "keyframes",
+              "property": "x",
+              "at": 0,
+              "durationMs": 2400,
+              "keys": [
+                {
+                  "t": 0,
+                  "value": 306,
+                  "ease": "bezier",
+                  "bezier": [
+                    0.3333333333333333,
+                    0,
+                    0.6666666666666666,
+                    1
+                  ]
+                },
+                {
+                  "t": 1,
+                  "value": 1146
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

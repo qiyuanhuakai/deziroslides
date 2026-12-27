@@ -14,8 +14,10 @@ await session("examples/route.deziro.json", async ({ tool, tools }) => {
     assert(tools.some((t) => t.name === name));
   const cap = await tool("get_motion_catalog");
   assert.equal(cap.version, 1);
-  assert.equal(Object.keys(cap.catalog["x-catalog"]).length, 50);
+  assert.equal(Object.keys(cap.catalog["x-catalog"]).length, 51);
   assert.ok(cap.features.includes("motion.timeline.v1"));
+  assert.ok(cap.features.includes("motion.keyframes.v1"));
+  assert.equal(cap.catalog["x-properties"]["camera.focus"].type, "vector");
   const targets = () =>
     tool("get_motion_targets", { scene_id: "sceneA", step_index: 0 });
   const before = await targets();
@@ -30,6 +32,25 @@ await session("examples/route.deziro.json", async ({ tool, tools }) => {
     ),
   );
   const args = { expected_revision: before.revision, plan };
+  const track = structuredClone(args);
+  const action = {
+    kind: "keyframes",
+    id: "trackOpacity",
+    version: 1,
+    targets: ["orb"],
+    property: "opacity",
+    keys: [
+      { t: 0, value: 1 },
+      { t: 0.6, value: 0.4, ease: "smooth" },
+      { t: 1, value: 1 },
+    ],
+  };
+  track.plan.steps[0].actions = [action];
+  const probe = await tool("preflight_motion", track);
+  assert.ok(probe.requiredFeatures.includes("motion.keyframes.v1"));
+  action.keys[1].value = 5;
+  await assert.rejects(tool("preflight_motion", track), /KEYFRAME_VALUE/);
+  assert.deepEqual(await targets(), before);
   const check = await tool("preflight_motion", args);
   assert.deepEqual(
     check.order.map((a) => [a.start, a.end]),

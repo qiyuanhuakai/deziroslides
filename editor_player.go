@@ -149,6 +149,16 @@ func (d *editDialog) planPlayer(left, right *store.Plan, initial int) {
 		}
 		tick()
 	}
+	if !pair && d.keyCursor != nil {
+		ui.Dynamic(func() {
+			cursor := d.keyCursor.Get()
+			if index, fraction, ok := cursor.locate(left); ok {
+				cancel()
+				one.Set(strconv.Itoa(index))
+				pos.Set(fraction)
+			}
+		})
+	}
 	ui.Row().Style(centeredRow).Children(func() {
 		ui.Dynamic(func() {
 			key := "preview"

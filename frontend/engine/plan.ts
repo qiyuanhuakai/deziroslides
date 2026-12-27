@@ -59,6 +59,8 @@ export type Effects = {
   alpha?: number;
   dx?: number;
   dy?: number;
+  labelOffset?: { x: number; y: number };
+  controlOffset?: { x: number; y: number };
   draw?: number;
   spawn?: Track;
   progress?: number;

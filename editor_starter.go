@@ -117,7 +117,7 @@ func (e *nativeEditor) recover() {
 		chosen = d.pick("lostDraft", items[0].ID, items)
 		d.Button(d.T("draftPreview"), false, false, func() {
 			id := chosen.Peek()
-			var bitmap *ui.Bitmap
+			var bitmap preparedPreview
 			var title string
 			d.async(func() error {
 				details, err := e.api.InspectDraft(id)
@@ -129,11 +129,11 @@ func (e *nativeEditor) recover() {
 				if p == nil {
 					return fmt.Errorf("CORRUPT")
 				}
-				bitmap, err = renderDraft(p, 0, math.Inf(1), nil)
+				bitmap, err = prepareDraft(p, 0, math.Inf(1), nil)
 				return err
 			}, func() {
 				if id == chosen.Peek() {
-					d.previewImage.Set(bitmap)
+					d.previewImage.Set(bitmap.bitmap())
 					d.msg.Set(title)
 				}
 			})

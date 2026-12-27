@@ -23,6 +23,7 @@
     "trace": {"zh":"沿路径绘制","en":"Trace","group":"geometry","channel":"stroke"},
     "write": {"zh":"描绘轮廓","en":"Write outlines","group":"geometry","channel":"stroke"},
     "follow": {"zh":"跟随目标","en":"Follow","group":"geometry","channel":"position"},
+    "keyframes": {"zh":"属性关键帧","en":"Property keyframes","group":"geometry","channel":"property"},
     "path": {"zh":"沿路径移动","en":"Move on path","group":"geometry","channel":"position"},
     "indicate": {"zh":"圈注","en":"Indicate","group":"emphasis","channel":"indicate"},
     "surround": {"zh":"包围框","en":"Surround","group":"emphasis","channel":"indicate"},
@@ -52,6 +53,32 @@
     "flow": {"zh":"流动虚线","en":"Flowing dashes","group":"effects","channel":"flow"},
     "blur": {"zh":"运动模糊","en":"Motion blur","group":"effects","channel":"blur"},
     "shadow": {"zh":"空间阴影","en":"Depth shadow","group":"effects","channel":"shadow"}
+  },
+  "x-properties": {
+    "position": {"zh":"位置","en":"Position","type":"vector","target":"object","unit":"px","interpolation":"linear","components":["x","y"],"default":{"x":0,"y":0},"add":true},
+    "x": {"zh":"水平位置","en":"X position","type":"number","target":"object","unit":"px","interpolation":"linear","min":-10000000,"max":10000000,"default":0,"add":true},
+    "y": {"zh":"垂直位置","en":"Y position","type":"number","target":"object","unit":"px","interpolation":"linear","min":-10000000,"max":10000000,"default":0,"add":true},
+    "z": {"zh":"深度","en":"Depth","type":"number","target":"object","unit":"px","interpolation":"linear","min":-10000000,"max":10000000,"default":0,"add":true},
+    "w": {"zh":"宽度","en":"Width","type":"number","target":"box","unit":"px","interpolation":"linear","min":0.001,"max":10000000,"default":100,"add":true},
+    "h": {"zh":"高度","en":"Height","type":"number","target":"box","unit":"px","interpolation":"linear","min":0.001,"max":10000000,"default":100,"add":true},
+    "scale": {"zh":"缩放","en":"Scale","type":"number","target":"object","unit":"×","interpolation":"linear","min":0.001,"max":128,"default":1,"add":true},
+    "rotateZ": {"zh":"平面旋转","en":"Rotation","type":"number","target":"object","unit":"°","interpolation":"linear","min":-36000,"max":36000,"default":0,"add":true},
+    "rotateX": {"zh":"绕 X 轴旋转","en":"X rotation","type":"number","target":"object","unit":"°","interpolation":"linear","min":-36000,"max":36000,"default":0,"add":true},
+    "rotateY": {"zh":"绕 Y 轴旋转","en":"Y rotation","type":"number","target":"object","unit":"°","interpolation":"linear","min":-36000,"max":36000,"default":0,"add":true},
+    "transform": {"zh":"位置、缩放和旋转","en":"2D transform","type":"transform","target":"object","unit":"px, ×, °","interpolation":"linear","components":["x","y","scale","rotateZ"],"default":{"x":0,"y":0,"scale":1,"rotateZ":0},"add":false},
+    "opacity": {"zh":"不透明度","en":"Opacity","type":"number","target":"any","unit":"0–1","interpolation":"linear","min":0,"max":1,"default":1,"add":true},
+    "visible": {"zh":"可见性","en":"Visibility","type":"discrete","target":"any","unit":"boolean","interpolation":"hold","default":true,"add":false},
+    "style.bg": {"zh":"填充颜色","en":"Fill","type":"color","target":"shape","unit":"sRGB","interpolation":"premultiplied","default":"#e6edff","add":false},
+    "style.color": {"zh":"文字颜色","en":"Text color","type":"color","target":"text","unit":"sRGB","interpolation":"premultiplied","default":"#17223b","add":false},
+    "style.fontSize": {"zh":"字号","en":"Font size","type":"number","target":"text","unit":"px","interpolation":"linear","min":1,"max":4096,"default":20,"add":true},
+    "style.strokeWidth": {"zh":"连线宽度","en":"Line width","type":"number","target":"edge","unit":"px","interpolation":"linear","min":0.1,"max":512,"default":3,"add":true},
+    "edge.control": {"zh":"连线控制点偏移","en":"Edge control offset","type":"vector","target":"edge","unit":"px","interpolation":"linear","components":["x","y"],"default":{"x":0,"y":0},"add":true},
+    "anchor.offset": {"zh":"标注偏移","en":"Label offset","type":"vector","target":"box","unit":"px","interpolation":"linear","components":["x","y"],"default":{"x":0,"y":0},"add":true},
+    "camera.focus": {"zh":"镜头焦点","en":"Camera focus","type":"vector","target":"camera","unit":"px","interpolation":"linear","components":["x","y"],"default":{"x":0,"y":0},"add":true},
+    "camera.zoom": {"zh":"镜头缩放","en":"Camera zoom","type":"number","target":"camera","unit":"×","interpolation":"linear","min":0.001,"max":128,"default":1,"add":true},
+    "camera.roll": {"zh":"镜头旋转","en":"Camera roll","type":"number","target":"camera","unit":"°","interpolation":"linear","min":-3600,"max":3600,"default":0,"add":true},
+    "camera.tiltX": {"zh":"镜头俯仰","en":"Camera pitch","type":"number","target":"camera","unit":"°","interpolation":"linear","min":-85,"max":85,"default":0,"add":true},
+    "camera.tiltY": {"zh":"镜头偏航","en":"Camera yaw","type":"number","target":"camera","unit":"°","interpolation":"linear","min":-85,"max":85,"default":0,"add":true}
   },
   "x-styles": {
     "Academic": {"durationMs":280,"ease":"out","staggerMs":0},
@@ -103,14 +130,46 @@
       "patternProperties": {"^x-":{}},
       "additionalProperties": false
     },
+    "key": {
+      "type": "object",
+      "properties": {
+        "t": {"type":"number","minimum":0,"maximum":1},
+        "value": {"oneOf":[
+          {"type":"number","minimum":-10000000,"maximum":10000000},
+          {"type":"boolean"},
+          {"type":"string","pattern":"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"},
+          {"type":"object","properties":{
+            "x":{"type":"number","minimum":-10000000,"maximum":10000000},
+            "y":{"type":"number","minimum":-10000000,"maximum":10000000},
+            "scale":{"type":"number","minimum":0.001,"maximum":128},
+            "rotateZ":{"type":"number","minimum":-36000,"maximum":36000}
+          },"required":["x","y"],"additionalProperties":false}
+        ]},
+        "ease": {"enum":["linear","hold","in","out","classic","smooth","smoother","bezier"]},
+        "bezier": {"type":"array","items":{"type":"number","minimum":-8,"maximum":8},"minItems":4,"maxItems":4}
+      },
+      "required": ["t","value"],
+      "patternProperties": {"^x-":{}},
+      "additionalProperties": false
+    },
     "action": {
       "type": "object",
       "properties": {
         "version": {"const":1},
         "id": {"type":"string","minLength":1,"maxLength":512},
-        "kind": {"enum":["fade","float","wipe","paragraphs","levels","dim","reveal","magnify","compare","spotlight","rows","columns","rowHighlight","grow","line","count","dataMorph","max","trace","write","follow","path","indicate","surround","pulse","color","underline","fadeOut","collapse","transform","match","split","merge","copyTransform","unfold","reflow","mask","camera.focus","camera.move","camera.orbit","camera.track","camera.front","camera.restore","camera.depth","layout","particles","glow","flow","blur","shadow"]},
+        "kind": {"enum":["fade","float","wipe","paragraphs","levels","dim","reveal","magnify","compare","spotlight","rows","columns","rowHighlight","grow","line","count","dataMorph","max","trace","write","follow","keyframes","path","indicate","surround","pulse","color","underline","fadeOut","collapse","transform","match","split","merge","copyTransform","unfold","reflow","mask","camera.focus","camera.move","camera.orbit","camera.track","camera.front","camera.restore","camera.depth","layout","particles","glow","flow","blur","shadow"]},
         "targets": {"type":"array","items":{"type":"string","minLength":1,"maxLength":512},"maxItems":1024,"uniqueItems":true},
         "to": {"oneOf":[{"type":"string","minLength":1,"maxLength":512},{"type":"array","items":{"type":"string","minLength":1,"maxLength":512},"maxItems":1024,"uniqueItems":true}]},
+        "property": {"enum":["position","x","y","z","w","h","scale","rotateZ","rotateX","rotateY","transform","opacity","visible","style.bg","style.color","style.fontSize","style.strokeWidth","edge.control","anchor.offset","camera.focus","camera.zoom","camera.roll","camera.tiltX","camera.tiltY"]},
+        "keys": {"type":"array","minItems":2,"maxItems":512,"items":{"$ref":"#/$defs/key"}},
+        "blend": {"enum":["replace","add"]},
+        "preset": {
+          "type":"object","properties":{
+            "kind":{"const":"path"},
+            "path":{"type":"array","minItems":2,"maxItems":256,"items":{"$ref":"#/$defs/point"}},
+            "curve":{"enum":["linear","bezier"]}
+          },"required":["kind","path"],"additionalProperties":false
+        },
         "origin": {"$ref":"#/$defs/point"},
         "match": {"enum":["identity","path","word","glyph","paragraph","group","shape"]},
         "pairs": {"type":"array","items":{"type":"object","properties":{"from":{"type":"string","minLength":1,"maxLength":512},"to":{"type":"string","minLength":1,"maxLength":512}},"required":["from","to"],"patternProperties":{"^x-":{}},"additionalProperties":false},"maxItems":1024},
@@ -186,6 +245,9 @@
         "invert": {"type":"boolean"}
       },
       "required": ["version","id","kind","targets"],
+      "if": {"properties":{"kind":{"const":"keyframes"}}},
+      "then": {"required":["keys","property"]},
+      "else": {"not":{"anyOf":[{"required":["keys"]},{"required":["property"]},{"required":["blend"]},{"required":["preset"]}]}},
       "patternProperties": {"^x-":{}},
       "additionalProperties": false
     },

@@ -122,7 +122,7 @@ func (t *officeTimeline) effect(e officeEffect, click bool) {
 		class, preset, subtype = "emph", 1, 2
 	case "fontColor":
 		class, preset, subtype = "emph", 3, 2
-	case "path":
+	case "path", "position":
 		class, preset = "path", 0
 	}
 	extra := ""
@@ -160,6 +160,9 @@ func (t *officeTimeline) effect(e officeEffect, click bool) {
 			}
 			fmt.Fprintf(t, `<p:animClr clrSpc="rgb" dir="cw"><p:cBhvr><p:cTn id="%d" dur="%d" fill="hold"/>%s<p:attrNameLst><p:attrName>%s</p:attrName></p:attrNameLst></p:cBhvr><p:to><a:srgbClr val="%s"/></p:to></p:animClr>`, t.id(), e.duration, e.target(), attr, color)
 		}
+	}
+	for _, axis := range e.axes {
+		t.position(e, axis)
 	}
 	if e.path != "" {
 		fmt.Fprintf(t, `<p:animMotion origin="layout" path="%s" pathEditMode="relative"><p:cBhvr><p:cTn id="%d" dur="%d" fill="hold"/>%s<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst></p:cBhvr></p:animMotion>`, e.path, t.id(), e.duration, e.target())

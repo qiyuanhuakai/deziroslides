@@ -1,6 +1,15 @@
 import catalog from "../../../schema/motion.schema.json" with { type: "json" };
 import type { Obj } from "../plan";
 export const actions = catalog["x-catalog"];
+export const properties = catalog["x-properties"];
+export type Property = keyof typeof properties;
+export type PropertyValue = number | boolean | string | Record<string, number>;
+export type PropertyKeyframe = {
+  t: number;
+  value: PropertyValue;
+  ease?: string;
+  bezier?: number[];
+};
 export const styles = catalog["x-styles"];
 export type Kind = keyof typeof actions;
 export type Style = keyof typeof styles;
@@ -35,6 +44,9 @@ export type MotionAction = Obj & {
   solo?: boolean;
   path?: MotionPoint[];
   lookPath?: MotionPoint[];
+  property?: Property;
+  keys?: PropertyKeyframe[];
+  blend?: "add" | "replace";
   rect?: MotionPoint;
   camera?: MotionPoint;
 };

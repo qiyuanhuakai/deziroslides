@@ -12,6 +12,8 @@
 
 「一键编排」按阅读顺序给出方案。应用前核对将要增加的停驻点和总时长，检查与现有动作冲突的项目。撤销一次即可还原该批变更。切入「动画时间轴」可框选多条动作、对齐、独奏、静音或锁定。切回简洁模式会保留高级参数。
 
+需要改变动作中段的速度或属性时，打开「动画时间轴」添加[属性关键帧](keyframes.md)。可先试[匀速与缓动对照](../examples/keyframes.deziro.json)。
+
 ## 数据、路径与镜头
 
 在「动画 → 动画场景库」预览八个可编辑示例。选「同一组数据」试换数值列，插入后可继续调整源表。数值与标签按行键绑定。空值显示为缺失，正负值从同一个零点展开。在柱形图上比较大小，径向图适合短暂展示其他排列方式。切回表格可以查验未参加变换的列。
@@ -32,7 +34,7 @@
 
 - 在「空间」中拖动画框，Shift 拖空白框选，按住 Alt 暂停吸附。移动画框会保留原页序。章节可嵌套、折叠并指定全景。需要改变讲解次序时编辑路线。
 - 编辑画布滚轮纵移，到页底后继续向下滚可进入下一页，到页顶后继续向上滚可回到上一页。Shift 加滚轮横移，Ctrl 加滚轮缩放。放映时向下滚动前进，向上滚动后退。Ctrl 加滚轮始终围绕指针缩放。按 R 恢复作者视角。按 X 展开后可用 Alt 加滚轮调间距。旧滚轮习惯和反转方向在「放映控制」里设置。
-- 单击栏头聚焦。按住 Shift 依次点两个栏头或底部编号即可比较。选中第一栏后，栏头会显示下划线。再选一次可取消，也可按 Esc。键盘用 Alt+数字键选栏，配合 Shift 选两栏。比较完成后按 Esc 恢复之前的布局。阶段、时间、视角和高亮可分别联动。
+- 单击栏头聚焦。按住 Shift 依次点两个栏头或底部编号即可比较。在「双列比较」中，可直接打开底栏的左、右选择器更换一栏。选中对侧的栏会交换左右位置。演讲者窗口和放映右键菜单的「聚焦或比较」也有第一列和第二列的选择器。用 Shift 选中第一栏后，栏头会显示下划线。再选一次可取消，也可按 Esc。键盘用 Alt+数字键选栏，配合 Shift 选两栏。比较完成后按 Esc 恢复之前的布局。阶段、时间、视角和高亮可分别联动。
 - 按 S 打开演讲者窗口，再按 M 查看私有地图。选择画框只预览。Enter 切换观众画面，Shift+Enter 临时前往，Esc 逐层返回。单屏用 M 也能导航，此时屏幕上的地图对现场观众可见。共享屏幕时只分享观众窗口。
 - 在「放映控制」查看实际后端。自动、兼容和优先加速都是设备偏好。文字、连线和图表可以使用原生矢量。粒子会根据设备使用 WebGL2 或 Canvas。切换后端不改变讲解位置。
 
@@ -55,6 +57,8 @@ Select a text box and open **Animate → By paragraph**. Advance once per item, 
 Open **Animation → Motion library** for eight editable examples. Try **One series** with a different data column. Row IDs keep labels and values together. In **Local detail**, adjust a named camera view and its path. Use **Space** to move frames without changing playback order. Shift-drag to select multiple frames, or hold Alt to bypass snapping.
 
 In the editor, scroll past a slide’s bottom or top edge to go to the next or previous slide. In an offline HTML show, press F to toggle fullscreen. During playback, scroll to advance or reverse, Ctrl+scroll to zoom, R to reset the view and Alt+scroll to adjust layer spacing. Shift-click two headings or two numbered buttons to compare panes. The first heading is underlined. Select it again or press Esc to cancel. After comparing, press Esc to restore the previous layout. Press M in the presenter window to preview a route privately. Enter goes to the selection. Shift+Enter visits it temporarily. Esc returns one level. A map opened on a single shared screen is visible to the audience. Save an editable .dzs and share offline HTML with notes disabled. See the [English guide](en.md) for setup and export.
+
+For per-interval easing, property values, timeline editing and PowerPoint limitations, see [Property keyframes](keyframes.md#english).
 
 ## Motion API
 

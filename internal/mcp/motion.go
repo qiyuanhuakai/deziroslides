@@ -175,7 +175,7 @@ func stepsForFeatures(steps []any) []any {
 
 func (s *Service) motionCall(name string, a O) (O, error) {
 	if name == "get_motion_catalog" {
-		return O{"version": 1, "catalog": store.MotionCatalog(), "features": strings.Fields("motion.timeline.v1 motion.geometry.v1 space.map.v1 views.layout.v1 motion.decoration.v1")}, nil
+		return O{"version": 1, "catalog": store.MotionCatalog(), "features": strings.Fields("motion.timeline.v1 motion.keyframes.v1 motion.geometry.v1 space.map.v1 views.layout.v1 motion.decoration.v1")}, nil
 	}
 	if name == "get_motion_targets" {
 		return targets(s.Store.Read(), store.Str(a["scene_id"]), int(store.Num(a["step_index"], 0)))

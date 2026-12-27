@@ -51,6 +51,11 @@ func motionSpec(doc, object, a O) O {
 	d := MotionDefaults(name)
 	d["style"] = name
 	maps.Copy(d, style)
+	// Key times are clock fractions by default. A track can still opt in to
+	// a global ease. An expanded path keeps its original inherited clock.
+	if a["kind"] == "keyframes" && !Has(a, "ease") && !Has(a, "preset") {
+		d["ease"] = "linear"
+	}
 	if d["ease"] == "bezier" && len(List(d["bezier"])) == 0 {
 		d["bezier"] = []any{0.33, 0., 0.67, 1.}
 	}
@@ -134,7 +139,7 @@ func validateMotionTargets(a O, st Step, prev Step, named map[string]O, path str
 	ids := motionIDs(a, "targets")
 	to := motionIDs(a, "to")
 	id, k := Str(a["id"]), Str(a["kind"])
-	if len(ids) == 0 && !strings.HasPrefix(k, "camera.") && k != "layout" {
+	if len(ids) == 0 && !strings.HasPrefix(k, "camera.") && k != "layout" && k != "keyframes" {
 		return issue("MOTION_TARGET", path+"/targets", id)
 	}
 	for _, key := range append(append(slices.Clone(ids), to...), motionIDs(a, "followId")...) {
@@ -143,6 +148,8 @@ func validateMotionTargets(a O, st Step, prev Step, named map[string]O, path str
 		}
 	}
 	switch k {
+	case "keyframes":
+		return validateProperty(a, st, prev, path)
 	case "transform", "match", "merge", "copyTransform", "split":
 		if len(to) == 0 && Obj(a["rect"]) == nil && len(List(a["controlPoints"])) == 0 || k == "merge" && len(ids) < 2 || k == "split" && len(to) < 2 {
 			return issue("MOTION_PAIR", path+"/to", id)
@@ -223,6 +230,10 @@ func compileMotion(p *Plan) error {
 		}
 		var deps []dep
 		var stop int
+		var propertyPaths map[string]string
+		if slices.ContainsFunc(list, func(v any) bool { return Obj(v)["kind"] == "keyframes" }) {
+			propertyPaths = map[string]string{}
+		}
 		for j, raw := range list {
 			a := Obj(raw)
 			id, kind := Str(a["id"]), Str(a["kind"])
@@ -231,7 +242,15 @@ func compileMotion(p *Plan) error {
 				return issue("DUPLICATE_ID", path+"/id", id)
 			}
 			seen[id] = true
+			if propertyPaths != nil {
+				propertyPaths[id] = path
+			}
 			if a["muted"] == true || solo && a["solo"] != true {
+				if kind == "keyframes" {
+					if err := validateProperty(a, *st, prevState, path); err != nil {
+						return err
+					}
+				}
 				continue
 			}
 			if err := validateMotionTargets(a, *st, prevState, named, path); err != nil {
@@ -277,7 +296,10 @@ func compileMotion(p *Plan) error {
 			}
 			last = &Track{Start: start, End: end, OpID: id}
 			channel := Str(Obj(cats[kind])["channel"])
-			if channel == "camera" || channel == "depth" || channel == "layout" {
+			if kind == "keyframes" {
+				// These lanes are checked in chronological order after stable sorting.
+				ids = nil
+			} else if channel == "camera" || channel == "depth" || channel == "layout" {
 				ids = []string{""}
 			}
 			for _, target := range ids {
@@ -327,6 +349,11 @@ func compileMotion(p *Plan) error {
 			}
 		}
 		slices.SortStableFunc(st.Motion, func(a, b MotionTrack) int { return a.Start - b.Start })
+		if propertyPaths != nil {
+			if err := checkPropertyLanes(st, propertyPaths); err != nil {
+				return err
+			}
+		}
 		st.Duration = max(st.Duration, stop)
 	}
 	return nil

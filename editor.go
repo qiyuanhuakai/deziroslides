@@ -476,7 +476,7 @@ func (e *nativeEditor) quickBar(outer ui.Element) {
 				p.ToolIcon("grid", t("sorterView"), sorting, len(e.cv.Navigator.Sections) == 0, func() { e.sort.Set(!sorting) })
 				p.ToolIcon("book", t("readingView"), false, false, func() { run("reading") })
 				p.ToolIcon("play", t("current"), false, false, func() { run("current") })
-				p.ToolMenu("﹀", options, run).Label(t("showOptions")).Style(s.Width(m.Target(29)), s.Padding(0))
+				p.ToolDropdown("", options, run).Label(t("showOptions")).Style(s.Width(m.Target(29)), s.Padding(0))
 				ui.Divider().Style(s.Height(21))
 			}
 			p.ToolIcon("zoomOut", t("zoomOut"), false, false, func() { resize(1 / 1.15) })

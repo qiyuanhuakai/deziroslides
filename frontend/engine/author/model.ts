@@ -56,7 +56,8 @@ export const simple = (k: Kind) =>
   ].includes(k);
 export const suitable = (o: Obj | undefined, k: Kind) => {
   const type = o?.type ?? "";
-  if (k.startsWith("camera.") || k === "layout") return true;
+  if (k.startsWith("camera.") || k === "layout" || k === "keyframes")
+    return true;
   if (!o) return false;
   if (["rows", "columns", "rowHighlight"].includes(k))
     return ["table", "chart"].includes(type);
@@ -258,6 +259,28 @@ export function makeRows(
     const dest = objects.find((o) => o.id === result.followId);
     result.targets = [targets[0]];
     result.origin = { x: x - (dest?.x ?? 0), y: y - (dest?.y ?? 0) };
+  }
+  if (kind === "keyframes") {
+    const start = targets.length
+      ? (o?.opacity ?? 1)
+      : (scene.base?.camera?.zoom ?? 1);
+    const peak = targets.length
+      ? start > 0.5
+        ? 0.25
+        : 1
+      : Math.min(128, start * 1.4);
+    return [
+      create({
+        property: targets.length ? "opacity" : "camera.zoom",
+        ease: "linear",
+        durationMs: 800,
+        keys: [
+          { t: 0, value: start, ease: "smooth" },
+          { t: 0.5, value: peak, ease: "smooth" },
+          { t: 1, value: start },
+        ],
+      }),
+    ];
   }
   if (kind === "path")
     Object.assign(result, {

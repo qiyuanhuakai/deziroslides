@@ -23,6 +23,7 @@ type officeEffect struct {
 	start, duration  int
 	spec             O
 	path             string
+	axes             []officeAxis
 }
 
 type officeAnimationReport struct {
@@ -112,6 +113,10 @@ func (s *officeSlide) appendEffects(group *officeBuild, cue store.MotionTrack, o
 	spec := cue.Spec
 	kind := store.Str(spec["kind"])
 	ids := officeTargets(spec)
+	var samples []any
+	if kind == "keyframes" {
+		samples = officeKeySamples(spec)
+	}
 	if len(ids) == 0 {
 		ids = []any{""}
 	}
@@ -191,6 +196,12 @@ func (s *officeSlide) appendEffects(group *officeBuild, cue store.MotionTrack, o
 				}
 				if obj.MapKind == "text" {
 					e.kind = "fontColor"
+				}
+			case "keyframes":
+				mapped := s.propertyEffect(obj, spec, samples, &e)
+				warn(mapped)
+				if mapped == "" {
+					continue
 				}
 			case "path":
 				e.path = s.motionPath(obj, spec)

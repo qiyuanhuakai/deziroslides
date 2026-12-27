@@ -20,6 +20,7 @@ type draftPlayback struct {
 type editDialog struct {
 	player      *ui.Signal[*draftPlayback]
 	previewStop *ui.Signal[string]
+	keyCursor   *ui.Signal[keyframeCursor]
 	*nativeEditor
 	desktop.Prefs
 	kind, title, ok string

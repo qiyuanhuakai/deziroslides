@@ -69,6 +69,7 @@ type audienceSurface struct {
 	hovered                                                                  bool
 	awake, pinned, menu, more, choices, toc, mapOpen, floating, widget, find *ui.Signal[bool]
 	phaseOpen                                                                *ui.Signal[bool]
+	slotOpen                                                                 [2]*ui.Signal[bool]
 	marks                                                                    *ui.Signal[string]
 	bar                                                                      *ui.Signal[string]
 	clock                                                                    *ui.Signal[string]
@@ -94,7 +95,8 @@ func newAudience(sh *show, prefs desktop.Prefs) (*audienceSurface, error) {
 	sh.selection = selection
 	r.NoStep = prefs.T("noStage")
 	a := &audienceSurface{show: sh, prefs: prefs, renderer: r, eval: evaluator, jobs: make(chan sampleJob, 1), nextAt: -1,
-		cursor: ui.NewSignal("pointer"), awake: ui.NewSignal(true), wakeTime: time.Now(), pinned: ui.NewSignal(false),
+		slotOpen: [2]*ui.Signal[bool]{ui.NewSignal(false), ui.NewSignal(false)},
+		cursor:   ui.NewSignal("pointer"), awake: ui.NewSignal(true), wakeTime: time.Now(), pinned: ui.NewSignal(false),
 		menu: ui.NewSignal(false), more: ui.NewSignal(false), choices: ui.NewSignal(false), toc: ui.NewSignal(false), mapOpen: ui.NewSignal(false),
 		floating: ui.NewSignal(false), widget: ui.NewSignal(false), find: ui.NewSignal(false), marks: ui.NewSignal(""), phaseOpen: ui.NewSignal(false), bar: ui.NewSignal(""),
 		clock: ui.NewSignal(""), entry: ui.NewSignal(""), warning: ui.NewSignal(""), selected: ui.NewSignal(0),
@@ -132,6 +134,9 @@ func (a *audienceSurface) restyle(p desktop.Prefs) {
 	a.more.Set(false)
 	a.choices.Set(false)
 	a.phaseOpen.Set(false)
+	for _, open := range a.slotOpen {
+		open.Set(false)
+	}
 	a.speaker.more.Set(false)
 	a.appearance.Set(a.appearance.Peek() + 1)
 }
@@ -286,7 +291,8 @@ func (a *audienceSurface) update(st presenter.State) {
 		}
 		a.jobs <- job
 	}
-	if time.Since(a.wakeTime) > 2200*time.Millisecond && !a.hovered && !a.pinned.Peek() && !a.menu.Peek() && !a.more.Peek() && !a.choices.Peek() && !a.phaseOpen.Peek() && !a.widget.Peek() {
+	choosing := a.choices.Peek() || a.phaseOpen.Peek() || a.more.Peek() || a.slotOpen[0].Peek() || a.slotOpen[1].Peek()
+	if time.Since(a.wakeTime) > 2200*time.Millisecond && !a.hovered && !a.pinned.Peek() && !a.menu.Peek() && !choosing && !a.widget.Peek() {
 		a.awake.Set(false)
 	}
 	if a.show.review == nil && (a.show.speaker != nil || a.floating.Peek()) {
@@ -299,7 +305,7 @@ func (a *audienceSurface) update(st presenter.State) {
 	}
 	local := a.local()
 	a.bar.Set(fmt.Sprint(job.key.index, "/", local["mode"], local["active"], local["stageId"], local["linked"], local["sync"], local["tracking"], a.soloNumber(), local["beforeSolo"] != nil, st.Tool, st.Automatic, st.Status, st.Blackout, a.first, a.spread, a.orbit, a.note, st.Timer.Mode, st.Timer.Running))
-	if !a.choices.Peek() && !a.phaseOpen.Peek() && !a.more.Peek() && !a.speaker.more.Peek() {
+	if !choosing && !a.speaker.more.Peek() {
 		a.marks.Set(fmt.Sprint(a.bar.Peek(), a.pinned.Peek(), a.floating.Peek()))
 	}
 }
