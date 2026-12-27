@@ -84,6 +84,9 @@ func (e *nativeEditor) endTrace() {
 	if e.perf == nil {
 		return
 	}
+	if e.perf.active {
+		e.rememberGraphics(e.perf.playback)
+	}
 	e.perf.active = false
 	if e.perf.stop != nil {
 		e.perf.stop()
@@ -134,7 +137,7 @@ func (e *nativeEditor) measureNow() perfSample {
 	return v
 }
 func (e *nativeEditor) performanceJSON(v perfSample) string {
-	report := O{"version": version, "go": runtime.Version(), "os": runtime.GOOS, "arch": runtime.GOARCH, "renderer": "MyGo Native", "untracked": []string{"driver/GPU", "native fonts", "JS", "hardware codecs", "OS surfaces"}, "snapshot": v}
+	report := O{"version": version, "go": runtime.Version(), "os": runtime.GOOS, "arch": runtime.GOARCH, "renderer": "MyGo Native", "graphics": e.gpu.info, "graphicsPreference": e.h.prefs.Graphics, "untracked": []string{"driver allocations", "native fonts", "JS", "hardware codecs", "OS surfaces"}, "snapshot": v}
 	if e.perf != nil {
 		report["frames"] = e.perf.recent()
 		report["samples"] = e.perf.samples
@@ -178,7 +181,8 @@ func (e *nativeEditor) showPerformance() {
 			label := []string{"perfPixels", "perfEncoded", "perfThumbnails", "perfLayouts", "perfCharts", "SVG", "perfSurfaces", "perfTraceMasks", "perfPreviews", "perfCodec"}[i]
 			line(label, fmt.Sprintf("%.2f   ·   %.2f   ·   %.2f   ·   %d / %d   ·   %d", float64(u.Active)/1048576, float64(u.Cold)/1048576, float64(u.Pending)/1048576, u.Hits, u.Misses, u.Evictions))
 		}
-		line("GPU", t("perfUnknown"))
+		ui.Divider()
+		e.graphicsControls(d, line)
 		d.hint(t("perfExplain"))
 		ui.Divider()
 		d.header("perfPlayback")
@@ -207,6 +211,7 @@ func (e *nativeEditor) showPerformance() {
 				trio("perfLivePaint", summary.Paint)
 				trio("perfLiveInterval", summary.Interval)
 				trio("perfLiveInput", summary.Input)
+				graphicsSummary(d, line, recent)
 			}
 		}
 		d.hint(t("perfLiveLimit"))

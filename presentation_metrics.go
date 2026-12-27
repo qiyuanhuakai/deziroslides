@@ -7,12 +7,16 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/qiyuanhuakai/deziroslides/internal/graphics"
 	"github.com/qiyuanhuakai/deziroslides/internal/stage"
 )
 
 // The capture contains numeric timing and rendering data only. In particular
 // it does not keep a plan, scene ID, object text, event payload or pixels.
 type liveFrameStats struct {
+	Step                                                                     int
+	Epoch                                                                    uint64
+	Graphics                                                                 *graphics.Frame `json:"graphics,omitempty"`
 	Run, Request, Sequence, Base                                             uint64
 	Phase                                                                    string
 	Direction                                                                int
@@ -106,7 +110,7 @@ func (t *liveTrace) painted(v *liveSample, began, end time.Time, box ui.Rect, sc
 	s := v.stats
 	physical := func(x float32) int { return int(math.Round(float64(x * scale))) }
 	us := func(at time.Time) int64 { return at.Sub(t.start).Microseconds() }
-	f := liveFrameStats{
+	f := liveFrameStats{Epoch: v.epoch, Step: v.key.index, Graphics: v.gpu,
 		Run: uint64(t.Run), Request: v.request, Sequence: s.Sequence, Base: s.Base, TargetMS: v.key.ms,
 		RequestedUS: us(v.at), StartedUS: us(v.began), FinishedUS: us(v.finished), AcceptedUS: us(v.accepted), PaintStartUS: us(began), PaintEndUS: us(end),
 		Physical: [2]int{physical(box.W), physical(box.H)}, PixelRatio: scale, Accelerated: acc, Speaker: dual, Resync: s.Resynced,
@@ -202,8 +206,16 @@ func groupLive(rows []liveFrameStats) map[string]liveGroup {
 }
 func (t *liveTrace) report() O {
 	frames := t.recent()
-	return O{"boundary": "stage draw callback, including annotations", "presentationMeasured": false,
-		"unavailable": []string{"framework mask spills", "finishSpills", "device", "texture upload", "GPU execution", "swap/present", "display latency"},
-		"timeUnit":    "microseconds since capture start, except TargetMS", "allocationScope": "process during sampling",
+	gpu := graphicsStats(frames)
+	unavailable := []string{"GPU execution", "cross-adapter transfer time", "display latency"}
+	if gpu.Last == nil {
+		unavailable = append(unavailable, "framework mask spills", "finishSpills", "device", "texture upload", "submission")
+	}
+	if gpu.FlipIntervals.Samples == 0 {
+		unavailable = append(unavailable, "matched refresh intervals")
+	}
+	return O{"boundary": "scene draw, optional backend submission and matched refresh samples", "presentationMeasured": gpu.FlipIntervals.Samples > 0,
+		"graphics": gpu, "clips": graphicsClips(frames), "unavailable": unavailable,
+		"timeUnit": "microseconds since capture start, except TargetMS", "allocationScope": "process during sampling",
 		"counters": t, "frames": frames, "groups": groupLive(frames)}
 }

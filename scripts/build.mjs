@@ -1,6 +1,7 @@
 // Build the native executable after npm run build in frontend.
 import { execFileSync } from "node:child_process";
 import { readFileSync, mkdirSync } from "node:fs";
+import { prepareGraphics } from "./native-gpu.mjs";
 const [
   os = process.platform === "win32" ? "windows" : "linux",
   arch = process.arch === "arm64" ? "arm64" : "amd64",
@@ -27,6 +28,7 @@ const defs = {
     target +
     ".json",
 };
+const modfile = "-modfile=" + prepareGraphics();
 const flags = [
   "-s",
   "-w",
@@ -46,16 +48,21 @@ for (const cli of [false, true]) {
     : output;
   const tags = [
     "mygo_nowebview",
+    "dzs_graphics",
     "mygo_noinspector",
     cli ? "dzscli" : "mygo_updates",
   ].join(",");
   const env = { ...process.env, GOOS: os, GOARCH: arch, CGO_ENABLED: "0" };
   // Both executables share the renderer. Check the target graph, not the
   // build machine's graph or the module cache (which includes optional code).
-  const packages = execFileSync("go", ["list", "-deps", "-tags", tags, "."], {
-    env,
-    encoding: "utf8",
-  })
+  const packages = execFileSync(
+    "go",
+    ["list", modfile, "-deps", "-tags", tags, "."],
+    {
+      env,
+      encoding: "utf8",
+    },
+  )
     .trim()
     .split(/\r?\n/);
   const forbidden = packages.filter((p) =>
@@ -74,6 +81,7 @@ for (const cli of [false, true]) {
     "go",
     [
       "build",
+      modfile,
       "-trimpath",
       "-tags",
       tags,

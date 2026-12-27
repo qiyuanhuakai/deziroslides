@@ -245,6 +245,7 @@ func (e *nativeEditor) canvasFrame() *stage.Delta {
 func (e *nativeEditor) paint(p *ui.Painter, r ui.Rect) {
 	noteEditorSize(r.W, r.H, p.Scale(), e.h.show != nil)
 	e.scaleDPI = p.Scale()
+	e.gpu.observe(p)
 	if e.perf != nil && e.perf.active {
 		defer e.startPaint()()
 	}

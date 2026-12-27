@@ -1,0 +1,77 @@
+//go:build linux && !android && (amd64 || arm64 || loong64)
+
+package vulkan
+
+import (
+	"github.com/egoist/mygo/internal/graphics"
+	"os"
+)
+
+// Keep Vulkan and the GTK compositor on the same default GPU in Auto.
+// The user's Vulkan/Mesa choice has priority. Never force DMA-BUF import
+// from a different vendor into GTK (MyGo issue 2981).
+func (d *device) preferredVulkan(cands []*candidate, pick string, software bool) (selected *candidate, failure error) {
+	cfg := graphics.Active()
+	best, err := pickDevice(cands, pick, software)
+	explicit := pick != "" || os.Getenv("DRI_PRIME") != "" || os.Getenv("MESA_VK_DEVICE_SELECT") != "" || os.Getenv("__NV_PRIME_RENDER_OFFLOAD") != ""
+	choice := graphics.Choice{Mode: cfg.Mode, OSOverride: explicit, RequestedHigh: cfg.Mode == graphics.High, Reason: "platform-order"}
+	if explicit {
+		choice.Reason = "system-override"
+	} else if cfg.Mode == graphics.System {
+		choice.Reason = "system"
+	}
+	defer func() { graphics.Selected(choice) }()
+	if err != nil || best.kind == physicalDeviceTypeCPU {
+		choice.Reason = "no-hardware"
+		return best, err
+	}
+	if explicit || cfg.Mode == graphics.System {
+		return best, nil
+	}
+	const discrete = 2     // VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU
+	const vendorOffset = 8 // VkPhysicalDeviceProperties.vendorID
+	// Retain only alternatives mutually importable with the original
+	// compositor. Never bypass an explicit Vulkan/Mesa selection.
+	defer func() {
+		for _, c := range cands {
+			if c != selected && c.usable == "" && c.kind != physicalDeviceTypeCPU && len(c.dmabufExts) != 0 && c.props.u32(vendorOffset) == best.props.u32(vendorOffset) {
+				d.compatibleAlternates = append(d.compatibleAlternates, c)
+			}
+		}
+	}()
+	for _, c := range cands {
+		if c.usable != "" || c.kind != discrete {
+			continue
+		}
+		choice.Preferred = c.name
+		choice.PreferredAvailable = true
+		if best == c {
+			choice.Reason = "os-performance"
+			break
+		}
+		if cfg.Mode == graphics.High {
+			if len(c.dmabufExts) != 0 && c.props.u32(vendorOffset) == best.props.u32(vendorOffset) {
+				choice.Reason = "os-performance"
+				return c, nil
+			}
+			choice.Reason = "compositor"
+		}
+	}
+	return best, nil
+}
+
+// Recreate from a clean device after partial initialization. Never copy
+// a live device or move synchronization primitives to a new address.
+func tryAlternates(list []*candidate, first error) (*device, error) {
+	for _, c := range list {
+		d := &device{instance: instance.handle, inst: instance.funcs, pipelines: map[pipeKey]uintptr{}, passPipes: map[passKey]uintptr{}}
+		if d.create(c) == nil && d.setup() == nil {
+			v := graphics.Decision()
+			v.Reason = "hardware-fallback"
+			graphics.Selected(v)
+			return d, nil
+		}
+		d.destroy()
+	}
+	return nil, first
+}

@@ -1,0 +1,87 @@
+package d3d11
+
+import (
+	"github.com/egoist/mygo/internal/gpu/d3d11/device"
+	"github.com/egoist/mygo/internal/graphics"
+	"syscall"
+	"time"
+	"unsafe"
+)
+
+func (r *Renderer) Name() string                     { return (&Frames{r: r}).Name() }
+func (r *Renderer) ObserveUploads(q *graphics.Frame) { r.observation = q }
+
+type displayRoute struct {
+	monitor      uintptr
+	checked      time.Time
+	known, cross bool
+}
+
+var monitorForRoute = user32.NewProc("MonitorFromWindow")
+var queryFrequency = syscall.NewLazyDLL("kernel32.dll").NewProc("QueryPerformanceFrequency")
+
+// A refresh counter is evidence about a past present, never proof of the
+// on-screen time of the frame that just returned from Render.
+func (r *Renderer) CollectPresentation(q *graphics.Frame) {
+	if r.swapChain == 0 || r.putOff || r.unpresented || r.aside != "" || r.redrew == redrewNothing {
+		q.Submitted = false
+		return
+	}
+	const statistics, lastPresent = 16, 17
+	var id uint32
+	if !failed(call(r.swapChain, lastPresent, uintptr(unsafe.Pointer(&id)))) {
+		q.SubmittedID = id
+	}
+	var s struct {
+		Present, Refresh, Sync, Padding uint32
+		QPC, GPU                        int64
+	}
+	if !failed(call(r.swapChain, statistics, uintptr(unsafe.Pointer(&s)))) && s.QPC > 0 {
+		q.FlipID, q.FlipRefresh, q.SyncRefresh, q.SyncQPC = s.Present, s.Refresh, s.Sync, s.QPC
+		var f int64
+		if ok, _, _ := queryFrequency.Call(uintptr(unsafe.Pointer(&f))); ok != 0 {
+			q.Frequency = f
+		}
+	}
+	if r.hwnd == 0 {
+		return
+	}
+	monitor, _, _ := monitorForRoute.Call(r.hwnd, 2)
+	if monitor == 0 {
+		return
+	}
+	if r.route.monitor == monitor && time.Since(r.route.checked) < 5*time.Second {
+		q.OutputKnown, q.CrossAdapter = r.route.known, r.route.cross
+		return
+	}
+	r.route = displayRoute{monitor: monitor, checked: time.Now()}
+	owner, ok := device.MonitorOwner(monitor)
+	if !ok {
+		return
+	}
+	var dev, rendering uintptr
+	if failed(call(r.device, 0, uintptr(unsafe.Pointer(&iidIDXGIDevice)), uintptr(unsafe.Pointer(&dev)))) {
+		return
+	}
+	defer free(&dev)
+	if failed(call(dev, dxgiDevGetAdapter, uintptr(unsafe.Pointer(&rendering)))) {
+		return
+	}
+	defer free(&rendering)
+	type desc struct {
+		Description                      [128]uint16
+		Vendor, Device, Subsys, Revision uint32
+		Video, System, Shared            uintptr
+		LUID                             uint64
+	}
+	var b desc
+	if !failed(call(rendering, 8, uintptr(unsafe.Pointer(&b)))) {
+		q.OutputKnown = true
+		q.CrossAdapter = owner != b.LUID
+		r.route.known, r.route.cross = true, q.CrossAdapter
+	}
+}
+func (r *Renderer) uploadComplete(start time.Time, bytes int) {
+	r.observation.UploadBytes += int64(bytes)
+	r.observation.UploadUS += time.Since(start).Microseconds()
+}

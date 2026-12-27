@@ -270,6 +270,7 @@ func runEditor(args []string) {
 	if data, e := os.ReadFile(prefsPath()); e == nil {
 		json.Unmarshal(data, &h.prefs)
 	}
+	configureGraphics(h.prefs)
 	mygo.App.SetName("DeziroSlides")
 	mygo.App.SetLanguages("zh-Hans", "en")
 	mygo.App.SetLocale(h.prefs.Locale())

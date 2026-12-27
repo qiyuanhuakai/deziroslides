@@ -46,6 +46,7 @@ type guideSet struct {
 	x, y []float32
 }
 type nativeEditor struct {
+	gpu                                  graphicsDisplay
 	seq                                  *motionTimeline
 	film                                 *canvasFilm
 	sourceBar                            *ui.Signal[*sourceStrip]

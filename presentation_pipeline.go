@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/qiyuanhuakai/deziroslides/internal/graphics"
 	"github.com/qiyuanhuakai/deziroslides/internal/presenter"
 	"github.com/qiyuanhuakai/deziroslides/internal/stage"
 )
@@ -27,6 +28,7 @@ type sampleJob struct {
 }
 
 type liveSample struct {
+	gpu *graphics.Frame
 	sampleJob
 	frame                     *stage.Delta
 	err                       error
@@ -299,6 +301,9 @@ func (a *audienceSurface) paintScreen(p *ui.Painter, box ui.Rect, speaker bool) 
 	displayed := *f
 	displayed.View.Zoom = float32(a.ink.View.Zoom)
 	displayed.View.Center = [2]float32{float32(a.ink.View.Center[0]), float32(a.ink.View.Center[1])}
+	if v != nil && v.trace != nil && v.trace == a.liveMetrics() {
+		v.gpu = graphics.Observe(p)
+	}
 	began := time.Now()
 	warm := a.renderer.PrewarmTraces
 	if speaker {

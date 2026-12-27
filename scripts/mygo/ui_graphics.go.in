@@ -1,0 +1,127 @@
+package ui
+
+import (
+	"github.com/egoist/mygo/internal/graphics"
+	"os"
+	"runtime"
+	"time"
+)
+
+type GPUCost = graphics.Cost
+type GraphicsFrame = graphics.Frame
+
+// ConfigureGraphics supplies process-local preferences before the first
+// shared renderer, including any asynchronous window prewarm.
+func ConfigureGraphics(mode string, recent []GPUCost) bool {
+	return graphics.Configure(graphics.Config{Mode: mode, Recent: recent})
+}
+
+func (p *Painter) GraphicsDevice() GraphicsFrame {
+	var info GraphicsFrame
+	p.Accelerated()
+	if h, ok := p.e.host.(*windowHost); ok {
+		h.deviceState(&info)
+	}
+	return info
+}
+
+// ObserveGraphics follows the rest of the current window frame on its UI
+// thread. Read the result only on that same thread after painting. No
+// per-window or global subscriber is retained after present returns.
+func (p *Painter) ObserveGraphics() *GraphicsFrame {
+	h, ok := p.e.host.(*windowHost)
+	if !ok || !h.framing {
+		return nil
+	}
+	if h.observation == nil {
+		h.observation = &GraphicsFrame{}
+		h.spillsAtStart = p.e.spilled()
+	}
+	return h.observation
+}
+func (h *windowHost) deviceState(g *GraphicsFrame) {
+	c := graphics.Decision()
+	g.Mode, g.Selection, g.Preferred = c.Mode, c.Reason, c.Preferred
+	g.Budget, g.Free, g.DesktopPixels = c.Budget, c.Free, c.DesktopPixels
+	g.OSOverride, g.RankAvailable = c.OSOverride, c.PreferredAvailable
+	g.Hardware = h.gpu != nil && !software(h.gpu)
+	if h.gpu != nil {
+		switch runtime.GOOS {
+		case "linux":
+			g.Backend = "Vulkan"
+		case "windows":
+			g.Backend = "Direct3D 11"
+		default:
+			g.Backend = "GPU"
+		}
+		if r, ok := h.gpu.(interface{ Name() string }); ok {
+			g.Device = r.Name()
+		}
+		if !g.Hardware {
+			if runtime.GOOS == "windows" {
+				g.Fallback = "warp"
+			} else {
+				g.Fallback = "software-device"
+			}
+		}
+	} else {
+		g.Backend = "CPU"
+		switch {
+		case os.Getenv("MYGO_GPU") == "0":
+			g.Fallback = "disabled"
+			g.Selection, g.Preferred = "", ""
+			g.RankAvailable = false
+			g.Budget, g.Free = 0, 0
+		case h.gpuWaiting:
+			g.Fallback = "preparing"
+		case !h.retryAt.IsZero():
+			g.Fallback = "recovering"
+		case !h.gpuTried:
+			g.Fallback = "pending"
+		default:
+			g.Fallback = "no-surface"
+		}
+	}
+}
+
+type graphicsObserver interface {
+	ObserveUploads(*GraphicsFrame)
+	CollectPresentation(*GraphicsFrame)
+}
+
+func (h *windowHost) observeSubmit(start time.Time) {
+	q := h.observation
+	h.observation = nil
+	q.SubmitUS = time.Since(start).Microseconds()
+	q.Submitted, q.Deferred = !h.deferred, h.deferred
+	h.deviceState(q)
+	if n := h.e.spilled(); n > h.spillsAtStart {
+		q.SpillPaths = n - h.spillsAtStart
+	}
+	if r, ok := h.gpu.(graphicsObserver); ok {
+		r.ObserveUploads(nil)
+		if !h.deferred {
+			r.CollectPresentation(q)
+		}
+	}
+}
+func (e *engine) measuredFinishSpills() {
+	if h, ok := e.host.(*windowHost); ok && h.observation != nil {
+		t := time.Now()
+		e.finishSpills()
+		h.observation.FinishSpillsUS += time.Since(t).Microseconds()
+		return
+	}
+	e.finishSpills()
+}
+func (l *pathSpill) measureFlush() {
+	q := l.watch
+	if q == nil {
+		l.draw.Over(&l.dst, &l.mini, l.pend)
+		return
+	}
+	t := time.Now()
+	l.draw.Over(&l.dst, &l.mini, l.pend)
+	q.SpillPixels += uint64(l.pend.Dx()) * uint64(l.pend.Dy())
+	q.SpillUS += time.Since(t).Microseconds()
+}

@@ -165,6 +165,10 @@ func (r desktopRun) play(mode presentationMode) *show {
 }
 func (r desktopRun) stage() {
 	r.example("flow")
+	reporting := os.Getenv("SLIDES_TEST_GRAPHICS") != ""
+	if reporting {
+		mygo.RunOnMain(r.editor.startTrace)
+	}
 	sh := r.play(readingView)
 	a := sh.surface
 	r.wait("flow title", func() bool {
@@ -195,6 +199,19 @@ func (r desktopRun) stage() {
 		a.command("prev")
 	})
 	r.wait("reverse", func() bool { return a.current.Step == 0 })
+	if reporting {
+		mygo.RunOnMain(func() {
+			r.editor.endTrace()
+			playback := r.editor.perf.playback
+			requireDesktop(playback != nil && len(playback.recent()) > 0, "missing measured draws")
+			g := graphicsStats(playback.recent())
+			log.Printf("Editor graphics %+v, audience %+v, samples %d/%d", r.editor.gpu.info, g.Last, g.Submit.Samples, len(playback.recent()))
+			requireDesktop(r.editor.gpu.info.Backend != "", "missing editor graphics backend")
+			if os.Getenv("MYGO_GPU") == "0" {
+				requireDesktop(!r.editor.gpu.info.Hardware && r.editor.gpu.info.Fallback == "disabled", "software fallback mislabeled")
+			}
+		})
+	}
 	mygo.RunOnMain(r.stopShow)
 	matrix, err := store.NewExample("matrix", "en", "")
 	checkDesktop(err)

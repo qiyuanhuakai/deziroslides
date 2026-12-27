@@ -1,0 +1,23 @@
+//go:build linux && !android && (amd64 || arm64 || loong64)
+
+package vulkan
+
+import (
+	"github.com/egoist/mygo/internal/graphics"
+	"time"
+)
+
+func (r *Renderer) ObserveUploads(q *graphics.Frame) { r.observation = q }
+func (r *Renderer) CollectPresentation(q *graphics.Frame) {
+	if r.redrew == redrewNothing {
+		q.Submitted = false
+	}
+}
+func (r *Renderer) uploadStart(rects []rectXYWH, bpp int) func() {
+	start := time.Now()
+	var bytes int64
+	for _, v := range rects {
+		bytes += int64(v.w) * int64(v.h) * int64(bpp)
+	}
+	return func() { r.observation.UploadBytes += bytes; r.observation.UploadUS += time.Since(start).Microseconds() }
+}

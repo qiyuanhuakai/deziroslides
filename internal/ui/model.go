@@ -5,6 +5,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"github.com/qiyuanhuakai/deziroslides/internal/graphics"
 	"math"
 	"strconv"
 	"strings"
@@ -31,26 +32,28 @@ func init() {
 }
 
 type Prefs struct {
-	RecentShapes string `json:"recentShapes,omitempty"`
-	NoSnap       bool   `json:"noSnap,omitempty"`
-	Rulers       bool   `json:"rulers,omitempty"`
-	SnapOff      uint16 `json:"snapOff,omitempty"`
-	SnapGrid     bool   `json:"snapGrid,omitempty"`
-	SnapReach    int    `json:"snapReach,omitempty"`
-	GridStep     int    `json:"gridStep,omitempty"`
-	Margin       int    `json:"safeMargin,omitempty"`
-	Density      string `json:"density,omitempty"`
-	FontUnit     string `json:"fontUnit,omitempty"`
-	NoPreviews   bool   `json:"noPreviews,omitempty"`
-	Language     string `json:"language"`
-	Material     string `json:"material"`
-	Dark         bool   `json:"dark"`
-	Strip        bool   `json:"strip"`
-	Auto         bool   `json:"auto"`
-	AutoInstall  bool   `json:"autoInstall"`
-	Keep         bool   `json:"keep"`
-	WheelZoom    bool   `json:"wheelZoom,omitempty"`
-	ReverseWheel bool   `json:"reverseWheel,omitempty"`
+	Graphics     string            `json:"graphics,omitempty"`
+	GPUHistory   *[4]graphics.Cost `json:"graphicsCosts,omitempty"`
+	RecentShapes string            `json:"recentShapes,omitempty"`
+	NoSnap       bool              `json:"noSnap,omitempty"`
+	Rulers       bool              `json:"rulers,omitempty"`
+	SnapOff      uint16            `json:"snapOff,omitempty"`
+	SnapGrid     bool              `json:"snapGrid,omitempty"`
+	SnapReach    int               `json:"snapReach,omitempty"`
+	GridStep     int               `json:"gridStep,omitempty"`
+	Margin       int               `json:"safeMargin,omitempty"`
+	Density      string            `json:"density,omitempty"`
+	FontUnit     string            `json:"fontUnit,omitempty"`
+	NoPreviews   bool              `json:"noPreviews,omitempty"`
+	Language     string            `json:"language"`
+	Material     string            `json:"material"`
+	Dark         bool              `json:"dark"`
+	Strip        bool              `json:"strip"`
+	Auto         bool              `json:"auto"`
+	AutoInstall  bool              `json:"autoInstall"`
+	Keep         bool              `json:"keep"`
+	WheelZoom    bool              `json:"wheelZoom,omitempty"`
+	ReverseWheel bool              `json:"reverseWheel,omitempty"`
 }
 
 // Locale also drives MyGo's built-in text editing and accessibility labels.

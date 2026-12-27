@@ -1,0 +1,168 @@
+package device
+
+import (
+	"github.com/egoist/mygo/internal/graphics"
+	"syscall"
+	"unsafe"
+)
+
+// DXGI_ADAPTER_DESC1 has pointer-sized memory fields on both supported
+// targets. The software flag also excludes WARP when it is enumerated.
+type desc1 struct {
+	Description                            [128]uint16
+	VendorID, DeviceID, SubSysID, Revision uint32
+	Video, System, Shared                  uintptr
+	LUID                                   uint64
+	Flags                                  uint32
+}
+type outputDesc struct {
+	Name                     [32]uint16
+	Left, Top, Right, Bottom int32
+	Attached                 uint32
+	Rotation                 uint32
+	Monitor                  uintptr
+}
+
+var adapter1IID = syscall.GUID{Data1: 0x29038f61, Data2: 0x3839, Data3: 0x4626, Data4: [8]byte{0x91, 0xfd, 0x08, 0x68, 0x79, 0x01, 0x1a, 0x05}}
+
+func candidateInfo(adapter uintptr) (graphics.Adapter, bool) {
+	var info desc1
+	const getDesc1 = 10
+	if int32(deviceCall(adapter, getDesc1, uintptr(unsafe.Pointer(&info)))) < 0 || info.Flags&2 != 0 {
+		return graphics.Adapter{}, false
+	}
+	a := graphics.Adapter{Name: syscall.UTF16ToString(info.Description[:])}
+	const enumOutputs, getOutputDesc = 7, 7
+	for j := uintptr(0); ; j++ {
+		var output uintptr
+		if int32(deviceCall(adapter, enumOutputs, j, uintptr(unsafe.Pointer(&output)))) < 0 {
+			break
+		}
+		var d outputDesc
+		ok := int32(deviceCall(output, getOutputDesc, uintptr(unsafe.Pointer(&d)))) >= 0
+		deviceCall(output, release)
+		if ok && d.Attached != 0 {
+			a.Attached = true
+			if d.Left == 0 && d.Top == 0 {
+				a.Primary = true
+			}
+			a.DesktopPixels += uint64(max(0, d.Right-d.Left)) * uint64(max(0, d.Bottom-d.Top))
+		}
+	}
+	const queryVideoMemoryInfo = 14
+	iid := syscall.GUID{Data1: 0x645967a4, Data2: 0x1392, Data3: 0x4310, Data4: [8]byte{0xa7, 0x98, 0x80, 0x53, 0xce, 0x3e, 0x93, 0xfd}}
+	var a3 uintptr
+	if int32(deviceCall(adapter, 0, uintptr(unsafe.Pointer(&iid)), uintptr(unsafe.Pointer(&a3)))) >= 0 {
+		var m struct{ Budget, Current, Available, Reserved uint64 }
+		if int32(deviceCall(a3, queryVideoMemoryInfo, 0, 0, uintptr(unsafe.Pointer(&m)))) >= 0 {
+			a.Budget, a.Used = m.Budget, m.Current
+		}
+		deviceCall(a3, release)
+	}
+	return a, true
+}
+
+// Before the first window obtains a shared device, try the ranked list and
+// fall back through the other hardware. Explicit user choices delegate to
+// Windows. The stock device path remains available for old DXGI versions.
+func preferredAdapter(try func(uintptr, uintptr) bool) bool {
+	cfg := graphics.Active()
+	explicit := userChoseGPU()
+	if cfg.Mode == graphics.System || explicit {
+		_, choice := graphics.Order(cfg, nil, explicit, false)
+		graphics.Selected(choice)
+		return false
+	}
+	if procCreateDXGIFactory1.Find() != nil {
+		return false
+	}
+	iid := syscall.GUID{Data1: 0xc1b6694f, Data2: 0xff09, Data3: 0x44a9, Data4: [8]byte{0xb0, 0x3c, 0x77, 0x90, 0x0a, 0x0a, 0x1d, 0x17}}
+	var factory uintptr
+	makeFactory := func() bool {
+		hr, _, _ := procCreateDXGIFactory1.Call(uintptr(unsafe.Pointer(&iid)), uintptr(unsafe.Pointer(&factory)))
+		return int32(hr) >= 0
+	}
+	ranked := makeFactory()
+	if !ranked {
+		iid = syscall.GUID{Data1: 0x770aae78, Data2: 0xf26f, Data3: 0x4dba, Data4: [8]byte{0xa8, 0x29, 0x25, 0x3c, 0x83, 0xd1, 0xb3, 0x87}}
+		if !makeFactory() {
+			return false
+		}
+	}
+	defer deviceCall(factory, release)
+	var list []graphics.Adapter
+	var handles []uintptr
+	const enumByPreference, performance, enumAdapters1 = 29, 2, 12
+	for i := uintptr(0); ; i++ {
+		var adapter, hr uintptr
+		if ranked {
+			hr = deviceCall(factory, enumByPreference, i, performance, uintptr(unsafe.Pointer(&adapter1IID)), uintptr(unsafe.Pointer(&adapter)))
+		} else {
+			hr = deviceCall(factory, enumAdapters1, i, uintptr(unsafe.Pointer(&adapter)))
+		}
+		if int32(hr) < 0 {
+			break
+		}
+		defer deviceCall(adapter, release)
+		if a, ok := candidateInfo(adapter); ok {
+			list = append(list, a)
+			handles = append(handles, adapter)
+		}
+	}
+	order, choice := graphics.Order(cfg, list, false, ranked)
+	for i, k := range order {
+		if try(handles[k], unknown) {
+			if i != 0 {
+				choice.Reason = "hardware-fallback"
+			}
+			a := list[k]
+			choice.Budget = a.Budget
+			choice.Free = a.Budget - min(a.Budget, a.Used)
+			graphics.Selected(choice)
+			return true
+		}
+	}
+	choice.Reason = "no-hardware"
+	graphics.Selected(choice)
+	return false
+}
+
+// MonitorOwner reports the adapter driving a particular display. On
+// hybrid systems it can differ from the adapter owning the swap chain.
+// Device identifiers never leave the renderer.
+func MonitorOwner(monitor uintptr) (uint64, bool) {
+	if monitor == 0 || procCreateDXGIFactory1.Find() != nil {
+		return 0, false
+	}
+	iid := syscall.GUID{Data1: 0x770aae78, Data2: 0xf26f, Data3: 0x4dba, Data4: [8]byte{0xa8, 0x29, 0x25, 0x3c, 0x83, 0xd1, 0xb3, 0x87}}
+	var factory uintptr
+	hr, _, _ := procCreateDXGIFactory1.Call(uintptr(unsafe.Pointer(&iid)), uintptr(unsafe.Pointer(&factory)))
+	if int32(hr) < 0 {
+		return 0, false
+	}
+	defer deviceCall(factory, release)
+	const enumAdapters1, enumOutputs, getOutputDesc, getDesc1 = 12, 7, 7, 10
+	for i := uintptr(0); ; i++ {
+		var a uintptr
+		if int32(deviceCall(factory, enumAdapters1, i, uintptr(unsafe.Pointer(&a)))) < 0 {
+			return 0, false
+		}
+		defer deviceCall(a, release)
+		for j := uintptr(0); ; j++ {
+			var o uintptr
+			if int32(deviceCall(a, enumOutputs, j, uintptr(unsafe.Pointer(&o)))) < 0 {
+				break
+			}
+			var d outputDesc
+			ok := int32(deviceCall(o, getOutputDesc, uintptr(unsafe.Pointer(&d)))) >= 0
+			deviceCall(o, release)
+			if ok && d.Attached != 0 && d.Monitor == monitor {
+				var desc desc1
+				if int32(deviceCall(a, getDesc1, uintptr(unsafe.Pointer(&desc)))) < 0 {
+					return 0, false
+				}
+				return desc.LUID, true
+			}
+		}
+	}
+}
