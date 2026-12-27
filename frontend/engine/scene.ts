@@ -1,5 +1,6 @@
 import { shapeD } from "./shapeGeometry";
 import { constrain } from "./constraints";
+import { DenseLayers } from "./denseLayers";
 import { Effects } from "./motion/effects";
 import { MotionPainter } from "./motion/paint";
 import { countText } from "./motion/parts";
@@ -108,6 +109,11 @@ const radius = (o: Obj) =>
       : px(o.style?.radius ?? (o.type === "text" ? 0 : 14));
 export class Scene {
   private effects = new Effects(this);
+  private dense = new DenseLayers(this);
+  releaseBuffers() {
+    this.dense.destroy();
+    this.effects.destroy();
+  }
   private painter = new MotionPainter(this);
   readonly stage = document.createElement("div");
   readonly wires = svg("svg");
@@ -164,7 +170,7 @@ export class Scene {
   destroy() {
     this.syncClock(0);
     this.fields.length = 0;
-    this.effects.destroy();
+    this.releaseBuffers();
     this.painter.clear();
     this.stage.remove();
   }
@@ -211,7 +217,7 @@ export class Scene {
       scratch.remove();
     }
   }
-  draw(frame: Frame, i: number) {
+  draw(frame: Frame, i: number, playback?: { scale: number; pixels: number }) {
     if (!frame.constrained)
       frame = constrain(
         frame,
@@ -231,6 +237,7 @@ export class Scene {
     } = stageFrame(this.deck.plan, frame, i, this.flat);
     frame = staged;
     if (!frame.continuous || sid !== this.sceneKey) this.detail.clear();
+    if (sid !== this.sceneKey) this.dense.resetPaths();
     this.sceneKey = sid;
     this.stage.style.backgroundColor = color(
       background(this.deck.plan, i, frame),
@@ -268,6 +275,7 @@ export class Scene {
       this.detail.set(id, level);
       if (z[level] === false) p.alpha = 0;
     }
+    const evaluated = playback ? performance.now() : 0;
     if (this.capture) {
       const packet = makeFrame(
         this.deck.plan,
@@ -385,10 +393,14 @@ export class Scene {
       const p = geo.get(id)!;
       node.style.display = p.alpha > 0 ? "" : "none";
       if (p.alpha <= 0) continue;
-      node.style.transform = p.css;
+      const m = playback && p.transform;
+      node.style.transform =
+        m && Math.abs(m[6] * o.w) + Math.abs(m[7] * o.h) < 1e-10
+          ? "matrix(" + m.slice(0, 6).join(",") + ")"
+          : p.css;
       node.style.opacity = String(
         o["x-slice"]
-          ? quality >= 3 || settings.transparency === false
+          ? settings.transparency === false
             ? p.alpha / (o.opacity || 1)
             : p.alpha * (o.opacity === undefined ? 0.56 : 1)
           : p.alpha,
@@ -620,7 +632,21 @@ export class Scene {
       }
     }
     this.syncClock(resolution);
+    const hasEffects =
+      frame.motion &&
+      [...frame.motion.values()].some((items) =>
+        items.some((m) => m.a.kind === "particles" && m.active),
+      );
+    const scale = playback?.scale ?? 1;
+    const pixels = playback?.pixels ?? 0;
+    const effectPixels = hasEffects ? pixels * 0.4 : 0;
+    const commit = this.dense.draw(frame, i, scale, pixels - effectPixels);
     this.painter.draw(frame);
-    this.effects.draw(frame);
+    const effectsCommit = this.effects.draw(
+      frame,
+      scale,
+      effectPixels || undefined,
+    );
+    return { evaluated, commit: commit + effectsCommit };
   }
 }

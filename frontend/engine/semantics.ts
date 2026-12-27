@@ -27,16 +27,19 @@ export function detailLevel(
 }
 
 // One policy is shared by the active surface and all its comparison views.
-// Degradation removes blur, then shadows, then translucent cuts.
+// Restore more slowly than we shed decorative work. Neither operation
+// may drop content, alter opacity or change the camera.
 export type Quality = 0 | 1 | 2 | 3;
 export class PaintBudget {
   quality: Quality = 0;
   private since = 0;
   private count = 0;
   private last = 0;
+  private healthy = 0;
   sample(now: number) {
     if (!this.since || now - this.last > 400) {
       this.since = now;
+      if (now - this.last > 400) this.healthy = 0;
       this.count = 0;
     }
     this.count++;
@@ -45,6 +48,11 @@ export class PaintBudget {
       const fps = ((this.count - 1) * 1000) / elapsed;
       if (fps < 26 && this.quality < 3)
         this.quality = (this.quality + 1) as Quality;
+      this.healthy = fps >= 48 ? this.healthy + 1 : 0;
+      if (this.healthy >= 3 && this.quality > 0) {
+        this.quality = (this.quality - 1) as Quality;
+        this.healthy = 0;
+      }
       this.count = 0;
       this.since = 0;
     }

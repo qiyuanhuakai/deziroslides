@@ -1,3 +1,4 @@
+import { layer, Plane, surfaceSize } from "../frameBuffers";
 import { AcceleratedEffects } from "./gl";
 import { pathAt, seedAt, distances, sampleLine } from "./math";
 import { clamp, mix, type MotionPoint, type MotionFrame } from "./types";
@@ -68,7 +69,7 @@ export class ParticleBatch {
     const seed = a.seed ?? 1;
     const count = Math.min(
       maxInstances,
-      Math.ceil((a.count ?? 42) / 2 ** quality),
+      Math.ceil((a.count ?? 42) / 2 ** Math.max(0, quality - 1)),
     );
     const rate = (a.rate ?? 1) * (a.reverse ? -1 : 1);
     const trail = a.trail ?? 0.038,
@@ -159,7 +160,69 @@ function software(
 export class Effects {
   private gl?: WebGL2RenderingContext;
   private gpu?: AcceleratedEffects;
-  private cpu?: CanvasRenderingContext2D;
+  private cpu?: Plane;
+  private vector?: SVGSVGElement;
+  private dropVector() {
+    this.vector?.remove();
+    this.vector = undefined;
+  }
+  // Rare environments block both canvas contexts. Reuse the evaluated
+  // capsules without advancing the clock or changing their identities.
+  private fallback(w: number, h: number, batch: ParticleBatch) {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 " + w + " " + h);
+    svg.setAttribute("aria-hidden", "true");
+    Object.assign(svg.style, {
+      position: "absolute",
+      inset: "0",
+      width: "100%",
+      height: "100%",
+      pointerEvents: "none",
+      zIndex: "2147483070",
+    });
+    svg.setAttribute("stroke-linecap", "round");
+    const a = batch.data;
+    for (let i = 0; i < batch.count * 9; i += 9) {
+      const line = document.createElementNS(ns, "line");
+      line.setAttribute("x1", String(a[i]));
+      line.setAttribute("x2", String(a[i + 2]));
+      line.setAttribute("y1", String(a[i + 1]));
+      line.setAttribute("y2", String(a[i + 3]));
+      line.setAttribute("stroke-width", String(a[i + 4]));
+      line.setAttribute(
+        "stroke",
+        "rgb(" +
+          [a[i + 5], a[i + 6], a[i + 7]]
+            .map((v) => Math.round(v * 255))
+            .join(",") +
+          ")",
+      );
+      line.setAttribute("stroke-opacity", String(a[i + 8]));
+      svg.append(line);
+    }
+    svg.classList.add("motion-effects");
+    const start = performance.now();
+    if (this.vector) this.vector.replaceWith(svg);
+    else this.scene.stage.append(svg);
+    this.vector = svg;
+    if (this.gl) (this.gl.canvas as HTMLCanvasElement).hidden = true;
+    this.cpu?.destroy();
+    this.cpu = undefined;
+    this.scene.stage.dataset.backend = "SVG";
+    return performance.now() - start;
+  }
+  private scale = 1;
+  private pixels = 16 * 1024 ** 2;
+  private report() {
+    const canvas = this.gl?.canvas;
+    const gpu =
+      canvas && this.gpu ? Math.ceil(canvas.width * canvas.height * 2.5) : 0;
+    this.scene.stage.dataset.effectBytes = String(
+      ((this.cpu?.pixels ?? 0) + gpu) * 4 +
+        (this.batch?.data.byteLength ?? 0) * (gpu ? 2 : 1),
+    );
+  }
   private unavailable = false;
   private batch?: ParticleBatch;
   private quality = 0;
@@ -177,17 +240,9 @@ export class Effects {
   };
   constructor(private scene: Scene) {}
   private create() {
-    const canvas = document.createElement("canvas");
-    canvas.className = "motion-effects";
-    canvas.setAttribute("aria-hidden", "true");
-    Object.assign(canvas.style, {
-      position: "absolute",
-      inset: "0",
-      width: "100%",
-      height: "100%",
-      pointerEvents: "none",
-      zIndex: "2147483070",
-    });
+    const canvas = layer("motion-effects");
+    canvas.hidden = true;
+    canvas.style.zIndex = "2147483070";
     this.scene.stage.append(canvas);
     return canvas;
   }
@@ -218,21 +273,29 @@ export class Effects {
       deck: { width: w, height: h },
     } = this.scene;
     const batch = this.batch;
+    let commit = 0;
     if (!batch?.count) {
+      this.dropVector();
       if (this.gl) (this.gl.canvas as HTMLCanvasElement).hidden = true;
-      if (this.cpu) this.cpu.canvas.hidden = true;
+      this.cpu?.destroy();
+      this.cpu = undefined;
+      if (this.gpu) {
+        this.gpu.destroy();
+        this.gpu = undefined;
+        this.gl!.canvas.width = 1;
+        this.gl!.canvas.height = 1;
+      }
+      this.batch = undefined;
+      this.report();
       if (stage.dataset.backend !== "SVG") stage.dataset.backend = "SVG";
-      return;
+      return 0;
     }
-    const scale =
-      Math.min(1, 2048 / Math.max(w, h)) / (this.quality > 0 ? 1.5 : 1);
-    const size = (canvas: HTMLCanvasElement) => {
-      const x = Math.max(1, Math.round(w * scale)),
-        y = Math.max(1, Math.round(h * scale));
-      if (canvas.width !== x) canvas.width = x;
-      if (canvas.height !== y) canvas.height = y;
-      canvas.hidden = false;
-    };
+    const [x, y] = surfaceSize(
+      w,
+      h,
+      this.scale / (this.quality > 0 ? 1.5 : 1),
+      this.pixels / 5,
+    );
     if (this.current !== preference) {
       this.current = preference;
       if (!this.gl?.isContextLost()) this.unavailable = false;
@@ -240,11 +303,23 @@ export class Effects {
     if (preference !== "compatGPU" && !this.unavailable) {
       try {
         const renderer = this.start();
-        size(this.gl!.canvas as HTMLCanvasElement);
-        renderer.paint(batch.data, batch.count, w, h, batch.blur);
-        if (this.cpu) this.cpu.canvas.hidden = true;
+        commit = renderer.paint(
+          batch.data,
+          batch.count,
+          w,
+          h,
+          batch.blur,
+          x,
+          y,
+        );
+        this.dropVector();
+        (this.gl!.canvas as HTMLCanvasElement).hidden = false;
+        this.cpu?.destroy();
+        this.cpu = undefined;
         stage.dataset.backend = "WebGL2";
-        return;
+        delete stage.dataset.fallback;
+        this.report();
+        return commit;
       } catch (e) {
         this.unavailable = true;
         stage.dataset.fallback =
@@ -253,18 +328,29 @@ export class Effects {
             : "GL_UNAVAILABLE";
       }
     }
-    if (this.gl) (this.gl.canvas as HTMLCanvasElement).hidden = true;
-    this.cpu ??= this.create().getContext("2d") ?? undefined;
-    if (!this.cpu) {
+    try {
+      const plane = (this.cpu ??= new Plane(stage, "motion-effects"));
+      const ctx = plane.prepare(x, y);
+      software(ctx, w, h, batch);
+      const start = performance.now();
+      const canvas = plane.commit(2147483070);
+      this.dropVector();
+      canvas.style.color = ctx.canvas.style.color;
+      canvas.style.filter = ctx.canvas.style.filter;
+      if (this.gl) (this.gl.canvas as HTMLCanvasElement).hidden = true;
+      if (preference === "compatGPU") delete stage.dataset.fallback;
+      stage.dataset.backend = "Canvas";
+      commit = performance.now() - start;
+    } catch {
       stage.dataset.fallback = "CANVAS_UNAVAILABLE";
-      stage.dataset.backend = "SVG";
-      return;
+      commit = this.fallback(w, h, batch);
     }
-    size(this.cpu.canvas);
-    software(this.cpu, w, h, batch);
-    stage.dataset.backend = "Canvas";
+    this.report();
+    return commit;
   }
-  draw(frame: Frame) {
+  draw(frame: Frame, scale = 1, pixels = 16 * 1024 ** 2) {
+    this.scale = scale;
+    this.pixels = pixels;
     this.batch?.clear();
     this.quality = frame.quality ?? 0;
     const scene = this.scene;
@@ -302,9 +388,10 @@ export class Effects {
           }
         }
       }
-    this.render();
+    return this.render();
   }
   destroy() {
+    this.dropVector();
     if (this.gl) {
       const canvas = this.gl.canvas as HTMLCanvasElement;
       canvas.removeEventListener("webglcontextlost", this.lost);
@@ -313,7 +400,7 @@ export class Effects {
       this.gl.getExtension("WEBGL_lose_context")?.loseContext();
       canvas.remove();
     }
-    this.cpu?.canvas.remove();
+    this.cpu?.destroy();
     this.gpu = this.gl = this.cpu = this.batch = undefined;
   }
 }

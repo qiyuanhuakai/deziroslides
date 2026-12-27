@@ -593,7 +593,7 @@ export class MotionPainter {
         items = frame.motion?.get(id);
       if (!items && !o["x-appearance"]) continue;
       const el = this.scene.nodes.get(id);
-      if (el && el.style.display !== "none")
+      if (el && el.style.display !== "none" && el.dataset.batched === undefined)
         this.object(frame, el, id, o, items ?? []);
       const line = this.scene.lines.get(id);
       if (!line || line.style.display === "none") continue;

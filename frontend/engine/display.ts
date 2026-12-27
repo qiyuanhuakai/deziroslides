@@ -1,3 +1,4 @@
+import { pixelBudget } from "./frameBuffers";
 import { subdeck, replay, cameraOverride } from "./replay";
 export { subdeck, replay, cameraOverride } from "./replay";
 import { clamp, ease5, mix } from "./motion/types";
@@ -36,6 +37,7 @@ export type Pane = {
 export type Painted = Pane & { state: State; step: number; events: Obj[] };
 export type DrawOptions = {
   contentOnly?: boolean;
+  outputScale?: number;
   camera?: Obj;
   continuous?: boolean;
   quality?: number;
@@ -52,6 +54,7 @@ const create = (parent: HTMLElement, cls: string) => {
 const pixels = (n: number) => n + "px";
 export class Display {
   private director?: LayoutPlayer;
+  metrics = { evaluate: 0, paint: 0, commit: 0, bytes: 0 };
   private key?: string;
   private group?: HTMLElement;
   private panes: Pane[] = [];
@@ -127,6 +130,7 @@ export class Display {
     this.key = key;
     this.release();
     root.stage.style.display = nested || views.length ? "none" : "";
+    if (nested || views.length) root.releaseBuffers();
     if (!nested && !views.length) {
       this.panes.push({ scene: root, id: "", sid, scale: 1, left: 0, top: 0 });
       return;
@@ -438,6 +442,17 @@ export class Display {
         (rects) => this.place(rects, info, local!),
       );
     }
+    const outputScale = options.outputScale;
+    const pixels = outputScale
+      ? pixelBudget(outputScale, this.deck.width, this.deck.height) /
+        Math.max(1, this.panes.length)
+      : 0;
+    const metrics = (this.metrics = {
+      evaluate: 0,
+      paint: 0,
+      commit: 0,
+      bytes: 0,
+    });
     const stage = stages(info).find((s) => s.id === local?.stageId);
     for (const pane of this.panes) {
       const { scene, id, caption, missing } = pane,
@@ -480,7 +495,10 @@ export class Display {
         if (caption.textContent !== text) caption.textContent = text;
         missing.hidden = !col.missing;
         scene.stage.style.display = col.missing ? "none" : "";
-        if (col.missing) continue;
+        if (col.missing) {
+          scene.releaseBuffers();
+          continue;
+        }
       }
       if (col && pane.id && !pane.dynamic) {
         const v = col.viewport,
@@ -501,6 +519,7 @@ export class Display {
       }
       if (pane.dynamic?.hide && !options.interactive) continue;
       const time = solo && id === solo.viewId ? ms : (col?.ms ?? hostMs);
+      const started = outputScale ? performance.now() : 0;
       let frame: Frame =
         options.contentOnly && deck === this.deck
           ? emptyFrame(deck.states[step].S)
@@ -528,7 +547,24 @@ export class Display {
       if (!views.length && scene !== this.scene) {
         scene.capture = this.scene.capture;
       }
-      scene.draw(frame, step);
+      const { evaluated, commit } = scene.draw(
+        frame,
+        step,
+        outputScale
+          ? {
+              scale: outputScale * pane.scale * (col?.viewport?.zoom ?? 1),
+              pixels,
+            }
+          : undefined,
+      );
+      if (outputScale) {
+        metrics.evaluate += evaluated - started;
+        metrics.paint += performance.now() - evaluated - commit;
+        metrics.commit += commit;
+        metrics.bytes +=
+          4 * Number(scene.stage.dataset.layerPixels ?? 0) +
+          Number(scene.stage.dataset.effectBytes ?? 0);
+      }
       if (pane.summary && col && x) {
         // Keep the accompanying text at a readable stop while the illustration
         // interpolates. Sampling two simultaneous fades leaves a blank card.

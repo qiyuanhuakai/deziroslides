@@ -44,6 +44,7 @@ export class Surface {
   display: Display;
   svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   resize: ResizeObserver;
+  scale = 1;
   constructor(
     readonly host: HTMLElement,
     readonly deck: Deck,
@@ -68,6 +69,7 @@ export class Surface {
     const w = this.host.clientWidth,
       h = this.host.clientHeight,
       k = Math.min(w / this.deck.width, h / this.deck.height);
+    if (k > 0) this.scale = k;
     this.frame.style.transform =
       "translate(" +
       (w - k * this.deck.width) / 2 +
@@ -182,6 +184,13 @@ export class Show {
   private controls: Controls;
   private predictor: Journey;
   private budget = new PaintBudget();
+  private sequence = 0;
+  private invalidated = 0;
+  private dropped = 0;
+  private invalidate = () => {
+    if (this.invalidated) this.dropped++;
+    this.invalidated++;
+  };
   private readonly flat = !CSS.supports(
     "transform",
     "matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)",
@@ -270,6 +279,9 @@ export class Show {
       deck,
       prefs.language,
     );
+    this.current.canvas.addEventListener("repaintframe", this.invalidate);
+    document.addEventListener("visibilitychange", this.invalidate);
+    document.addEventListener("fullscreenchange", this.invalidate);
     this.predictor = new Journey(deck.plan, prefs.keep);
     this.controls = new Controls(
       deck.plan,
@@ -611,8 +623,17 @@ export class Show {
           ? 0
           : s.durationMs
         : positionMs;
-    const key = [this.index, s.status, Math.floor(sample), x?.serial].join("/");
-    if (this.last !== key) {
+    const outputScale = this.current.scale * (devicePixelRatio || 1);
+    const key = [
+      this.index,
+      s.status,
+      s.direction,
+      Math.floor(sample),
+      x?.serial,
+      outputScale,
+    ].join("/");
+    if (this.invalidated || this.last !== key) {
+      this.invalidated = 0;
       const now = performance.now();
       this.current.display.draw(this.index, sample, x, {
         interactive: true,
@@ -620,12 +641,25 @@ export class Show {
         parallax: this.reduced.matches ? [0, 0] : undefined,
         continuous: moving || !!x?.local.camera,
         quality: moving ? this.budget.sample(now) : this.budget.quality,
+        outputScale,
       });
       this.controls.issues();
       if (x?.local.followMs || x?.local.soloClock)
         this.controls.timeline(sample);
       if (this.presenter) this.branches(s);
       // Expose the last frame actually drawn to desktop and browser UI tests.
+      // Diagnostics contain no slide content or screenshots. Only successful,
+      // synchronous submissions advance the visible generation and hit clock.
+      const metric = this.current.display.metrics;
+      const data = this.current.frame.dataset;
+      data.frameSeq = String(++this.sequence);
+      data.targetMs = String(sample);
+      data.evalMs = metric.evaluate.toFixed(2);
+      data.paintMs = metric.paint.toFixed(2);
+      data.commitMs = metric.commit.toFixed(2);
+      data.bufferBytes = String(metric.bytes);
+      data.dropped = String(this.dropped);
+      data.quality = String(this.budget.quality);
       this.current.frame.dataset.stepIndex = String(this.index);
       this.current.frame.dataset.positionMs = String(positionMs);
       this.current.frame.dataset.playback = s.status;
@@ -1206,7 +1240,9 @@ export class Show {
             "[data-backend]",
           ),
         ].map((el) =>
-          [el.dataset.backend, el.dataset.fallback].filter(Boolean).join(" · "),
+          [el.dataset.denseBackend, el.dataset.backend, el.dataset.fallback]
+            .filter(Boolean)
+            .join(" · "),
         ),
       );
       diagnostic.textContent =

@@ -115,7 +115,7 @@ export class AcceleratedEffects {
   private resize(w: number, h: number) {
     if (this.size === w + "x" + h) return;
     const g = this.g;
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 3; i++) {
       const tex = this.textures[i] ?? (this.textures[i] = g.createTexture()!);
       const target =
         this.targets[i] ?? (this.targets[i] = g.createFramebuffer()!);
@@ -129,8 +129,8 @@ export class AcceleratedEffects {
         g.TEXTURE_2D,
         0,
         g.RGBA,
-        w,
-        h,
+        i === 2 ? w : Math.ceil(w / 2),
+        i === 2 ? h : Math.ceil(h / 2),
         0,
         g.RGBA,
         g.UNSIGNED_BYTE,
@@ -155,11 +155,12 @@ export class AcceleratedEffects {
     width: number,
     height: number,
     glow: number,
+    w: number,
+    h: number,
   ) {
     const g = this.g;
     if (g.isContextLost()) throw Error("GL_LOST");
-    const w = g.drawingBufferWidth,
-      h = g.drawingBufferHeight;
+    this.resize(w, h);
     if (!w || !h) throw Error("GL_ALLOC");
     const dots = () => {
       g.useProgram(this.draw);
@@ -170,13 +171,12 @@ export class AcceleratedEffects {
     };
     g.bindBuffer(g.ARRAY_BUFFER, this.buffer);
     g.bufferData(g.ARRAY_BUFFER, batch, g.STREAM_DRAW, 0, 9 * n);
-    g.bindFramebuffer(g.FRAMEBUFFER, null);
+    g.bindFramebuffer(g.FRAMEBUFFER, this.targets[2]);
     g.viewport(0, 0, w, h);
     g.clear(g.COLOR_BUFFER_BIT);
     if (glow > 0) {
       const x = Math.ceil(w / 2),
         y = Math.ceil(h / 2);
-      this.resize(x, y);
       g.bindFramebuffer(g.FRAMEBUFFER, this.targets[0]);
       g.viewport(0, 0, x, y);
       g.clear(g.COLOR_BUFFER_BIT);
@@ -187,16 +187,30 @@ export class AcceleratedEffects {
       g.bindTexture(g.TEXTURE_2D, this.textures[0]);
       g.uniform2f(this.offset, glow / width, 0);
       g.drawArrays(g.TRIANGLES, 0, 3);
-      g.bindFramebuffer(g.FRAMEBUFFER, null);
+      g.bindFramebuffer(g.FRAMEBUFFER, this.targets[2]);
       g.viewport(0, 0, w, h);
       g.bindTexture(g.TEXTURE_2D, this.textures[1]);
       g.uniform2f(this.offset, 0, glow / height);
       g.drawArrays(g.TRIANGLES, 0, 3);
     }
     dots();
+    // The default framebuffer still shows the previous complete batch. Only
+    // resize and blit once the glow and all foreground instances are ready.
     const error = g.getError();
     if (error !== g.NO_ERROR)
       throw Error(error === g.OUT_OF_MEMORY ? "GL_MEMORY" : "GL_DRAW");
+    const started = performance.now();
+    const canvas = g.canvas;
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    if (g.drawingBufferWidth !== w || g.drawingBufferHeight !== h)
+      throw Error("GL_ALLOC");
+    g.bindFramebuffer(g.READ_FRAMEBUFFER, this.targets[2]);
+    g.bindFramebuffer(g.DRAW_FRAMEBUFFER, null);
+    g.blitFramebuffer(0, 0, w, h, 0, 0, w, h, g.COLOR_BUFFER_BIT, g.NEAREST);
+    if (g.isContextLost() || g.getError() !== g.NO_ERROR)
+      throw Error("GL_COMMIT");
+    return performance.now() - started;
   }
   destroy() {
     const g = this.g;

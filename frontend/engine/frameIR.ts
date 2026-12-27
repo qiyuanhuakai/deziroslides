@@ -313,7 +313,7 @@ export function stageFrame(plan: Plan, frame: Frame, i: number, flat: boolean) {
   const config = meta["x-scenes"]?.[sid];
   const settings = frame.spatial ?? config?.spatial ?? meta["x-spatial"] ?? {};
   const quality = frame.quality ?? 0;
-  if (settings.parallax && !frame.parallax && quality < 2 && !flat) {
+  if (settings.parallax && !frame.parallax && !flat) {
     const { tiltX, tiltY } = frame.state.camera;
     if (tiltX || tiltY)
       frame = { ...frame, parallax: [(tiltY || 0) * 1.5, -(tiltX || 0) * 1.5] };

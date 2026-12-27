@@ -25,3 +25,18 @@ test("paint budget ignores quiet periods and sheds effects in successive slow wi
     assert.equal(b.quality, i + 1);
   }
 });
+test("recovery needs sustained headroom, with a gap between thresholds", () => {
+  const budget = new PaintBudget();
+  let now = 1;
+  const run = (step: number, count: number) => {
+    for (let i = 0; i < count; i++) budget.sample((now += step));
+  };
+  run(100, 16);
+  assert.equal(budget.quality, 1);
+  run(16, 200);
+  assert.equal(budget.quality, 1);
+  run(32, 90);
+  assert.equal(budget.quality, 1);
+  run(16, 400);
+  assert.equal(budget.quality, 0);
+});

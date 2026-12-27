@@ -251,3 +251,20 @@ test("native table cells return unchanged after bars, radial and signed summary"
     }
   }
 });
+
+test("effects survive platforms with no graphics contexts", async ({
+  page,
+}, info) => {
+  const screen = await open(page, info, 12000);
+  await page.keyboard.press("ArrowRight");
+  await expect(screen).toHaveAttribute("data-position-ms", "640");
+  await page.evaluate(() => {
+    HTMLCanvasElement.prototype.getContext = () => null;
+  });
+  await page.keyboard.press("ArrowRight");
+  const stage = screen.locator(".stage").first();
+  await expect(stage).toHaveAttribute("data-fallback", "CANVAS_UNAVAILABLE");
+  await expect(stage).toHaveAttribute("data-backend", "SVG");
+  await expect(stage.locator("svg.motion-effects line").first()).toBeAttached();
+  await expect(screen).toHaveAttribute("data-step-index", "2");
+});
