@@ -162,7 +162,9 @@ func (a *audienceSurface) screen(speaker bool) ui.Element {
 		Style(s.Grow(1), s.MinHeight(0), s.MinWidth(0), s.Width(s.Fill), s.Background(s.RGB(0, 0, 0)), s.Overflow(s.Clip),
 			s.Dynamic(func() s.Attr {
 				switch a.cursor.Get() {
-				case "laser", "pen", "highlighter", "eraser":
+				case "laser":
+					return s.Cursor(s.CursorNone)
+				case "pen", "highlighter", "eraser":
 					return s.Cursor(s.CursorCrosshair)
 				case "divider":
 					return s.Cursor(s.CursorResizeEW)
@@ -260,8 +262,17 @@ func (a *audienceSurface) prepare(st presenter.State) sampleJob {
 		a.current.View.Zoom = float32(st.View.Zoom)
 		a.current.View.Center = [2]float32{float32(st.View.Center[0]), float32(st.View.Center[1])}
 	}
-	if prev.Tool != st.Tool {
-		a.cursor.Set(st.Tool)
+	// The red dot replaces the local cursor only while it is drawn. A
+	// temporary Ctrl laser can cover any tool without changing that tool.
+	if prev.Tool != st.Tool || prev.Laser.Active != st.Laser.Active || prev.Blackout != st.Blackout || prev.Status != st.Status && st.Laser.Active {
+		cursor := st.Tool
+		if cursor == "laser" {
+			cursor = "pointer"
+		}
+		if st.Laser.Active && st.Blackout != "white" && st.Blackout != "black" && st.Status != "ended" {
+			cursor = "laser"
+		}
+		a.cursor.Set(cursor)
 	}
 	if prev.View != st.View || prev.Laser != st.Laser || prev.Blackout != st.Blackout || len(prev.Strokes) != len(st.Strokes) || prev.Status != st.Status {
 		a.repaint()

@@ -843,6 +843,12 @@ body:has(> .bar:not([hidden])) #app > :is(.live-controls, .stage-nav) {
   cursor: var(--ink-cursor) !important;
 }
 
+/* A Ctrl laser temporarily overrides the nib over the slide, including links. */
+.frame[data-laser][data-tool],
+.frame[data-laser][data-tool] * {
+  cursor: none !important;
+}
+
 .live-controls .live-widget {
   display: inline-flex;
   gap: 8px;

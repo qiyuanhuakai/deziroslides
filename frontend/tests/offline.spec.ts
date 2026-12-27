@@ -258,8 +258,35 @@ test("offline dual display, speaker controls, reverse, seek and annotations", as
   const cursor = () => frame.evaluate((el) => getComputedStyle(el).cursor);
   const nib = await cursor();
   expect(nib).toContain("url(");
+  await page.keyboard.down("Control");
+  try {
+    await page.mouse.down();
+    await page.mouse.move(540, 350);
+    await expect(frame.locator(".light.live")).toHaveCount(1);
+    await expect(frame).toHaveCSS("cursor", "none");
+    await expect(partner.locator("#main .light.live")).toHaveCount(1);
+    await page.mouse.up();
+  } finally {
+    await page.keyboard.up("Control");
+  }
+  await expect(frame).toHaveCSS("cursor", nib);
+  await expect(frame.locator(".light.live")).toHaveCount(0);
+  await partner.keyboard.press("l");
+  await expect(frame).toHaveAttribute("data-tool", "laser");
+  await page.mouse.move(515, 310);
+  await expect(frame).toHaveCSS("cursor", "none");
+  await expect(frame.locator(".light.live")).toHaveCount(1);
+  await expect(partner.locator("#main .frame").first()).toHaveCSS(
+    "cursor",
+    "none",
+  );
+  await expect(partner.locator("[data-cmd=pen]")).not.toHaveCSS(
+    "cursor",
+    "none",
+  );
   await partner.keyboard.press("h");
   await expect(frame).toHaveAttribute("data-tool", "highlighter");
+  await expect(frame).not.toHaveCSS("cursor", "none");
   expect(await cursor()).not.toEqual(nib);
   await page.mouse.move(220, 430);
   await page.mouse.down();

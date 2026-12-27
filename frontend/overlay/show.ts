@@ -107,7 +107,7 @@ export class Surface {
     const l = s.laser,
       light = l.active ? l.x + "," + l.y : "";
     if (light !== this.lastLight) {
-      const prev = this.frame.querySelector<HTMLElement>(".live");
+      const prev = this.frame.querySelector<HTMLElement>(".light.live");
       if (prev) {
         prev.classList.remove("live");
         prev.style.animation = "";
@@ -123,6 +123,10 @@ export class Surface {
       }
       this.lastLight = light;
     }
+    this.frame.toggleAttribute(
+      "data-laser",
+      l.active && s.blackout === "none" && s.status !== "ended",
+    );
     this.frame.dataset.tool = s.tool;
     const last = s.strokes.at(-1),
       token =
