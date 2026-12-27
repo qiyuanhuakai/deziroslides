@@ -49,7 +49,7 @@ type nativeEditor struct {
 	seq                                  *motionTimeline
 	film                                 *canvasFilm
 	sourceBar                            *ui.Signal[*sourceStrip]
-	sourceRecent                         []string
+	sourceRecent, typstRecent            []string
 	sourceDocked                         bool
 	sheet                                *ui.Signal[*dataDock]
 	part                                 *canvasPart
@@ -192,7 +192,7 @@ func (e *nativeEditor) close() {
 	if d := e.editingSource(); d != nil {
 		d.stop()
 	}
-	e.sourceRecent = nil
+	e.sourceRecent, e.typstRecent = nil, nil
 	e.thumbs.close()
 	e.renderer.Release()
 	resource.Shared.TrimIdle(time.Now())
@@ -223,7 +223,7 @@ func (e *nativeEditor) refresh(v CanvasView) {
 	if changed {
 		if workspace {
 			e.gridGrant = [3]string{}
-			e.sourceRecent = nil
+			e.sourceRecent, e.typstRecent = nil, nil
 			e.brush = nil
 			e.crop = nil
 			if prev != nil {

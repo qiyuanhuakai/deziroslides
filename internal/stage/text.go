@@ -42,7 +42,7 @@ type layoutKey struct {
 	size, weight, line, letter, width, height float32
 	italic, underline                         bool
 	kind, language, marked, codeTheme         string
-	numbers, fit, nowrap, inlineMath          bool
+	numbers, fit, nowrap, inlineMath, typst   bool
 	minSize, paragraphGap, tabSize            float32
 	ratio                                     float32
 }
@@ -117,7 +117,7 @@ func textKey(n *Node, w, h float32) layoutKey {
 	if kind != "code" && kind != "markdown" && (kind == "edge" || !strings.ContainsAny(raw, "<&")) {
 		kind = ""
 	}
-	return layoutKey{text: raw, inlineMath: !n.EditingSource && (n.Kind == "text" || n.Kind == "shape" || n.Kind == "markdown") && strings.Contains(raw, "$"), family: family, align: align, vertical: store.Str(st["verticalAlign"]), size: max(.1, min(2048, value(st, "fontSize", size))), weight: float32(FontWeight(st)), line: value(st, "lineHeight", 1.2), letter: value(st, "letterSpacing", 0), width: w, height: h, italic: st["italic"] == true, underline: st["underline"] == true, kind: kind, language: n.Language, codeTheme: store.Str(st["codeTheme"]), marked: code, numbers: n.Data["numbers"] != false, fit: st["boxMode"] == "shrink" || n.AutoFit && store.Str(st["boxMode"]) == "", nowrap: st["boxMode"] == "grow" || st["noWrap"] == true, tabSize: value(st, "tabSize", 0), minSize: value(st, "minFontSize", 0), paragraphGap: max(0, value(st, "paragraphGap", 0)), ratio: 1}
+	return layoutKey{text: raw, typst: st["mathSyntax"] == "typst", inlineMath: !n.EditingSource && (n.Kind == "text" || n.Kind == "shape" || n.Kind == "markdown") && strings.Contains(raw, "$"), family: family, align: align, vertical: store.Str(st["verticalAlign"]), size: max(.1, min(2048, value(st, "fontSize", size))), weight: float32(FontWeight(st)), line: value(st, "lineHeight", 1.2), letter: value(st, "letterSpacing", 0), width: w, height: h, italic: st["italic"] == true, underline: st["underline"] == true, kind: kind, language: n.Language, codeTheme: store.Str(st["codeTheme"]), marked: code, numbers: n.Data["numbers"] != false, fit: st["boxMode"] == "shrink" || n.AutoFit && store.Str(st["boxMode"]) == "", nowrap: st["boxMode"] == "grow" || st["noWrap"] == true, tabSize: value(st, "tabSize", 0), minSize: value(st, "minFontSize", 0), paragraphGap: max(0, value(st, "paragraphGap", 0)), ratio: 1}
 }
 func shape(k layoutKey) *textLayout {
 	align := s.Start
@@ -134,7 +134,7 @@ func shape(k layoutKey) *textLayout {
 	plain := k.text
 	var formulas *mathRuns
 	if k.inlineMath {
-		formulas = &mathRuns{}
+		formulas = &mathRuns{typst: k.typst}
 	}
 	if k.kind != "" || formulas != nil {
 		spans, plain = spanRows(k, formulas)

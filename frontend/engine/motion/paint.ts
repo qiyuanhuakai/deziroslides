@@ -72,7 +72,11 @@ function composeText(
 ) {
   const layer = document.createElement("div");
   layer.className = "face";
-  layer.innerHTML = rich(to.content ?? to.text ?? "");
+  layer.innerHTML = rich(
+    to.content ?? to.text ?? "",
+    false,
+    to.style?.mathSyntax === "typst",
+  );
   Object.assign(layer.style, full, {
     height: "auto",
     top: "50%",

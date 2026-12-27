@@ -283,6 +283,13 @@
   "sourceCode": ["代码源码", "Code source"],
   "sourceFloat": ["跟随对象", "Follow object"],
   "sourceDock": ["停靠到底部", "Dock at bottom"],
+  "mathSyntax": ["公式语法","Math syntax"],
+  "mathSyntaxHint": ["按所选语法预览，不改写已有源码。Typst 支持数学表达式。","Preview with the selected syntax and keep the source. Typst supports math expressions."],
+  "inlineEquation": ["行内公式","Inline equation"],
+  "inlineDefault": ["本框默认语法","Default syntax for this box"],
+  "inlineTypst": ["Typst 行内公式","Typst inline math"],
+  "inlineTeX": ["LaTeX 行内公式","LaTeX inline math"],
+  "inlineSelection": ["请选择一段不含 $ 的单行文字，或把光标放在插入处。","Select a single line without $ or place the caret at the insertion point."],
   "sourceTemplates": ["结构", "Templates"],
   "sourceSymbols": ["符号", "Symbols"],
   "sourceRecent": ["最近使用", "Recent"],
@@ -3152,8 +3159,8 @@
     "Highlight lines"
   ],
   "equationSource": [
-    "LaTeX 源码",
-    "LaTeX source"
+    "公式源码",
+    "Equation source"
   ],
   "blockMath": [
     "独立公式",

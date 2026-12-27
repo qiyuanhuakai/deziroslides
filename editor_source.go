@@ -99,6 +99,13 @@ func (d *editDialog) beginSource() error {
 		theme: ui.NewSignal(store.Str(store.Obj(base["style"])["codeTheme"])), nowrap: ui.NewSignal(store.Obj(base["style"])["noWrap"] == true),
 		input: ui.NewSignal(store.Str(base["source"])), language: ui.NewSignal(store.Str(base["language"])), lines: ui.NewSignal(store.Str(base["codeLines"])), number: ui.NewSignal(store.Str(data["number"])), align: ui.NewSignal(align), flag: ui.NewSignal(flag),
 		status: ui.NewSignal(""), docked: ui.NewSignal(e.sourceDocked), enlarged: ui.NewSignal(false), zoom: ui.NewSignal(float32(1.8)), stamp: ui.NewSignal(0)}
+	if d.kind == "equation" {
+		syntax := "latex"
+		if data["syntax"] == "typst" {
+			syntax = "typst"
+		}
+		s.language.Set(syntax)
+	}
 	s.original = s.values()
 	e.sourceBar.Set(s)
 	s.refreshSource()
@@ -133,7 +140,7 @@ func (d *sourceStrip) requestPreview() {
 	if v == d.last {
 		return
 	}
-	if d.kind != "equation" || strings.TrimSpace(v.text) == "" || d.last.text == v.text && d.last.flag == v.flag {
+	if d.kind != "equation" || strings.TrimSpace(v.text) == "" || d.last.text == v.text && d.last.flag == v.flag && d.last.language == v.language {
 		d.refreshSource()
 		return
 	}
@@ -144,7 +151,7 @@ func (d *sourceStrip) requestPreview() {
 	d.parsing = true
 	ctx := d.ctx
 	go func() {
-		result, err := stage.ParseEquation(v.text, v.flag)
+		result, err := stage.ParseMathSource(v.text, v.flag, v.language)
 		ctx.Post(func() {
 			d.parsing = false
 			if d.editingSource() != d || d.rev != d.cv.Revision {
@@ -184,6 +191,11 @@ func (d *sourceStrip) draftNode(v sourceState) (*stage.Node, O, error) {
 	case "equation":
 		data := store.Ensure(o, "data")
 		data["display"] = v.flag
+		if v.language == "typst" {
+			data["syntax"] = "typst"
+		} else if data["syntax"] == "typst" {
+			delete(data, "syntax")
+		}
 		if s := strings.TrimSpace(v.number); s != "" {
 			data["number"] = s
 		} else {
@@ -347,8 +359,12 @@ func (d *sourceStrip) confirm(explicit bool) error {
 		d.renderer.AcceptEquation(d.shown)
 		src := d.last.text
 		if len(src) <= 4096 {
-			recent := slices.DeleteFunc(d.sourceRecent, func(s string) bool { return s == src })
-			d.sourceRecent = append([]string{src}, recent[:min(5, len(recent))]...)
+			list := &d.sourceRecent
+			if d.last.language == "typst" {
+				list = &d.typstRecent
+			}
+			recent := slices.DeleteFunc(*list, func(s string) bool { return s == src })
+			*list = append([]string{src}, recent[:min(5, len(recent))]...)
 		}
 	}
 	d.finish()

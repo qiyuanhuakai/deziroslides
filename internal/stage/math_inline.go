@@ -12,12 +12,15 @@ import (
 // reserves the exact width, ascent and descent on the surrounding baseline.
 var inlinePattern = regexp.MustCompile(`\$\$[^$]+\$\$|\$[^$\n]+\$`)
 
+var mathPrefix = regexp.MustCompile(`(?i)^\s*(typst|latex)\s*:`)
+
 type mathRun struct {
 	box   formulaBox
 	color s.Color
 	at    ui.Point
 }
 type mathRuns struct {
+	typst bool
 	index int
 	runs  map[int]mathRun
 	draw  []mathRun
@@ -35,7 +38,12 @@ func (a *mathRuns) split(src string, size float32, ink s.Color, add func(string)
 		if strings.TrimSpace(raw) == "" || len(a.runs) >= 256 {
 			continue
 		}
-		tree, err := parseMath(raw, mark == 2)
+		typst := a.typst
+		if prefix := mathPrefix.FindStringSubmatch(raw); len(prefix) == 2 {
+			typst = strings.EqualFold(prefix[1], "typst")
+			raw = raw[len(prefix[0]):]
+		}
+		tree, err := parseSyntax(raw, mark == 2, true, typst)
 		if err != nil {
 			continue
 		}

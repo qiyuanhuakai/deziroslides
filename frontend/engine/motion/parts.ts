@@ -40,6 +40,7 @@ export function paragraphKeys(o: Obj, levels = false) {
   div.innerHTML = rich(
     o.type === "markdown" ? o.source : (o.content ?? o.text ?? ""),
     o.type === "markdown",
+    o.style?.mathSyntax === "typst",
   );
   return [...new Set(paragraphNodes(div, levels).map((p) => p.key))];
 }

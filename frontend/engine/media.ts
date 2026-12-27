@@ -9,6 +9,7 @@ type SourceCrop = {
   height: number;
 };
 import katex from "katex";
+import { typstMath } from "./formula";
 import hljs from "highlight.js/lib/core";
 import python from "highlight.js/lib/languages/python";
 import javascript from "highlight.js/lib/languages/javascript";
@@ -47,9 +48,10 @@ export function renderFormula(
   el: HTMLElement,
   source: string,
   displayMode = true,
+  typst = false,
 ) {
   try {
-    katex.render(source, el, {
+    katex.render(typst ? typstMath(source, displayMode) : source, el, {
       displayMode,
       trust: false,
       throwOnError: true,
@@ -364,7 +366,12 @@ export function renderMedia(
   el.replaceChildren();
   switch (kind) {
     case "equation":
-      renderFormula(el, source, config.display !== false);
+      renderFormula(
+        el,
+        source,
+        config.display !== false,
+        config.syntax === "typst",
+      );
       if (config.display !== false && config.number) {
         const label = document.createElement("span");
         label.className = "equation-number";
@@ -394,10 +401,10 @@ export function renderMedia(
       if (dataset) el.append(chart(o, dataset, config));
       break;
     case "markdown":
-      el.innerHTML = rich(source, true);
+      el.innerHTML = rich(source, true, o.style?.mathSyntax === "typst");
       break;
     default:
-      el.innerHTML = rich(content);
+      el.innerHTML = rich(content, false, o.style?.mathSyntax === "typst");
   }
   if (o["x-caption"] && !back && o.style?.captionPosition !== "hidden") {
     const caption = document.createElement("div");

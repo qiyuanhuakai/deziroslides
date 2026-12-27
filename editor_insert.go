@@ -18,6 +18,8 @@ import (
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
+const defaultTeX = `\sum_{i=1}^{n} i = \frac{n(n+1)}{2}`
+
 func (d *editDialog) newContent(kind string) O {
 	wh := map[string][2]float64{"image": {630, 430}, "figure": {842, 490}, "chart": {768, 390}, "table": {740, 326}, "code": {754, 285}, "equation": {810, 148}, "markdown": {855, 330}}[kind]
 	w, h := store.Viewport(d.deck())
@@ -26,7 +28,7 @@ func (d *editDialog) newContent(kind string) O {
 	o := O{"id": store.Unique(kind), "type": kind, "role": role, "x": (w - wh[0]*k) / 2, "y": (h - wh[1]*k) / 2, "w": wh[0] * k, "h": wh[1] * k}
 	switch kind {
 	case "equation":
-		o["source"] = `\sum_{i=1}^{n} i = \frac{n(n+1)}{2}`
+		o["source"] = defaultTeX
 		o["style"] = O{"textAlign": "center"}
 	case "code":
 		o["language"] = "python"

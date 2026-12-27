@@ -416,3 +416,93 @@ test("custom shapes, a free elbow and math annotations remain live offline", asy
   await expect(page.locator(".equation-number")).toHaveText("(3a)");
   await expect(page.locator(".katex")).toHaveCount(1);
 });
+
+test("Typst math, mixed inline math, retained source and invalid input offline", async ({
+  page,
+  context,
+}, info) => {
+  const elements = [
+    {
+      id: "sum",
+      type: "equation",
+      x: 64,
+      y: 36,
+      w: 810,
+      h: 128,
+      source: "sum_(i=1)^n i = (n(n+1))/2",
+      data: { syntax: "typst", number: "7" },
+    },
+    {
+      id: "text",
+      type: "text",
+      x: 64,
+      y: 181,
+      w: 810,
+      h: 95,
+      content: "结果 $typst: a / b$ 和 $x^2$。",
+    },
+    {
+      id: "bad",
+      type: "text",
+      x: 64,
+      y: 280,
+      w: 810,
+      h: 90,
+      content: 'keep $typst: #read("file")$ and $typst: sqrt($',
+    },
+    {
+      id: "boxdefault",
+      type: "text",
+      x: 40,
+      y: 370,
+      w: 390,
+      h: 90,
+      style: { mathSyntax: "typst" },
+      content: "$a / b$ plus $latex: a / b$",
+    },
+    {
+      id: "tex",
+      type: "equation",
+      x: 64,
+      y: 390,
+      w: 810,
+      h: 95,
+      source: "a / b",
+    },
+  ];
+  const doc = {
+    schemaVersion: "2.0.0",
+    meta: { viewport: { width: 960, height: 540 } },
+    sections: [{ id: "section", slideIds: ["s"] }],
+    slides: [{ id: "s", sceneId: "scene" }],
+    scenes: [{ id: "scene", base: { elements }, steps: [] }],
+  };
+  const src = info.outputPath("ty.deziro.json"),
+    packed = info.outputPath("ty.dzs"),
+    html = info.outputPath("ty.html"),
+    back = info.outputPath("back.deziro.json");
+  writeFileSync(src, JSON.stringify(doc));
+  for (const [op, from, to] of [
+    ["convert", src, packed],
+    ["convert", packed, back],
+    ["export", packed, html],
+  ])
+    execFileSync(cli, [op, from, to], { windowsHide: true });
+  const out = JSON.parse(readFileSync(back, "utf8")).scenes[0].base.elements;
+  expect(out[0].data.syntax).toBe("typst");
+  expect(out[0].source).toBe(elements[0].source);
+  expect(out[1].content).toBe(elements[1].content);
+  await context.setOffline(true);
+  const problems: string[] = [];
+  page.on("pageerror", (err) => problems.push(err.message));
+  await page.goto(pathToFileURL(html).href);
+  await expect(page.locator("[data-id=sum] .mfrac")).toHaveCount(1);
+  await expect(page.locator(".equation-number")).toHaveText("(7)");
+  await expect(page.locator("[data-id=text] .katex")).toHaveCount(2);
+  await expect(page.locator("[data-id=text] .mfrac")).toHaveCount(1);
+  await expect(page.locator("[data-id=boxdefault] .mfrac")).toHaveCount(1);
+  await expect(page.locator("[data-id=tex] .mfrac")).toHaveCount(0);
+  await expect(page.locator("[data-id=bad]")).toContainText("#read");
+  await expect(page.locator("[data-id=bad]")).toContainText("sqrt(");
+  expect(problems).toEqual([]);
+});

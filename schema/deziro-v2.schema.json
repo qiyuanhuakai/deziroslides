@@ -145,6 +145,7 @@
     },
     "elementStyle":{"type":"object","properties":{
       "boxMode":{"enum":["grow","wrap","fixed","shrink"]},
+      "mathSyntax":{"enum":["latex","typst"],"description":"Default syntax inside dollar delimiters. Omitted means LaTeX."},
       "minFontSize":{"type":"number","exclusiveMinimum":0},"noWrap":{"type":"boolean"},
       "brightness":{"type":"number","minimum":0},"contrast":{"type":"number","minimum":0},
       "saturation":{"type":"number","minimum":0},"grayscale":{"type":"boolean"},

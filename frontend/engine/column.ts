@@ -101,7 +101,7 @@ export class ColumnText {
       const markdown = o["x-kind"] === "markdown";
       const raw = markdown ? o["x-source"] : (o.content ?? o.text);
       if (!raw || typeof raw !== "string") continue;
-      fragment.innerHTML = rich(raw, markdown);
+      fragment.innerHTML = rich(raw, markdown, o.style?.mathSyntax === "typst");
       const content = words(fragment);
       if (!content) continue;
       const a = parts.get(role) ?? [];

@@ -27,6 +27,14 @@ func (t *contextTarget) childTools(k string) []desktop.Choice {
 		}
 	}
 	switch k {
+	case "inlineEquation":
+		options("typst:inlineTypst latex:inlineTeX", "")
+		if t.x == nil && (t.kind == "text" || t.kind == "shape") {
+			out = append(out, desktop.Choice{Label: t.T("inlineDefault"), Children: []desktop.Choice{
+				{ID: "inlineSyntax=latex", Label: "LaTeX", Selected: t.style["mathSyntax"] != "typst"},
+				{ID: "inlineSyntax=typst", Label: "Typst", Selected: t.style["mathSyntax"] == "typst"},
+			}})
+		}
 	case "controlOrder":
 		options("first:controlFirst earlier:controlEarlier later:controlLater last:controlLast", "")
 	case "instanceParams", "instanceFields", "instanceItems":
@@ -245,6 +253,12 @@ func (t *contextTarget) runTool(id string) {
 		return
 	}
 	switch k {
+	case "inlineSyntax":
+		if v == "typst" || v == "latex" {
+			t.setStyle("mathSyntax", v)
+		}
+	case "inlineEquation":
+		t.insertInlineEquation(v)
 	case "styleBrush", "motionBrush":
 		t.fail(t.startBrush(k, v == "many"))
 	case "pinContext":

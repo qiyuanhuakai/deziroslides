@@ -20,16 +20,64 @@ var sourceTemplates = [][2]string{
 	{"sourceAligned", `\begin{aligned}a &= b+c \\ &= d\end{aligned}`},
 }
 
+const typstExample = "sum_(i=1)^n i = (n (n+1)) / 2"
+
+var typstTemplates = [][2]string{
+	{"sourceFraction", "(a + b) / c"}, {"sourceRoot", "sqrt(x)"},
+	{"sourceScript", "x_i^2"}, {"sourceWrap", "lr((x))"},
+	{"sourceSum", "sum_(i=1)^n x_i"}, {"sourceInt", "integral_a^b f(x) dif x"},
+	{"sourceMat", "mat(a, b; c, d)"}, {"sourcePair", "cases(x & x >= 0, -x & x < 0)"},
+	{"sourceAligned", `a &= b + c \ &= d`},
+}
+
+func (d *sourceStrip) switchSyntax(syntax string) {
+	if d.area != nil && d.area.Composing() {
+		d.notify(d.T("imeFinish"))
+		return
+	}
+	if syntax == d.language.Peek() || syntax != "latex" && syntax != "typst" {
+		return
+	}
+	// Only switch the untouched placeholder. Preserve authored source at all times.
+	if !d.editing && d.original.text == defaultTeX && (d.input.Peek() == typstExample || d.input.Peek() == defaultTeX) {
+		if syntax == "typst" {
+			d.input.Set(typstExample)
+		} else {
+			d.input.Set(defaultTeX)
+		}
+	}
+	d.language.Set(syntax)
+	d.schedule()
+	if d.area != nil {
+		d.area.Focus()
+	}
+}
+
 func (d *sourceStrip) inputMenu() {
+	syntax := d.language.Get()
+	templates := sourceTemplates
+	history := d.sourceRecent
+	if syntax == "typst" {
+		templates = typstTemplates
+		history = d.typstRecent
+	}
+	d.Select(d.T("mathSyntax"), syntax, []desktop.Choice{{ID: "latex", Label: "LaTeX"}, {ID: "typst", Label: "Typst"}}, d.switchSyntax).Style(s.Width(105), s.MinWidth(93), s.Height(29), s.NoShrink(true)).Tooltip(d.T("mathSyntaxHint"))
 	var menu, symbols, recent []desktop.Choice
-	for _, opt := range sourceTemplates {
+	for _, opt := range templates {
 		menu = append(menu, desktop.Choice{ID: opt[1], Label: d.T(opt[0])})
 	}
 	for _, pair := range strings.Fields(`α\alpha β\beta γ\gamma Δ\Delta π\pi μ\mu σ\sigma λ\lambda Ω\Omega θ\theta ϕ\phi ∞\infty ≠\ne ≈\approx ≤\leq ≥\geq ±\pm ×\times →\to ∈\in ∂\partial ∇\nabla`) {
 		symbol, command, _ := strings.Cut(pair, `\`)
-		symbols = append(symbols, desktop.Choice{ID: `\` + command + " ", Label: symbol + "   " + `\` + command})
+		code := `\` + command
+		if syntax == "typst" {
+			code = command
+			if v, ok := map[string]string{"infty": "oo", "ne": "!=", "approx": "approx", "leq": "<=", "geq": ">=", "pm": "plus.minus", "times": "times", "to": "->", "in": "in", "partial": "diff"}[command]; ok {
+				code = v
+			}
+		}
+		symbols = append(symbols, desktop.Choice{ID: code + " ", Label: symbol + "   " + code})
 	}
-	for _, f := range d.sourceRecent {
+	for _, f := range history {
 		label := []rune(strings.Join(strings.Fields(f), " "))
 		if len(label) > 32 {
 			label = append(label[:32], '…')
@@ -135,7 +183,7 @@ func (d *sourceStrip) tools(label string) {
 		ui.Row().Style(centeredRow, fillRest, s.Gap(5), s.Overflow(s.ScrollX)).Children(func() {
 			ui.Text(label).Style(s.SingleLine(true), s.FontSize(13), s.FontWeight(s.Bold), s.NoShrink(true))
 			if d.kind == "equation" {
-				d.inputMenu()
+				ui.Dynamic(d.inputMenu)
 			}
 			ui.Dynamic(func() {
 				big := d.enlarged.Get()

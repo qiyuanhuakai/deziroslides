@@ -1,11 +1,14 @@
 import katex from "katex";
+import { typstMath, formulaProblem } from "./formula";
 
 // The parser and limits follow the standalone player. MyGo lays out the
 // resulting MathML natively, including fractions, scripts and matrices.
 export function bind() {
-  return (text: string, display: boolean) => {
+  return (text: string, display: boolean, typst = false) => {
+    let tex = text;
     try {
-      return katex.renderToString(text, {
+      if (typst) tex = typstMath(text, display);
+      return katex.renderToString(tex, {
         displayMode: display,
         output: "mathml",
         throwOnError: true,
@@ -15,16 +18,7 @@ export function bind() {
         maxSize: 12,
       });
     } catch (err) {
-      const e = err as { position?: number; length?: number; message?: string };
-      const i = e.position ?? text.length;
-      return JSON.stringify({
-        reason: (e.message ?? "Invalid formula")
-          .replace(/^KaTeX parse error: /, "")
-          .split(/ at (?:position|end of input)/)[0]
-          .slice(0, 220),
-        offset: Array.from(text.slice(0, i)).length,
-        token: text.slice(i, i + Math.min(72, e.length ?? 1)),
-      });
+      return JSON.stringify(formulaProblem(err, text, tex, typst));
     }
   };
 }

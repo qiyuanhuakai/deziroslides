@@ -31,8 +31,8 @@ var mathModule = jsruntime.Bundle("math.js", mathProgram)
 var mathVM = resource.Table[bool, *jsruntime.Instance]{Owner: resource.NewScope(), Kind: resource.Scenes}
 
 type mathSource struct {
-	source  string
-	display bool
+	source         string
+	display, typst bool
 }
 
 var parsed = resource.Table[mathSource, *mathNode]{Kind: resource.Layouts}
@@ -59,12 +59,15 @@ type mathNode struct {
 }
 
 type MathError struct {
+	Syntax string `json:"-"`
 	Offset int    `json:"offset"`
 	Token  string `json:"token"`
 	Reason string `json:"reason"`
 }
 
-func (e *MathError) Error() string { return fmt.Sprintf("LaTeX [%d] %s", 1+e.Offset, e.Reason) }
+func (e *MathError) Error() string {
+	return fmt.Sprintf("%s [%d] %s", cmp.Or(e.Syntax, "LaTeX"), 1+e.Offset, e.Reason)
+}
 func (m *mathNode) prepare(display bool, depth int) (int, error) {
 	if depth > 96 {
 		return 0, errors.New("MATH_LIMIT")
@@ -93,12 +96,16 @@ func parseMath(source string, display bool) (*mathNode, error) {
 	return parseFormula(source, display, true)
 }
 func parseFormula(source string, display, retain bool) (*mathNode, error) {
+	return parseSyntax(source, display, retain, false)
+}
+
+func parseSyntax(source string, display, retain, typst bool) (*mathNode, error) {
 	if len(source) > 32768 {
 		return nil, errors.New("MATH_LIMIT")
 	}
 	mathLock.Lock()
 	defer mathLock.Unlock()
-	id := mathSource{source, display}
+	id := mathSource{source, display, typst}
 	if cached, ok := parsed.Get(id); ok {
 		return cached, nil
 	}
@@ -113,7 +120,7 @@ func parseFormula(source string, display, retain bool) (*mathNode, error) {
 		// program. Call data is released by jsruntime.Instance.Call.
 		mathVM.Put(true, vm, int64(len(mathProgram))*4+(2<<20))
 	}
-	markup, err := vm.Call(moejs.String(source), engine.Bool(display))
+	markup, err := vm.Call(moejs.String(source), engine.Bool(display), engine.Bool(typst))
 	if err != nil {
 		return nil, err
 	}
@@ -123,6 +130,9 @@ func parseFormula(source string, display, retain bool) (*mathNode, error) {
 	if len(markup) > 0 && markup[0] == '{' {
 		var problem MathError
 		if json.Unmarshal(markup, &problem) == nil {
+			if typst {
+				problem.Syntax = "Typst"
+			}
 			return nil, &problem
 		}
 	}
@@ -144,6 +154,7 @@ type formulaKey struct {
 	text    string
 	display bool
 	size    float32
+	typst   bool
 }
 type formulaBox struct {
 	width, above, below float32
@@ -436,18 +447,25 @@ type Equation struct {
 }
 
 func equationKey(n *Node) formulaKey {
-	return formulaKey{cmp.Or(n.SourceText, n.Text), n.Data["display"] != false, max(2, min(2048, value(n.Style, "fontSize", 26)))}
+	return formulaKey{cmp.Or(n.SourceText, n.Text), n.Data["display"] != false, max(2, min(2048, value(n.Style, "fontSize", 26))), n.Data["syntax"] == "typst"}
 }
 func equationCost(k formulaKey) int64 { return int64(640 + len(k.text)*168) }
 
 // ParseEquation handles the interpreter and XML work without accessing fonts.
 // Only DraftEquation on the rendering thread measures glyphs.
 func ParseEquation(text string, display bool) (*Equation, error) {
-	tree, err := parseFormula(text, display, false)
+	return ParseMathSource(text, display, "latex")
+}
+
+// ParseMathSource keeps the author's source verbatim. Syntax is a part of
+// both parse and layout cache identity, including in previews.
+func ParseMathSource(text string, display bool, syntax string) (*Equation, error) {
+	typst := syntax == "typst"
+	tree, err := parseSyntax(text, display, false, typst)
 	if err != nil {
 		return nil, err
 	}
-	return &Equation{key: formulaKey{text, display, 0}, tree: tree}, nil
+	return &Equation{key: formulaKey{text, display, 0, typst}, tree: tree}, nil
 }
 
 // Drafts own a single immutable layout. Intermediate keystrokes never enter
@@ -462,12 +480,12 @@ func (r *Renderer) DraftEquation(n *Node) error {
 		return nil
 	}
 	var tree *mathNode
-	if f := n.Equation; f != nil && f.key.text == key.text && f.key.display == key.display {
+	if f := n.Equation; f != nil && f.key.text == key.text && f.key.display == key.display && f.key.typst == key.typst {
 		tree = f.tree
 	}
 	if tree == nil {
 		var err error
-		tree, err = parseFormula(key.text, key.display, false)
+		tree, err = parseSyntax(key.text, key.display, false, key.typst)
 		if err != nil {
 			return err
 		}
@@ -481,7 +499,7 @@ func (r *Renderer) DraftEquation(n *Node) error {
 }
 func (r *Renderer) AcceptEquation(n *Node) {
 	if d := n.Equation; d != nil && d.key == equationKey(n) {
-		parsed.Put(mathSource{d.key.text, d.key.display}, d.tree, int64(384+len(d.key.text)*130))
+		parsed.Put(mathSource{d.key.text, d.key.display, d.key.typst}, d.tree, int64(384+len(d.key.text)*130))
 		r.formulas.Put(d.key, d.box, equationCost(d.key))
 	}
 }
@@ -493,7 +511,7 @@ func (r *Renderer) mathLayout(n *Node) formulaBox {
 	if box, ok := r.formulas.Get(key); ok {
 		return box
 	}
-	ast, err := parseMath(key.text, key.display)
+	ast, err := parseSyntax(key.text, key.display, true, key.typst)
 	var box formulaBox
 	if err == nil {
 		box = ast.layout(key.size, 0)

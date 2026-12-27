@@ -154,11 +154,11 @@ func (t *contextTarget) valid() bool {
 type contextSet struct{ primary, secondary string }
 
 var contextSets = map[string]contextSet{
-	"run":            {"styleBrush fontFamily fontSize bold italic underline color highlight fontUp fontDown localZoom apply", "strike superscript subscript bullets numbering indentIn indentOut clearFormat runLink pasteKeep pasteMatch pasteBare cancel textOptions paragraphAlign verticalAlign"},
-	"text":           {"styleBrush fontFamily fontSize color bold paragraphAlign verticalAlign textStyles bg border boxMode editContent", "italic underline fontUp fontDown highlight textOptions shadowLevel borderWidth linePattern boxDefault boxClearDefault styleOrigin findText replaceText"},
+	"run":            {"styleBrush fontFamily fontSize inlineEquation bold italic underline color highlight fontUp fontDown localZoom apply", "strike superscript subscript bullets numbering indentIn indentOut clearFormat runLink pasteKeep pasteMatch pasteBare cancel textOptions paragraphAlign verticalAlign"},
+	"text":           {"styleBrush fontFamily fontSize inlineEquation color bold paragraphAlign verticalAlign textStyles bg border boxMode editContent", "italic underline fontUp fontDown highlight textOptions shadowLevel borderWidth linePattern boxDefault boxClearDefault styleOrigin findText replaceText"},
 	"dateTime":       {"editContent fontFamily fontSize color bold paragraphAlign bg border", "fontUp fontDown verticalAlign textOptions"},
 	"pathPoints":     {"pathAdd pathDelete pathSmooth pathCorner pathClosed", "shapeMenu border"},
-	"shape":          {"shapeMenu shapeStyle bg border linePattern editContent fontSize color paragraphAlign verticalAlign", "mirrorObject shadowLevel borderWidth opacityMenu fontFamily bold italic underline fontUp fontDown textOptions"},
+	"shape":          {"shapeMenu shapeStyle bg border linePattern editContent fontSize color paragraphAlign verticalAlign", "inlineEquation mirrorObject shadowLevel borderWidth opacityMenu fontFamily bold italic underline fontUp fontDown textOptions"},
 	"edge":           {"stroke lineWeight linePattern lineRoute lineReverse arrowHeads lineLabel bend", "resetBend lineFromFree lineToFree opacityMenu"},
 	"image":          {"relink crop photoFit photoFill ratioLock photoReset mask", "mirrorObject photoFrame photoAspect photoStretch correction captionOptions border borderWidth shadowLevel opacityMenu textOptions trimTransparent styleOrigin editContent"},
 	"svg":            {"relink crop photoFit photoFill ratioLock photoReset color", "mirrorObject photoFrame photoAspect photoStretch mask captionOptions border borderWidth shadowLevel opacityMenu styleOrigin editContent"},
@@ -210,6 +210,9 @@ func (t *contextTarget) layout() ([]string, []string) {
 			first = append(first, "controlProps", "controlOrder")
 		}
 		p = append(first, p...)
+	}
+	if t.kind == "run" && t.x != nil && t.x.part != nil {
+		p = slices.DeleteFunc(p, func(s string) bool { return s == "inlineEquation" })
 	}
 	if t.kind == "shape" && pathShape(store.Str(t.item["shape"])) {
 		p = append([]string{"pathEdit"}, p...)
@@ -352,8 +355,9 @@ func (t *contextTarget) title(key string) string {
 }
 
 var contextualIcons = map[string]string{
-	"styleBrush": "styleBrush",
-	"bold":       "bold", "underline": "underline", "italic": "italic", "strike": "strike", "fontUp": "fontUp", "fontDown": "fontDown",
+	"styleBrush":     "styleBrush",
+	"inlineEquation": "equation",
+	"bold":           "bold", "underline": "underline", "italic": "italic", "strike": "strike", "fontUp": "fontUp", "fontDown": "fontDown",
 	"cropApply": "check", "cropCancel": "closeWindow", "zoomOut": "zoomOut", "zoomIn": "zoomIn", "partBack": "prev", "editContent": "pen", "paragraphAlign": "alignLeft", "verticalAlign": "verticalAlign", "ratioLock": "ratioLock", "crop": "crop", "relink": "relink", "apply": "check", "cancel": "closeWindow", "localZoom": "zoomIn",
 	"addMotion": "addMotion", "preview": "preview", "duplicate": "duplicate", "group": "group", "ungroup": "ungroup", "alignTools": "alignCenter", "exchangeXY": "swap", "copySource": "duplicate", "lockObject": "ratioLock",
 }
