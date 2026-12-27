@@ -296,6 +296,10 @@ func (e *nativeEditor) paint(p *ui.Painter, r ui.Rect) {
 		e.paintCrop(p, tr, accent)
 		return
 	}
+	if b := e.brush; b != nil && b.rangeDraft != nil {
+		b.rangeDraft.paintSelection(p, tr, accent)
+		return
+	}
 	if e.text != nil {
 		e.text.paintSelection(p, tr, accent)
 		return

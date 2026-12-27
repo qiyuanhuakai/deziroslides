@@ -143,6 +143,14 @@ func (e *nativeEditor) pointer(ev ui.PointerEvent) {
 		e.seq.trialPointer(ev)
 		return
 	}
+	if b := e.brush; b != nil && b.rangeDraft != nil {
+		if ev.Kind != ui.PointerPress {
+			e.fail(e.dragBrush(ev))
+			return
+		}
+		b.rangeDraft = nil
+		e.repaint()
+	}
 	if e.film != nil && e.film.press(ev) {
 		return
 	}
@@ -188,7 +196,11 @@ func (e *nativeEditor) pointer(ev ui.PointerEvent) {
 		}
 		if e.brush != nil {
 			_, target := e.hit(x, y)
-			e.fail(e.paintOnto(target))
+			if e.brush.sample != nil && target != "" {
+				e.fail(e.pressBrush(target, pt))
+			} else {
+				e.fail(e.paintOnto(target))
+			}
 			return
 		}
 		if e.placing != "" {

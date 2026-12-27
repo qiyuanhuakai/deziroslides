@@ -6,17 +6,20 @@ import (
 	"strings"
 
 	s "github.com/egoist/mygo/style"
+	rt "github.com/egoist/mygo/ui/richtext"
 	"github.com/qiyuanhuakai/deziroslides/internal/stage"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
 type brushSession struct {
-	sticky  bool
-	kind    string
-	effects []O
-	source  string
-	scene   string
-	x, y    float64
+	sample     *rt.Attributes
+	rangeDraft *inlineEdit
+	sticky     bool
+	kind       string
+	effects    []O
+	source     string
+	scene      string
+	x, y       float64
 }
 
 // Only copy presentation properties. In particular, local crop coordinates,
@@ -67,6 +70,7 @@ func (e *nativeEditor) endBrush() {
 		return
 	}
 	e.brush = nil
+	e.repaint()
 	e.cursor.Set(s.CursorDefault)
 	e.hint.Set("")
 	e.toolsChanged()
@@ -76,6 +80,13 @@ func (e *nativeEditor) startBrush(kind string, sticky bool) error {
 	if e.brush != nil && e.brush.kind == kind && e.brush.sticky == sticky {
 		e.endBrush()
 		return nil
+	}
+	var sample *rt.Attributes
+	if x := e.text; kind == "styleBrush" && x != nil {
+		if x.pending != nil && strings.TrimSpace(x.doc.Text().PlainText()) == "" {
+			return errors.New(t("nothingToBrush"))
+		}
+		sample = x.brushSample()
 	}
 	if err := e.commitText(); err != nil {
 		return err
@@ -100,6 +111,8 @@ func (e *nativeEditor) startBrush(kind string, sticky bool) error {
 		if len(b.effects) == 0 {
 			return errors.New(t("nothingToBrush"))
 		}
+	} else if sample != nil {
+		b.sample = sample
 	} else {
 		if err := e.h.act("copyStyle", ""); err != nil {
 			return err
@@ -115,6 +128,12 @@ func (e *nativeEditor) startBrush(kind string, sticky bool) error {
 	hint := t("brushOnceHint")
 	if sticky {
 		hint = t("brushManyHint")
+	}
+	if sample != nil {
+		hint = t("textBrushOnce")
+		if sticky {
+			hint = t("textBrushMany")
+		}
 	}
 	e.hint.Set(t(kind) + " · " + hint)
 	e.toolsChanged()

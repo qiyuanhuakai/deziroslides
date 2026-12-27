@@ -197,6 +197,12 @@ func (x *inlineEdit) patchText(text rt.Text) O {
 	return patch
 }
 
+func (e *nativeEditor) textOnNode(n *stage.Node, obj O, prop string) *inlineEdit {
+	raw := store.Str(obj[prop])
+	doc := rt.NewDocument(inlineContent(raw, n.Style))
+	return &inlineEdit{e: e, blink: time.Now(), id: n.ID, scene: e.h.sceneID, rev: e.cv.Revision, doc: doc, property: prop, raw: raw, initial: doc.Version(), style: n.Style, initialStyle: store.Obj(obj["style"]), box: n.Box}
+}
+
 func (e *nativeEditor) editObject(id string) { e.editAt(id, nil) }
 func (e *nativeEditor) editAt(id string, where *ui.Point) {
 	if t := e.seq; t != nil && !t.finishPose() {
@@ -243,9 +249,8 @@ func (e *nativeEditor) editAt(id string, where *ui.Point) {
 		if n.ID != id || n.Master {
 			continue
 		}
-		raw := store.Str(obj[prop])
-		doc := rt.NewDocument(inlineContent(raw, n.Style))
-		x := &inlineEdit{e: e, blink: time.Now(), id: id, scene: e.h.sceneID, rev: e.cv.Revision, doc: doc, property: prop, raw: raw, initial: doc.Version(), style: n.Style, initialStyle: store.Obj(obj["style"]), box: n.Box}
+		x := e.textOnNode(n, obj, prop)
+		doc := x.doc
 		caret := doc.Text().Len()
 		if e.carets != nil {
 			if i, ok := e.carets[x.key()]; ok {

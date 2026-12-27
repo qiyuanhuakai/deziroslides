@@ -153,8 +153,8 @@ func (t *contextTarget) valid() bool {
 type contextSet struct{ primary, secondary string }
 
 var contextSets = map[string]contextSet{
-	"run":            {"fontFamily fontSize bold italic underline color highlight fontUp fontDown localZoom apply", "strike superscript subscript bullets numbering indentIn indentOut clearFormat runLink pasteKeep pasteMatch pasteBare cancel textOptions paragraphAlign verticalAlign"},
-	"text":           {"fontFamily fontSize color bold paragraphAlign verticalAlign textStyles bg border boxMode editContent", "italic underline fontUp fontDown highlight textOptions shadowLevel borderWidth linePattern boxDefault boxClearDefault styleOrigin findText replaceText"},
+	"run":            {"styleBrush fontFamily fontSize bold italic underline color highlight fontUp fontDown localZoom apply", "strike superscript subscript bullets numbering indentIn indentOut clearFormat runLink pasteKeep pasteMatch pasteBare cancel textOptions paragraphAlign verticalAlign"},
+	"text":           {"styleBrush fontFamily fontSize color bold paragraphAlign verticalAlign textStyles bg border boxMode editContent", "italic underline fontUp fontDown highlight textOptions shadowLevel borderWidth linePattern boxDefault boxClearDefault styleOrigin findText replaceText"},
 	"dateTime":       {"editContent fontFamily fontSize color bold paragraphAlign bg border", "fontUp fontDown verticalAlign textOptions"},
 	"pathPoints":     {"pathAdd pathDelete pathSmooth pathCorner pathClosed", "shapeMenu border"},
 	"shape":          {"shapeMenu shapeStyle bg border linePattern editContent fontSize color paragraphAlign verticalAlign", "mirrorObject shadowLevel borderWidth opacityMenu fontFamily bold italic underline fontUp fontDown textOptions"},
@@ -351,7 +351,8 @@ func (t *contextTarget) title(key string) string {
 }
 
 var contextualIcons = map[string]string{
-	"bold": "bold", "underline": "underline", "italic": "italic", "strike": "strike", "fontUp": "fontUp", "fontDown": "fontDown",
+	"styleBrush": "styleBrush",
+	"bold":       "bold", "underline": "underline", "italic": "italic", "strike": "strike", "fontUp": "fontUp", "fontDown": "fontDown",
 	"cropApply": "check", "cropCancel": "closeWindow", "zoomOut": "zoomOut", "zoomIn": "zoomIn", "partBack": "prev", "editContent": "pen", "paragraphAlign": "alignLeft", "verticalAlign": "verticalAlign", "ratioLock": "ratioLock", "crop": "crop", "relink": "relink", "apply": "check", "cancel": "closeWindow", "localZoom": "zoomIn",
 	"addMotion": "addMotion", "preview": "preview", "duplicate": "duplicate", "group": "group", "ungroup": "ungroup", "alignTools": "alignCenter", "exchangeXY": "swap", "copySource": "duplicate", "lockObject": "ratioLock",
 }

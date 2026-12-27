@@ -576,6 +576,8 @@
   "styleBrush": ["格式刷", "Format painter"],
   "brushOnce": ["使用一次", "Apply once"],
   "brushMany": ["连续使用", "Keep applying"],
+  "textBrushOnce": ["单击应用到整框文字，拖选只改选区 · Esc 取消", "Click to format all text or drag over a range · Esc to cancel"],
+  "textBrushMany": ["单击或拖选多处文字 · Esc 退出", "Click or drag over each target · Esc to finish"],
   "brushOnceHint": ["单击目标对象 · Esc 取消", "Click the target · Esc to cancel"],
   "brushManyHint": ["依次单击目标对象 · Esc 退出", "Click each target · Esc to finish"],
   "nothingToBrush": ["当前对象没有可以复制的格式或动效", "No compatible formatting or animation to copy"],

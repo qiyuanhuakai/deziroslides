@@ -67,7 +67,14 @@ func (t *contextTarget) childTools(k string) []desktop.Choice {
 	case "mask":
 		options("none rounded circle diamond hexagon", cmp.Or(store.Str(t.item["x-mask"]), "none"))
 	case "styleBrush", "motionBrush":
-		options("once:brushOnce many:brushMany", "")
+		active := ""
+		if b := t.brush; b != nil && b.kind == k {
+			active = "once"
+			if b.sticky {
+				active = "many"
+			}
+		}
+		options("once:brushOnce many:brushMany", active)
 	case "scope":
 		options("global from-step step-only", t.cv.Scope)
 		for i := range out {
