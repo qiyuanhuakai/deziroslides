@@ -58,7 +58,12 @@ for (const name of expected) {
   if (!entry.isFile() || !entry.size)
     throw Error("expected a regular, nonempty file: " + name);
 }
-for (const target of targets)
+for (const target of targets) {
+  const manifest = JSON.parse(readFileSync(path(`update-${target}.json`), "utf8"));
+  if (manifest.target !== target || manifest.version !== version)
+    throw Error("update does not match this release: " + target);
+  if (mode === "seal" && !manifest.signature2)
+    throw Error("missing MyGo signature2: " + target);
   execFileSync(
     resolve(verifier),
     [
@@ -68,6 +73,7 @@ for (const target of targets)
     ],
     { stdio: "inherit", windowsHide: true },
   );
+}
 const sums = names
   .sort()
   .map(

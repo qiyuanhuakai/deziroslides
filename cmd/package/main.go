@@ -72,9 +72,8 @@ func main() {
 		archiveName := payload(ver, target)
 		save(archiveName, archive)
 		digest := sha256.Sum256(archive)
-		sign := func(b []byte) string { return base64.StdEncoding.EncodeToString(ed25519.Sign(key, b)) }
-		m := updates.Manifest{Target: target, Version: ver, Date: now.Format(time.RFC3339), Notes: "DeziroSlides v" + ver, URL: updates.Releases + "/download/v" + ver + "/" + archiveName, Size: int64(len(archive)), SHA256: fmt.Sprintf("%x", digest), Signature: sign(digest[:])}
-		m.Proof = sign(m.Message())
+		m := updates.Manifest{Target: target, Version: ver, Date: now.Format(time.RFC3339), Notes: "DeziroSlides v" + ver, URL: updates.Releases + "/download/v" + ver + "/" + archiveName, Size: int64(len(archive))}
+		m.Sign(key, digest)
 		must(m.Verify(target, updates.PublicKey()))
 		data, e := json.MarshalIndent(m, "", "  ")
 		must(e)

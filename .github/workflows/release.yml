@@ -69,6 +69,8 @@ jobs:
           build/linux-amd64/DeziroSlides export dist/explore.dzs dist/DeziroSlides-demo.html
           build/linux-amd64/DeziroSlides export dist/geometry.dzs dist/DeziroSlides-report.html
           node packaging/release.mjs seal "$VERSION" dist
+      - name: Install the signed Linux archive through MyGo in a disposable client
+        run: SLIDES_VERIFY_RELEASE="$PWD/dist" go test -count=1 -tags mygo_nowebview -run '^TestNativeUpdateCycle$' -v ./internal/updates
       - name: Publish from a draft
         env:
           GH_TOKEN: ${{ github.token }}

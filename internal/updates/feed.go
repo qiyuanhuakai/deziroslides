@@ -6,12 +6,13 @@ import (
 	"bytes"
 	"context"
 	"crypto/ed25519"
+	"crypto/sha256"
 	_ "embed"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/egoist/mygo/netproxy"
 	"io"
 	"net/http"
 	"net/url"
@@ -20,8 +21,11 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/egoist/mygo/netproxy"
 )
 
+const AppID = "io.github.qiyuanhuakai.deziroslides"
 const Repo = "qiyuanhuakai/deziroslides"
 const Releases = "https://github.com/" + Repo + "/releases"
 
@@ -37,29 +41,69 @@ func PublicKey() ed25519.PublicKey {
 }
 
 type Manifest struct {
-	Target    string `json:"target"`
-	Version   string `json:"version"`
-	Date      string `json:"date"`
-	Notes     string `json:"notes"`
-	URL       string `json:"url"`
-	Size      int64  `json:"size"`
-	SHA256    string `json:"sha256"`
-	Signature string `json:"signature"`
-	Proof     string `json:"proof,omitempty"`
+	Target     string `json:"target"`
+	Version    string `json:"version"`
+	Date       string `json:"date"`
+	Notes      string `json:"notes"`
+	URL        string `json:"url"`
+	Size       int64  `json:"size"`
+	SHA256     string `json:"sha256"`
+	Signature  string `json:"signature"`
+	Signature2 string `json:"signature2,omitempty"`
+	Proof      string `json:"proof,omitempty"`
 }
 
-func (m Manifest) Message() []byte { m.Proof = ""; b, _ := json.Marshal(m); return b }
+// Message preserves the original metadata proof for older clients. MyGo's
+// separate file signature binds the app, archive kind, target, version and
+// digest. It is mandatory for every new release even if the proof is valid.
+func (m Manifest) Message() []byte {
+	m.Proof, m.Signature2 = "", ""
+	b, _ := json.Marshal(m)
+	return b
+}
+
+// Match mygo/internal/update.File.Statement for a full archive (empty From).
+// The native updater integration test exercises this against the linked MyGo.
+func (m Manifest) archiveStatement(digest []byte) []byte {
+	return fmt.Appendf(nil, "mygo-update-file-2\napp %s\nkind archive\ntarget %s\nversion %s\nfrom \nsha256 %x\n", AppID, m.Target, m.Version, digest)
+}
+
+func (m *Manifest) Sign(key ed25519.PrivateKey, digest [sha256.Size]byte) {
+	sign := func(msg []byte) string { return base64.StdEncoding.EncodeToString(ed25519.Sign(key, msg)) }
+	m.SHA256 = hex.EncodeToString(digest[:])
+	m.Signature = sign(digest[:])
+	m.Signature2 = sign(m.archiveStatement(digest[:]))
+	m.Proof = sign(m.Message())
+}
+
+// Only these already-published archives predate the second signature.
+var legacyVersion = regexp.MustCompile(`^0\.(0\.[12]|1\.[01]|2\.[0-8]|3\.[0-6])$`)
 
 var releaseVersion = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
 
 func ValidVersion(ver string) bool { return releaseVersion.MatchString(ver) }
 func (m Manifest) Verify(target string, pub ed25519.PublicKey) error {
 	proof, e := base64.StdEncoding.DecodeString(m.Proof)
-	if e != nil || !ed25519.Verify(pub, m.Message(), proof) {
+	if e != nil || len(pub) != ed25519.PublicKeySize || !ed25519.Verify(pub, m.Message(), proof) {
 		return errors.New("invalid update manifest signature")
 	}
 	if m.Target != target || !ValidVersion(m.Version) || m.Size <= 0 || m.Size > 1<<30 || len(m.SHA256) != 64 || m.Signature == "" || !secure(m.URL) {
 		return errors.New("invalid update metadata")
+	}
+	digest, e := hex.DecodeString(m.SHA256)
+	if e != nil || hex.EncodeToString(digest) != m.SHA256 {
+		return errors.New("invalid update digest")
+	}
+	sig, e := base64.StdEncoding.DecodeString(m.Signature)
+	if e != nil || !ed25519.Verify(pub, digest, sig) {
+		return errors.New("invalid update archive signature")
+	}
+	if m.Signature2 == "" && legacyVersion.MatchString(m.Version) {
+		return nil
+	}
+	sig, e = base64.StdEncoding.DecodeString(m.Signature2)
+	if e != nil || !ed25519.Verify(pub, m.archiveStatement(digest), sig) {
+		return errors.New("invalid MyGo update signature2")
 	}
 	return nil
 }
