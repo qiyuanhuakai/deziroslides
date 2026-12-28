@@ -138,6 +138,8 @@ func newNativeEditor(h *host) *nativeEditor {
 	e.seq = newMotionTimeline(e)
 	h.shell.MotionDock = e.seq.draw
 	h.shell.MotionInspector = e.seq.inspector
+	h.shell.EntryPreview = e.inspectEntry
+	h.shell.EntryTargets = e.entryTargets
 	h.shell.TimeInspector = e.timeInspector
 	h.shell.PartInspector = e.partInspector
 	h.shell.MotionName = func(o O) string { return (&seqLane{raw: o, kind: store.Str(o["kind"])}).visualName(e.seq) }

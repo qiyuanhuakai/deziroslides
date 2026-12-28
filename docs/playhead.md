@@ -91,3 +91,21 @@ Open **Record presentation** to check the recording against the current deck. Ea
 Choose a destination and check the projected position. **Go to step** opens the source without changing the recording. **Rebind** applies to the selected interval. You can explicitly include all affected intervals of that source in this visit. Recorded forward and reverse progress scales to the new duration while pauses, annotation times, audio and visit boundaries stay fixed. Restore the original source or retake when a page or view is no longer available.
 
 New captures store source duration and a digest of animated target identities. Older recordings cannot reveal past target changes without this digest. Use v0.4.16 or later to replay retimed intervals.
+
+## 检查普通页的第一幅画面
+
+「内容」显示普通页上的可编辑对象。放映切入页面时，等待入场的对象可能还看不见。在图层面板或时间尺菜单中选择「查看进页画面」，查看自动入场开始前的状态。点图层旁的动画图标可直接找到该对象。选择「查看步内画面」检查该对象入场过程中的画面，也可以从左侧下拉框选其他步骤并试播。
+
+- 打开「从进页起显示此对象」让选定对象提前出现。同组的其他对象保留原来的错峰时间，后续退场和强调继续执行。关闭开关可恢复原效果。适用于普通页的淡入、浮入、擦除、揭示、书写及部分图表、段落和表格入场。
+- 左侧预览会随设置更新。可在一次操作中改多个对象，点「应用」后统一撤销。取消会丢弃尚未应用的选择。仅定位、预览和放映不会写入此设置。
+- 「定位到入场动作」转到主画布和对应的动画轨道。有未应用的选择时，按钮显示「应用并定位」。关键帧控制的可见性和对象变换请在动画编排中调整。
+
+选择会保存在对应动作的 `x-entryVisible` 目标列表中。原动作的目标顺序、时长和触发方式不变。旧版应用可能忽略此扩展。导出独立 HTML 时请用新版本重新导出。
+
+## Review an ordinary slide on entry
+
+Content view keeps authored objects available for editing. Choose **View slide entry** in Layers or the ruler menu to see the slide after the transition, before the first step. The animation icon beside a layer selects its entrance. Use **View step frame** for the middle of that entrance or choose a later step in the preview.
+
+**Show this object on arrival** makes one target visible immediately. Other targets keep their staggered timing. Later exits and emphasis remain active. Switch it off to restore the effect. Review multiple changes and apply them together, or cancel without changing the deck. **Locate entrance** opens the corresponding timeline lane. Keyframe visibility and object transformations stay under timeline control.
+
+The optional `x-entryVisible` target list is stored on the original action. Older players may ignore it. Re-export existing HTML to use the updated player.

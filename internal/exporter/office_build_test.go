@@ -256,3 +256,71 @@ func TestOfficeFallbackTransitions(t *testing.T) {
 		t.Fatal("invented a transition between snapshots")
 	}
 }
+
+func TestPPTXShownAtEntryPreservesGroupedTiming(t *testing.T) {
+	s := &officeSlide{page: &OfficePage{}, nodes: map[string]*OfficeObject{"a": {ShapeID: 2}, "b": {ShapeID: 3}}}
+	spec := O{"id": "appear", "kind": "fade", "targets": []any{"a", "b"}, "staggerMs": 120., store.EntryVisible: []any{"a"}}
+	group := &officeBuild{}
+	s.appendEffects(group, store.MotionTrack{Start: 50, End: 550, Spec: spec}, 200)
+	if len(group.effects) != 1 || group.effects[0].shape != 3 || group.effects[0].start != 370 || group.effects[0].duration != 380 {
+		t.Fatal(group.effects)
+	}
+	spec["kind"] = "fadeOut"
+	s.appendEffects(group, store.MotionTrack{Start: 550, End: 1050, Spec: spec}, 200)
+	if len(group.effects) != 3 || group.effects[1].shape != 2 {
+		t.Fatal("entry setting suppressed a later exit", group.effects)
+	}
+}
+
+func TestPPTXEntryXML(t *testing.T) {
+	p := buildBook(t)
+	db, err := store.New(p.Doc, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := O{"type": "edit_timeline", "operation": "patch", "scene_id": "s1", "step_id": "step_appear", "action_id": "appear", "patch": O{store.EntryVisible: []any{"a"}}}
+	if _, err = db.Commands(db.Read().Revision, []any{cmd}, true, false); err != nil {
+		t.Fatal(err)
+	}
+	p = db.Read().Plan
+	d, err := PlanDelivery(p, "pptx", Options{PPTXMode: "editable"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !store.ShownAtEntry(d.Plan.Steps[0].Motion[0].Spec, "a") {
+		t.Fatal("export lost entrance choice", d.Plan.Steps[0].Motion[0].Spec)
+	}
+	var data bytes.Buffer
+	w, err := NewPowerPoint(&data, 160, 90)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := &OfficePage{Version: OfficeVersion, Width: 160, Height: 90}
+	for _, id := range []string{"a", "b", "c"} {
+		page.Objects = append(page.Objects, &OfficeObject{Key: "s1/" + id, Name: id, Node: stage.Node{ID: id, Kind: "text", Alpha: 1}, MapKind: "text", Scale: 1, Box: [4]float64{1, 1, 20, 10}, Text: &OfficeText{Paragraphs: []OfficeParagraph{{Runs: []OfficeRun{{Text: id, Size: 14}}}}}})
+	}
+	if err = w.AppendObjects(d, 0, page); err != nil {
+		t.Fatal(err)
+	}
+	if err = w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reader := bytes.NewReader(data.Bytes())
+	if err = VerifyPowerPoint(t.Context(), reader, int64(data.Len()), 1); err != nil {
+		t.Fatal(err)
+	}
+	z, err := zip.NewReader(reader, int64(data.Len()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	xml, err := fs.ReadFile(z, "ppt/slides/slide1.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(xml)
+	// One of the two initial fades was explicitly disabled. The other
+	// keeps its 40 ms offset. Later clicks still include the exit and pulse.
+	if strings.Count(s, `transition="in"`) != 2 || !strings.Contains(s, `delay="40"`) || !strings.Contains(s, `transition="out"`) || !strings.Contains(s, `<p:animScale>`) || strings.Count(s, `nodeType="clickEffect"`) != 3 {
+		t.Fatal("bad entry timing", strings.Count(s, `transition="in"`), strings.Count(s, `nodeType="clickEffect"`))
+	}
+}

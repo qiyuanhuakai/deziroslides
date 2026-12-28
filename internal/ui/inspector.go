@@ -258,6 +258,9 @@ func (p panel) disclosure(label string, open *ui.Signal[bool], content func()) {
 
 // Prefer a recognisable caption in the layer list. The document ID remains
 // available in the tooltip even when the caption is abbreviated.
+// LayerName is the same concise label shown in layers and entry previews.
+func LayerName(o Object) string { return layerName(o) }
+
 func layerName(o Object) string {
 	if o["type"] == "edge" && str(o["label"]) == "" {
 		return str(o["from"]) + " → " + str(o["to"])
@@ -318,6 +321,11 @@ func (p panel) layers() {
 		p.caption("emptyLayers")
 		return
 	}
+	var entries map[string]bool
+	if p.Ordinary && len(p.Cards) > 1 && p.EntryPreview != nil && p.EntryTargets != nil {
+		entries = p.EntryTargets()
+		p.button("entryView", false, func() { p.EntryPreview("") }).Tooltip(p.T("entryHint"))
+	}
 	if len(p.Objects) > 1 {
 		p.button("layout", false, p.run("layout")).Disabled(p.ReadOnly)
 	}
@@ -337,6 +345,9 @@ func (p panel) layers() {
 				icon(displayKind(o))
 				ui.Text(name).Style(flex, s.SingleLine(true))
 			})
+			if shown, has := entries[id]; has {
+				p.ToolIcon("motionEditor", p.T("entryObject")+" · "+name, shown, false, func() { p.EntryPreview(id) }).Tooltip(p.T("entryObject") + " · " + name)
+			}
 			action := "hide"
 			if o["visible"] == false {
 				b.Style(s.Opacity(.6))

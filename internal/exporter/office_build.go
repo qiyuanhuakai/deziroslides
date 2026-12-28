@@ -122,6 +122,9 @@ func (s *officeSlide) appendEffects(group *officeBuild, cue store.MotionTrack, o
 	}
 	for i, raw := range ids {
 		id := store.Str(raw)
+		if store.ShownAtEntry(spec, id) {
+			continue
+		}
 		warn := func(output string) {
 			if output == "" {
 				s.build.Skipped++

@@ -36,6 +36,14 @@ func (e *nativeEditor) timeCommand(op string) {
 	}
 	d := e.cv.Plan.At(clockIndex(e.cv)).Duration
 	switch op {
+	case "entryView":
+		e.inspectEntry("")
+	case "entryStep":
+		if e.inTime() {
+			e.seekMoment(e.clock.ms)
+		} else {
+			e.seekMoment(0)
+		}
 	case "timeContent":
 		e.contentView()
 	case "timePlay", "pauseClock":
@@ -296,6 +304,9 @@ func (e *nativeEditor) timeBar() {
 				}
 				cmd := func(icon, key string) { p.ToolIcon(icon, t(key), false, false, func() { run(key) }) }
 				var items []desktop.Choice
+				if k.ordinary {
+					items = append(items, desktop.Choice{ID: "entryView", Label: t("entryView")}, desktop.Choice{ID: "entryStep", Label: t("entryStep"), Selected: c.enabled})
+				}
 				if k.ordinary && k.count > 1 {
 					var cues []desktop.Choice
 					for j := 1; j <= k.count; j++ {

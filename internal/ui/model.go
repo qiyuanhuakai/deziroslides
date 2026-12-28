@@ -137,6 +137,8 @@ type Shell struct {
 	PartInspector              func() (string, func())
 	TimeInspector              func()
 	MotionInspector            func()
+	EntryPreview               func(string)
+	EntryTargets               func() map[string]bool
 	SelectMotion               func(string)
 	MotionName                 func(Object) string
 	// MotionValues is sampled only while the property inspector is visible.

@@ -301,6 +301,19 @@ func (p *Plan) filterLists(book *Book, sid string, allowed, cited map[string]boo
 						delete(clean, k)
 					}
 				}
+				// Preserve only matching public target IDs, never arbitrary
+				// extension payloads, editor metadata or stale references.
+				if Has(t.Spec, EntryVisible) && EntryEffect(clean) {
+					var shown []any
+					for _, id := range motionIDs(clean, "targets") {
+						if ShownAtEntry(t.Spec, id) {
+							shown = append(shown, id)
+						}
+					}
+					if len(shown) > 0 {
+						clean[EntryVisible] = shown
+					}
+				}
 				step.Motion[j].Spec = clean
 			}
 		}

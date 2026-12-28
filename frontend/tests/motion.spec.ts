@@ -268,3 +268,74 @@ test("effects survive platforms with no graphics contexts", async ({
   await expect(stage.locator("svg.motion-effects line").first()).toBeAttached();
   await expect(screen).toHaveAttribute("data-step-index", "2");
 });
+
+test("entry selection survives DZS conversion, offline export, exit and reverse", async ({
+  page,
+}, info) => {
+  const doc = JSON.parse(readFileSync("../examples/route.deziro.json", "utf8"));
+  doc.scenes[0].steps = [
+    {
+      id: "arrive",
+      autoMotion: true,
+      ops: [],
+      motion: [
+        {
+          version: 1,
+          id: "intro",
+          kind: "fade",
+          durationMs: 600,
+          staggerMs: 120,
+          targets: ["title", "orb"],
+          "x-entryVisible": ["title"],
+        },
+      ],
+    },
+    {
+      id: "exit",
+      autoMotion: true,
+      ops: [],
+      motion: [
+        {
+          version: 1,
+          id: "leave",
+          kind: "fadeOut",
+          durationMs: 300,
+          targets: ["title"],
+        },
+      ],
+    },
+  ];
+  const src = info.outputPath("entry.deziro.json"),
+    packed = info.outputPath("entry.dzs"),
+    html = info.outputPath("entry.html");
+  writeFileSync(src, JSON.stringify(doc));
+  execFileSync(cli, ["convert", src, packed], { windowsHide: true });
+  execFileSync(cli, ["export", packed, html], { windowsHide: true });
+  await page.context().setOffline(true);
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
+  await page.goto(pathToFileURL(html).href);
+  const screen = page.locator("#screen .frame"),
+    title = screen.locator(".atom[data-id=title]"),
+    orb = screen.locator(".atom[data-id=orb]");
+  await expect(screen).toHaveAttribute("data-step-index", "0");
+  await expect(title).toBeVisible();
+  await expect(orb).toBeHidden();
+  await page.keyboard.press("ArrowRight");
+  await page.clock.runFor(75);
+  await expect(title).toBeVisible();
+  await expect(orb).toBeHidden();
+  await page.clock.runFor(600);
+  await expect(orb).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await page.clock.runFor(405);
+  await expect(title).toBeHidden();
+  await page.keyboard.press("ArrowLeft");
+  await page.clock.runFor(405);
+  await expect(title).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await page.clock.runFor(690);
+  await expect(screen).toHaveAttribute("data-step-index", "0");
+  await expect(orb).toBeHidden();
+  await expect(title).toBeVisible();
+});

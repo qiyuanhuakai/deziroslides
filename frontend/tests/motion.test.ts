@@ -433,3 +433,60 @@ test("Data stagger is independent of dataset row order", () => {
   assert.equal(dataStagger(a, "B", 0.25, 1000), 0.5);
   assert.equal(dataStagger(a, "new", 0, 1000), 1);
 });
+
+test("entry visibility keeps stagger siblings, later exits and reverse seeks", () => {
+  for (const kind of ["fade", "float", "reveal", "wipe"]) {
+    const action = { kind, targets: ["a", "b"], staggerMs: 115 };
+    const ref = new Deck(plan(action));
+    const page = new Deck(
+      plan(
+        { ...action, "x-entryVisible": ["a"] },
+        { kind: "fadeOut" },
+        { kind: "fade" },
+      ),
+    );
+    const before = page.sample(0, 0);
+    assert.notEqual(before.state.elements.a.visible, false);
+    assert.equal(before.state.elements.b.visible, false);
+    assert.equal(page.sample(2, 500).state.elements.a.visible, false);
+    assert.equal(page.sample(3, 500).state.elements.a.visible, true);
+    for (const time of [0, 125, 240, 500, 78, 0]) {
+      const actual = page.sample(1, time),
+        base = ref.sample(1, time);
+      assert.notEqual(actual.state.elements.a.visible, false);
+      assert.equal(actual.fx.get("a")?.alpha, undefined);
+      assert.equal(actual.motion?.has("a"), false);
+      assert.deepEqual(actual.state.elements.b, base.state.elements.b);
+      assert.deepEqual(actual.fx.get("b"), base.fx.get("b"));
+      assert.deepEqual(
+        actual.motion?.get("b")?.map((x) => x.r),
+        base.motion?.get("b")?.map((x) => x.r),
+      );
+    }
+  }
+  for (const kind of [
+    "write",
+    "paragraphs",
+    "levels",
+    "rows",
+    "columns",
+    "trace",
+    "mask",
+    "line",
+    "grow",
+  ]) {
+    const page = new Deck(
+      plan({ kind, targets: ["a", "b"], "x-entryVisible": ["a"] }),
+    );
+    for (const [i, ms] of [
+      [0, 0],
+      [1, 100],
+      [1, 500],
+      [0, 0],
+    ]) {
+      const f = page.sample(i, ms);
+      assert.equal(f.motion?.has("a"), false, kind);
+      assert.equal(f.motion?.has("b"), true, kind);
+    }
+  }
+});

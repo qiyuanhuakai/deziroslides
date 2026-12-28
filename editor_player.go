@@ -65,7 +65,25 @@ func (d *editDialog) planPlayer(left, right *store.Plan, initial int) {
 		playing.Set(false)
 	}
 	ui.OnCleanup(cancel)
-	selectFirst := func() { one = d.pick("step", strconv.Itoa(max(0, min(initial, len(left.Steps)))), d.stopOptions(left)) }
+	selectFirst := func() {
+		index := strconv.Itoa(max(0, min(initial, len(left.Steps))))
+		options := d.stopOptions(left)
+		if d.entry == nil {
+			one = d.pick("step", index, options)
+			return
+		}
+		one = ui.NewSignal(index)
+		options[0].Label = d.T("entryBefore")
+		d.header("entrySample")
+		ui.Dynamic(func() {
+			d.Select(d.T("entrySample"), one.Get(), options, func(key string) { cancel(); one.Set(key); pos.Set(1) }).Style(s.Width(s.Fill))
+		})
+		d.entry.seek = func(i, ms int) {
+			cancel()
+			one.Set(strconv.Itoa(i))
+			pos.Set(min(1., float64(ms)/float64(max(1, left.At(i).Duration))))
+		}
+	}
 	link := func(index int) int {
 		if index == 0 {
 			return 0
@@ -163,23 +181,44 @@ func (d *editDialog) planPlayer(left, right *store.Plan, initial int) {
 			}
 		})
 	}
-	ui.Row().Style(centeredRow).Children(func() {
-		ui.Dynamic(func() {
-			key := "preview"
-			if pair {
-				key = "reviewPlay"
-			}
-			if playing.Get() {
-				key = "pause"
-			}
-			d.Button(d.T(key), false, duration() == 0, play)
+	transport := func() {
+		ui.Row().Style(centeredRow).Children(func() {
+			ui.Dynamic(func() {
+				key := "preview"
+				if pair {
+					key = "reviewPlay"
+				}
+				if playing.Get() {
+					key = "pause"
+				}
+				d.Button(d.T(key), false, duration() == 0, play)
+			})
+			ui.StepSlider(pos, 0, 1, .001).Style(fillRest).Label(d.T("reviewTime"))
+			ui.Dynamic(func() { ui.Text(fmt.Sprintf("%.0f ms", pos.Get()*float64(duration()))).Style(s.Width(86), smallLabel) })
 		})
-		ui.StepSlider(pos, 0, 1, .001).Style(fillRest).Label(d.T("reviewTime"))
-		ui.Dynamic(func() { ui.Text(fmt.Sprintf("%.0f ms", pos.Get()*float64(duration()))).Style(s.Width(86), smallLabel) })
-	})
+	}
+	if d.entry == nil {
+		transport()
+	} else {
+		ui.Dynamic(func() {
+			if duration() == 0 {
+				key := "timeInstant"
+				if one.Get() == "0" {
+					key = "entryBeforeHint"
+				}
+				ui.Text(d.T(key)).Style(smallLabel, s.SingleLine(true)).Tooltip(d.T(key))
+				return
+			}
+			transport()
+		})
+	}
 	ui.Dynamic(func() {
 		at := pos.Get() * float64(duration())
 		indices := indices()
+		if d.entry != nil {
+			d.entry.step = indices[0]
+			d.entry.ms = int(at + .5)
+		}
 		frames := []*stage.Delta{}
 		for side, index := range indices {
 			f, err := evals[side].Sample(index, min(float64(plans[side].At(index).Duration), at), nil)

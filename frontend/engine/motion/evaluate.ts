@@ -18,6 +18,28 @@ import {
 import { curve, staggered, colorMix, pathAt } from "./math";
 
 const enter = new Set(["fade", "float", "wipe", "reveal"]);
+// Keep grouped targets and their clocks intact. An author may elect to
+// show individual objects before their first entrance. The other objects
+// keep their original stagger indices and later exits still run.
+const entryParts = new Set([
+  "paragraphs",
+  "levels",
+  "rows",
+  "columns",
+  "grow",
+  "line",
+  "trace",
+  "write",
+  "mask",
+]);
+function presentAtEntry(a: Cue["spec"], id: string) {
+  const ids = a["x-entryVisible"];
+  return (
+    Array.isArray(ids) &&
+    ids.includes(id) &&
+    (enter.has(a.kind) || (entryParts.has(a.kind) && !a.reverse))
+  );
+}
 const transforms = new Set([
   "transform",
   "match",
@@ -411,7 +433,7 @@ export function applyMotion(
         const entering = enter.has(k);
         if (m.future && (visibility.has(id) || !entering)) continue;
         visibility.add(id);
-        const q = entering ? r : 1 - r;
+        const q = entering ? (presentAtEntry(a, id) ? 1 : r) : 1 - r;
         patch(s, id, { visible: q > 0 });
         if (q > 0 && q < 1) {
           if (k === "wipe" || k === "reveal") add(id, { ...m, r });
@@ -479,6 +501,7 @@ export function applyMotion(
           (a.partKey ?? a.rowId ?? a.columnId ?? a.index ?? "");
         if (m.future && parts.has(part)) continue;
         parts.add(part);
+        if (presentAtEntry(a, id)) continue;
         if (k === "trace" && o.type === "edge") {
           fx.draw = a.reverse ? 1 - r : r;
           out.fx.set(id, fx);

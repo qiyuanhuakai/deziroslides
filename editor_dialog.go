@@ -21,6 +21,7 @@ type editDialog struct {
 	player      *ui.Signal[*draftPlayback]
 	previewStop *ui.Signal[string]
 	keyCursor   *ui.Signal[keyframeCursor]
+	entry       *entryInspector
 	previewMS   *int
 	*nativeEditor
 	desktop.Prefs
@@ -224,7 +225,11 @@ func (e *nativeEditor) dialogs() {
 								}
 								d.planPlayer(state.plan, nil, index)
 							}
-							d.hint(d.T("manualDraftHint"))
+							if d.entry == nil {
+								d.hint(d.T("manualDraftHint"))
+							} else {
+								d.hint(d.T("entryInspectHint"))
+							}
 						})
 					})
 					ui.Column().Style(fillRest, s.Padding(0, 6, 0, 0), s.Overflow(s.Scroll), s.Gap(9), s.Align(s.Stretch)).Children(func() {
@@ -268,7 +273,7 @@ func (e *nativeEditor) dialogs() {
 					}
 					d.Button(d.T(label), false, false, d.dismiss)
 					if d.apply != nil {
-						d.Button(d.ok, true, busy, d.submit)
+						d.Button(d.ok, true, busy || d.entry != nil && d.entry.changes.Get() == 0, d.submit)
 					}
 				})
 			})
