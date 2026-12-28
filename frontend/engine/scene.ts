@@ -116,8 +116,6 @@ export class Scene {
   }
   private painter = new MotionPainter(this);
   readonly stage = document.createElement("div");
-  readonly wires = svg("svg");
-  private backWires?: SVGSVGElement;
   readonly nodes = new Map<string, HTMLElement>();
   readonly lines = new Map<string, SVGGElement>();
   private paintKeys = new WeakMap<HTMLElement, string>();
@@ -163,8 +161,6 @@ export class Scene {
     );
     this.stage.style.width = px(deck.width);
     this.stage.style.height = px(deck.height);
-    this.wires.classList.add("wires");
-    this.stage.append(this.wires);
     host.append(this.stage);
   }
   destroy() {
@@ -253,7 +249,7 @@ export class Scene {
       }
     for (const [id, node] of this.lines)
       if (!Object.hasOwn(elements, id) || elements[id].type !== "edge") {
-        node.remove();
+        node.ownerSVGElement?.remove();
         this.lines.delete(id);
       }
     const geo = (this.geo = geometry(
@@ -298,19 +294,16 @@ export class Scene {
           g = svg("g");
           g.append(svg("path"), svg("path"), svg("text"), svg("path"));
           g.dataset.id = id;
+          // Each connector participates in the same stacking order as atoms.
+          // Keeping all paths in one SVG would put them above every label.
+          const layer = svg("svg");
+          layer.classList.add("wires");
+          layer.append(g);
+          this.stage.append(layer);
           this.lines.set(id, g);
         }
         const a = geo.get(o.from),
           b = geo.get(o.to);
-        const anchors = o["x-anchor"];
-        if (anchors?.behind && !this.backWires) {
-          this.backWires = svg("svg");
-          this.backWires.classList.add("wires");
-          this.backWires.style.zIndex = "-1";
-          this.stage.prepend(this.backWires);
-        }
-        const layer = anchors?.behind ? this.backWires! : this.wires;
-        if (g.parentNode !== layer) layer.append(g);
         const link = wire(
           frame,
           o,
@@ -322,6 +315,7 @@ export class Scene {
         );
         g.style.display = link ? "" : "none";
         if (!link) continue;
+        g.ownerSVGElement!.style.zIndex = String(orderKey(o, 0, orderNo++));
         const { alpha, x, y, c, d, u, v, r, width: sw } = link;
         g.style.opacity = String(alpha);
         const [path, tip, label, tail] = g.children;

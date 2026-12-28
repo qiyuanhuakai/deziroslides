@@ -246,7 +246,6 @@ export class DenseLayers {
     // Map order equals insertion order of .atom children; stable sort therefore
     // preserves CSS paint order even at z-index ties or the signed-32-bit cap.
     const entries: {
-      node: HTMLElement;
       z: number;
       item?: Item;
       cost: number;
@@ -270,7 +269,6 @@ export class DenseLayers {
         : 0;
       score += cost + (node.style.filter ? 3 : 0);
       entries.push({
-        node,
         z: Math.min(2147483647, Number(node.style.zIndex)),
         item,
         cost,
@@ -284,6 +282,12 @@ export class DenseLayers {
         (this.layers.length ? 12 : 0),
     );
     if (score < target) return [];
+    // A visible connector separates runs just like a non-batched text box.
+    // Otherwise foreground shapes can be flattened into a canvas below it.
+    for (const line of this.scene.lines.values()) {
+      if (line.style.display === "none") continue;
+      entries.push({ z: Number(line.ownerSVGElement!.style.zIndex), cost: 0 });
+    }
     entries.sort((a, b) => a.z - b.z);
     const runs: Run[] = [];
     let run: Run | undefined;

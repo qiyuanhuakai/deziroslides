@@ -58,6 +58,7 @@ export type FrameIR = {
   issues: string[];
 };
 export function orderKey(o: Obj, depth: number, order: number) {
+  if (o.type === "edge" && o["x-anchor"]?.behind) return -1000000000 + order;
   return o["x-screenFixed"]
     ? 2147483100 + order
     : Math.min(
@@ -105,7 +106,10 @@ export function wire(
     padEnd: 9,
     flip: curve < 0,
   });
-  if (anchors) {
+  // Layer and arrow options are not anchor coordinates. Keep the automatic
+  // outline attachment on each unspecified end, including old documents
+  // with only { behind: false }. Explicit center pins stay at the center.
+  if (anchors && (anchors.from || anchors.to || keep)) {
     const endpoint = (p: Contact, anchor?: Obj): Point => {
       const port = p.outline?.ports?.[anchor?.port];
       const pt = p.point(
@@ -114,8 +118,8 @@ export function wire(
       );
       return p.alpha ? pt : boundary(pt, width, height);
     };
-    [x, y] = endpoint(a, anchors.from);
-    [u, v] = endpoint(b, anchors.to);
+    if (anchors.from || !a.alpha) [x, y] = endpoint(a, anchors.from);
+    if (anchors.to || !b.alpha) [u, v] = endpoint(b, anchors.to);
     const len = Math.max(0.001, Math.hypot(u - x, v - y));
     c = (x + u) / 2 - ((v - y) * curve) / len;
     d = (y + v) / 2 + ((u - x) * curve) / len;
@@ -244,7 +248,7 @@ export function makeFrame(
         from: o.from,
         to: o.to,
         anchor: o["x-anchor"],
-        z: o["x-anchor"]?.behind ? -1 : 2147483000,
+        z: orderKey(o, 0, pos++),
         alpha,
         style: { ...o.style, strokeWidth: v.width },
         path: [x, y, c, d, u, ey, r],

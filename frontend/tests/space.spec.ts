@@ -254,3 +254,97 @@ test("plane anchors follow the projected face, labels stay upright and only the 
   await expect(speaker.locator("[data-branch=closer]")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("foreground labels cover pinned wires while automatic ends meet the outline", async ({
+  page,
+}, info) => {
+  const shape = {
+    type: "shape",
+    shape: "rect",
+    w: 140,
+    h: 56,
+    y: 192,
+    style: { bg: "#ffce69", color: "#12172b", fontSize: 20 },
+  };
+  const doc = {
+    schemaVersion: "2.0.0",
+    meta: { viewport: { width: 1280, height: 720 } },
+    sections: [{ id: "main", slideIds: ["p"] }],
+    slides: [{ id: "p", sceneId: "s" }],
+    scenes: [
+      {
+        id: "s",
+        base: {
+          elements: [
+            { ...shape, id: "origin", x: 80 },
+            {
+              id: "pinned",
+              type: "edge",
+              from: "origin",
+              to: "label",
+              anchor: { from: { u: 1, v: 0.5 }, to: { u: 0.5, v: 0.5 } },
+            },
+            { ...shape, id: "label", x: 460, text: "Front" },
+            {
+              id: "auto",
+              type: "edge",
+              from: "origin",
+              to: "label",
+              anchor: { behind: false },
+              curve: 8,
+            },
+            {
+              id: "rear",
+              type: "edge",
+              from: "origin",
+              to: "label",
+              anchor: { behind: true },
+            },
+          ],
+        },
+        steps: [],
+      },
+    ],
+  };
+  const input = info.outputPath("stack.json"),
+    html = info.outputPath("stack.html");
+  writeFileSync(input, JSON.stringify(doc));
+  execFileSync(binary, ["export", input, html], { windowsHide: true });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(pathToFileURL(html).href);
+  await page
+    .locator("[data-cmd=startWindowed]")
+    .first()
+    .evaluate((el: HTMLElement) => el.click());
+  const label = page.locator('#screen [data-id="label"]');
+  await expect(label).toHaveText("Front");
+  const result = await label.evaluate((el) => {
+    const stage = el.closest(".stage")!;
+    const wire = (id: string) =>
+      stage.querySelector<SVGPathElement>(`[data-id="${id}"] path`)!;
+    const z = (id: string) =>
+      Number(getComputedStyle(wire(id).ownerSVGElement!).zIndex);
+    const level = Number(getComputedStyle(el).zIndex);
+    const front = el.getBoundingClientRect();
+    const endpoint = wire("auto").getPointAtLength(
+      wire("auto").getTotalLength(),
+    );
+    const p = endpoint.matrixTransform(wire("auto").getScreenCTM()!);
+    const x = front.left + front.width / 2,
+      y = front.top + front.height / 2;
+    return {
+      ordered:
+        z("rear") < z("pinned") && z("pinned") < level && level < z("auto"),
+      outside:
+        p.x < front.left ||
+        p.x > front.right ||
+        p.y < front.top ||
+        p.y > front.bottom,
+      hit: document
+        .elementFromPoint(x, y)
+        ?.closest("[data-id]")
+        ?.getAttribute("data-id"),
+    };
+  });
+  expect(result).toEqual({ ordered: true, outside: true, hit: "label" });
+});
