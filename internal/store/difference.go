@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"maps"
-	"reflect"
 	"slices"
 	"strings"
 )
@@ -39,7 +38,7 @@ func Digest(v any) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 func valueEqual(a, b any) bool {
-	if reflect.DeepEqual(a, b) {
+	if sameJSON(a, b) {
 		return true
 	}
 	// JSON round trips turn internal ints into floats.

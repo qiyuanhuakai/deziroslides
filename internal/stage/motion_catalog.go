@@ -5,19 +5,30 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/qiyuanhuakai/deziroslides/internal/jsruntime"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
+	"github.com/qiyuanhuakai/deziroslides/internal/trajectory"
 )
 
 // The catalog is local to a bound plan. Indexes never leave the private
 // wire format. Drafts and generated actions can still send complete motion.
+type cueSeries struct {
+	Ordered bool   `json:"ordered,omitempty"`
+	Key     string `json:"key"`
+	Fields  string `json:"fields"`
+	Index   int    `json:"index"`
+}
 type cueAddress struct {
-	Scenes []string `json:"scenes,omitempty"`
-	Steps  []int    `json:"steps"`
-	Action int      `json:"action"`
+	Series []cueSeries `json:"series,omitempty"`
+	Scenes []string    `json:"scenes,omitempty"`
+	Steps  []int       `json:"steps"`
+	Action int         `json:"action"`
 }
 type motionCatalog struct {
+	numbers   []jsruntime.NumberList
 	addresses []cueAddress
 	specs     []store.O
 	paths     map[string]*motionPoints
@@ -28,12 +39,21 @@ type motionCatalog struct {
 // can read all point fields at full precision, without mutating later frames.
 type motionPoints struct {
 	raw    string
+	path   *trajectory.Path
 	coords []ui.Point
 	digest uint64
 }
 
-func (p *motionPoints) MarshalJSON() ([]byte, error) { return []byte(p.raw), nil }
+func (p *motionPoints) MarshalJSON() ([]byte, error) {
+	if p.path != nil {
+		return p.path.MarshalJSON()
+	}
+	return []byte(p.raw), nil
+}
 func (p *motionPoints) JSONList() []any {
+	if p.path != nil {
+		return p.path.JSONList()
+	}
 	var list []any
 	_ = json.Unmarshal([]byte(p.raw), &list)
 	return list
@@ -44,7 +64,10 @@ func pointCount(v any) int {
 	}
 	return len(store.List(v))
 }
+
+// The caller owns an isolated wire plan from withoutResources.
 func indexMotion(root *store.Plan) (*motionCatalog, error) {
+	seen := map[*trajectory.Path]int{}
 	catalog := &motionCatalog{paths: make(map[string]*motionPoints), geometry: make(map[uint64][][]ui.Point)}
 	var visit func(*store.Plan, []string) error
 	visit = func(plan *store.Plan, scenes []string) error {
@@ -61,7 +84,26 @@ func indexMotion(root *store.Plan) (*motionCatalog, error) {
 					if err != nil {
 						return err
 					}
-					catalog.addresses = append(catalog.addresses, cueAddress{scenes, at, j})
+					addr := cueAddress{Scenes: scenes, Steps: at, Action: j}
+					for _, key := range []string{"path", "controlPoints"} {
+						path, ok := track.Spec[key].(*trajectory.Path)
+						if !ok || path.Len() == 0 {
+							continue
+						}
+						if len(addr.Series) == 0 {
+							step.Motion[j].Spec = maps.Clone(track.Spec)
+						}
+						delete(step.Motion[j].Spec, key)
+						idx, ok := seen[path]
+						if !ok {
+							idx = len(catalog.numbers)
+							seen[path] = idx
+							catalog.numbers = append(catalog.numbers, path)
+						}
+						ordered := key == "path" && track.Spec["kind"] == "path" && (path.Fields() == "txy" || path.Fields() == "txyz") && path.InvalidTimeIndex() < 0
+						addr.Series = append(addr.Series, cueSeries{Key: key, Fields: path.Fields(), Index: idx, Ordered: ordered})
+					}
+					catalog.addresses = append(catalog.addresses, addr)
 					catalog.specs = append(catalog.specs, spec)
 				}
 				if len(step.Span) > 0 {
@@ -93,6 +135,19 @@ func indexMotion(root *store.Plan) (*motionCatalog, error) {
 	return catalog, nil
 }
 
+// Native geometry is immutable even when the timing or depth of two
+// tracks differs. Verify the coordinates before sharing a digest hit.
+func (c *motionCatalog) coordinates(q []ui.Point) *motionPoints {
+	digest := traceDigest(q)
+	for _, candidate := range c.geometry[digest] {
+		if slices.Equal(candidate, q) {
+			return &motionPoints{coords: candidate, digest: digest}
+		}
+	}
+	c.geometry[digest] = append(c.geometry[digest], q)
+	return &motionPoints{coords: q, digest: digest}
+}
+
 func (c *motionCatalog) freeze(source store.O) (store.O, error) {
 	if source == nil {
 		return nil, errors.New("FRAME_MOTION")
@@ -100,6 +155,19 @@ func (c *motionCatalog) freeze(source store.O) (store.O, error) {
 	plain := maps.Clone(source)
 	paths := map[string]*motionPoints{}
 	for _, key := range []string{"controlPoints", "path"} {
+		if path, ok := source[key].(*trajectory.Path); ok && path.Len() >= 2 {
+			x := strings.IndexByte(path.Fields(), 'x')
+			y := strings.IndexByte(path.Fields(), 'y')
+			points := make([]ui.Point, path.Len())
+			for i := range points {
+				points[i] = ui.Point{X: float32(path.At(i, x)), Y: float32(path.At(i, y))}
+			}
+			v := c.coordinates(points)
+			v.path = path
+			paths[key] = v
+			delete(plain, key)
+			continue
+		}
 		pts := store.List(source[key])
 		if len(pts) < 2 {
 			continue
@@ -119,21 +187,8 @@ func (c *motionCatalog) freeze(source store.O) (store.O, error) {
 			for i, xy := range coordinates {
 				q[i] = ui.Point{X: float32(xy.X), Y: float32(xy.Y)}
 			}
-			// Timing, depth and other author data can differ while the
-			// renderer still needs exactly the same XY samples.
-			digest := traceDigest(q)
-			shared := false
-			for _, candidate := range c.geometry[digest] {
-				if slices.Equal(candidate, q) {
-					q = candidate
-					shared = true
-					break
-				}
-			}
-			if !shared {
-				c.geometry[digest] = append(c.geometry[digest], q)
-			}
-			v = &motionPoints{string(b), q, digest}
+			v = c.coordinates(q)
+			v.raw = string(b)
 			c.paths[v.raw] = v
 		}
 		paths[key] = v

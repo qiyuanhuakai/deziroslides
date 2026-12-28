@@ -246,6 +246,7 @@ func (e *nativeEditor) refresh(v CanvasView) {
 			if prev != nil {
 				e.renderer.Reset()
 				resource.Shared.TrimIdle(time.Now())
+				requestReclaim()
 			}
 			clear(e.saved)
 			clear(e.carets)
@@ -386,12 +387,25 @@ func (e *nativeEditor) sample(ms float64, patches map[string]O) {
 		start := time.Now()
 		defer func() { e.perf.evaluation += time.Since(start) }()
 	}
-	f, err := e.eval.Sample(e.cv.Index, ms, opts)
-	if err != nil {
-		e.problem = err.Error()
-		return
+	// Large canvases repeatedly project the same objects while the author
+	// drags one selection. Acknowledge only the frame we actually display.
+	// SampleDelta checks its plan revision and falls back to a full frame
+	// after edits, page changes or an intervening preview.
+	if len(e.cv.Plan.Base.Order) >= 32 || e.frame != nil && len(e.frame.Nodes) >= 32 {
+		next, err := e.eval.SampleDelta(e.cv.Index, ms, opts, e.frame)
+		if err != nil {
+			e.problem = err.Error()
+			return
+		}
+		e.frame = next
+	} else {
+		f, err := e.eval.Sample(e.cv.Index, ms, opts)
+		if err != nil {
+			e.problem = err.Error()
+			return
+		}
+		e.frame = &stage.Delta{Frame: *f}
 	}
-	e.frame = &stage.Delta{Frame: *f}
 	e.problem = ""
 	e.repaint()
 }

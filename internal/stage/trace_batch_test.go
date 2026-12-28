@@ -371,3 +371,42 @@ func TestTraceDormantCarriers(t *testing.T) {
 		t.Fatal("visible gradient ignored")
 	}
 }
+
+// Compare batched partial tiles with an independent device recording per
+// stroke, including completed paths between moving, overlapping tips.
+func TestSharedTraceTipsMatchIndividualStrokes(t *testing.T) {
+	d := traceDemo(24)
+	for i, n := range d.Nodes {
+		n.Motion[0]["r"] = []float64{1, .01, .75, .33, .58, 1, .49, .88}[i%8]
+		n.Motion[0]["reverse"] = i%3 == 0 && n.Motion[0]["r"] != 1.0
+	}
+	draw := func(batch bool) *image.RGBA {
+		ren := NewRenderer()
+		defer ren.Release()
+		c := &ren.strokes
+		for _, n := range d.Nodes {
+			c.collect(n, 1, 1)
+		}
+		if len(c.draws) != len(d.Nodes) {
+			t.Fatalf("collected %d draws", len(c.draws))
+		}
+		for i := range c.draws {
+			c.draws[i].key.device = true
+		}
+		c.prepare(c.draws)
+		return ui.RenderDraw(170, 110, 1, func(p *ui.Painter, b ui.Rect) {
+			p.Fill(b, s.RGB(7, 23, 43), 0)
+			if batch {
+				c.record(p, c.draws, ui.Identity, ui.Identity)
+				if len(c.tips) != len(c.draws) || c.stats.TipTiles < 2 {
+					t.Fatal("expected multiple moving tips")
+				}
+			} else {
+				for i := range c.draws {
+					c.record(p, c.draws[i:i+1], ui.Identity, ui.Identity)
+				}
+			}
+		})
+	}
+	checkTracePixels(t, draw(false), draw(true), 0)
+}

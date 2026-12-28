@@ -279,12 +279,13 @@ func (a *Archive) Bytes(name string) ([]byte, error) {
 	}
 	return b.Bytes(), nil
 }
-func (a *Archive) Object(n string) (Object, error) {
+func (a *Archive) Object(n string) (Object, error) { return a.object(n, ordinary) }
+func (a *Archive) object(n string, at recordField) (Object, error) {
 	b, e := a.Bytes(n)
 	if e != nil {
 		return nil, e
 	}
-	x, e := Unmarshal(b, a.Limits.Depth)
+	x, e := unmarshal(b, a.Limits.Depth, at)
 	if Is(e, "LIMIT_EXCEEDED") {
 		return nil, limit(n)
 	}

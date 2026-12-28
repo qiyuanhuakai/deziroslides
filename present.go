@@ -127,6 +127,7 @@ func (h *host) startSession(index int, mode presentationMode, routeID string, se
 		s.pauseCapture()
 	}
 	s.rehearse = mode == rehearsal
+	reclaimAfter.Store(0)
 	h.show = s
 	ds := mygo.Screen.Displays()
 	s.titleKey = "audience"
@@ -309,6 +310,7 @@ func (h *host) stopShow() {
 	}
 	if s.surface != nil {
 		s.surface.renderer.Release()
+		requestReclaim()
 	}
 }
 func (h *host) finishShow() {

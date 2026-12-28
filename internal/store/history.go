@@ -1,7 +1,6 @@
 package store
 
 import (
-	"reflect"
 	"weak"
 
 	"github.com/qiyuanhuakai/deziroslides/internal/resource"
@@ -18,7 +17,7 @@ func shareTree(old, next any) (any, bool) {
 		if !ok || (o == nil) != (n == nil) {
 			return next, false
 		}
-		if reflect.ValueOf(n).Pointer() == reflect.ValueOf(o).Pointer() {
+		if sameMap(n, o) {
 			return old, true
 		}
 		same := len(n) == len(o)
@@ -68,7 +67,7 @@ func shareTree(old, next any) (any, bool) {
 			return old, true
 		}
 	default:
-		if reflect.DeepEqual(old, next) {
+		if sameJSON(old, next) {
 			return old, true
 		}
 	}

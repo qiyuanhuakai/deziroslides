@@ -3,7 +3,7 @@ package store
 import (
 	"cmp"
 	"fmt"
-	"reflect"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -54,6 +54,7 @@ type Book struct {
 	Warnings    []Problem
 	numbers     numbering
 	reverse     backrefs
+	projections map[string][]semanticLink
 }
 type Page struct {
 	Slide, Section O
@@ -98,6 +99,37 @@ func indexCollection(data []any, path string) (map[string]O, error) {
 		m[id] = o
 	}
 	return m, nil
+}
+
+type semanticLink struct{ from, to string }
+type projectionEffects struct {
+	links    []semanticLink
+	external bool
+}
+
+// A local projection reads its own scene and the shared document records.
+// Even a single scene edit can renumber figures or citations in other scenes.
+// Compare those indexes and all header records before considering reuse.
+// Cross-scene panel lookups and warnings always take the regular code path.
+func (b *Book) canReuseProjections(d O, old *Plan) bool {
+	if old == nil || old.Book == nil || old.Book.projections == nil {
+		return false
+	}
+	n, prev := b.numbers, old.Book.numbers
+	if !maps.Equal(n.objects, prev.objects) || !maps.Equal(n.citations, prev.citations) || !slices.Equal(n.cited, prev.cited) {
+		return false
+	}
+	for k, v := range d {
+		if k != "scenes" && k != "origins" && (!Has(old.Doc, k) || !sameJSON(v, old.Doc[k])) {
+			return false
+		}
+	}
+	for k := range old.Doc {
+		if k != "scenes" && k != "origins" && !Has(d, k) {
+			return false
+		}
+	}
+	return true
 }
 
 func compileBook(d O, old *Plan) (*Plan, error) {
@@ -163,19 +195,38 @@ func compileBook(d O, old *Plan) (*Plan, error) {
 	if err := b.indexReferences(d); err != nil {
 		return nil, err
 	}
+	reuse := b.canReuseProjections(d, old)
+	b.projections = make(map[string][]semanticLink)
 	for i, x := range List(d["scenes"]) {
 		scene := Obj(x)
 		id := Str(scene["id"])
 		path := "/scenes/" + strconv.Itoa(i)
-		flat, err := b.project(d, scene, path)
-		if err != nil {
-			return nil, err
-		}
 		var previous *Plan
 		if old != nil && old.Book != nil {
 			previous = old.Book.Scenes[id]
 		}
-		if previous != nil && reflect.DeepEqual(flat, previous.Doc) {
+		if reuse && previous != nil && sameMap(old.Book.Get("scenes", id), scene) {
+			if links, ok := old.Book.projections[id]; ok {
+				for _, edge := range links {
+					b.Semantics.link(edge.from, edge.to)
+				}
+				b.projections[id] = links
+				b.Scenes[id] = previous
+				continue
+			}
+		}
+		before := len(b.Warnings)
+		var effects projectionEffects
+		b.Semantics.recording = &effects
+		flat, err := b.project(d, scene, path)
+		b.Semantics.recording = nil
+		if err != nil {
+			return nil, err
+		}
+		if !effects.external && len(b.Warnings) == before {
+			b.projections[id] = effects.links
+		}
+		if previous != nil && sameJSON(flat, previous.Doc) {
 			b.Scenes[id] = previous
 			continue
 		}

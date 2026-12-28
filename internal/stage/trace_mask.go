@@ -14,7 +14,9 @@ import (
 // Its apron supplies the adjacent texels for bilinear sampling. Only the core
 // is composited, once, including where a path crosses itself or doubles back.
 const (
-	traceTile      = 20
+	// Larger cells limit draw instances and upload pressure on long strokes.
+	// The rasterizer still samples at the original device resolution.
+	traceTile      = 40
 	traceStride    = traceTile + 2
 	maxTraceTiles  = 2048
 	maxTracePoints = 1 << 16
@@ -332,6 +334,10 @@ func (r *traceRaster) outline(radius float32) {
 // channels of one opaque bitmap as independent pages without any
 // premultiplication loss. On software keep just the alpha bytes.
 func (c *traceCurve) pack(tiles []traceTileRef, cut traceCut) traceSheet {
+	return packTraceSheet(c.key.device, tiles, func(r *traceRaster, i int) []byte { return r.tile(c, tiles[i], cut) })
+}
+
+func packTraceSheet(device bool, tiles []traceTileRef, sample func(*traceRaster, int) []byte) traceSheet {
 	if len(tiles) == 0 {
 		return traceSheet{}
 	}
@@ -345,7 +351,7 @@ func (c *traceCurve) pack(tiles []traceTileRef, cut traceCut) traceSheet {
 	boxes := make([]traceBox, len(tiles))
 	n := len(tiles) * traceStride * traceStride
 	var alpha []byte
-	if c.key.device {
+	if device {
 		if cap(r.scratch) < n {
 			r.scratch = make([]byte, n)
 		}
@@ -355,8 +361,8 @@ func (c *traceCurve) pack(tiles []traceTileRef, cut traceCut) traceSheet {
 	}
 	area := 0
 	var counts [traceTile + 1]int
-	for i, t := range tiles {
-		pix := r.tile(c, t, cut)
+	for i := range tiles {
+		pix := sample(r, i)
 		b := inkBounds(pix)
 		boxes[i] = b
 		if b.w == 0 {
@@ -366,7 +372,7 @@ func (c *traceCurve) pack(tiles []traceTileRef, cut traceCut) traceSheet {
 		area += (int(b.w) + 2) * (int(b.h) + 2)
 		copy(alpha[i*traceStride*traceStride:], pix)
 	}
-	if !c.key.device {
+	if !device {
 		return traceSheet{boxes: boxes, alpha: alpha, bytes: int64(n)}
 	}
 	if area == 0 {

@@ -114,10 +114,11 @@ func OpenInitial(path string) (*Project, error) {
 		}
 		var doc O
 		if err == nil && ctx.Err() == nil {
-			doc, err = a.MaterializeContext(ctx)
+			doc, err = a.MaterializeEditor(ctx)
 		}
 		var plan *Plan
 		if err == nil && ctx.Err() == nil {
+			compactPaths(doc, "")
 			plan, err = recompile(doc, first)
 		}
 		if err == nil {
@@ -175,6 +176,9 @@ func loadPage(a *dzs.Archive, id string) (*Plan, error) {
 		item, e := a.Record(row)
 		if e != nil {
 			return nil, e
+		}
+		if key.collection == "scenes" {
+			compactScene(item)
 		}
 		loaded[key] = item
 		dependencies(d, key.collection, item, func(ref dependency) {

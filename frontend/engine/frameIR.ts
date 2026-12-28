@@ -221,11 +221,6 @@ export function makeFrame(
       parents.unshift(parent);
       parent = elements[parent]?.parentId;
     }
-    const summary = {
-      parents: parents.length ? parents : undefined,
-      name: o["x-name"] || o["x-role"],
-      alt: o["x-alt"],
-    };
     if (o.type === "edge") {
       const v = wire(
         frame,
@@ -244,7 +239,9 @@ export function makeFrame(
         id,
         source,
         kind: "edge",
-        ...summary,
+        parents: parents.length ? parents : undefined,
+        name: o["x-name"] || o["x-role"],
+        alt: o["x-alt"],
         from: o.from,
         to: o.to,
         anchor: o["x-anchor"],
@@ -276,7 +273,9 @@ export function makeFrame(
       id,
       source,
       kind,
-      ...summary,
+      parents: parents.length ? parents : undefined,
+      name: o["x-name"] || o["x-role"],
+      alt: o["x-alt"],
       crop: !!o["x-crop"],
       mask: o["x-mask"],
       style: o.style,

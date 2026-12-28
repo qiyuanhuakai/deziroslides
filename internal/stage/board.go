@@ -325,19 +325,25 @@ func (r *Renderer) paintFrame(p *ui.Painter, f *Frame, alpha float32, marks []st
 		if n.ComparisonOnly || n.Alpha <= 0 {
 			continue
 		}
-		q := *n
-		q.Alpha *= alpha
+		// Plain faces at full parent opacity are read-only. Other nodes
+		// can acquire local alpha, an anchor, equation state or blur.
+		q := n
+		if alpha != 1 || len(n.Motion) != 0 || !plainShapeFace(n) {
+			local := *n
+			local.Alpha *= alpha
+			q = &local
+		}
 		if n.Kind == "edge" {
-			r.wire(p, &q)
+			r.wire(p, q)
 			continue
 		}
 		if n.Spawn != nil {
-			r.anchor(f, &q)
+			r.anchor(f, q)
 		}
 		p.Transform(q.Matrix(), func() {
-			r.decorate(p, &q)
+			r.decorate(p, q)
 			if n.Comparison != nil {
-				r.compare(p, f, &q)
+				r.compare(p, f, q)
 			}
 			for _, mark := range marks {
 				if mark["sceneId"] == f.Scene && mark["elementId"] == n.ID {

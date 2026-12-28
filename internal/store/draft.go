@@ -181,7 +181,7 @@ func (d *Drafts) flush(tick uint64) {
 	ctx := context.Background()
 	err := os.MkdirAll(d.dir, 0700)
 	if err == nil {
-		err = (dzs.Transaction{Path: dest, Overwrite: true, Write: func(w io.Writer) error { return c.Write(ctx, w, r.Doc) }, Validate: verifyContainer, Commit: func(swap func() (dzs.Fingerprint, error)) error {
+		err = (dzs.Transaction{Path: dest, Overwrite: true, Write: func(w io.Writer) error { return c.Write(ctx, w, r.Doc) }, Validate: verifyContainer(r.Plan), Commit: func(swap func() (dzs.Fingerprint, error)) error {
 			d.mu.Lock()
 			defer d.mu.Unlock()
 			if d.closed || epoch != d.generation || r.Revision <= d.published {

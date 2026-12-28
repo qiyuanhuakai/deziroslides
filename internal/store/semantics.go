@@ -14,6 +14,7 @@ import (
 // Authored records are never flattened back into the document. Only their
 // public, resolved values and a small ordered constraint program enter a plan.
 type SemanticIndex struct {
+	recording            *projectionEffects
 	Upstream, Downstream map[string][]string
 }
 
@@ -22,6 +23,10 @@ func semanticKey(scene, id string) string {
 }
 func recordKey(collection, id string) string { return "/" + collection + "/@" + pointer(id) }
 func (x *SemanticIndex) link(from, to string) {
+	// Record even a duplicate edge: its first producer may change later.
+	if r := x.recording; r != nil {
+		r.links = append(r.links, semanticLink{from, to})
+	}
 	if !slices.Contains(x.Downstream[from], to) {
 		x.Downstream[from] = append(x.Downstream[from], to)
 		x.Upstream[to] = append(x.Upstream[to], from)
@@ -111,7 +116,7 @@ func parameterValue(param O, value any) bool {
 	return false
 }
 func (b *Book) indexSemantics(d O) error {
-	b.Semantics = &SemanticIndex{map[string][]string{}, map[string][]string{}}
+	b.Semantics = &SemanticIndex{Upstream: map[string][]string{}, Downstream: map[string][]string{}}
 	for _, it := range List(d["components"]) {
 		def := Obj(it)
 		path := recordKey("components", Str(def["id"]))

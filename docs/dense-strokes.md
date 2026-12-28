@@ -10,7 +10,44 @@ A trace still belongs to its original element. The native renderer changes how i
 - Reuse an unchanged run of completed paths after observing consecutive identical projected signatures. A face, clipping operation or highlight ends the run. A transparent particle carrier can be skipped in this pass because particle motion has a separate drawing pass. The renderer keeps camera clips and the pointer outside the cached layer.
 - The live audience can prepare pending paths before they appear. Cancel when the scene, step, scale, backend, plan or renderer changes. Limit scratch, candidate count and tiles per path. A layer owns its retained device masks for replay. Their combined host and estimated device cost is included in the shared budget under `traceMasks`.
 
-## Local benchmark results
+## v0.4.21 · Loading, editing and playing a dense deck
+
+The desktop loader decodes eligible motion paths directly into immutable numeric arrays. A document edit can share those arrays across revisions. The editor only materializes a mutable path when a caller needs to edit it. The document format is unchanged. General-purpose decoding still handles mixed fields, and reads through the CLI keep the usual arrays of objects.
+
+The editor checks shared document dependencies before reusing a compiled scene. A property change can redraw a subset of the page. Changing the page structure or a shared dependency can still require a full rebuild. During playback the evaluator reads ordered trajectories from a flat numeric buffer. The renderer groups compatible traces and reuses point coverage while compositing each color in layer order. Retired Windows graphics resources are reclaimed sooner. Active cache lifetimes are unchanged.
+
+### Local comparison
+
+The same private 21-page deck with 218,613 trajectory samples ran on Windows with an Intel Core Ultra 9 275HX, 64 GB of RAM and Intel Graphics using Direct3D 11. Both builds used isolated copies. Each row compares the same operation in a single paired run. These measurements are workload-specific.
+
+| Operation | v0.4.20 | v0.4.21 |
+| --- | ---: | ---: |
+| Background indexing after the first page opened | 5.75 s | 0.44 s |
+| Mean process CPU during indexing | 37.4% | 10.6% |
+| Private working set after seven seconds idle | 321 MiB | 189 MiB |
+| Entering presentation with presenter view | 3.05 s | 0.32 s |
+| Peak process working set, including shared pages, over the presentation run | 3,600 MiB | 959 MiB |
+| Private working set three seconds after closing the show | 2,292 MiB | 353 MiB |
+| Mean CPU for forward and reverse playback, passage A / B | 15.5% / 11.2% | 5.9% / 5.1% |
+| 95th percentile frame interval, passage A / B | 63.8 / 44.6 ms | 30.3 / 34.3 ms |
+| Select and redraw 30 pages in sequence | 6.87 s | 0.80 s |
+| Save an edited copy | 7.96 s | 0.82 s |
+
+CPU is process CPU time divided by elapsed time and 24 logical processors. In both builds CPU use settled near zero when idle. The playback run used hidden native audience and presenter windows, paced redraw requests, and the same two passages in both directions. Frame intervals come from the rolling diagnostic sample. They include scheduling and cannot establish the refresh rate of a visible display. Separate editor runs measured page selection with a forced repaint and saving a changed copy.
+
+### Reproduce the synthetic benchmarks
+
+From the repository root, build the bundled engine once and run the two Go benchmarks. Neither benchmark needs a user document.
+
+```sh
+npm ci --prefix frontend
+npm run build --prefix frontend
+go test -tags mygo_nowebview -run '^$' -bench Dense -benchmem ./internal/dzs ./internal/stage
+```
+
+`BenchmarkDenseCurveDecode` compares the editable and packed paths for 256 tracks with 256 points each. `BenchmarkDenseTrajectories` measures evaluator creation and delta sampling independently on a scene of the same size. Compare allocations per operation as well as elapsed time.
+
+## v0.4.20 local benchmark results
 
 Windows, Intel Core Ultra 9 275HX, Intel Graphics, Direct3D 11, MyGo v1.0.0-beta.16, 1920 × 1080, pixel ratio 1 and six Go workers. Two private fixtures were sampled at 60 Hz intervals, with two warm-up frames and nine measured frames. Samples were evaluated in advance. The table reports median milliseconds from requesting a repaint to the return of `ui.Tester.Frame`. This excludes image readback, evaluation and screen presentation.
 

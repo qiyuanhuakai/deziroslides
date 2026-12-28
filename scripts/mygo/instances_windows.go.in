@@ -1,0 +1,55 @@
+package d3d11
+
+// Map(WRITE_DISCARD) can cause the driver to retain a complete backing
+// allocation until earlier commands have retired. A tiny offscreen canvas
+// following a long trace must not discard a multi-megabyte vertex buffer.
+// Keep the original upload and binding code, selecting storage by draw size.
+// The active buffer is always owned by Renderer.instBuf, never by a bin.
+type instanceBuffer struct {
+	buf uintptr
+	capacity int
+}
+
+type instanceBins struct {
+	active int
+	spare [9]instanceBuffer
+}
+
+func (r *Renderer) selectInstanceBuffer(count int) {
+	b := &r.instances
+	index := 0
+	for bound := 8; count > bound && index+1 < len(b.spare); bound *= 4 {
+		index++
+	}
+	if index == b.active {
+		return
+	}
+	b.spare[b.active] = instanceBuffer{r.instBuf, r.instCap}
+	next := b.spare[index]
+	r.instBuf, r.instCap = next.buf, next.capacity
+	b.spare[index] = instanceBuffer{}
+	b.active = index
+}
+
+// Release and TrimIdle free the active buffer themselves.
+func (r *Renderer) releaseSpareInstances() {
+	for i := range r.instances.spare {
+		free(&r.instances.spare[i].buf)
+	}
+	r.instances = instanceBins{}
+}
+
+// TrimIdle normally trims the shared device as soon as every renderer is
+// idle. Closing the last drawing window can reach the same state without
+// another idle callback, e.g. the editor stayed idle during presentation.
+// Called by the window renderer on the UI thread while d is still retained.
+func (d *sharedDevice) trimOnWindowRelease() {
+	devices.Lock()
+	remainingIdle := d.refs > 1 && d.idle == d.refs-1 && devices.current == d
+	devices.Unlock()
+	if remainingIdle && d.device != 0 && d.ctx != 0 {
+		ctxCall(d.ctx, ctxClearState)
+		ctxCall(d.ctx, ctxFlush)
+		d.trim()
+	}
+}

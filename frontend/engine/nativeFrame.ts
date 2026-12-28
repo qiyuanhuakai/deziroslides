@@ -194,34 +194,33 @@ function scene(
       p = geo.get(n.id);
     const motion = frame.motion?.get(n.id);
     const motionCues = motion && catalog?.rows(motion);
-    Object.assign(n, {
-      ...(opts.preview
-        ? {
-            plane: o["x-planeId"],
-            screenFixed: !!o["x-screenFixed"],
-            continuityId: o["x-continuityId"],
-          }
-        : {}),
-      master: !!o["x-master"] || undefined,
-      timeFields: (o["x-timeFields"] === true && !p?.back) || undefined,
-      role: o["x-role"],
-      autoFit: o["x-autoFit"],
-      type: o.type,
-      appearance: o["x-appearance"],
-      motionCues,
-      motion: motionCues
-        ? undefined
-        : motion?.map((m) => ({
-            ...m.a,
-            r: m.r,
-            raw: m.raw,
-            t: m.t,
-            duration: m.duration,
-            active: m.active,
-            past: m.past,
-            future: m.future,
-          })),
-    });
+    // These nodes were created for this frame. Avoid constructing and
+    // enumerating an intermediate property map for every visible object.
+    const native: Obj = n;
+    if (opts.preview) {
+      native.plane = o["x-planeId"];
+      native.screenFixed = !!o["x-screenFixed"];
+      native.continuityId = o["x-continuityId"];
+    }
+    native.master = !!o["x-master"] || undefined;
+    native.timeFields = (o["x-timeFields"] === true && !p?.back) || undefined;
+    native.role = o["x-role"];
+    native.autoFit = o["x-autoFit"];
+    native.type = o.type;
+    native.appearance = o["x-appearance"];
+    native.motionCues = motionCues;
+    native.motion = motionCues
+      ? undefined
+      : motion?.map((m) => ({
+          ...m.a,
+          r: m.r,
+          raw: m.raw,
+          t: m.t,
+          duration: m.duration,
+          active: m.active,
+          past: m.past,
+          future: m.future,
+        }));
     if (!p || n.kind === "edge") continue;
     const comparison = motion?.findLast(
       (m) => m.a.kind === "compare" && !m.future,
@@ -331,11 +330,11 @@ function scene(
   });
 }
 
-export function bind(raw: string) {
+export function bind(raw: string, numbers?: number[][]) {
   const ir: SceneIR & { cueIndex?: CueAddress[] } = JSON.parse(raw);
   if (ir.version !== SCENE_VERSION) throw Error("SCENE_VERSION");
   const catalog = ir.cueIndex?.length
-    ? new MotionCatalog(ir.plan, ir.cueIndex)
+    ? new MotionCatalog(ir.plan, ir.cueIndex, numbers)
     : undefined;
   const main = new Deck(ir.plan);
   const stream = new FrameStream();

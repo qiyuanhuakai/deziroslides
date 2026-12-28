@@ -220,14 +220,30 @@ func NewEvaluator(p *store.Plan) (*Evaluator, error) {
 	if err != nil {
 		return nil, err
 	}
-	run, err := program.Bind(spec)
+	run, err := program.BindNumbers(spec, catalog.numbers)
 	if err != nil {
 		return nil, err
 	}
 	return &Evaluator{revision: new(streamRevision), eval: run, count: len(p.Steps), cues: catalog.specs}, nil
 }
+
+// The wire catalog replaces packed paths in this private copy. Share all
+// non-motion data and copy a spec only when a field actually moves out.
+func wireSteps(source []store.Step) []store.Step {
+	steps := slices.Clone(source)
+	for i := range steps {
+		s := &steps[i]
+		s.Motion = slices.Clone(s.Motion)
+		if len(s.Span) > 0 {
+			s.Span = wireSteps(s.Span)
+		}
+	}
+	return steps
+}
+
 func withoutResources(p *store.Plan) *store.Plan {
 	clone := *p
+	clone.Steps = wireSteps(p.Steps)
 	m := store.O{}
 	for k, v := range store.Obj(p.Doc["meta"]) {
 		if k == "x-assets" {
@@ -244,7 +260,22 @@ func withoutResources(p *store.Plan) *store.Plan {
 		}
 		m[k] = v
 	}
-	clone.Doc = store.O{"meta": m, "steps": p.Doc["steps"]}
+	// Compiled tracks and motion specs already live in Plan.Steps. Sending
+	// the editor's source operations as well doubles dense trajectory data
+	// in the VM. The evaluator reads only the step descriptors here.
+	steps := store.List(p.Doc["steps"])
+	defs := make([]any, len(steps))
+	for i, v := range steps {
+		step := store.Obj(v)
+		row := store.O{}
+		for _, k := range []string{"id", "title", "note", "advanceMs"} {
+			if value, ok := step[k]; ok {
+				row[k] = value
+			}
+		}
+		defs[i] = row
+	}
+	clone.Doc = store.O{"meta": m, "steps": defs}
 	return &clone
 }
 

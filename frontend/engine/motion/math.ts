@@ -1,4 +1,10 @@
-import { clamp, ease5, mix, type MotionPoint } from "./types";
+import {
+  clamp,
+  ease5,
+  mix,
+  type MotionPoint,
+  type MotionAction,
+} from "./types";
 import type { Obj } from "../plan";
 
 // All curves are a function of local time, including over-damped springs.
@@ -201,6 +207,17 @@ function pathOrder(points: Point[]) {
     timeOrder.set(points, kind);
   }
   return kind;
+}
+// The native wire may carry uniform timed coordinates without point objects.
+// Cloned or generated actions retain normal path semantics.
+export const timedPositions = new WeakMap<MotionAction, (t: number) => Point>();
+export function positionAt(a: MotionAction, t: number) {
+  const sample = timedPositions.get(a);
+  return sample
+    ? sample(t)
+    : a.path?.length
+      ? pathAt(a.path, t, a.curve)
+      : undefined;
 }
 export function pathAt(control: Point[], t: number, mode = "bezier") {
   if (control.length < 2) return control[0];

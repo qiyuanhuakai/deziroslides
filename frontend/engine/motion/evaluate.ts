@@ -15,7 +15,7 @@ import {
   type MotionFrame,
   type Cue,
 } from "./types";
-import { curve, staggered, colorMix, pathAt } from "./math";
+import { curve, staggered, colorMix, pathAt, positionAt } from "./math";
 
 const enter = new Set(["fade", "float", "wipe", "reveal"]);
 // Keep grouped targets and their clocks intact. An author may elect to
@@ -460,9 +460,10 @@ export function applyMotion(
             : (a.origin?.[axis] ?? s.elements[a.targets[0]]?.[axis] ?? 0) +
               i * gap;
         patch(s, id, { [axis]: mix(start, dest, r) });
-      } else if (k === "path" && a.path?.length) {
+      } else if (k === "path") {
         if (m.future) continue;
-        const p = pathAt(a.path, r, a.curve);
+        const p = positionAt(a, r);
+        if (!p) continue;
         patch(s, id, {
           x: a.relativePath ? (o.x ?? 0) + p.x : p.x,
           y: a.relativePath ? (o.y ?? 0) + p.y : p.y,

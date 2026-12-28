@@ -109,6 +109,12 @@ func motionCycle(edges map[string][]string) []string {
 
 func validateKeyTimes(o O, path string) error {
 	for _, key := range []string{"path", "lookPath"} {
+		if i, ok := packedTimeIndex(o[key]); ok {
+			if i >= 0 {
+				return issue("MOTION_KEY_TIME", fmt.Sprintf("%s/%s/%d/t", path, key, i), Str(o["id"]))
+			}
+			continue
+		}
 		points := List(o[key])
 		if len(points) == 0 {
 			continue
@@ -178,7 +184,7 @@ func validateMotionTargets(a O, st Step, prev Step, named map[string]O, path str
 	case "keyframes":
 		return validateProperty(a, st, prev, path)
 	case "transform", "match", "merge", "copyTransform", "split":
-		if len(to) == 0 && Obj(a["rect"]) == nil && len(List(a["controlPoints"])) == 0 || k == "merge" && len(ids) < 2 || k == "split" && len(to) < 2 {
+		if len(to) == 0 && Obj(a["rect"]) == nil && pointCount(a["controlPoints"]) == 0 || k == "merge" && len(ids) < 2 || k == "split" && len(to) < 2 {
 			return issue("MOTION_PAIR", path+"/to", id)
 		}
 		for _, t := range to {
@@ -191,7 +197,7 @@ func validateMotionTargets(a O, st Step, prev Step, named map[string]O, path str
 			return issue("MOTION_TARGET", path+"/followId", id)
 		}
 	case "path":
-		if len(List(a["path"])) < 2 {
+		if pointCount(a["path"]) < 2 {
 			return issue("MOTION_PATH", path+"/path", id)
 		}
 	case "layout":
@@ -206,7 +212,7 @@ func validateMotionTargets(a O, st Step, prev Step, named map[string]O, path str
 		if name := Str(a["viewId"]); name != "" && named[name] == nil {
 			return issue("MOTION_TARGET", path+"/viewId", id, name)
 		}
-		if len(ids) == 0 && k != "camera.orbit" && Obj(a["rect"]) == nil && Str(a["viewId"]) == "" && Obj(a["camera"]) == nil && len(List(a["path"])) == 0 {
+		if len(ids) == 0 && k != "camera.orbit" && Obj(a["rect"]) == nil && Str(a["viewId"]) == "" && Obj(a["camera"]) == nil && pointCount(a["path"]) == 0 {
 			return issue("MOTION_TARGET", path, id)
 		}
 	}

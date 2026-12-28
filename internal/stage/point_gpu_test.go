@@ -56,7 +56,7 @@ func TestTracePointGPU(t *testing.T) {
 			if result == nil {
 				t.Fatal("no GPU frame")
 			}
-			if !legacy && stats.PointHits < 264 {
+			if !legacy && (stats.PointHits < 264 || stats.PointSheets != 1) {
 				t.Fatal("no reuse", stats)
 			}
 			return result

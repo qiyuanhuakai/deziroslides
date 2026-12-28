@@ -232,7 +232,20 @@ func (p *Project) SingleCanvas() (*Plan, error) {
 }
 
 func compileArchive(a *dzs.Archive, full bool) (*Plan, error) {
-	d, e := a.Materialize()
+	return compileReadback(a, full, nil)
+}
+
+// A write must pass exactly the same decoder, media, dependency and schema
+// checks as a reopen. Only previously compiled records that compare equal
+// after decoding can reuse validation, even when the file was just written.
+func compileReadback(a *dzs.Archive, full bool, prior *Plan) (*Plan, error) {
+	var d O
+	var e error
+	if prior != nil && prior.Book != nil {
+		d, e = a.MaterializeEditor(context.Background())
+	} else {
+		d, e = a.Materialize()
+	}
 	if e != nil {
 		return nil, e
 	}
@@ -244,7 +257,13 @@ func compileArchive(a *dzs.Archive, full bool) (*Plan, error) {
 			return nil, e
 		}
 	}
-	p, e := Compile(d)
+	if prior != nil && prior.Book != nil && d["schemaVersion"] == PresentationVersion {
+		compactPaths(d, "")
+		if records, ok := d["scenes"].([]any); ok {
+			d["scenes"], _ = shareTree(prior.Doc["scenes"], records)
+		}
+	}
+	p, e := recompile(d, prior)
 	if e != nil {
 		return nil, e
 	}
@@ -282,18 +301,20 @@ func (p *Project) Instance() (*Project, error) {
 	return &Project{plan, Origin{Container: c, Protected: []string{p.Origin.Source}}}, nil
 }
 
-func verifyContainer(f *os.File) error {
-	st, e := f.Stat()
-	if e != nil {
-		return dzs.Fail("WRITE_FAILED", "/file")
-	}
-	a, e := dzs.OpenReader(f, st.Size(), dzs.Desktop())
-	if e != nil {
+func verifyContainer(prior *Plan) func(*os.File) error {
+	return func(f *os.File) error {
+		st, e := f.Stat()
+		if e != nil {
+			return dzs.Fail("WRITE_FAILED", "/file")
+		}
+		a, e := dzs.OpenReader(f, st.Size(), dzs.Desktop())
+		if e != nil {
+			return e
+		}
+		defer a.Close()
+		_, e = compileReadback(a, true, prior)
 		return e
 	}
-	defer a.Close()
-	_, e = compileArchive(a, true)
-	return e
 }
 func ValidateTarget(path string, kind string, overwrite bool) error {
 	if dzs.Kind(path) != kind {
@@ -348,7 +369,7 @@ func writeProject(ctx context.Context, t dzs.Transaction, d O, p dzs.Package, pl
 		return e
 	}
 	t.Write = func(w io.Writer) error { return p.Write(ctx, w, d) }
-	t.Validate = verifyContainer
+	t.Validate = verifyContainer(plan)
 	return t.Run(ctx)
 }
 func ExportJSON(ctx context.Context, t dzs.Transaction, d O, p dzs.Package) error {

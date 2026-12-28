@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strconv"
 	"unicode/utf8"
+
+	"github.com/qiyuanhuakai/deziroslides/internal/trajectory"
 )
 
 const safeInteger = 1<<53 - 1
@@ -133,6 +135,23 @@ func (e *encoder) encode(v any, depth int) error {
 				return err
 			}
 		}
+	case *trajectory.Path:
+		if depth+2 > 128 {
+			return limit("/structure")
+		}
+		e.count(t.Len(), 0x90)
+		keys := t.Fields()
+		for i := 0; i < t.Len(); i++ {
+			e.count(len(keys), 0x80)
+			for j := range keys {
+				if err := e.text(keys[j : j+1]); err != nil {
+					return err
+				}
+				if err := e.encode(t.At(i, j), depth+2); err != nil {
+					return err
+				}
+			}
+		}
 	case []any:
 		e.count(len(t), 0x90)
 		for _, it := range t {
@@ -181,9 +200,10 @@ type decoder struct {
 	depth, nodes int
 }
 
-func Unmarshal(b []byte, depth int) (any, error) {
+func Unmarshal(b []byte, depth int) (any, error) { return unmarshal(b, depth, ordinary) }
+func unmarshal(b []byte, depth int, at recordField) (any, error) {
 	d := decoder{b: b, depth: depth, nodes: 8 << 20}
-	v, err := d.value(0)
+	v, err := d.value(0, at)
 	if err != nil {
 		return nil, err
 	}
@@ -211,7 +231,32 @@ func (d *decoder) read(n int) (uint64, error) {
 	}
 	return u, nil
 }
-func (d *decoder) value(depth int) (any, error) {
+
+// The marker has already been consumed and checked as 0xca..0xd3.
+func (d *decoder) number(c byte) (float64, error) {
+	n := 1 << (c & 3)
+	u, err := d.read(n)
+	if err != nil {
+		return 0, err
+	}
+	var v float64
+	switch {
+	case c == 0xca:
+		v = float64(math.Float32frombits(uint32(u)))
+	case c == 0xcb:
+		v = math.Float64frombits(u)
+	case c >= 0xd0:
+		v = float64(int64(u<<(64-n*8)) >> (64 - n*8))
+	default:
+		v = float64(u)
+	}
+	if !validNumber(v) {
+		return 0, invalid("/number")
+	}
+	return v, nil
+
+}
+func (d *decoder) value(depth int, at recordField) (any, error) {
 	d.nodes--
 	if depth > d.depth || d.nodes < 0 {
 		return nil, limit("/structure")
@@ -242,26 +287,7 @@ func (d *decoder) value(depth int) (any, error) {
 	case c == 0xc2 || c == 0xc3:
 		return c == 0xc3, nil
 	case c >= 0xca && c <= 0xd3:
-		n := 1 << (c & 3)
-		u, err := d.read(n)
-		if err != nil {
-			return nil, err
-		}
-		var v float64
-		switch {
-		case c == 0xca:
-			v = float64(math.Float32frombits(uint32(u)))
-		case c == 0xcb:
-			v = math.Float64frombits(u)
-		case c >= 0xd0:
-			v = float64(int64(u<<(64-n*8)) >> (64 - n*8))
-		default:
-			v = float64(u)
-		}
-		if !validNumber(v) {
-			return nil, invalid("/number")
-		}
-		return v, nil
+		return d.number(c)
 	case c >= 0xd9 && c <= 0xdf:
 		n := 2
 		if c == 0xd9 {
@@ -299,9 +325,20 @@ func (d *decoder) value(depth int) (any, error) {
 		return string(p), nil
 	}
 	if typ == 'a' {
+		if at == pointList {
+			if path := d.curve(count, depth); path != nil {
+				return path, nil
+			}
+		}
+		child := ordinary
+		if at == stepList {
+			child = stepField
+		} else if at == actionList {
+			child = actionField
+		}
 		a := make([]any, 0, min(count, 2048))
 		for range count {
-			v, err := d.value(depth + 1)
+			v, err := d.value(depth+1, child)
 			if err != nil {
 				return nil, err
 			}
@@ -314,7 +351,7 @@ func (d *decoder) value(depth int) (any, error) {
 	}
 	o := make(Object, min(count, 2048))
 	for range count {
-		k, err := d.value(depth + 1)
+		k, err := d.value(depth+1, ordinary)
 		if err != nil {
 			return nil, err
 		}
@@ -322,7 +359,7 @@ func (d *decoder) value(depth int) (any, error) {
 		if !ok || has(o, key) {
 			return nil, invalid("/map")
 		}
-		o[key], err = d.value(depth + 1)
+		o[key], err = d.value(depth+1, at.field(key))
 		if err != nil {
 			return nil, err
 		}

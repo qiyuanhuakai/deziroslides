@@ -40,6 +40,7 @@ type traceCache struct {
 	data    []float32
 	draws   []traceDraw
 	partial []traceTileRef
+	tips    []traceTip
 	points  []ui.Point
 	stats   TraceStats
 	seen    map[traceLayerKey]uint64
@@ -50,7 +51,7 @@ type traceCache struct {
 type TraceStats struct {
 	Hits, Builds, Tiles, TipTiles, LayerHits, LayerBuilds, SkippedFaces int
 	DeviceBatches, SoftwareRuns, SoftwarePixels, OrdinaryPaths          int
-	PointBuilds, PointHits                                              int
+	PointBuilds, PointHits, PointSheets                                 int
 }
 
 func (r *Renderer) TraceStats() TraceStats { return r.strokes.stats }
@@ -399,7 +400,62 @@ func (c *traceCache) visit(d *traceDraw, emit func(traceSheet, []traceTileRef, i
 	emit(tip, c.partial, len(curve.pts), ink)
 }
 
+type traceTip struct {
+	cut        traceCut
+	first, end int
+}
+
+// Mix only the coverage data, never the compositing order. Uploading a
+// separate tiny texture per moving pen grows the driver's resource pool
+// even when the total pixel count is small. A shared atlas has exactly the
+// same cropped blocks, one-pixel aprons and per-stroke color as before.
+func (c *traceCache) tipAtlas(draws []traceDraw) (traceSheet, []traceTip) {
+	active := 0
+	for i := range draws {
+		if d := &draws[i]; d.fraction < 1 && d.page != nil && d.key.device {
+			active++
+		}
+	}
+	if active < 2 {
+		return traceSheet{}, nil
+	}
+	c.tips = slices.Grow(c.tips[:0], len(draws))[:len(draws)]
+	c.partial = c.partial[:0]
+	for i := range draws {
+		d := &draws[i]
+		tip := traceTip{first: len(c.partial)}
+		if d.page != nil && d.key.device {
+			curve := d.page.curve
+			tip.cut = curve.cut(d.fraction)
+			if tip.cut.at < len(curve.pts) {
+				for _, t := range curve.tiles {
+					if t.first <= tip.cut.at && t.last >= tip.cut.at {
+						// Bound the temporary atlas for pathological self-intersections.
+						if len(c.partial) == 4096 {
+							return traceSheet{}, nil
+						}
+						c.partial = append(c.partial, t)
+					}
+				}
+			}
+		}
+		tip.end = len(c.partial)
+		c.tips[i] = tip
+	}
+	c.stats.TipTiles += len(c.partial)
+	current := 0
+	sheet := packTraceSheet(true, c.partial, func(r *traceRaster, index int) []byte {
+		// packTraceSheet samples once in source order before rearranging tiles.
+		for index >= c.tips[current].end {
+			current++
+		}
+		return r.tile(draws[current].page.curve, c.partial[index], c.tips[current].cut)
+	})
+	return sheet, c.tips
+}
+
 func (c *traceCache) record(p *ui.Painter, draws []traceDraw, view, device ui.Matrix) {
+	sheet, tips := c.tipAtlas(draws)
 	for i := range draws {
 		d := &draws[i]
 		n := d.node
@@ -412,6 +468,18 @@ func (c *traceCache) record(p *ui.Painter, draws []traceDraw, view, device ui.Ma
 		pose := d.projection(device)
 		corner := d.edge()
 		p.Transform(view, func() {
+			if tips != nil {
+				t := tips[i]
+				curve := d.page.curve
+				ink := tint(d.ink, t.cut.length/(d.key.width*d.key.scale))
+				c.tiles(p, d.page.sheet, curve.tiles, t.cut.at, ink, pose, corner)
+				if t.end > t.first {
+					tip := sheet
+					tip.boxes = sheet.boxes[t.first:t.end]
+					c.tiles(p, tip, c.partial[t.first:t.end], len(curve.pts), ink, pose, corner)
+				}
+				return
+			}
 			c.visit(d, func(s traceSheet, tiles []traceTileRef, end int, ink s.Color) {
 				c.tiles(p, s, tiles, end, ink, pose, corner)
 			})

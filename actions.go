@@ -303,7 +303,11 @@ func (h *host) act(k, v string) error {
 	}
 	scene := h.editorState(r)
 	next, sel, scope := i, ids, h.scope
-	_, err := h.changeScene(r.Revision, h.sceneID, func(d O, plan *store.Plan) error {
+	change := h.changeScene
+	if k == "patch" {
+		change = h.doc.ChangeProperties
+	}
+	_, err := change(r.Revision, h.sceneID, func(d O, plan *store.Plan) error {
 		ed := store.Edit{Doc: d, Plan: plan, I: i, Scope: scope, IDs: ids}
 		timed := i > 0 && h.editor.inTime()
 		apply := func(id string, patch O) error {

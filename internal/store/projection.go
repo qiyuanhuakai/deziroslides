@@ -93,7 +93,16 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 	if len(List(scene["namedViews"])) > 0 {
 		meta["x-namedViews"] = scene["namedViews"]
 	}
-	steps := clone(List(scene["steps"])).([]any)
+	// Resolve and lower ops in private maps. Motion tracks are read-only:
+	// a compiled spec overlays its own defaults. Share the immutable motion
+	// paths instead of duplicating every coordinate in the projection.
+	authored := List(scene["steps"])
+	steps := make([]any, len(authored))
+	for i, raw := range authored {
+		step := maps.Clone(Obj(raw))
+		step["ops"] = clone(step["ops"])
+		steps[i] = step
+	}
 	flat := O{"schemaVersion": "1.0.0", "meta": meta, "base": base, "steps": steps}
 	if err := b.resolveSemantics(flat, scene, path); err != nil {
 		return nil, err

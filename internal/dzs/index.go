@@ -161,12 +161,13 @@ func (a *Archive) readIndex(recovering bool) error {
 	return nil
 }
 
-func (a *Archive) Record(row Object) (Object, error) {
+func (a *Archive) Record(row Object) (Object, error) { return a.record(row, ordinary) }
+func (a *Archive) record(row Object, at recordField) (Object, error) {
 	name := str(row["path"])
 	if !numbered.MatchString(name) {
 		return nil, invalid(Document)
 	}
-	o, err := a.Object(name)
+	o, err := a.object(name, at)
 	if err != nil {
 		return nil, err
 	}
@@ -187,6 +188,15 @@ func (a *Archive) Assets() []any {
 }
 func (a *Archive) Materialize() (Object, error) { return a.MaterializeContext(context.Background()) }
 func (a *Archive) MaterializeContext(ctx context.Context) (Object, error) {
+	return a.materialize(ctx, false)
+}
+
+// MaterializeEditor keeps dense scene trajectories immutable. General
+// archive callers and conversion tools still receive ordinary JSON arrays.
+func (a *Archive) MaterializeEditor(ctx context.Context) (Object, error) {
+	return a.materialize(ctx, true)
+}
+func (a *Archive) materialize(ctx context.Context, compact bool) (Object, error) {
 	if e := a.ReadIndex(); e != nil {
 		return nil, e
 	}
@@ -195,12 +205,16 @@ func (a *Archive) MaterializeContext(ctx context.Context) (Object, error) {
 		if !has(a.Index, k) {
 			continue
 		}
+		at := ordinary
+		if compact && k == "scenes" {
+			at = sceneField
+		}
 		list := make([]any, 0, len(array(a.Index[k])))
 		for _, v := range array(a.Index[k]) {
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
-			o, e := a.Record(obj(v))
+			o, e := a.record(obj(v), at)
 			if e != nil {
 				return nil, e
 			}

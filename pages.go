@@ -225,13 +225,7 @@ func (h *host) local(r store.Snapshot) store.Snapshot {
 }
 
 func (h *host) changeScene(rev uint64, sceneID string, edit func(O, *store.Plan) error) (uint64, error) {
-	return h.doc.Change(rev, false, func(d O, plan *store.Plan) error {
-		local, err := plan.Local("", sceneID)
-		if err != nil {
-			return err
-		}
-		return store.EditLocal(d, "", sceneID, func(doc O) error { return edit(doc, local) })
-	})
+	return h.doc.ChangeScene(rev, sceneID, edit)
 }
 
 func (h *host) pageModel(root store.Snapshot, m *desktop.Model) {

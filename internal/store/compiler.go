@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"maps"
 	"math"
-	"reflect"
 	"slices"
 	"sort"
 	"strconv"
@@ -46,8 +45,9 @@ func Editable(typ, k string) bool {
 	return k == "backContent" && typ != "group" || typ == "text" && k == "content" || typ == "shape" && (k == "text" || k == "shape")
 }
 func Compile(d O) (*Plan, error) { return recompile(d, nil) }
+
 func recompile(d O, old *Plan) (*Plan, error) {
-	if err := Validate(d); err != nil {
+	if err := validateRevision(d, old); err != nil {
 		return nil, err
 	}
 	// The numeric program is generated after validation. Never execute an
@@ -75,7 +75,7 @@ func recompile(d O, old *Plan) (*Plan, error) {
 	return compileScene(d, old)
 }
 func compileProjection(d O, old *Plan) (*Plan, error) {
-	if err := validateAgainst(d, projectedContract()); err != nil {
+	if err := validateProjection(d, old); err != nil {
 		return nil, err
 	}
 	plan, err := compileScene(d, old)
@@ -112,7 +112,7 @@ func compileScene(d O, old *Plan) (*Plan, error) {
 	}
 	plan := &Plan{Doc: d, Base: b, Steps: []Step{}}
 	stepIDs, ops := map[string]bool{}, map[string]bool{}
-	reuse := old != nil && reflect.DeepEqual(b, old.Base)
+	reuse := old != nil && sameBase(b, old.Base)
 	for i, v := range List(d["steps"]) {
 		o := Obj(v)
 		id := Str(o["id"])
@@ -128,7 +128,7 @@ func compileScene(d O, old *Plan) (*Plan, error) {
 			}
 			ops[id] = true
 		}
-		reuse = reuse && i < len(old.Steps) && reflect.DeepEqual(v, List(old.Doc["steps"])[i])
+		reuse = reuse && i < len(old.Steps) && sameJSON(v, List(old.Doc["steps"])[i])
 		if reuse && old.Steps[i].Window != nil {
 			reuse = false
 		}
@@ -294,7 +294,7 @@ func compileStep(prev Step, ops []any, path string, seen map[string]bool) (Step,
 			continue
 		}
 		from, to := prev.S.get(id), prev.P.get(id)
-		if reflect.DeepEqual(from, to) {
+		if sameJSON(from, to) {
 			continue
 		}
 		a, b := fields(from), fields(to)
@@ -307,8 +307,8 @@ func compileStep(prev Step, ops []any, path string, seen map[string]bool) (Step,
 				continue
 			}
 			name, isStyle := strings.CutPrefix(key, "style.")
-			ownerChange := isStyle && Has(from, "x-role") && !reflect.DeepEqual(Obj(from["x-styleSources"])[name], Obj(to["x-styleSources"])[name])
-			if (!ownerChange && reflect.DeepEqual(a[key], b[key])) || len(writes[leaf{id, key}]) > 0 {
+			ownerChange := isStyle && Has(from, "x-role") && !sameJSON(Obj(from["x-styleSources"])[name], Obj(to["x-styleSources"])[name])
+			if (!ownerChange && sameJSON(a[key], b[key])) || len(writes[leaf{id, key}]) > 0 {
 				continue
 			}
 			if sub, ok := strings.CutPrefix(key, "style."); ok {

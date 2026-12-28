@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/qiyuanhuakai/deziroslides/internal/dzs"
+	"github.com/qiyuanhuakai/deziroslides/internal/trajectory"
 	"github.com/qiyuanhuakai/deziroslides/schema"
 	js "github.com/santhosh-tekuri/jsonschema/v6"
 )
@@ -62,23 +63,30 @@ func Ensure(o O, k string) O {
 	}
 	return v
 }
-func clone(v any) any {
+func clone(v any) any { return cloneValue(v, false) }
+func cloneValue(v any, keepPaths bool) any {
 	switch x := v.(type) {
+	case *trajectory.Path:
+		if keepPaths {
+			return x
+		}
+		return x.JSONList()
 	case O:
-		return Copy(x)
+		return copyObject(x, keepPaths)
 	case []any:
 		a := make([]any, len(x))
 		for i, v := range x {
-			a[i] = clone(v)
+			a[i] = cloneValue(v, keepPaths)
 		}
 		return a
 	}
 	return v
 }
-func Copy(o O) O {
+func Copy(o O) O { return copyObject(o, false) }
+func copyObject(o O, keepPaths bool) O {
 	v := make(O, len(o))
 	for k, x := range o {
-		v[k] = clone(x)
+		v[k] = cloneValue(x, keepPaths)
 	}
 	return v
 }
@@ -132,6 +140,7 @@ func Validate(d O) error {
 	validate := contract
 	if v := Str(d["schemaVersion"]); v == PresentationVersion {
 		validate = presentationContract
+		d = pathSchemaView(d)
 		// Raw media handles are checked separately; only the logical string
 		// slot is relevant to the JSON schema. Never hydrate the entire library.
 		var substituted []any

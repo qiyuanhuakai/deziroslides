@@ -30,7 +30,18 @@ type Instance struct {
 	fn moejs.Value
 }
 
-func (m *Module) Bind(spec []byte) (*Instance, error) {
+func (m *Module) Bind(spec []byte) (*Instance, error) { return m.BindNumbers(spec, nil) }
+
+// NumberList is copied into the new realm at bind time. The VM only sees
+// ordinary arrays of numbers. No host functions or Go references are bound.
+type NumberList interface {
+	NumberCount() int
+	NumberAt(int) float64
+}
+
+// BindNumbers passes dense numeric series alongside the ordinary JSON plan.
+// This avoids decimal formatting, parsing and a JS object per vertex.
+func (m *Module) BindNumbers(spec []byte, series []NumberList) (*Instance, error) {
 	program, err := m.compiled()
 	if err != nil {
 		return nil, fmt.Errorf("compile %s: %w", m.name, err)
@@ -43,7 +54,21 @@ func (m *Module) Bind(spec []byte) (*Instance, error) {
 	if !ok || !engine.IsCallable(bind) {
 		return nil, fmt.Errorf("%s: missing bind function", m.name)
 	}
-	fn, err := vm.CallFunction(bind, moejs.Undefined(), moejs.String(string(spec)))
+	args := []moejs.Value{moejs.String(string(spec))}
+	if len(series) > 0 {
+		bank := make([]engine.Value, len(series))
+
+		for i, path := range series {
+			// The realm takes ownership of each slice. Never reuse it for another series.
+			row := make([]engine.Value, path.NumberCount())
+			for j := range row {
+				row[j] = engine.NumberValue(path.NumberAt(j))
+			}
+			bank[i] = engine.ObjectValue(vm.Realm().NewArrayFromSlice(row))
+		}
+		args = append(args, engine.ObjectValue(vm.Realm().NewArrayFromSlice(bank)))
+	}
+	fn, err := vm.CallFunction(bind, moejs.Undefined(), args...)
 	if err != nil {
 		return nil, fmt.Errorf("bind %s: %w", m.name, err)
 	}

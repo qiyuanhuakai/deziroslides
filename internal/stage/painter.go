@@ -318,6 +318,8 @@ func (r *Renderer) paint(p *ui.Painter, box ui.Rect, f *Delta, alpha bool) {
 	scale := min(box.W/f.Width, box.H/f.Height)
 	r.frameID++
 	r.points.sweep(r.frameID)
+	r.preparePoints(p, &f.Frame)
+	defer clear(r.points.active)
 	for key, last := range r.strokes.seen {
 		if last+1 < r.frameID {
 			delete(r.strokes.seen, key)

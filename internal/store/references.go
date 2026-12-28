@@ -148,6 +148,10 @@ func (b *Book) resolveReference(sid string, o O) error {
 			return issue("DANGLING_REFERENCE", "/scenes/referenceKey", sid, id, scene, target)
 		}
 		if panel := Str(key["itemId"]); panel != "" {
+			// A panel can move within its figure without changing the figure number.
+			if scene != sid && b.Semantics != nil && b.Semantics.recording != nil {
+				b.Semantics.recording.external = true
+			}
 			original := Definition(b.Get("scenes", scene), target)
 			items := List(Obj(original["data"])["items"])
 			j := indexOf(items, "id", panel)

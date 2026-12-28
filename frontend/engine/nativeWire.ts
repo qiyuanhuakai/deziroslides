@@ -1,7 +1,13 @@
 import type { Obj, Plan, Frame } from "./plan";
 import type { Projection } from "./project";
 import type { PaintNode } from "./frameIR";
-import type { MotionFrame } from "./motion/types";
+import {
+  clamp,
+  mix,
+  type MotionFrame,
+  type MotionAction,
+} from "./motion/types";
+import { timedPositions } from "./motion/math";
 
 // Addresses are generated from the bound plan by the receiving evaluator.
 // They are valid only in that VM. A scene or element name alone would alias
@@ -10,12 +16,75 @@ export type CueAddress = {
   scenes?: string[];
   steps: number[];
   action: number;
+  series?: {
+    key: "path" | "controlPoints";
+    fields: string;
+    index: number;
+    ordered?: boolean;
+  }[];
 };
+
+// Most curves are painted by Go. Only materialize their full object form
+// if a draft, generated action or generic sampler actually reads it.
+function bindSeries(
+  a: MotionAction,
+  key: "path" | "controlPoints",
+  fields: string,
+  data: number[],
+  ordered?: boolean,
+) {
+  const width = fields.length,
+    count = data.length / width;
+  Object.defineProperty(a, key, {
+    configurable: true,
+    enumerable: true,
+    get() {
+      const rows = [];
+      for (let i = 0; i < data.length; i += width) {
+        const row: Obj = {};
+        for (let j = 0; j < width; j++) row[fields[j]] = data[i + j];
+        rows.push(row);
+      }
+      Object.defineProperty(a, key, {
+        configurable: true,
+        enumerable: true,
+        writable: true,
+        value: rows,
+      });
+      return rows;
+    },
+  });
+  // Only the native index can set this flag. It has already verified
+  // the uniform txy/txyz rows, both endpoints and strict time order.
+  if (!ordered) return;
+  // Same incoming segment, clamping and interpolation as pathAt. Preserve
+  // optional Z and all float64 values, including retrograde seeks.
+  timedPositions.set(a, (t) => {
+    let lo = 1,
+      hi = count - 1;
+    const q = clamp(t);
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (data[mid * width] < q) lo = mid + 1;
+      else hi = mid;
+    }
+    const right = lo * width,
+      left = right - width;
+    const f = clamp(
+      (t - data[left]) / Math.max(1e-7, data[right] - data[left]),
+    );
+    const x = mix(data[left + 1], data[right + 1], f),
+      y = mix(data[left + 2], data[right + 2], f);
+    return width === 3
+      ? { x, y }
+      : { x, y, z: mix(data[left + 3], data[right + 3], f) };
+  });
+}
 
 export class MotionCatalog {
   private ids = new WeakMap<Obj, number>();
 
-  constructor(root: Plan, addresses: CueAddress[]) {
+  constructor(root: Plan, addresses: CueAddress[], numbers?: number[][]) {
     addresses.forEach((address, index) => {
       let plan = root;
       for (const id of address.scenes ?? [])
@@ -24,6 +93,14 @@ export class MotionCatalog {
       for (let i = 1; i < address.steps.length; i++)
         step = step.span![address.steps[i]];
       const spec = step.motion![address.action].spec;
+      for (const s of address.series ?? [])
+        bindSeries(
+          spec as MotionAction,
+          s.key,
+          s.fields,
+          numbers![s.index],
+          s.ordered,
+        );
       this.ids.set(spec, index + 1);
     });
   }

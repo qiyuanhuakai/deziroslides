@@ -23,6 +23,8 @@ const components = {
   "internal/gpu/d3d11/device/preference_windows.go":
     "scripts/mygo/adapter_windows.go.in",
   "internal/gpu/d3d11/report_windows.go": "scripts/mygo/report_windows.go.in",
+  "internal/gpu/d3d11/instances_windows.go":
+    "scripts/mygo/instances_windows.go.in",
   "internal/gpu/vulkan/preference_linux.go": "scripts/mygo/adapter_linux.go.in",
   "internal/gpu/vulkan/report_linux.go": "scripts/mygo/report_linux.go.in",
   "ui/graphics.go": "scripts/mygo/ui_graphics.go.in",
@@ -143,10 +145,33 @@ function extend(root) {
         ")}",
     ];
   };
+  edit("internal/gpu/d3d11/shared.go", [
+    "r.useDevice(&sharedDevice{})\n\tr.dev, r.classes",
+    "d.trimOnWindowRelease()\n r.useDevice(&sharedDevice{})\n r.dev, r.classes",
+  ]);
   edit(
     "internal/gpu/d3d11/d3d11.go",
     ...observer,
-    ["hwnd uintptr\n", "hwnd uintptr\n route displayRoute\n"],
+    [
+      "hwnd uintptr\n",
+      "hwnd uintptr\n route displayRoute\n instances instanceBins\n",
+    ],
+    // Retire dead masks sooner in dense frames. Keep the normal 240-frame
+    // lifetime for reusable images and the default cadence for small windows.
+    [
+      "if r.frame-r.swept >= sweepEvery {",
+      "if age:=r.frame-r.swept; age>=sweepEvery || age>=12 && len(r.images)+len(r.canvases)>=64 {",
+    ],
+    ["if n > r.instCap {", "r.selectInstanceBuffer(n)\n if n > r.instCap {"],
+    ["max(n*3/2, 1024)", "max(n*3/2, 8)"],
+    [
+      "for _, p := range []*uintptr{&r.visual,",
+      "r.releaseSpareInstances()\n for _, p := range []*uintptr{&r.visual,",
+    ],
+    [
+      "free(&r.instBuf)\n\tr.instCap = 0",
+      "r.releaseSpareInstances()\n free(&r.instBuf)\n r.instCap = 0",
+    ],
     [
       "hr := presentCall(r.swapChain, sync, flags, params)",
       "var beforePresent time.Time\n if r.observation!=nil{beforePresent=time.Now()}\n hr := presentCall(r.swapChain, sync, flags, params)",
@@ -210,10 +235,27 @@ export function prepareGraphics() {
       read("go.mod") + "\nreplace " + upstream + " => ./" + target + "/mygo\n",
     );
     writeFileSync(join(tmp, "native.sum"), read("go.sum"));
-    try {
-      renameSync(tmp, target);
-    } catch (err) {
-      if (!existsSync(target)) throw err;
+    // A scanner may briefly hold a freshly written file on Windows.
+    // Publish only the complete directory. Another build may win the race.
+    for (let retry = 0; ; retry++) {
+      try {
+        renameSync(tmp, target);
+        break;
+      } catch (err) {
+        if (existsSync(target)) break;
+        if (
+          process.platform !== "win32" ||
+          !["EACCES", "EPERM", "EBUSY"].includes(err.code) ||
+          retry >= 6
+        )
+          throw err;
+        Atomics.wait(
+          new Int32Array(new SharedArrayBuffer(4)),
+          0,
+          0,
+          25 << retry,
+        );
+      }
     }
   }
   return target + "/native.mod";

@@ -295,7 +295,10 @@ func (p *Plan) filterLists(book *Book, sid string, allowed, cited map[string]boo
 		if len(step.Motion) > 0 {
 			step.Motion = append([]MotionTrack{}, step.Motion...)
 			for j, t := range step.Motion {
-				clean := Copy(Obj(publicInfo(t.Spec)))
+				// publicInfo recursively removes annotations, copying only
+				// branches it changes. This loop owns the outer map but
+				// never edits nested path samples or other public data.
+				clean := maps.Clone(Obj(publicInfo(t.Spec)))
 				for k := range clean {
 					if len(k) > 2 && k[:2] == "x-" {
 						delete(clean, k)
