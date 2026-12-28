@@ -1,0 +1,64 @@
+package ui
+
+import (
+	"bytes"
+	"testing"
+
+	"github.com/egoist/mygo/internal/gpu/d3d11"
+	"github.com/egoist/mygo/style"
+)
+
+// The compressed form must reproduce individual translucent fills, even
+// when rounding, subpixel coverage or a clip changes the visible shape.
+func TestOrderedDiscs(t *testing.T) {
+	for _, density := range []float32{1, 1.25, 1.5, 2} {
+		for _, m := range []Matrix{Identity, {A: 1, D: 1, X: 4.25, Y: -3.1}, {A: 1.05, B: .11, C: -.07, D: .94, X: 3, Y: 4}, {A: .98, D: .92, G: .00065}} {
+			draw := func(packed bool) (cpu, gpu []byte) {
+				var calls int
+				result := RenderDraw(160, 112, density, func(p *Painter, box Rect) {
+					p.Fill(box, style.RGB(15, 25, 41), 0)
+					p.Clip(Rect{X: 5, Y: 3, W: 112, H: 82}, 9, func() {
+						p.Transform(m, func() {
+							p.Fill(Rect{X: 2, Y: 3, W: 82, H: 32}, style.RGB(105, 62, 99), 2)
+							var rects []Rect
+							var inks []style.Color
+							for j := 0; j < 334; j++ {
+								size := float32(j%131+2) * .108
+								x := float32(j*11%109) + .15
+								y := float32(j*7%79) + .76
+								rects = append(rects, Rect{X: x, Y: y, W: size, H: size})
+								inks = append(inks, style.Color{R: uint8(21 * j), G: uint8(11 * j), B: uint8(13 * j), A: uint8(j * 17)})
+							}
+							at := len(p.s.Ops)
+							if packed {
+								p.FillDiscs(rects, inks)
+							} else {
+								for i, r := range rects {
+									p.Fill(r, inks[i], r.W*.5)
+								}
+							}
+							calls = len(p.s.Ops) - at
+							p.Fill(Rect{X: 36, Y: 14, W: 32, H: 22}, style.RGBA(114, 207, 226, .45), 7)
+						})
+					})
+					data, stride, err := d3d11.RenderOffscreen(p.s)
+					if err != nil {
+						t.Fatal(err)
+					}
+					for i := 0; i < p.s.Height; i++ {
+						gpu = append(gpu, data[i*stride:i*stride+4*p.s.Width]...)
+					}
+				})
+				if packed && calls != 1 {
+					t.Fatalf("got %d draw operations", calls)
+				}
+				return result.Pix, gpu
+			}
+			want, wantGPU := draw(false)
+			got, gotGPU := draw(true)
+			if !bytes.Equal(want, got) || !bytes.Equal(wantGPU, gotGPU) {
+				t.Fatalf("ordered discs changed image scale=%v m=%+v CPU=%v GPU=%v", density, m, !bytes.Equal(want, got), !bytes.Equal(wantGPU, gotGPU))
+			}
+		}
+	}
+}

@@ -1,0 +1,216 @@
+package d3d11
+
+import (
+	"runtime"
+	"testing"
+
+	"github.com/egoist/mygo/internal/gpu"
+	"github.com/egoist/mygo/internal/gpu/gputest"
+	"github.com/egoist/mygo/internal/scene"
+)
+
+func TestSharedBitmapOwnership(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	s := gputest.Scene()
+	a, b := newRendererFor(t, s), newRendererFor(t, s)
+	defer a.Release()
+	defer b.Release()
+	drawAndCompare(t, "shared bitmap A", a, s)
+	drawAndCompare(t, "shared bitmap B", b, s)
+	var img *scene.Image
+	for i := range s.Ops {
+		m := s.Ops[i].Image
+		if m != nil && m.Surface == nil && m.Scene == nil && a.images[m.ID()] != nil && b.images[m.ID()] != nil {
+			img = m
+			break
+		}
+	}
+	if img == nil {
+		t.Fatal("no test image")
+	}
+	id := img.ID()
+	one, two := a.images[id], b.images[id]
+	if one == two || one.tex == 0 || one.tex != two.tex || one.srv != two.srv || !one.sharedImage || !two.sharedImage {
+		t.Fatal("expected one GPU upload and independent eviction state")
+	}
+	for i := 0; i+3 < len(img.Pix); i += 4 {
+		img.Pix[i], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3] = 231, 26, 28, 255
+	}
+	img.Changed()
+	drawAndCompare(t, "shared bitmap A changed", a, s)
+	if a.images[id].srv == two.srv || two.srv == 0 || two.ver == img.Version() {
+		t.Fatal("update overwrote other renderer")
+	}
+	drawAndCompare(t, "shared bitmap B changed", b, s)
+	if a.images[id].srv != b.images[id].srv {
+		t.Fatal("repeated upload of updated image")
+	}
+	a.Release()
+	drawAndCompare(t, "remaining renderer", b, s)
+	img.Resize(8, 8)
+	img.Changed()
+	if b.imageView(img) == 0 || b.images[id].w != 8 || b.images[id].h != 8 {
+		t.Fatal("stale size after resize")
+	}
+}
+
+func TestCoverageTileRequirements(t *testing.T) {
+	in := gpu.Instance{}
+	in.Transform0[0], in.Transform1[1], in.Grad[2] = 1, 1, 2
+	if !screenTile(&in) {
+		t.Fatal("rejected device-aligned tile")
+	}
+	for _, mutate := range []func(*gpu.Instance){
+		func(v *gpu.Instance) { v.Transform0[1] = .15 },
+		func(v *gpu.Instance) { v.Transform1[1] = .8 },
+		func(v *gpu.Instance) { v.Transform1[3] = 1 },
+		func(v *gpu.Instance) { v.Transform2[0] = .001 },
+		func(v *gpu.Instance) { v.Radii[2] = 2 },
+		func(v *gpu.Instance) { v.Grad[2] = 0 },
+	} {
+		v := in
+		mutate(&v)
+		if screenTile(&v) {
+			t.Fatal("ineligible coverage tile", v)
+		}
+	}
+}
+
+func TestBudgetedMaskSurvivesPauseAndReleasesOnChange(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	s := gputest.Scene()
+	r := newRendererFor(t, s)
+	defer r.Release()
+	drawAndCompare(t, "before pause", r, s)
+	raw := make([]byte, 16*16*4)
+	img := scene.NewImageRGBA(16, 16, raw)
+	img.BudgetedMask = true
+	recreated := 0
+	img.Restore = func() []byte { recreated++; return raw }
+	img.Dropped = func() { img.Pix = nil }
+	v := r.imageView(img)
+	if v == 0 || img.Pix != nil {
+		t.Fatal("no successful upload")
+	}
+	r.frame += 241
+	r.sweep()
+	r.TrimIdle()
+	if r.imageView(img) != v || recreated != 0 {
+		t.Fatal("reconstructed an active mask during a pause")
+	}
+	img.Changed()
+	r.frame += 241
+	r.sweep()
+	if r.images[img.ID()] != nil {
+		t.Fatal("retained stale mask")
+	}
+	runtime.KeepAlive(img)
+}
+
+func TestSharedFrameAtlas(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	s := gputest.Scene()
+	enlarge := func(old *scene.Atlas) *scene.Atlas {
+		v := scene.NewAtlas(old.BPP, 512, 512)
+		v.Put(0, 0, old.W, old.H, old.Pix, old.W*old.BPP)
+		return v
+	}
+	s.MaskAtlas, s.ColorAtlas = enlarge(s.MaskAtlas), enlarge(s.ColorAtlas)
+	a, b := newRendererFor(t, s), newRendererFor(t, s)
+	defer b.Release()
+	defer func() {
+		if a != nil {
+			a.Release()
+		}
+	}()
+	drawAndCompare(t, "first", a, s)
+	drawAndCompare(t, "shared", b, s)
+	if a.mask.tex == 0 || a.color.tex == 0 || a.mask.tex != b.mask.tex || a.color.tex != b.color.tex {
+		t.Fatal("duplicate glyph uploads")
+	}
+	s.MaskAtlas.Put(0, 0, 16, 16, make([]byte, 256), 16)
+	drawAndCompare(t, "changing glyphs", a, s)
+	drawAndCompare(t, "current version", b, s)
+	if a.mask.tex != b.mask.tex || a.mask.ver != b.mask.ver {
+		t.Fatal("glyph change broke sharing")
+	}
+	old := s.MaskAtlas
+	s.MaskAtlas = enlarge(gputest.Scene().MaskAtlas)
+	drawAndCompare(t, "new atlas", a, s)
+	if a.mask.tex == b.mask.tex {
+		t.Fatal("different generations used same upload")
+	}
+	s.MaskAtlas = old
+	a.Release()
+	a = nil
+	drawAndCompare(t, "other window closed", b, s)
+	b.TrimIdle()
+	drawAndCompare(t, "after idle", b, s)
+}
+
+func TestTransientMaskEvictsOneOwnerAndCanReplay(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	s := gputest.Scene()
+	a, b := newRendererFor(t, s), newRendererFor(t, s)
+	defer a.Release()
+	defer b.Release()
+	drawAndCompare(t, "moving tip A", a, s)
+	drawAndCompare(t, "moving tip B", b, s)
+	img := scene.NewImageRGBA(16, 16, make([]byte, 16*16*4))
+	img.Pix[0] = 41
+	img.Transient = true
+	ordinary := scene.NewImageRGBA(16, 16, make([]byte, 16*16*4))
+	one := a.imageView(img)
+	if one == 0 || b.imageView(img) != one || a.imageView(ordinary) == 0 {
+		t.Fatal("missing shared texture")
+	}
+	a.frame++
+	a.sweep()
+	if a.images[img.ID()] == nil {
+		t.Fatal("retired a tip still in the preceding frame")
+	}
+	a.frame++
+	a.sweep()
+	if a.images[img.ID()] != nil || a.images[ordinary.ID()] == nil || b.imageView(img) != one {
+		t.Fatal("wrong texture or owner retired")
+	}
+	b.frame += 2
+	b.sweep()
+	if b.images[img.ID()] != nil || img.Pix[0] != 41 || a.imageView(img) == 0 {
+		t.Fatal("cannot replay an expired tip")
+	}
+	runtime.KeepAlive(ordinary)
+}
+
+func TestDenseInstanceBufferGrowth(t *testing.T) {
+	var r Renderer
+	r.selectInstanceBuffer(2200)
+	r.instCap = drawCapacity(2200)
+	r.selectInstanceBuffer(16800)
+	if r.instCap != 4096 {
+		t.Fatal("started another dense stream")
+	}
+	r.instCap = drawCapacity(16800)
+	r.selectInstanceBuffer(17)
+	if r.instCap != 0 {
+		t.Fatal("a small canvas would discard a large stream")
+	}
+	r.instCap = drawCapacity(17)
+	r.selectInstanceBuffer(40000)
+	if r.instCap != 0 {
+		t.Fatal("unbounded oversizing")
+	}
+	r.selectInstanceBuffer(2860)
+	if r.instCap != 20480 {
+		t.Fatal("lost the larger stream")
+	}
+	for n := 1; n <= 1<<16; n++ {
+		if drawCapacity(n) < n {
+			t.Fatal(n)
+		}
+	}
+}

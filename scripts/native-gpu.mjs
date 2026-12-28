@@ -18,16 +18,28 @@ import { fileURLToPath } from "node:url";
 const upstream = "github.com/egoist/mygo";
 const read = (f) => readFileSync(f, "utf8").replaceAll("\r\n", "\n");
 const components = {
+  "internal/scene/disc_data.go": "scripts/mygo/disc_data.go.in",
+  "internal/gpu/submit_discs.go": "scripts/mygo/submit_discs.go.in",
+  "ui/discs.go": "scripts/mygo/discs.go.in",
+  "ui/discs_windows_test.go": "scripts/mygo/discs_windows_test.go.in",
   "internal/graphics/policy.go": "internal/graphics/policy.go",
   "internal/graphics/frame.go": "internal/graphics/frame.go",
   "internal/gpu/d3d11/device/preference_windows.go":
     "scripts/mygo/adapter_windows.go.in",
   "internal/gpu/d3d11/report_windows.go": "scripts/mygo/report_windows.go.in",
+  "internal/gpu/d3d11/images_windows.go": "scripts/mygo/images_windows.go.in",
+  "internal/gpu/d3d11/coverage_windows.go":
+    "scripts/mygo/coverage_windows.go.in",
+  "internal/gpu/d3d11/images_windows_test.go":
+    "scripts/mygo/images_windows_test.go.in",
   "internal/gpu/d3d11/instances_windows.go":
     "scripts/mygo/instances_windows.go.in",
   "internal/gpu/vulkan/preference_linux.go": "scripts/mygo/adapter_linux.go.in",
   "internal/gpu/vulkan/report_linux.go": "scripts/mygo/report_linux.go.in",
   "ui/graphics.go": "scripts/mygo/ui_graphics.go.in",
+  "ui/graphics_test.go": "scripts/mygo/ui_graphics_test.go.in",
+  "ui/shader/coverage_windows_test.go":
+    "scripts/mygo/coverage_shader_windows_test.go.in",
 };
 
 function extend(root) {
@@ -59,6 +71,31 @@ function extend(root) {
     }
     write(file, s);
   }
+  // The scene keeps particle heads compact. Draw them with normal
+  // fills on the GPU and expand them before CPU rasterization.
+  const instanceEntry =
+    "func (b *Builder) addInstances(op *scene.Op, fx *scene.EffectOp, cur *clip) {";
+  edit("internal/gpu/gpu.go", [
+    instanceEntry,
+    instanceEntry +
+      "\n if fx.Effect==scene.SolidDiscs { b.addDiscs(op,fx); return }",
+  ]);
+  edit("internal/raster/instances.go", [
+    "one := fx",
+    `if fx.Effect==scene.SolidDiscs {
+      q:=op
+      q.Kind,q.Rect,q.Start=scene.OpFill,quad,0
+      q.Radii,q.Color=fx.Disc(k)
+      in.ops,in.bounds=append(in.ops,q),append(in.bounds,b)
+      continue
+    }
+    one := fx`,
+  ]);
+  // Only stage's byte-accounted, restorable presentation masks opt in.
+  edit("internal/scene/scene.go", [
+    "type Image struct {",
+    "type Image struct {\n BudgetedMask bool",
+  ]);
   const observer = [
     ["import (", 'import (\n "github.com/egoist/mygo/internal/graphics"'],
     [
@@ -98,7 +135,18 @@ function extend(root) {
     ["l.draw.Over(&l.dst, &l.mini, l.pend)", "l.measureFlush()"],
     ["l.flush()\n\t\t\tl.show()", "l.flush()\n l.watch=nil\n l.show()"],
   );
-  edit("ui/paint.go", ["e.finishSpills()", "e.measuredFinishSpills()"]);
+  edit(
+    "ui/paint.go",
+    [
+      "type Painter struct {",
+      "type Painter struct {\n viewportTextScale float32",
+    ],
+    ["e.finishSpills()", "e.measuredFinishSpills()"],
+  );
+  edit("ui/rasterscale.go", [
+    "k := p.poseScale(m, x*p.scale, y*p.scale)",
+    "k := p.poseScale(m, x*p.scale, y*p.scale)\n if p.viewportTextScale != 0 && p.viewportGlyphs(k,size,&gs) {return gs}",
+  ]);
   edit(
     "ui/window.go",
     [
@@ -106,8 +154,8 @@ function extend(root) {
       "type windowHost struct {\n observation *GraphicsFrame\n spillsAtStart uint64",
     ],
     [
-      "h.lastPresent = time.Now()\n\th.armIdle(frameIdle)",
-      "h.lastPresent = time.Now()\n if h.observation!=nil{defer h.observeSubmit(h.lastPresent)}\n h.armIdle(frameIdle)",
+      "h.lastPresent = now\n\th.noteActivity(now)",
+      "h.lastPresent = now\n if h.observation!=nil{defer h.observeSubmit(now)}\n h.noteActivity(now)",
     ],
     [
       "err := g.Render(s)",
@@ -145,16 +193,63 @@ function extend(root) {
         ")}",
     ];
   };
-  edit("internal/gpu/d3d11/shared.go", [
-    "r.useDevice(&sharedDevice{})\n\tr.dev, r.classes",
-    "d.trimOnWindowRelease()\n r.useDevice(&sharedDevice{})\n r.dev, r.classes",
+  edit(
+    "ui/shader/code_windows.go",
+    ["import (", 'import (\n "bytes"'],
+    [
+      "d3d11.PrecompileEffect(fx.HLSL.Source)",
+      "if bytes.Contains(p.FragmentSource, []byte(d3d11.PaddedTileMarker)) {\n fx.HLSL.Source+=d3d11.PaddedTileMarker\n d3d11.PrecompilePadded(fx.HLSL.Source)\n } else { d3d11.PrecompileEffect(fx.HLSL.Source) }",
+    ],
+  );
+  edit("internal/gpu/d3d11/shader.go", [
+    'return "#define EFFECT',
+    'if strings.HasSuffix(src,paddedVariant) { tail=screenTileTail }\n return "#define EFFECT',
   ]);
+  edit(
+    "internal/gpu/d3d11/shared.go",
+    [
+      "type sharedDevice struct {",
+      "type sharedDevice struct {\n uploads imageUploads\n glyphs [2]frameAtlas",
+    ],
+    [
+      "r.useDevice(&sharedDevice{})\n\tr.dev, r.classes",
+      "d.trimOnWindowRelease()\n r.useDevice(&sharedDevice{})\n r.dev, r.classes",
+    ],
+  );
   edit(
     "internal/gpu/d3d11/d3d11.go",
     ...observer,
     [
       "hwnd uintptr\n",
-      "hwnd uintptr\n route displayRoute\n instances instanceBins\n",
+      "hwnd uintptr\n route displayRoute\n instances instanceBins\n tile tileShader\n",
+    ],
+    [
+      "_, ps, _ := r.pipeline(bt)",
+      "_, ps, _ := r.instancePipeline(bt,r.b.Instances)",
+    ],
+    [
+      "wantVS, want, wantBlend := r.pipeline(bt)",
+      "wantVS, want, wantBlend := r.instancePipeline(bt,b.Instances)",
+    ],
+    ["type texture struct {", "type texture struct {\n sharedImage bool"],
+    [
+      "if t == nil {\n\t\tpix := gpu.TexturePixels(img, w, h)",
+      // A later Bitmap.Update must not change the other window's texture.
+      "if t!=nil && t.sharedImage && (t.ver!=img.Version() || t.w!=w || t.h!=h) { freeTexture(t); delete(r.images,img.ID()); t=nil }\n" +
+        "if t==nil{t=r.shareImage(img,w,h)}\n" +
+        "if t == nil {\n\t\tpix := gpu.TexturePixels(img, w, h)",
+    ],
+    [
+      "r.images[img.ID()] = t\n\t\timg.Uploaded()",
+      "r.images[img.ID()] = t\n r.indexImage(img,t)\n img.Uploaded()",
+    ],
+    [
+      "if r.built.image == nil {",
+      "if count:=effectCount(s); count>4096 {\n if b.Differ!=nil && !b.NoReplay { b.NoReplay=true; defer func(){b.NoReplay=false}() }\n reserveStream(b,s,count)\n }\n if r.built.image == nil {",
+    ],
+    [
+      "t.ver = c.Version()",
+      "r.retireInstanceScratch(&t.b,cs)\n t.ver = c.Version()",
     ],
     // Retire dead masks sooner in dense frames. Keep the normal 240-frame
     // lifetime for reusable images and the default cadence for small windows.
@@ -162,8 +257,30 @@ function extend(root) {
       "if r.frame-r.swept >= sweepEvery {",
       "if age:=r.frame-r.swept; age>=sweepEvery || age>=12 && len(r.images)+len(r.canvases)>=64 {",
     ],
+    [
+      "if r.frame-t.lastFrame > 240 || t.collected() {",
+      "if age:=r.frame-t.lastFrame; t.collected() || age>1 && t.transientMask() || age>240 && !t.budgeted() {",
+    ],
+    [
+      "for id, t := range r.images {\n\t\tfreeTexture(t)",
+      "keepGlyphs:=false\n for id, t := range r.images {\n if t.budgeted() {keepGlyphs=true;continue}\n freeTexture(t)",
+    ],
+    // Keep the shared glyph atlas while pausing a dense live scene.
+    // An ordinary window still releases both atlases on idle.
+    [
+      "freeTarget(t)\n\t}\n\tfree(&r.instBuf)",
+      "if keepGlyphs && (t==&r.mask || t==&r.color) && r.mask.w*r.mask.h + 4*r.color.w*r.color.h <= 8<<20 { continue }\n freeTarget(t)\n }\n free(&r.instBuf)",
+    ],
+    [
+      "r.syncAtlas(&r.mask, s.MaskAtlas, formatR8Unorm)",
+      "r.syncFrameAtlas(&r.mask, s.MaskAtlas, formatR8Unorm, 0)",
+    ],
+    [
+      "r.syncAtlas(&r.color, s.ColorAtlas, formatR8G8B8A8Unorm)",
+      "r.syncFrameAtlas(&r.color, s.ColorAtlas, formatR8G8B8A8Unorm, 1)",
+    ],
     ["if n > r.instCap {", "r.selectInstanceBuffer(n)\n if n > r.instCap {"],
-    ["max(n*3/2, 1024)", "max(n*3/2, 8)"],
+    ["max(n*3/2, 1024)", "drawCapacity(n)"],
     [
       "for _, p := range []*uintptr{&r.visual,",
       "r.releaseSpareInstances()\n for _, p := range []*uintptr{&r.visual,",
@@ -206,7 +323,7 @@ export function prepareGraphics() {
     source.Replace ||
     !source.Dir ||
     !source.Sum ||
-    source.Version !== "v1.0.0-beta.16" ||
+    source.Version !== "v1.0.0-beta.17" ||
     !read("go.sum")
       .split("\n")
       .includes(`${upstream} ${source.Version} ${source.Sum}`)

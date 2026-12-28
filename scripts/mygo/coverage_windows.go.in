@@ -1,0 +1,73 @@
+package d3d11
+
+import (
+	"strings"
+
+	"github.com/egoist/mygo/internal/gpu"
+	"github.com/egoist/mygo/internal/scene"
+)
+
+// Only the application's instanced trace shader opts in. Its own atlas
+// lookup rejects everything outside the core of each projected tile. The
+// submitted rectangle adds one full device pixel of transparent padding.
+// For a screen-aligned tile the generic shape edge is therefore always
+// fully covered wherever a fragment contributes color.
+const PaddedTileMarker = "\n// deziroslides:coverage/padded-v1\n"
+const screenSuffix = "// screen-space\n"
+const paddedVariant = PaddedTileMarker + screenSuffix
+
+func PrecompilePadded(src string) {
+	PrecompileEffect(src + screenSuffix)
+}
+
+type tileShader struct {
+	original, screen *scene.Effect
+}
+
+func screenTile(in *gpu.Instance) bool {
+	// Translation and the last few bits of cancellation are harmless. A
+	// scaled or perspective parent, a mask, a rounded instance or a nested
+	// clip still needs the complete shape/clip path.
+	near := func(x, y float32) bool { return x-y >= -1e-5 && x-y <= 1e-5 }
+	return in.Grad[2] == 2 && in.Transform1[3] == 0 && in.Radii == [4]float32{} &&
+		in.Transform2 == [4]float32{} && near(in.Transform0[0], 1) && near(in.Transform0[1], 0) &&
+		near(in.Transform1[0], 0) && near(in.Transform1[1], 1)
+}
+
+func (r *Renderer) instancePipeline(bt *gpu.Batch, instances []gpu.Instance) (uintptr, uintptr, uintptr) {
+	e := bt.Effect
+	if e != nil && bt.Shader != nil && !bt.Hole && bt.ClipMask == 0 && bt.Count > 0 &&
+		bt.Start >= 0 && bt.Start <= len(instances)-bt.Count &&
+		strings.HasSuffix(e.HLSL.Source, PaddedTileMarker) && screenTile(&instances[bt.Start]) {
+		if r.tile.original != e {
+			optimized := *e
+			optimized.HLSL.Source += screenSuffix
+			r.tile = tileShader{e, &optimized}
+		}
+		if ps := r.effectShader(r.tile.screen); ps != 0 {
+			return r.vs, ps, r.blend
+		}
+	}
+	return r.pipeline(bt)
+}
+
+// The same fragment function samples the same four texels and computes
+// the same corner coverage. Preserve opacity, the outer rounded clip and
+// dual-source blending. In this path no mask texture or glyph is bound.
+const screenTileTail = `
+PSOut effectps(VSOut i) {
+ Effect e = (Effect)0;
+ e.rect=i.rect;
+ e.p0=i.inner;
+ e.p1=i.color;
+ e.p2=i.color2;
+ e.p3=i.border;
+ e.p4=i.grad;
+ float clip=rectCoverage(frameOf(i).s,i.clip,i.clipRadii);
+ float4 result=effect(i.pt.xy,e)*(clip*i.params.w);
+ PSOut o;
+ o.color=result;
+ o.alpha=result.aaaa;
+ return o;
+}
+`

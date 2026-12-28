@@ -1,0 +1,16 @@
+package scene
+
+import "math"
+
+// SolidDiscs is a compact sequence of ordinary sRGB fills. The transform,
+// opacity and clip are common to all discs. The two words after the
+// snapped rectangle store the unsnapped device radius and straight color.
+// No shader or separate render target is needed.
+var SolidDiscs = &Effect{Name: "solid discs"}
+
+func (op *EffectOp) Disc(i int) ([4]float32, Color) {
+	w := op.Instances[i*InstanceHead:][:InstanceHead]
+	r := math.Float32frombits(w[4])
+	c := w[5]
+	return [4]float32{r, r, r, r}, Color{uint8(c), uint8(c >> 8), uint8(c >> 16), uint8(c >> 24)}
+}

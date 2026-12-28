@@ -6,20 +6,34 @@ package d3d11
 // Keep the original upload and binding code, selecting storage by draw size.
 // The active buffer is always owned by Renderer.instBuf, never by a bin.
 type instanceBuffer struct {
-	buf uintptr
+	buf      uintptr
 	capacity int
 }
 
 type instanceBins struct {
 	active int
-	spare [9]instanceBuffer
+	spare  [7]instanceBuffer
+}
+
+// The evolving stroke and particle passes grow through several thousand
+// instances. Reuse one large stream through that range instead of pinning
+// the old one after each growth. Very large draws still have a separate bin.
+func drawCapacity(n int) int {
+	if n > 2048 && n <= 32768 {
+		const block = 4096
+		return (n + block - 1) / block * block
+	}
+	return max(n*3/2, 8)
 }
 
 func (r *Renderer) selectInstanceBuffer(count int) {
 	b := &r.instances
 	index := 0
-	for bound := 8; count > bound && index+1 < len(b.spare); bound *= 4 {
+	for bound := 8; count > bound && index < 5; bound *= 4 {
 		index++
+	}
+	if count > 32768 {
+		index = 6
 	}
 	if index == b.active {
 		return

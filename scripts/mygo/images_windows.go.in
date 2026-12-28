@@ -1,0 +1,129 @@
+package d3d11
+
+import (
+	"weak"
+
+	"github.com/egoist/mygo/internal/gpu"
+	"github.com/egoist/mygo/internal/scene"
+)
+
+// Window renderers on a shared device execute sequentially on the UI
+// thread. Look up the last upload without extending its lifetime. Each
+// window owns a separate pair of COM references and its own eviction clock.
+// Render targets, video planes and other devices never enter this table.
+type imageUploads map[uint64]weak.Pointer[texture]
+
+func (r *Renderer) shareImage(img *scene.Image, w, h int) *texture {
+	if r.dev == nil || img.Surface != nil || img.Scene != nil {
+		return nil
+	}
+	t := r.dev.uploads[img.ID()].Value()
+	if t == nil || t.source.Value() != img || t.ver != img.Version() ||
+		t.srv == 0 || t.tex == 0 || t.rtv != 0 || t.bgra || t.chroma != nil || t.w != w || t.h != h {
+		return nil
+	}
+	const addRef = 1 // IUnknown::AddRef, paired with freeTexture in each renderer
+	call(t.tex, addRef)
+	call(t.srv, addRef)
+	t.sharedImage = true
+	local := *t
+	r.images[img.ID()] = &local
+	return &local
+}
+
+func (r *Renderer) indexImage(img *scene.Image, t *texture) {
+	if r.dev == nil || img.Surface != nil || img.Scene != nil {
+		return
+	}
+	uploads := r.dev.uploads
+	// The weak index is only an optimization. Bound its metadata even
+	// during a long presentation that streams new pictures throughout.
+	if uploads == nil || len(uploads) >= 2048 {
+		uploads = make(imageUploads)
+		r.dev.uploads = uploads
+	}
+	uploads[img.ID()] = weak.Make(t)
+}
+
+// A dense, changing shader pass replaces most of the instance stream on
+// each draw. Rebuilding into one reusable buffer avoids keeping another
+// multi-megabyte copy for replay. Scope this to the affected build so a
+// subsequent ordinary slide can replay unchanged widgets again.
+func effectCount(s *scene.Scene) int {
+	count := 0
+	for i := range s.Effects {
+		count += s.Effects[i].InstanceCount()
+	}
+	return count
+}
+
+// A growing trail adds many thousands of equal-sized quads. When replay
+// is disabled the previous stream is dead, so grow in chunks without
+// copying a partial frame or leaving an extra buffer behind.
+func reserveStream(b *gpu.Builder, s *scene.Scene, quads int) {
+	n := quads + len(s.Ops) + len(s.Glyphs)
+	if n <= cap(b.Instances) || n > 1<<16 {
+		return
+	}
+	const block = 8192
+	b.Instances = make([]gpu.Instance, 0, (n+block-1)/block*block)
+}
+
+func (r *Renderer) retireInstanceScratch(b *gpu.Builder, s *scene.Scene) {
+	// Once the layer is drawn its immutable scene and GPU texture hold
+	// everything needed to reuse or redraw it. The builder is scratch.
+	if len(b.Instances) > 4096 && effectCount(s) > 4096 {
+		b.Release()
+		b.Classes, b.NoClasses = r.b.Classes, r.b.NoClasses
+	}
+}
+
+// Preserve a live mask across a talk pause. Only the owning cache or an
+// active scene can keep it alive, never this weak texture index. Stale
+// versions, ordinary images and device teardown still release normally.
+func (t *texture) budgeted() bool {
+	img := t.source.Value()
+	return img != nil && img.BudgetedMask && img.Restore != nil && img.Dropped != nil && img.Version() == t.ver
+}
+
+// Frame glyph atlases are shared by windows on one UI thread. Borrow
+// only the most recent upload of this exact atlas generation. Each owner
+// keeps independent COM references. A canvas may temporarily replace
+// r.mask or r.color while drawing, so this runs at the frame boundary only.
+type frameAtlas struct {
+	source weak.Pointer[scene.Atlas]
+	last   weak.Pointer[texture]
+}
+
+func (r *Renderer) syncFrameAtlas(t *texture, a *scene.Atlas, format uint32, slot int) error {
+	if r.dev == nil || a == nil || a.W*a.H < 1<<16 {
+		return r.syncAtlas(t, a, format)
+	}
+	ref := &r.dev.glyphs[slot]
+	other := ref.last.Value()
+	if other != nil && other != t && ref.source.Value() == a && other.tex != 0 && other.srv != 0 &&
+		other.gen == a.Generation() && other.ver <= a.Version() && other.w == a.W && other.h == a.H {
+		if t.tex != other.tex {
+			const addRef = 1
+			call(other.tex, addRef)
+			call(other.srv, addRef)
+			freeTexture(t)
+		}
+		*t = *other
+	}
+	if err := r.syncAtlas(t, a, format); err != nil {
+		return err
+	}
+	if other != t || ref.source.Value() != a {
+		*ref = frameAtlas{weak.Make(a), weak.Make(t)}
+	}
+	return nil
+}
+
+// The next tip normally replaces this one in a single frame. Keep the
+// current and preceding frame for redraws, then retire only this window's
+// reference. A replay can upload the original immutable pixels again.
+func (t *texture) transientMask() bool {
+	img := t.source.Value()
+	return img != nil && img.Transient && img.Scene == nil && img.Surface == nil && img.Pix != nil && img.Restore == nil
+}

@@ -1,0 +1,59 @@
+package ui
+
+import (
+	"github.com/egoist/mygo/internal/gpu"
+	"github.com/egoist/mygo/internal/raster"
+	"github.com/egoist/mygo/internal/scene"
+	"github.com/egoist/mygo/style"
+	"math"
+)
+
+// FillDiscs records adjacent particle heads in order. Rectangles are
+// squares in DIPs and the inks are literal sRGB values.
+func (p *Painter) FillDiscs(rects []Rect, inks []style.Color) {
+	if len(rects) == 0 || len(inks) != len(rects) {
+		return
+	}
+	enableEffects()
+	gpu.EnableInstances()
+	raster.EnableInstances()
+	at := len(p.s.Words)
+	words := p.EffectWords(len(rects) * scene.InstanceHead)
+	// MyGo folds pure translations into the geometry of OpFill only.
+	// Match that folding before packing the quads in one operation.
+	dx, dy, move := p.xf.Translation()
+	var bounds scene.Rect
+	for i, r := range rects {
+		q := p.snap(r)
+		if move {
+			q.X += dx
+			q.Y += dy
+		}
+		w := words[i*scene.InstanceHead:][:scene.InstanceHead]
+		w[0] = math.Float32bits(q.X)
+		w[1] = math.Float32bits(q.Y)
+		w[2] = math.Float32bits(q.W)
+		w[3] = math.Float32bits(q.H)
+		w[4] = math.Float32bits((r.W * .5) * p.scale)
+		c := inks[i]
+		w[5] = uint32(c.R) | uint32(c.G)<<8 | uint32(c.B)<<16 | uint32(c.A)<<24
+		if q.Empty() {
+			continue
+		}
+		if bounds.Empty() {
+			bounds = q
+			continue
+		}
+		x, y := min(bounds.X, q.X), min(bounds.Y, q.Y)
+		bounds = scene.Rect{X: x, Y: y, W: max(bounds.X+bounds.W, q.X+q.W) - x, H: max(bounds.Y+bounds.H, q.Y+q.H) - y}
+	}
+	if bounds.Empty() {
+		p.s.Words = p.s.Words[:at]
+		return
+	}
+	p.add(scene.Op{Kind: scene.OpEffect, Rect: bounds, Continuous: continuousCorners, Start: int32(len(p.s.Effects))})
+	if move {
+		p.s.Ops[len(p.s.Ops)-1].Transform = scene.Affine{}
+	}
+	p.s.Effects = append(p.s.Effects, scene.EffectOp{Effect: scene.SolidDiscs, Instances: words, InstanceWords: scene.InstanceHead})
+}

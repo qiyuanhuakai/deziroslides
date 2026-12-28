@@ -1,0 +1,18 @@
+package gpu
+
+import "github.com/egoist/mygo/internal/scene"
+
+// Emit normal fill instances. This preserves MyGo's corner coverage,
+// clipping, blending and the order of overlapping translucent particles.
+func (b *Builder) addDiscs(op *scene.Op, fx *scene.EffectOp) {
+	params := [4]float32{0, 0, 0, opacity(op.Opacity)}
+	for i := range fx.InstanceCount() {
+		q, _ := fx.InstanceRect(i)
+		if q.Empty() {
+			continue
+		}
+		radii, ink := fx.Disc(i)
+		in := Instance{Rect: rect(q), Radii: scene.Corners(q, radii, op.Continuous), Color: straight(ink), Params: params}
+		b.addCutPtr(&in, 0, op.Transform)
+	}
+}

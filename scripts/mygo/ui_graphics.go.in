@@ -1,10 +1,14 @@
 package ui
 
 import (
-	"github.com/egoist/mygo/internal/graphics"
+	"image"
 	"os"
 	"runtime"
 	"time"
+
+	"github.com/egoist/mygo/internal/graphics"
+	"github.com/egoist/mygo/internal/text"
+	"github.com/egoist/mygo/style"
 )
 
 type GPUCost = graphics.Cost
@@ -124,4 +128,91 @@ func (l *pathSpill) measureFlush() {
 	l.draw.Over(&l.dst, &l.mini, l.pend)
 	q.SpillPixels += uint64(l.pend.Dx()) * uint64(l.pend.Dy())
 	q.SpillUS += time.Since(t).Microseconds()
+}
+
+// ReleasePixelsOnUpload is for a new bitmap whose pixels are reproducible.
+// Install the normal restore hook before the image is published, keeping
+// the originally rasterized pixels for the first upload. A successful
+// upload then discards them. CPU-only draws still see the original image.
+func (b *Bitmap) ReleasePixelsOnUpload(live bool, restore func() (image.Image, error)) {
+	pixels := b.img.Pix
+	b.ReleasePixelsWith(restore)
+	b.img.BudgetedMask = live && b.img.Dropped != nil && b.img.Restore != nil
+	b.img.Pix = pixels
+}
+
+// MarkTransientMask lets a window retire an obsolete pen-tip upload
+// without waiting for the Go collector. Call on a new bitmap only. The
+// CPU pixels stay intact for retained frames and other windows.
+func (b *Bitmap) MarkTransientMask() {
+	if b == nil || b.img == nil {
+		return
+	}
+	img := b.img
+	if img.Scene == nil && img.Surface == nil && img.Pix != nil && img.Restore == nil {
+		img.Transient = true
+	}
+}
+
+// SetViewportTextScale marks a stable slide transform for the duration of
+// one paint. Unlike an animated zoom, the new display size is already
+// known on entry to full screen. Return the previous value for nesting.
+func (p *Painter) SetViewportTextScale(k float32) float32 {
+	old := p.viewportTextScale
+	p.viewportTextScale = k
+	return old
+}
+
+// Use exactly the settled glyph coordinates. A moving camera, perspective,
+// rotation, extreme em size or any extra scale takes MyGo's usual path.
+func (p *Painter) viewportGlyphs(k, size float32, gs *glyphSpace) bool {
+	m := p.xf
+	if k != p.viewportTextScale || k < minRasterScale || k > maxRasterScale || unscaled(k) ||
+		m.A != k || m.D != k || m.B != 0 || m.C != 0 || m.Perspective() || size*p.scale*k > maxGlyphEm {
+		return false
+	}
+	gs.scale, gs.q, gs.screen, gs.dx, gs.dy = p.scale*k, k, true, m.X, m.Y
+	return true
+}
+
+// SlideTextWarmer returns a function that may be used between frames on
+// the UI thread. It holds no painter, scene, element or window. Only
+// prime the shared atlas for simple text at the final presentation scale.
+// No commands are recorded and the ordinary draw is still authoritative.
+func (p *Painter) SlideTextWarmer() func(*TextLayout, float32, float32, float32, float32, style.Color, int, time.Time) int {
+	if p.e.text != text.Shared() || !p.Accelerated() {
+		return nil
+	}
+	return warmViewportText
+}
+func warmViewportText(l *TextLayout, scale, k, x, dx float32, c style.Color, skip int, end time.Time) int {
+	if l == nil || k < minRasterScale || k > maxRasterScale {
+		return 0
+	}
+	hint := unscaled(k)
+	if !hint {
+		scale *= k
+	}
+	if scale*l.Params.Style.FontSize() > maxGlyphEm {
+		return 0
+	}
+	s := text.Shared()
+	shade := text.ShadeOf(c.R, c.G, c.B)
+	n := 0
+	for i := range l.Lines {
+		for _, g := range l.Lines[i].Glyphs {
+			n++
+			if n <= skip || g.Object || g.Font == nil {
+				continue
+			}
+			s.Glyph(g.Font, g.ID, scale, (x+g.X)*scale+dx, shade, false, hint)
+			if n >= 512 {
+				return 0
+			}
+			if time.Now().After(end) {
+				return n
+			}
+		}
+	}
+	return 0
 }
