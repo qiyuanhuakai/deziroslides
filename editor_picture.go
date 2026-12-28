@@ -250,7 +250,7 @@ func (t *contextTarget) derive(c *cropSession, trim bool) {
 				return
 			}
 			cmds = append(cmds, cmd)
-			if old != next && len(uses) == 1 && cmd["type"] == "update_content" && !sceneHasAssetOverrides(d.local(), old) {
+			if old != next && len(uses) == 1 && cmd["type"] == "update_content" && !store.Has(cmd, "at_ms") && !sceneHasAssetOverrides(d.local(), old) {
 				cmds = append(cmds, O{"type": "delete_record", "collection": "assets", "id": old})
 			}
 			saved := t.crop

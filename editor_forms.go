@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -211,6 +212,9 @@ func (d *editDialog) editElement(o O, edit bool) (O, error) {
 	step := d.currentStep()
 	patch := store.Copy(o)
 	delete(patch, "id")
+	if edit && (d.sourceTime != nil || d.inTime()) {
+		return d.elementAtTime(id, patch)
+	}
 	created := false
 	ops := store.List(step["ops"])
 	for _, v := range ops {
@@ -245,6 +249,10 @@ func (d *editDialog) editElement(o O, edit bool) (O, error) {
 }
 
 func (d *editDialog) showDraft() {
+	if d.fieldDraft != nil {
+		d.timedPreview()
+		return
+	}
 	if d.draft == nil {
 		return
 	}
@@ -275,6 +283,12 @@ func (d *editDialog) showDraft() {
 	index := d.cv.Index
 	player := d.player
 	targetPage := d.page
+	ms := math.Inf(1)
+	var previewOptions O
+	if d.sourceTime != nil && (args["previewAtSource"] == true || slices.ContainsFunc(commands, func(raw any) bool { o := store.Obj(raw); return o["type"] == "update_content" && store.Has(o, "at_ms") })) {
+		ms = float64(d.sourceTime.ms)
+		previewOptions = d.editOptions(index, O{})
+	}
 	var playback *draftPlayback
 	var bitmap preparedPreview
 	d.async(func() error {
@@ -323,7 +337,7 @@ func (d *editDialog) showDraft() {
 			playback = &draftPlayback{plan, max(0, min(index, len(plan.Steps)))}
 			return nil
 		}
-		bitmap, err = prepareDraft(plan, max(0, min(index, len(plan.Steps))), math.Inf(1), nil)
+		bitmap, err = prepareDraft(plan, max(0, min(index, len(plan.Steps))), ms, previewOptions)
 		return err
 	}, func() {
 		if player != nil {

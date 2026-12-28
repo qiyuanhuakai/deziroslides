@@ -118,37 +118,16 @@ type DatasetUse struct {
 }
 
 func DatasetUses(doc O, id string) []DatasetUse {
-	seen := map[[2]string]bool{}
+	seen := map[[2]string]int{}
 	var result []DatasetUse
-	add := func(sid, element string, o O) {
-		key := [2]string{sid, element}
-		if Str(o["datasetId"]) != id || seen[key] {
-			return
+	for _, ref := range GridBindings(doc, id) {
+		key := [2]string{ref.Scene, ref.Element}
+		if i, ok := seen[key]; ok {
+			result[i].Locked = result[i].Locked || ref.Locked
+			continue
 		}
-		seen[key] = true
-		result = append(result, DatasetUse{sid, element, GridReadOnly(o)})
-	}
-	for _, raw := range List(doc["scenes"]) {
-		scene := Obj(raw)
-		sid := Str(scene["id"])
-		for _, o := range allObjects(scene) {
-			add(sid, Str(o["id"]), o)
-		}
-		for _, step := range List(scene["steps"]) {
-			for _, op := range List(Obj(step)["ops"]) {
-				add(sid, Str(Obj(op)["targetId"]), Obj(Obj(op)["set"]))
-			}
-		}
-	}
-	for _, collection := range []string{"masters", "components", "layouts"} {
-		for _, v := range List(doc[collection]) {
-			record := Obj(v)
-			walkFields(record, func(o O, k, kind string) {
-				if kind == "datasets" && Str(o[k]) == id {
-					add(collection+"/"+Str(record["id"]), Str(o["id"]), O{"datasetId": id, "readOnly": true})
-				}
-			})
-		}
+		seen[key] = len(result)
+		result = append(result, ref.DatasetUse)
 	}
 	return result
 }
@@ -373,13 +352,17 @@ func editGridCommand(d, cmd O, scene string, affect func(string)) error {
 	id := Str(cmd["element_id"])
 	sc := Find(d, "scenes", scene)
 	el := Definition(sc, id)
-	if el == nil || sid == "" || Str(el["datasetId"]) != sid || !slices.Contains([]string{"chart", "table"}, Str(el["type"])) {
+	binding, err := gridSourceRecord(sc, cmd, el)
+	if err != nil {
+		return err
+	}
+	if el == nil || sid == "" || Str(binding["datasetId"]) != sid || !slices.Contains([]string{"chart", "table"}, Str(el["type"])) {
 		return issue("NOT_FOUND", "/dataset_id", sid)
 	}
-	if GridReadOnly(el) {
+	if GridReadOnly(el) || el["x-locked"] == true {
 		return issue("READ_ONLY_CELL", "/element_id", id)
 	}
-	shared := DatasetUses(d, sid)
+	shared := GridBindings(d, sid)
 	mode := Str(cmd["mode"])
 	if mode != "" && mode != "local" && mode != "shared" {
 		return issue("INVALID_COMMAND", "/mode")
@@ -396,8 +379,9 @@ func editGridCommand(d, cmd O, scene string, affect func(string)) error {
 	if err != nil {
 		return err
 	}
+	validated := map[[2]string]bool{}
 	for _, ref := range shared {
-		if mode == "local" && (ref.Scene != scene || ref.Element != id) {
+		if mode == "local" && !ref.matches(scene, cmd) {
 			continue
 		}
 		if ref.Locked {
@@ -408,13 +392,31 @@ func editGridCommand(d, cmd O, scene string, affect func(string)) error {
 		if source == nil {
 			continue
 		}
+		if GridReadOnly(source) || source["x-locked"] == true {
+			return issue("READ_ONLY_CELL", "/element_id", ref.Element)
+		}
 		if source["type"] == "chart" && len(List(data["columns"])) < 2 {
 			return issue("INVALID_CHART_DATA", "/columns", ref.Element)
 		}
-		if err = validateBoundNumbers(source, original, data); err != nil {
+		shape := source
+		if ref.OpID != "" {
+			row, e := gridSourceRecord(sceneDoc, O{"step_id": ref.StepID, "op_id": ref.OpID, "element_id": ref.Element}, source)
+			if e != nil {
+				return e
+			}
+			if Has(row, "data") {
+				shape = With(source, O{"data": row["data"]})
+			}
+		}
+		if err = validateBoundNumbers(shape, original, data); err != nil {
 			return err
 		}
-		if err = remapGridMembers(sceneDoc, source, original, data); err != nil {
+		consumer := [2]string{ref.Scene, ref.Element}
+		if validated[consumer] {
+			continue
+		}
+		validated[consumer] = true
+		if err = gridRemap(sceneDoc, source, original, data, mode == "local"); err != nil {
 			return err
 		}
 		affect(ref.Scene)
@@ -428,7 +430,7 @@ func editGridCommand(d, cmd O, scene string, affect func(string)) error {
 			return issue("INVALID_ID", "/new_dataset_id", target)
 		}
 		data["id"] = target
-		el["datasetId"] = target
+		binding["datasetId"] = target
 	}
 	affect(Str(data["id"]))
 	return putRecord(d, "datasets", data)

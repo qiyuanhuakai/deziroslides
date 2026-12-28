@@ -101,7 +101,7 @@ func (t *contextTarget) bodyColor(k string) (string, bool) {
 	return v, false
 }
 func (t *contextTarget) setColor(k, v string) {
-	if !t.valid() {
+	if !t.valid() || t.disable(k) {
 		return
 	}
 	if k == "border" && v != "" && store.Num(t.style["borderWidth"], 2) == 0 && (t.kind == "text" || t.kind == "shape") {
@@ -192,7 +192,7 @@ func (t *contextTarget) displaySize(n float64) string {
 }
 func (t *contextTarget) changeSize(sv string) {
 	n, err := strconv.ParseFloat(strings.TrimSpace(sv), 64)
-	if !t.valid() {
+	if !t.valid() || t.disable("fontSize") {
 		return
 	}
 	if t.SizeUnit() == "pt" {
@@ -217,7 +217,7 @@ func (t *contextTarget) drawTool(slot fittedTool) {
 	case "fontSize":
 		v, mixed := t.fontValue()
 		ui.Row().Style(s.Width(w), s.NoShrink(true), s.Gap(0), s.Align(s.Center)).Children(func() {
-			t.ToolNumber(label, v, mixed, t.changeSize).Style(fillRest).Tooltip(label + " · " + t.SizeUnit())
+			t.ToolNumber(label, v, mixed, t.changeSize).Disabled(t.disable(k)).Style(fillRest).Tooltip(cmp.Or(t.toolDriver(k), label+" · "+t.SizeUnit()))
 			t.ToolKey(t.SizeUnit(), false, func() { t.runTool("fontUnit") }).Label(t.T("fontUnit")).Tooltip(t.T("fontUnit")).Style(s.Width(24), s.Padding(0), s.FontSize(11))
 		})
 		return
@@ -263,7 +263,7 @@ func (t *contextTarget) drawTool(slot fittedTool) {
 }
 func (t *contextTarget) fontPopover(label, family string, w float32) {
 	open := ui.NewSignal(false)
-	button := t.ToolKey(family, false, func() { open.Set(true) }).Label(label).Tooltip(label+" · "+family).Style(s.Width(w), s.Overflow(s.Clip))
+	button := t.ToolKey(family, false, func() { open.Set(true) }).Disabled(t.disable("fontFamily")).Label(label).Tooltip(cmp.Or(t.toolDriver("fontFamily"), label+" · "+family)).Style(s.Width(w), s.Overflow(s.Clip))
 	ui.Popover(button, open, func(panel ui.Element) {
 		panel.Style(s.Width(288), s.Padding(10), s.Gap(8))
 		name := family
@@ -308,7 +308,7 @@ func (t *contextTarget) colorPopover(k string) {
 	} else if k == "highlight" {
 		glyph = "highlighter"
 	}
-	button := t.ToolIcon(glyph, label, false, false, func() { open.Set(true) }).Tooltip(label)
+	button := t.ToolIcon(glyph, label, false, t.disable(k), func() { open.Set(true) }).Tooltip(cmp.Or(t.toolDriver(k), label))
 	button.Children(func() {
 		ui.Box().PassThrough(true).Style(s.Position(s.Absolute), s.Bottom(2), s.Left(s.Length((t.Metrics().Control-16)/2)), s.Width(16), s.Height(3), s.Radius(1), s.Background(color))
 	})

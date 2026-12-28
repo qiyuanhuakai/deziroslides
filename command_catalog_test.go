@@ -27,6 +27,12 @@ func TestCommandCatalog(t *testing.T) {
 		if err := json.Unmarshal(out.Bytes(), &schema); err != nil || store.Obj(store.Obj(schema["properties"])["type"])["const"] != name {
 			t.Fatal(name, err, schema)
 		}
+		if name == "update_content" {
+			props := store.Obj(schema["properties"])
+			if len(store.List(schema["oneOf"])) != 3 || len(store.List(store.Obj(props["time_target"])["enum"])) != 4 || store.Obj(props["at_ms"])["type"] != "integer" || len(store.List(store.Obj(props["scope"])["enum"])) != 2 {
+				t.Fatal(schema)
+			}
+		}
 	}
 	for _, args := range [][]string{{"bad"}, {"--unknown"}, {"--json", "--json"}, {"edit_grid", "insert_slide"}} {
 		if describeCommands(args, &out) == nil {

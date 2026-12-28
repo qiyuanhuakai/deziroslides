@@ -14,7 +14,7 @@ func TestEditTimelineStopsAndRefs(t *testing.T) {
 	apply := func(c O) *Plan {
 		t.Helper()
 		cmd := With(c, O{"type": "edit_timeline", "scene_id": "s1"})
-		_, err := executeBook(d, cmd, 0, nil, &Result{})
+		_, err := executeBook(d, cmd, 0, nil, &Result{}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

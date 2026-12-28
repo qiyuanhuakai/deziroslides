@@ -321,7 +321,11 @@ func (e *nativeEditor) sourcePanel() {
 				if status := d.status.Get(); status != "" {
 					ui.Text(status).Style(s.TextColor(s.Hex("#dc5637")), s.SingleLine(true), s.FontSize(12), s.FontWeight(s.Bold)).Tooltip(status).OnClick(d.focusProblem)
 				} else {
-					ui.Text(d.T("sourceEnter")).Style(s.TextColor(s.Palette.TextMuted), s.FontSize(12), s.SingleLine(true))
+					hint := d.T("sourceEnter")
+					if d.timed {
+						hint = clockText(d.at) + " s  ·  " + d.T(d.writeMode()) + "  ·  " + d.sourceLabel + "  ·  " + hint
+					}
+					ui.Text(hint).Style(s.TextColor(s.Palette.TextMuted), s.FontSize(12), s.SingleLine(true), s.Width(s.Fill)).Tooltip(hint)
 				}
 			})
 		})

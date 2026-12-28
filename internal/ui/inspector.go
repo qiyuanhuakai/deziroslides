@@ -498,7 +498,7 @@ func (p panel) typography(o Object, sel objectSelection) {
 			mixed = p.InlineMixedBold
 			bold = p.InlineBold
 		}
-		b := p.iconButton("bold", bold, p.ReadOnly, func() {
+		b := p.iconButton("bold", bold, p.ReadOnly || p.fieldLock("style.fontWeight") != "", func() {
 			weight := "700"
 			if bold {
 				weight = "400"
@@ -517,7 +517,7 @@ func (p panel) typography(o Object, sel objectSelection) {
 			align = ""
 		}
 		for _, option := range []struct{ key, value string }{{"alignLeft", "left"}, {"alignCenter", "center"}, {"alignRight", "right"}} {
-			p.iconButton(option.key, align == option.value, p.ReadOnly, func() { p.Do("style.textAlign", option.value) })
+			p.iconButton(option.key, align == option.value, p.ReadOnly || p.fieldLock("style.textAlign") != "", func() { p.Do("style.textAlign", option.value) })
 		}
 	})
 	p.colorValue("color", "color", format.Color, format.MixedColor)
@@ -534,7 +534,12 @@ func (p panel) colorInput(command, label, val string, mixed bool) {
 	ui.Row().Style(row).Children(func() {
 		p.fieldLabel(label)
 		open := ui.NewSignal(false)
-		chip := ui.ButtonBase().Label(p.T("editColors")+" · "+p.T(label)).Tooltip(p.T("editColors")).Disabled(p.ReadOnly).FocusRing(true).
+		reason := p.fieldLock(command)
+		hint := p.T("editColors")
+		if reason != "" {
+			hint = reason
+		}
+		chip := ui.ButtonBase().Label(p.T("editColors")+" · "+p.T(label)).Tooltip(hint).Disabled(p.ReadOnly || reason != "").FocusRing(true).
 			Style(s.Width(p.Metrics().Chip), s.Height(p.Metrics().Chip), s.NoShrink(true), s.Radius(7), s.Background(c), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Cursor(s.CursorPointer)).
 			OnClick(func() { open.Set(true) })
 		if mixed {

@@ -1,4 +1,4 @@
-# DeziroSlides v0.4.19 快速上手
+# DeziroSlides v0.4.20 快速上手
 
 `dzs mcp --help` 给出客户端配置。用 `dzs mcp talk.dzs --output-dir out` 启动独立会话，`out` 需要预先存在。与作者同屏工作时加 `--gui`。在无窗口模式下，以文稿、场景和对象 ID 定位。升级后重新连接，重新查询能力。示例只在临时目录生成练习文件，不读取个人文稿。
 
@@ -40,6 +40,28 @@ node (Join-Path $root "scripts/mcp-workflows.mjs") (Get-Command dzs -CommandType
 ```
 
 有具名原路线时填 `source_route`，可用 `preserve_routes` 保护本次任务中的原路线。遇到 `UNRESOLVED_BRANCH`，检查手动选择，不能随意跳过。用票据创建提案，`inspect_visuals` 同时传 `proposal_id` 与 `route:"brief"`。预期是初始画面加两次停驻。`get_proposal` 核对摘要、冲突与关联组，正式稿仍为三步。实际使用时，作者在同一用户环境的桌面审阅并保存。示例把回执和待审稿隔离在临时目录中。
+
+### 修改第二步正在显示的公式
+
+把[阶梯求和](../../../examples/typst.deziro.json)复制到可写目录。将下列数组保存为 `changes.json`。在同一目录运行 `dzs apply typst.deziro.json edited.dzs --commands changes.json --dry-run` 预检，去掉 `--dry-run` 后写入新文稿。MCP 使用相同的 `commands` 数组和当前修订。
+
+```json
+[
+  {
+    "type": "update_content",
+    "scene_id": "pairs_scene",
+    "step_id": "halve",
+    "at_ms": 180,
+    "element_id": "both",
+    "time_target": "source",
+    "patch": {
+      "source": "S_6 = 42 / 2 = 21"
+    }
+  }
+]
+```
+
+第一步仍显示 `2 S_6 = 6 times 7 = 42`，第二步显示 `S_6 = 42 / 2 = 21`。行内公式可以写成 `$typst: a / b$`，独立公式保留 `data.syntax` 与 `source`。参见[步内编辑](../../../docs/playhead.md)与[公式](../../../docs/formulas.md)。
 
 ### 调整选中的内容
 

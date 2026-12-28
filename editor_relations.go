@@ -118,6 +118,9 @@ func (d *editDialog) relations() {
 		}
 		choices = append(choices, O{"id": recID(row), "name": d.T("semKinds."+store.Str(row["type"])) + " · " + store.Str(row["targetId"])})
 	}
+	if v := store.Str(d.extra()["relation"]); v != "" && lookup(items, v) != nil {
+		initial = v
+	}
 	d.recordForm("semRuler", initial, choices, "semNewLink", func(chosen O) editDraft {
 		item := lookup(items, recID(chosen))
 		fresh := cmp.Or(recID(item), store.Unique("relation"))

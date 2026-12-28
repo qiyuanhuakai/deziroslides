@@ -227,7 +227,7 @@ func DuplicatePage(d O, id, next, sid string, continuity bool, c O) error {
 	return nil
 }
 
-func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result) (bool, error) {
+func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result, source *Plan) (bool, error) {
 	k := Str(c["type"])
 	page, scene, section := Str(c["slide_id"]), Str(c["scene_id"]), Str(c["section_id"])
 	bad := func(key string) error { return issue("INVALID_COMMAND", fmt.Sprintf("/commands/%d/%s", i, key), k) }
@@ -540,6 +540,24 @@ func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result) (b
 			scene = Str(Obj(List(d["slides"])[0])["sceneId"])
 		}
 		guard := guards[scene]
+		var timed *Plan
+		if k == "update_content" && (Has(c, "at_ms") || Has(c, "time_target") || Has(c, "scope") || Has(c, "step_id")) {
+			if page != "" && scene != SlideScene(d, page) {
+				return false, issue("AMBIGUOUS_TARGET", "/scene_id", page, scene)
+			}
+			// A preceding command may have changed an assignment, its
+			// timing or the step map. Never consult the old index then.
+			if source == nil || i > 0 {
+				source, err = recompile(d, source)
+				if err != nil {
+					return false, err
+				}
+			}
+			timed, err = source.Local("", scene)
+			if err != nil {
+				return false, err
+			}
+		}
 		applied := true
 		err = EditLocal(d, page, scene, func(local O) error {
 			switch k {
@@ -548,6 +566,9 @@ func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result) (b
 				node := Definition(local, id)
 				if node == nil {
 					return issue("NOT_FOUND", "/element_id", id)
+				}
+				if timed != nil {
+					return applyTimedContent(timed, local, node, c, guard[id])
 				}
 				if k == "edit_text_range" {
 					changed, e := editRange(node, c)

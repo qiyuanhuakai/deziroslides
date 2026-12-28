@@ -16,6 +16,9 @@ type cropSession struct {
 	hidden                                      *stage.Delta
 	rev                                         uint64
 	scene                                       string
+	timed                                       bool
+	position                                    timeAddress
+	ms                                          int
 	ratio                                       float32
 	full, window, initial, initialWindow, outer ui.Rect
 	startFull, startWindow                      ui.Rect
@@ -27,6 +30,9 @@ type cropSession struct {
 }
 
 func (e *nativeEditor) beginCrop(id string) error {
+	if e.inTime() && e.clock.playing {
+		e.freezeDrawn()
+	}
 	if e.frame == nil || e.cv.ReadOnly || e.stateAt().Elements[id]["x-locked"] == true {
 		return errors.New(e.h.prefs.T("unlockFirst"))
 	}
@@ -52,6 +58,8 @@ func (e *nativeEditor) beginCrop(id string) error {
 		}
 	}
 	e.crop.hidden = &frame
+	e.crop.timed = e.inTime()
+	e.crop.position, e.crop.ms = e.clock.address, e.clock.ms
 	e.crop.info()
 	e.notify(e.h.prefs.T("cropDragHint"))
 	e.plane.Focus()
@@ -283,7 +291,7 @@ func (e *nativeEditor) finishCrop(apply bool) error {
 	}
 	e.crop = nil
 	if apply && (c.full != c.initial || c.window != c.initialWindow) {
-		if c.rev != e.cv.Revision || c.scene != e.h.sceneID {
+		if c.rev != e.cv.Revision || c.scene != e.h.sceneID || c.timed && (!e.inTime() || e.clock.address != c.position || e.clock.ms != c.ms) {
 			e.crop = c
 			return errors.New(e.h.prefs.T("editConflict"))
 		}
@@ -383,6 +391,8 @@ func (e *nativeEditor) beginPanelCrop(parent *stage.Node, p stage.PicturePanel) 
 		}
 	}
 	e.crop = &cropSession{rev: e.cv.Revision, scene: e.h.sceneID, hidden: &frame, panel: p.Index, node: &node, full: full, initial: full, initialWindow: visible, window: visible, outer: p.Photo, label: ui.NewSignal("")}
+	e.crop.timed = e.inTime()
+	e.crop.position, e.crop.ms = e.clock.address, e.clock.ms
 	e.crop.info()
 	e.toolsChanged()
 	e.plane.Focus()

@@ -307,11 +307,11 @@ func (b *Book) resolveSemantics(flat, scene O, path string) error {
 			if t == nil {
 				return issue("DANGLING_STEP", path+"/overrides", step)
 			}
-			patch := O{}
-			if e := setField(patch, field, r["value"]); e != nil {
-				return e
+			op, err := stepOverrideOperation(r)
+			if err != nil {
+				return err
 			}
-			t["ops"] = append(List(t["ops"]), O{"action": "update", "op_id": "override_" + Str(r["id"]), "targetId": id, "set": patch, "scope": cmp.Or(Str(r["scope"]), "step-only")})
+			t["ops"] = append(List(t["ops"]), op)
 		}
 	}
 	for _, v := range List(scene["beats"]) {
@@ -699,4 +699,14 @@ func (b *Book) compileRelations(flat, scene O, defs map[string]O, path string) e
 	}
 	Ensure(Obj(flat["base"]), "camera")["x-constraints"] = compiled
 	return nil
+}
+
+// This operation exists only in the compiled plan. Use exactly the same
+// construction when checking whether a new operation would shift it.
+func stepOverrideOperation(row O) (O, error) {
+	patch := O{}
+	if err := setField(patch, Str(row["property"]), row["value"]); err != nil {
+		return nil, err
+	}
+	return O{"action": "update", "op_id": "override_" + Str(row["id"]), "targetId": row["targetId"], "set": patch, "scope": cmp.Or(Str(row["scope"]), "step-only")}, nil
 }

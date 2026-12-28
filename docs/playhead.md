@@ -137,3 +137,136 @@ Return to the same step to resume. **Reset branch** clears the simulation for th
 Stop on a marker and open **Actions here** from the step menu. Finishing operations come first. Select an instantaneous change or choose **Edit action values** in the timeline. Check the target, ID and scope. The fields show that operation's own values while the preview shows the complete frame.
 
 When another operation takes over the same field at the same instant, the form identifies it. Edit only the intended text, number, visibility or style. Preview before applying. Relative timing, other fields and later actions remain intact. Unlock locked clips before editing.
+
+## 修改绑定和关系
+
+数据绑定或布局关系决定某个属性时，属性区列出控制它的来源。选中受控字段可以直接前往相应绑定或布局关系。双击绑定文字会定位到对应表达式。其他字段仍可正常编辑。
+
+若位置由跟随、排列、对齐、分布或标注关系控制，可以在「改来源」下拖动调整偏移，也可以打开关系编辑参数。偏移对关系的整个生效区间有效。单轴关系只接管对应方向。时间尺移出区间后会按新时刻重新判断来源。
+
+## Edit bindings and layout rules
+
+Use the properties panel to open the binding or layout rule that supplies a value. Double-click bound text to go to its expression. Unrelated properties remain editable.
+
+For a position controlled by a layout rule, drag in source-editing mode to change its offset or open the rule to adjust its parameters. An offset applies throughout the active interval. Single-axis rules leave the other direction independent.
+
+## 定位画面中的临时效果
+
+停在效果可见的时刻。单击对象外的粒子、尾迹、正在出现的折线或光晕，编辑器会打开生成它的动画轨道。若效果与其他对象重叠，普通点击仍选中对象，按住 Alt 单击可以定位效果。可见粒子按当前种子和绘制上限判断，柔和的光晕和阴影边缘采用近似范围。
+
+也可以选中源对象，在属性面板的「画面效果」里按名称和动作 ID 选择本步动画。逐字显现、遮罩或难以单独点中的重叠效果可从这里进入。定位不改变播放头、文稿和撤销历史。要修改逐字显现的文字，请编辑完整源文本。
+
+## Find an effect on the canvas
+
+Pause where the effect is visible. Click a particle, trail, partial polyline or halo to open its animation track. A normal click on an object selects that object. Alt-click to reach an overlapping effect. Picking uses the current particle seed and rendering budget. Soft shadow and halo edges are approximate.
+
+Alternatively, select the source object and choose **Frame effects** in Properties. Use the cue name and ID to reach a reveal, mask or overlapping effect in this step. Navigation preserves the playhead, document and undo history. Edit the full source text to change a type-on reveal.
+
+## 叠加动画的属性来源
+
+例如，位置轨道给出 X = 200，后面的水平位置轨道再加 20，画面上的 X 为 220。打开「字段来源」中的 X，可以分别查看位置轨道的 200 和叠加轨道的 +20。选定一条轨道，定位到它、修改当前键或在此插键。修改共享轨道会影响所有目标。直接输入合成值或拖动存在多重来源的方向会被拦截。
+
+列表采用播放时的生效顺序。替换轨道接管同一属性后，先前被覆盖的值不再列出。向量可以逐分量修改，仅改 Y 会保留原轨道上的 X。叠加数值是各自轨道的采样值，合成后还可能受到属性上下限约束。
+
+## Layered animation values
+
+If a position track places an object at X = 200 and another track adds 20, the inspector displays X = 220. Select X under **Field sources** to inspect 200 and +20 separately. Navigate to an individual track to change or insert a key. A shared track affects all its targets. The editor blocks ambiguous writes and drags.
+
+The list follows playback order. A replacement supersedes earlier values of the same component. Editing Y preserves the original X in a vector key. Offsets show each channel's own sample. The resulting value may also be clamped to its allowed range.
+
+## 编辑变换的两端
+
+在对象变换途中暂停。双击中间对象，或在属性面板选择「编辑变换两端」。一个对象拆成多个分支，或多条分支合并时，先检查对象配对。选择「定位起点」或「定位终点」前往原对象。若目标只有一个矩形区域，请选择「定位来源动作」调整区域。
+
+在端点完成修改后，点属性面板里的「返回变换画面」。即使这次变换跨过停驻点，也会回到原来观察的位置，按修改后的数据重新求值。动作删除、重新绑定或改时后，旧的返回入口会失效。直接拖动中间对象会被拦截。复制变换保留的原对象仍可单独编辑。
+
+## Edit the ends of a transform
+
+Pause during a transform and double-click the intermediate object or choose **Edit transition endpoints** in Properties. For a split or merge, check the object pair. Navigate to the start or end to edit the authored object. Use **Go to source action** to adjust timing or a destination area.
+
+Choose **Return to transition** to see the result at the original time, including across stops. Deleting, retargeting or retiming the action invalidates the previous return point. Dragging an intermediate object is blocked. The original in a copy transform stays independently editable.
+
+## 组件实例与实体引用
+
+在「字段来源」中选择一个属性，可查看它继承的参数、实体引用或本地覆盖。默认修改只针对当前对象。即便对象在步内才创建，修改也保留原来的创建时间。对于「仅本步」的覆盖，直接修改只会更新对应记录。
+
+要让同一实例的多个字段一起变化，选择修改实例参数。若该字段已有全局覆盖，界面会明确说明同时移除这条覆盖。其他覆盖、其他实例和组件定义保留。也可以只清除一条覆盖，恢复继承。应用前可预览当前时刻的结果。
+
+## Instances and entity references
+
+Choose a field under **Field sources** to inspect its parameter, entity reference or local override. By default the edit stays on the selected object, including one created during this step. A step-only override keeps its scope.
+
+Choose the instance parameter to update its bound fields together. If a global override masks this field, a separate option explicitly removes that override. Other overrides, instances and the component definition stay intact. You can also restore inheritance for just this field. Preview the result at the current time before applying.
+
+## 在提交前检查影响范围
+
+在步内编辑时，点属性面板中的字段来源。独立的文字、数值或开关会打开「预览属性修改」。同一场景还出现在其他对比页时，面板列出引用该场景的页码。它们可能只引用场景中的一部分，具体画面仍取决于该页的映射和覆盖。
+
+- 「改来源」显示原始动作及其时间。更改基础定义或较早的动作可能影响之前的画面。选「定位来源动作」能回到动作所在的位置。
+- 「从此刻起」保留此前的值。可选范围取决于该字段已有的变化和恢复动作。「仅本步」沿用原稿的恢复动画。若本步还有下一次独立更新，面板显示它接管的时刻。
+- 连续变化中可以分别查看和修改原始起点、终点。例如字号从 30 到 44 过渡时，终点输入框显示 44。中间帧的显示字号不会替换终点。
+
+修改后点「预览更改」，拖动左侧时间尺检查前后画面。预览读取临时副本，点「应用」才会写入原稿。后续独立更新保留。若其他编辑已经改动原稿，先复制要保留的草稿，再重新打开来源。
+
+## Preview the reach of a field edit
+
+Click a property source while editing within a step. Independent text, number and switch fields open a preview showing their owner, any later change in the current sequence and pages that reference this scene. A comparison page may use only part of the scene. Existing view mappings and overrides still apply.
+
+Edit the original value, choose an available override starting now, or adjust either authored endpoint of an interpolation. Preview the change and scrub to inspect earlier and later frames before applying it. Preview uses a temporary copy. Applying creates one undo entry. A conflicting revision leaves the draft open.
+
+## 动画中切换数据源
+
+同一张图表或表格可以在一步内切换数据源。「编辑数据」面板会按行和列的标识跟随当前单元格。两份数据的行序可以不同。目标单元格不存在时，请重新选择。输入无效时保留原单元格和时间。
+
+修改数据源会影响引用它的其他画面。确认框列出引用和当前动作。选「复制为本地副本」只替换当前引用。即使同一张图表稍后又切回这份数据，那次引用也会保留原值。选「更新共享数据」则同时改变全部引用。若行列重排会改变其他时间段共用的布局或动画索引，先调整相关引用。
+
+## Switching datasets within a step
+
+The data panel follows row and column IDs across dataset changes. When the selected cell disappears, select a new one. Invalid input keeps the current time and draft. The same chart can reference a dataset more than once. Creating a local copy replaces the current assignment only. A shared edit updates all references. Reorders that would also rewrite layout or animation indices used by another interval are blocked.
+
+## 公式、代码与图片裁切
+
+在对象可见时打开「字段来源」。公式、代码和 Markdown 会打开当前时刻的源码。普通图片会进入裁切，图表和表格会打开数据面板。可直接编辑只在中途出现的对象。若要把 Markdown 整体转换为普通文字，请先返回内容视图。详见[公式编辑](formulas.md)。
+
+## Formula, code and crop sources
+
+Select a visible item within a step and open its property source. Equations, code and Markdown open the current source text. Still images open the crop tool. Charts and tables open their data panel. Use content view to convert an entire Markdown object to plain text.
+
+<a id="timed-content"></a>
+
+## 用对话框或命令修改当前画面
+
+在时间视图中打开图片属性，预览停在打开对话框的时刻。只提交改过的字段。同一张图的替代文字和图注可以来自不同动作。选「从此刻起」可保留前面的画面，后面已经安排的变化仍会按时生效。预览不会写入文稿。换页或移动时间指针后，请重新打开对话框。
+
+`dzs apply` 和 MCP 共用 `update_content`。例如下面的命令从步骤 `walk` 的第 2400 毫秒起改变替代文字，仅这一步有效。运行前把场景、步骤和元素 ID 换成文稿中的实际 ID。
+
+```json
+[
+  {
+    "type": "update_content",
+    "scene_id": "s1",
+    "element_id": "img",
+    "step_id": "walk",
+    "at_ms": 2400,
+    "time_target": "from-time",
+    "scope": "step-only",
+    "patch": { "alt": "从侧面观察" }
+  }
+]
+```
+
+| 要改的值 | `time_target` | `scope` |
+| --- | --- | --- |
+| 各字段在此刻生效的来源，可能影响之前的画面 | `source` 或省略 | 省略 |
+| 从此刻起插入一次更新 | `from-time` | `step-only` 仅当前步骤，或 `from-step` 延续到后续步骤 |
+| 正在插值的起点或终点 | `start` 或 `end` | 省略 |
+
+时间从当前步骤起点计算，范围含 0 和步骤时长。同一步内对同一字段的多次赋值要用相同的作用范围，混用会收到 `SCOPE_CONFLICT`。指定时间时不支持 `unset`。未创建或已删除的对象不可写入。绑定、布局关系、关键帧或路径控制的字段需要先编辑对应来源。一次提交中的后续命令会读取本批次前面命令产生的结果。整批预检通过后再提交，一次撤销可恢复整批改动。
+
+## Edit the current frame in a dialog or a batch
+
+An image dialog previews the time at which you opened it and writes only modified fields. Reopen it after a seek. The example above changes the alt text at 2.4 seconds for this step only. Replace all three IDs before using the batch with `dzs apply` or MCP.
+
+Use `step_id` with integer `at_ms` from zero through the step duration. The default `time_target` of `source` edits the active assignment for each field and can change earlier frames. Use `from-time` with `scope` set to `step-only` or `from-step` for a new assignment. Use the same scope for all assignments to a given field in a step. Later changes keep their timing. Use `start` or `end` to edit an active interpolation endpoint. Omit `scope` for other modes. For a definition edit, omit all timing fields.
+
+Timed updates reject `unset`, absent objects and fields driven by bindings, constraints, keys or paths. Edit those sources directly. Each command sees earlier changes in the same transaction. Preflight the entire batch and undo it as a unit.

@@ -32,6 +32,13 @@ func (n *Node) Point(x, y float32) (float32, float32) {
 // Local solves the perspective transform at the pointer. Using an AABB here
 // would make the empty corners of rotated or tilted objects eat clicks.
 func (n *Node) Local(x, y float32) (float32, float32, bool) {
+	u, v, ok := n.inversePoint(x, y)
+	return u, v, ok && u >= 0 && v >= 0 && u <= n.Width && v <= n.Height
+}
+
+// Unlike Local, inversePoint accepts valid points outside the object,
+// for example a partial stroke or the outer edge of a halo.
+func (n *Node) inversePoint(x, y float32) (float32, float32, bool) {
 	m := n.Transform
 	a, b, c, d := m[0]-m[6]*x, m[1]-m[6]*y, m[2]-m[7]*x, m[3]-m[7]*y
 	det := a*d - b*c
@@ -41,7 +48,7 @@ func (n *Node) Local(x, y float32) (float32, float32, bool) {
 	x -= m[4]
 	y -= m[5]
 	u, v := (x*d-y*c)/det, (a*y-b*x)/det
-	return u, v, u >= 0 && v >= 0 && u <= n.Width && v <= n.Height
+	return u, v, true
 }
 
 func (n *Node) On(x, y, pad float32) bool {

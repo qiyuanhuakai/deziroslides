@@ -307,6 +307,11 @@ func (h *host) act(k, v string) error {
 		ed := store.Edit{Doc: d, Plan: plan, I: i, Scope: scope, IDs: ids}
 		timed := i > 0 && h.editor.inTime()
 		apply := func(id string, patch O) error {
+			if e := h.editor; e != nil && e.cv != nil && e.cv.Revision == r.Revision && e.cv.Navigator.Scene == h.sceneID && e.cv.Index == i {
+				if reason := e.controlledPatch(id, patch); reason != "" {
+					return errors.New(t(reason))
+				}
+			}
 			if timed {
 				e := h.editor
 				if e.cv.Revision != r.Revision || e.cv.Index != i || e.cv.Plan.ID(i) != plan.ID(i) || e.cv.Navigator.Scene != h.sceneID {

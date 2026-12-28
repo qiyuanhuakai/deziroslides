@@ -41,18 +41,25 @@ type drawnMoment struct {
 	frame    *stage.Delta
 }
 type editClock struct {
-	branch   *editBranch
-	branches map[timeAddress]*editBranch
-	drawn    drawnMoment
-	ghost    *timeOutline
-	media    map[string]*timeMovie
-	clipHint string
+	references    []int
+	pagesKnown    bool
+	branch        *editBranch
+	transformBack *transformVisit
+	branches      map[timeAddress]*editBranch
+	drawn         drawnMoment
+	ghost         *timeOutline
+	media         map[string]*timeMovie
+	clipHint      string
 	editMoment
 	saved                              map[timeAddress]editMoment
 	logical                            store.State
 	revision                           uint64
 	events                             *clockEvents
 	sources                            map[string]*store.ObjectSources
+	inherited                          map[string]*instanceSources
+	controls                           map[string][]store.FieldDriver
+	controlPlan                        *store.Plan
+	controlStep                        int
 	drivers                            map[string][]*clockDriver
 	changed                            *ui.Signal[uint64]
 	rail                               ui.Element
@@ -115,6 +122,9 @@ func (c *editClock) prepare(v *CanvasView, restore *editorPosition) {
 		c.stats = seekStats{}
 	}
 	if c.address != next {
+		if !sameTransformScene(c.address, next) {
+			c.transformBack = nil
+		}
 		c.typing = false
 		if c.enabled {
 			c.saved[c.address] = c.clone()
@@ -135,6 +145,11 @@ func (c *editClock) prepare(v *CanvasView, restore *editorPosition) {
 	c.ghost = nil
 	c.events = nil
 	c.sources = nil
+	c.references = nil
+	c.pagesKnown = false
+	c.inherited = nil
+	c.controls = nil
+	c.controlPlan = nil
 	c.drivers = nil
 	c.restoreBranch(v)
 	if (v.Index == 0 || next.step == "") && c.branch == nil {
@@ -242,6 +257,7 @@ func (e *nativeEditor) publishTime() {
 		m.Selected = slices.Clone(ids)
 		shell.Model.Set(&m)
 	}
+	e.syncClockGrid()
 	if !e.clock.playing && !e.clock.dragging || len(ids) > 0 {
 		e.toolsChanged()
 	}
@@ -402,6 +418,7 @@ func (e *nativeEditor) contentView() {
 	ids := slices.Clone(c.focus)
 	c.enabled = false
 	c.forgetBranch()
+	c.transformBack = nil
 	e.clearTimeMovies()
 	c.ghost = nil
 	c.ms = 0

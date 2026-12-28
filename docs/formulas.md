@@ -1,5 +1,7 @@
 # 公式与行内公式 · Math in slides
 
+[阶梯求和示例](../examples/typst.deziro.json)的第一页用两步推导求和公式，第二页在同一段正文里混排 Typst 和 LaTeX。用 DeziroSlides 打开后可直接编辑，也可用 `dzs convert typst.deziro.json sum.dzs` 打包。
+
 ## 独立公式
 
 点「插入」里的「公式」，在源码栏选择 LaTeX 或 Typst。「结构」与「符号」会随语法切换。下方可以选择独立排版、对齐方式与编号。按 Ctrl+Enter 应用，按 Esc 取消。双击公式可再次编辑。
@@ -26,6 +28,8 @@
 
 ## English
 
+Open the [editable sum example](../examples/typst.deziro.json). Advance twice to complete the rectangle and derive the result. On the next slide, double-click the text to inspect mixed inline math.
+
 Use **Insert → Equation** and select Typst or LaTeX. The templates, symbols and recent expressions follow that selection. The syntax switch keeps your source. Check the preview, press Ctrl+Enter to apply or Esc to cancel. Double-click a formula to edit it again.
 
 Select text or place the caret and open **Σ → Typst inline math**. Use `$typst: a / b$` alongside `$x^2$`. Select the text box and choose **Σ → Default syntax for this box → Typst** for plain `$a / b$`. Use `$latex: x^2$` for an explicit override. Keep a formula on one line in one formatting run.
@@ -45,3 +49,41 @@ Standalone equations store the original expression in `source` and the syntax in
 ```
 
 The native app and the offline player convert common Typst math expressions locally using [tex2typst](https://github.com/qwinsi/tex2typst) and [KaTeX](https://katex.org/). Scripts, imports, packages and document markup are unsupported. Keep Typst input within 8,192 UTF-16 code units and 48 nested delimiters. Layout can differ from Typst's own typesetter.
+
+## 动画中的公式
+
+在步内编辑模式下，将时间尺拖到公式出现的位置，双击公式或在「字段来源」中选「公式源码」。源码栏显示当前时刻、写入方式和来源。输入不完整时，先修正公式或按 Esc 取消，再切换时刻。
+
+例如同一对象依次显示 `x^2`、`x^3`、`x^4`，在第二个表达式中途改成 `a / b`。用「改来源」会修改控制第二个表达式的动作。用「从此刻起」可让第二个表达式保留到当前时刻，再切换到新式子。已有的第三次更新仍会按时生效。语法、编号和对齐属于独立的设置，修改它们可能影响继承这些设置的其他时刻。
+
+行内公式随所在文本框的文字更新一起编辑。想在当前时刻插入公式，先选「从此刻起」，再进入文字编辑。
+
+### 只改第二步的公式
+
+把[示例源稿](../examples/typst.deziro.json)保存为 `typst.deziro.json`，将以下数组保存为同一目录下的 `changes.json`。这条命令定位到 `halve` 步内的第 180 毫秒，修改当时显示的公式。第一步展示的矩形总点数保持不变。
+
+```json
+[
+  {
+    "type": "update_content",
+    "scene_id": "pairs_scene",
+    "step_id": "halve",
+    "at_ms": 180,
+    "element_id": "both",
+    "time_target": "source",
+    "patch": {
+      "source": "S_6 = 42 / 2 = 21"
+    }
+  }
+]
+```
+
+```sh
+dzs convert typst.deziro.json sum.dzs
+dzs apply sum.dzs edited.dzs --commands changes.json --dry-run
+dzs apply sum.dzs edited.dzs --commands changes.json
+```
+
+## Math during an animation
+
+Seek to a visible formula and open its source. Editing the source changes the action responsible for the current expression. To keep earlier text, select **From this time** first. Later independent updates still take effect. Syntax, numbering and alignment can be inherited across expressions. Inline math follows the text of the containing box.

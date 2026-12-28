@@ -110,8 +110,13 @@ func (t *contextTarget) gridSource(n *stage.Node, pos gridAnchor, key string) {
 	var field *inputValue
 	var restore *ui.Signal[bool]
 	d.build = func() {
-		d.hint(fmt.Sprintf(d.T("gridSource"), cmp.Or(store.Str(n.Dataset["title"]), store.Str(n.Dataset["id"])), len(store.DatasetUses(t.h.doc.Read().Doc, store.Str(n.Dataset["id"])))))
+		d.hint(fmt.Sprintf(d.T("gridSource"), cmp.Or(store.Str(n.Dataset["title"]), store.Str(n.Dataset["id"])), len(store.GridBindings(t.h.doc.Read().Doc, store.Str(n.Dataset["id"])))))
 		d.hint(gridCellName(r, c) + " · " + pos.row + " / " + pos.col)
+		if t.inTime() {
+			if f := t.clockSource(n.ID, "datasetId"); f.OpID != "" {
+				d.hint(fmt.Sprintf(d.T("gridBinding"), f.StepID, f.OpID))
+			}
+		}
 		field = d.field("gridValue", store.GridString(store.GridValue(n.Dataset, r, c)))
 		if store.Obj(n.Data["labelOverrides"])[key] != nil {
 			restore = d.flag("chartAuto", true)

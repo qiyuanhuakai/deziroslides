@@ -311,7 +311,11 @@ func (d *editDialog) variable(v *rowEditor, row O) rowReader {
 }
 
 func (d *editDialog) bindingsForm() {
+	desired := store.Str(d.extra()["bindingKey"])
 	tab := ui.NewSignal("varGroup")
+	if desired != "" {
+		tab.Set("bindingGroup")
+	}
 	f := d.expressions()
 	f.input = false
 	old := store.List(d.deck()["variables"])
@@ -347,6 +351,15 @@ func (d *editDialog) bindingsForm() {
 				return f.binding(row)
 			})
 			bindings.labelRow = bindingKey
+			if desired != "" {
+				for i, v := range bindings.rows {
+					if bindingKey(store.Obj(v)) == desired {
+						bindings.index = i
+						break
+					}
+				}
+				desired = ""
+			}
 			bindings.mount()
 		})
 	}

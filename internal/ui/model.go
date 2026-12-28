@@ -136,6 +136,7 @@ type Shell struct {
 	MotionDock                 func()
 	PartInspector              func() (string, func())
 	TimeInspector              func()
+	DrivenField                func(string, []string) string
 	MotionInspector            func()
 	EntryPreview               func(string)
 	EntryTargets               func() map[string]bool
@@ -209,6 +210,12 @@ func (p panel) menu(name string, keys []string, pick func(string)) ui.Element {
 func (p panel) choice(key string, options []string, cur string, fn func(string)) {
 	p.choiceValue(key, options, cur, false, fn)
 }
+func (p panel) fieldLock(key string) string {
+	if p.DrivenField == nil {
+		return ""
+	}
+	return p.DrivenField(key, p.Selected)
+}
 func (p panel) choiceValue(key string, options []string, cur string, mixed bool, fn func(string)) {
 	label := func(value string) string {
 		if (key == "route" || key == "pageLayout") && p.Labels[key+"."+value] != "" {
@@ -227,7 +234,11 @@ func (p panel) choiceValue(key string, options []string, cur string, mixed bool,
 		return p.T(value)
 	}
 	choices := make([]patterns.SelectOption, len(options))
-	disabled := p.ReadOnly && key != "material" && key != "language" && key != "fontUnit"
+	reason := ""
+	if key == "fontFamily" {
+		reason = p.fieldLock("style.fontFamily")
+	}
+	disabled := reason != "" || p.ReadOnly && key != "material" && key != "language" && key != "fontUnit"
 	for i, o := range options {
 		choices[i] = patterns.SelectOption{Value: o, Label: label(o)}
 		if key == "fontFamily" {
@@ -248,6 +259,9 @@ func (p panel) choiceValue(key string, options []string, cur string, mixed bool,
 	} else {
 		field = p.scrollSelect(p.T(key), v, choices, disabled).OnChange(func() { fn(v.Peek()) })
 	}
+	if reason != "" {
+		field.Tooltip(reason)
+	}
 	field.Style(s.Grow(1), s.MinWidth(0), s.Height(p.Metrics().Field))
 }
 func (p panel) toggle(key string, on bool) {
@@ -259,7 +273,7 @@ func (p panel) toggleValue(key string, on, mixed bool) {
 		label += " · " + p.T("mixed")
 	}
 	p.appearance().form.Toggle(ui.Current(), ui.NewSignal(on), label).
-		Disabled(p.ReadOnly && (key == "lockedLayout" || key == "visible")).OnChange(p.run(key)).Style(s.MinHeight(p.Metrics().Target(0)))
+		Disabled(p.fieldLock(key) != "" || p.ReadOnly && (key == "lockedLayout" || key == "visible")).OnChange(p.run(key)).Style(s.MinHeight(p.Metrics().Target(0)))
 }
 func str(v any) string {
 	if v == nil {
@@ -301,6 +315,10 @@ func (p panel) valueField(label string, initial any, key string, mixed bool) {
 	if mixed {
 		input.Placeholder(p.T("mixed")).Label(p.T(label) + " · " + p.T("mixed"))
 	}
+	if reason := p.fieldLock(key); reason != "" {
+		input.ReadOnly(true).Tooltip(reason).Style(s.MinWidth(0), s.Grow(1), s.Height(p.Metrics().Field), s.Padding(4, 8), s.FontSize(13), s.TextColor(s.Palette.TextMuted))
+		return
+	}
 	controls.BindFieldCommit(c, input, signal, func() bool { return p.ReadOnly }, func(next string) {
 		if next != val {
 			if points {
@@ -314,7 +332,7 @@ func (p panel) valueField(label string, initial any, key string, mixed bool) {
 	p.keyButton(key, mixed)
 }
 func (p panel) keyButton(key string, mixed bool) {
-	if p.MotionKey == nil || p.InlineText != nil || !p.MotionOpen() {
+	if p.MotionKey == nil || p.InlineText != nil || !p.MotionOpen() || p.fieldLock(key) != "" {
 		return
 	}
 	glyph, help, run := p.MotionKey(strings.TrimPrefix(key, "prop."))

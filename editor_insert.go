@@ -62,6 +62,13 @@ func (d *editDialog) insert() {
 			return
 		}
 		state := d.stateAt().Elements[target]
+		if d.inTime() {
+			for _, key := range []string{"x", "y", "w", "h", "style"} {
+				if v, ok := state[key]; ok {
+					base[key] = v
+				}
+			}
+		}
 		for _, k := range strings.Fields("assetId alt caption mask source data fit crop language codeLines datasetId") {
 			if v, ok := state["x-"+k]; ok {
 				base[k] = v
@@ -94,7 +101,10 @@ func (d *editDialog) insert() {
 			}
 		}
 		cmd, err := d.editElement(o, editing)
-		return append(commands, cmd), O{"select": []string{recID(o)}}, err
+		if cmd != nil {
+			commands = append(commands, cmd)
+		}
+		return commands, O{"select": []string{recID(o)}, "previewAtSource": editing && d.sourceTime != nil}, err
 	})
 }
 
@@ -249,7 +259,7 @@ func (d *editDialog) dataForm(kind string, base O) contentDraft {
 		sharing = d.selectEnum("gridWrite", "ask", "ask=gridSafe shared=gridShared")
 		ui.Dynamic(func() {
 			if sid := source.Get(); sid != "" {
-				d.hint(fmt.Sprintf(d.T("gridSource"), sid, len(store.DatasetUses(d.deck(), sid))))
+				d.hint(fmt.Sprintf(d.T("gridSource"), sid, len(store.GridBindings(d.deck(), sid))))
 			}
 		})
 	}
@@ -283,7 +293,7 @@ func (d *editDialog) dataForm(kind string, base O) contentDraft {
 			if err := store.ValidateGridSource(d.deck(), prior, candidate); err != nil {
 				return nil, err
 			}
-			if len(store.DatasetUses(d.deck(), id)) > 1 && sharing.Peek() != "shared" {
+			if len(store.GridBindings(d.deck(), id)) > 1 && sharing.Peek() != "shared" {
 				return nil, errors.New(d.T("SHARED_DATASET"))
 			}
 		}
@@ -466,6 +476,13 @@ func (d *editDialog) imageForm(kind string, base O, assets []O, editing bool) co
 			} else {
 				obj["assetId"], obj["caption"], obj["alt"] = id, caption, alt
 				obj["fit"], obj["mask"] = fit.Peek(), mask.Peek()
+				if editing {
+					for key, fallback := range map[string]string{"fit": "contain", "mask": "none", "caption": "", "alt": ""} {
+						if !store.Has(base, key) && obj[key] == fallback {
+							delete(obj, key)
+						}
+					}
+				}
 				if !editing || resize != nil && resize.Peek() {
 					w, h := store.Viewport(d.deck())
 					a := pending[id]

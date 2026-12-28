@@ -237,11 +237,21 @@ func (e *nativeEditor) editAt(id string, where *ui.Point) {
 	if obj == nil || obj["x-locked"] == true {
 		return
 	}
+	if e.midTransform(id) {
+		e.editTransformPair(id)
+		return
+	}
 	if obj["type"] == "group" {
 		e.enterGroup(id)
 		return
 	}
 	e.choose([]string{id})
+	for _, k := range []string{"content", "text", "label"} {
+		if d, ok := e.controlFor(id, k); ok {
+			e.showDriver(d)
+			return
+		}
+	}
 	if e.part != nil && e.part.owner == id && e.showPartText(where, false) {
 		return
 	}

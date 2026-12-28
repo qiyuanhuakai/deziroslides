@@ -179,7 +179,18 @@ func (e *nativeEditor) writeTimedProperties(ed store.Edit, id string, patch O) e
 	other := O{}
 	for _, key := range slices.Sorted(maps.Keys(flat)) {
 		value := flat[key]
-		if m := e.timeDriver(id, key); m != nil {
+		stack := e.motionSources(id, key)
+		if stack.mixed() {
+			o := e.stateAt().Elements[id]
+			if id == "" {
+				o = e.stateAt().Camera
+			}
+			if reflect.DeepEqual(currentKeyValue(key, o, o), value) {
+				continue
+			}
+			return errors.New(e.h.prefs.T("timeLayerGuide"))
+		}
+		if m := stack.last(); m != nil {
 			if err := e.patchChannel(ed, id, key, value, m); err != nil {
 				return err
 			}

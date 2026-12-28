@@ -50,6 +50,7 @@ type traceCache struct {
 type TraceStats struct {
 	Hits, Builds, Tiles, TipTiles, LayerHits, LayerBuilds, SkippedFaces int
 	DeviceBatches, SoftwareRuns, SoftwarePixels, OrdinaryPaths          int
+	PointBuilds, PointHits                                              int
 }
 
 func (r *Renderer) TraceStats() TraceStats { return r.strokes.stats }
@@ -69,11 +70,11 @@ type traceDraw struct {
 }
 
 func emptyTraceFace(n *Node) bool {
-	if n.Kind != "shape" || (n.Shape != "rect" && n.Shape != "ellipse") || n.Text != "" || n.Caption != "" || n.Asset != "" || n.Geometry != nil || n.Comparison != nil || n.Spawn != nil || n.Blur != 0 || len(n.Appearance) != 0 || n.EditText != nil || n.Back || n.Mask != "" || len(n.Motion) != 1 {
+	if (n.Shape != "rect" && n.Shape != "ellipse") || len(n.Motion) > 1 || !plainShapeFace(n) {
 		return false
 	}
 	st := n.Style
-	return st["shadow"] == nil && st["border"] == nil && (st["bg"] == "transparent" || st["bg"] == nil && st["fill"] == "transparent")
+	return st["bg"] == "transparent" || st["bg"] == nil && st["fill"] == "transparent"
 }
 func traceCandidate(n *Node, scene string, marks []store.O) bool {
 	if !emptyTraceFace(n) {
@@ -84,7 +85,15 @@ func traceCandidate(n *Node, scene string, marks []store.O) bool {
 			return false
 		}
 	}
+	// A delayed particle carrier has no motion record before its start or
+	// after its end. Its transparent face contributes no color to this pass.
+	if len(n.Motion) == 0 {
+		return true
+	}
 	m := n.Motion[0]
+	if m["destination"] != nil {
+		return false
+	}
 	switch m["kind"] {
 	case "particles":
 		return true // drawn in effects, after every ordinary object
@@ -100,8 +109,11 @@ func traceCandidate(n *Node, scene string, marks []store.O) bool {
 }
 
 func (c *traceCache) collect(n *Node, alpha, scale float32) {
+	if len(n.Motion) == 0 || n.ComparisonOnly || n.Alpha <= 0 {
+		return
+	}
 	m := n.Motion[0]
-	if m["kind"] == "particles" || n.ComparisonOnly || n.Alpha <= 0 {
+	if m["kind"] == "particles" {
 		return
 	}
 	fraction := traceFraction(m)
@@ -417,9 +429,8 @@ func (r *Renderer) paintTraceRun(p *ui.Painter, f *Frame, i int, alpha float32, 
 	c := &r.strokes
 	j, count := i, 0
 	for ; j < len(f.Nodes) && traceCandidate(f.Nodes[j], f.Scene, marks); j++ {
-		m := f.Nodes[j].Motion[0]
-		if m["kind"] != "particles" {
-			count += pointCount(m["controlPoints"])
+		if motions := f.Nodes[j].Motion; len(motions) > 0 && motions[0]["kind"] != "particles" {
+			count += pointCount(motions[0]["controlPoints"])
 		}
 		if count > 1<<18 || j-i >= 511 {
 			j++

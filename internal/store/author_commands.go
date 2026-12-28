@@ -231,6 +231,16 @@ func fieldValue(o O, key string) any {
 
 // A local edit of inherited content should be immediately visible and
 // independently resettable. Keep the authored fallback and its identity.
+// LocalOverrideID shares an address between inline edits and the
+// instance-field dialog, including the first write to an inherited field.
+func LocalOverrideID(doc O, id, property string) string {
+	key := "ov_" + Digest([]string{id, "global", property})[:20]
+	if Find(doc, "overrides", key) != nil {
+		return Unique("ov")
+	}
+	return key
+}
+
 func localOverride(doc O, id string, patch O) O {
 	if len(List(doc["occurrences"]))+len(List(doc["instances"]))+len(List(doc["overrides"])) == 0 {
 		return patch
@@ -267,10 +277,7 @@ func localOverride(doc O, id string, patch O) O {
 		if bound[k] {
 			// Concurrent first edits to an inherited field must meet at
 			// the same override, even before either edit has been saved.
-			key := "ov_" + Digest([]string{id, "global", k})[:20]
-			if Find(doc, "overrides", key) != nil {
-				key = Unique("ov")
-			}
+			key := LocalOverrideID(doc, id, k)
 			doc["overrides"] = append(List(doc["overrides"]), O{"id": key, "scope": "global", "targetId": id, "property": k, "value": v})
 			return true
 		}

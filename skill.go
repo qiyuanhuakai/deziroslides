@@ -15,7 +15,11 @@ import (
 // Keep the directory structure used by the skill's relative links. The
 // self-contained application update also carries these files.
 //
-//go:embed skills/deziro-assembly-animator scripts/mcp-workflows.mjs examples/dzs/geometry.dzs examples/dzs/minimal.dzss examples/dzs/minimal.dzst docs/mcp.md docs/cli.md scripts/mcp-client.mjs scripts/mcp-guide.mjs scripts/mcp-explore.mjs examples/geometry.deziro.json examples/explore.deziro.json
+//go:embed skills/deziro-assembly-animator
+//go:embed docs/cli.md docs/formulas.md docs/mcp.md docs/playhead.md
+//go:embed examples/dzs/geometry.dzs examples/dzs/minimal.dzss examples/dzs/minimal.dzst
+//go:embed examples/explore.deziro.json examples/geometry.deziro.json examples/motion-plan.json examples/route.deziro.json examples/typst.deziro.json
+//go:embed scripts/mcp-client.mjs scripts/mcp-explore.mjs scripts/mcp-guide.mjs scripts/mcp-motion.mjs scripts/mcp-workflows.mjs
 var bundledSkill embed.FS
 
 const skillFile = "skills/deziro-assembly-animator/SKILL.md"

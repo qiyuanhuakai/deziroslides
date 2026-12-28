@@ -20,6 +20,9 @@ func (d *editDialog) timeForm() {
 	initial := "{datetime}"
 	if editing {
 		initial = store.Str(original["content"])
+		if d.inTime() {
+			initial = store.Str(d.stateAt().Elements[id]["content"])
+		}
 	}
 	now := time.Now()
 	var format *inputValue

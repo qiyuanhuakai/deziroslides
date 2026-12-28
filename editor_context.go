@@ -284,7 +284,32 @@ func (t *contextTarget) layout() ([]string, []string) {
 	more = slices.DeleteFunc(more, repeat)
 	return p, more
 }
+func (t *contextTarget) toolDriver(key string) string {
+	if t.child != nil || t.cropping != nil || t.kind == "table" || t.kind == "chart" {
+		return ""
+	}
+	switch key {
+	case "fontUp", "fontDown":
+		key = "fontSize"
+	case "bold":
+		key = "fontWeight"
+	case "stroke":
+		if lock := t.drivenField("style.stroke", t.ids); lock != "" {
+			return lock
+		}
+		key = "color"
+	case "visible":
+		return t.drivenField(key, t.ids)
+	case "fontSize", "fontFamily", "bg", "color", "border":
+	default:
+		return ""
+	}
+	return t.drivenField("style."+key, t.ids)
+}
 func (t *contextTarget) disable(key string) bool {
+	if t.toolDriver(key) != "" {
+		return true
+	}
 	if t.blocked && key != "copy" && key != "lockObject" && key != "styleOrigin" && key != "scope" {
 		return true
 	}

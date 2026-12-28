@@ -30,7 +30,7 @@ var arguments = map[string]string{
 	"insert_op": "step_id after_op_id op", "update_op": "step_id op_id patch", "delete_op": "step_id op_id",
 	"set_motion":      "steps ?replace",
 	"edit_timeline":   "step_id operation ?action_id ?op_id ?action ?patch ?unset ?index ?to_step_id ?new_step_id ?at_ms ?hold_ms ?title ?confirm ?rebind ?key_time ?expected",
-	"edit_grid":       "dataset_id element_id edits ?mode ?new_dataset_id",
+	"edit_grid":       "dataset_id element_id edits ?mode ?new_dataset_id ?step_id ?op_id",
 	"set_camera":      "target ?patch ?op ?after_op_id ?step_id",
 	"assign_plane":    "element_ids ?plane_id",
 	"insert_slide":    "slide ?scene ?section_id ?after_slide_id ?language",
@@ -41,7 +41,7 @@ var arguments = map[string]string{
 	"set_meta": "patch ?unset", "resize": "width height mode", "apply_layout": "layout_id slide_id ?language", "set_scene": "patch ?unset",
 	"upsert_record": "collection record", "delete_record": "collection id",
 	"upsert_scene_item": "collection record", "delete_scene_item": "collection id",
-	"update_content": "element_id patch ?unset", "reorder_elements": "element_ids", "reset_style": "element_id key ?op_id",
+	"update_content": "element_id patch ?unset ?step_id ?at_ms ?time_target ?scope", "reorder_elements": "element_ids", "reset_style": "element_id key ?op_id",
 }
 
 // CommandCatalog describes the same transactions in MCP and the offline CLI.
@@ -98,6 +98,10 @@ func commandSchema() O {
 				rule = O{"type": "object"}
 			case "operation":
 				rule = O{"enum": strings.Fields("insert patch patch_values replace remove move unlock duplicate split join unjoin delete_stop insert_key patch_key remove_key")}
+			case "time_target":
+				rule = O{"enum": []string{"source", "from-time", "start", "end"}, "description": "With step_id and at_ms, edit the authored source (default), insert a change at this time with scope, or adjust an active interpolation endpoint."}
+			case "scope":
+				rule = O{"enum": []string{"from-step", "step-only"}}
 			case "index", "at_ms", "hold_ms":
 				rule = O{"type": "integer", "minimum": 0}
 				if k != "index" {
@@ -146,7 +150,23 @@ func commandSchema() O {
 			}
 			props[k] = rule
 		}
-		variants = append(variants, O{"properties": props, "required": required})
+		variant := O{"properties": props, "required": required}
+		if name == "update_content" {
+			// Keep ordinary definition edits intact. Time-addressed edits
+			// require a complete cursor and only insertions need a scope.
+			variant["oneOf"] = []any{
+				O{"not": O{"anyOf": []any{
+					O{"required": []string{"step_id"}}, O{"required": []string{"at_ms"}}, O{"required": []string{"time_target"}}, O{"required": []string{"scope"}},
+				}}},
+				O{"required": []string{"step_id", "at_ms"}, "properties": O{
+					"scope": false, "unset": false, "time_target": O{"enum": []string{"source", "start", "end"}},
+				}},
+				O{"required": []string{"step_id", "at_ms", "time_target", "scope"}, "properties": O{
+					"unset": false, "time_target": O{"const": "from-time"},
+				}},
+			}
+		}
+		variants = append(variants, variant)
 	}
 	return O{"type": "object", "oneOf": variants}
 }

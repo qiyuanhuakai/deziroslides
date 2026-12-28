@@ -213,6 +213,15 @@ func presetLanes(a O) []string {
 	return nil
 }
 
+// MotionProperties returns the compiler's writable leaf channels. A motion
+// preset may own fewer fields at runtime, depending on the target and time.
+func MotionProperties(a O) []string {
+	if a["kind"] == "keyframes" {
+		return propertyLanes(a)
+	}
+	return presetLanes(a)
+}
+
 func checkPropertyLanes(st *Step, paths map[string]string) error {
 	type span struct {
 		end int
@@ -223,11 +232,8 @@ func checkPropertyLanes(st *Step, paths map[string]string) error {
 	for _, tr := range st.Motion {
 		a := tr.Spec
 		id := Str(a["id"])
-		props := presetLanes(a)
+		props := MotionProperties(a)
 		keys := a["kind"] == "keyframes"
-		if keys {
-			props = propertyLanes(a)
-		}
 		if len(props) == 0 {
 			continue
 		}

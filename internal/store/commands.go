@@ -40,7 +40,7 @@ func PreviewCommands(source *Plan, scene string, commands []any) (*Plan, error) 
 func PreviewBook(source *Plan, commands []any) (*Plan, error) {
 	d := Copy(source.Doc)
 	for i, cmd := range commands {
-		if _, err := executeBook(d, Copy(Obj(cmd)), i, nil, &Result{}); err != nil {
+		if _, err := executeBook(d, Copy(Obj(cmd)), i, nil, &Result{}, source); err != nil {
 			return nil, err
 		}
 	}
@@ -119,7 +119,7 @@ func (s *Store) runCommands(expected uint64, commands []any, respect, check bool
 			var applied bool
 			var e error
 			if p.Book != nil {
-				applied, e = executeBook(d, cmd, i, guards, &result)
+				applied, e = executeBook(d, cmd, i, guards, &result, p)
 			} else {
 				applied, e = execute(d, cmd, i, guards[""], &result)
 			}

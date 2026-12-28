@@ -27,6 +27,15 @@ func (h *host) author(kind string, extra O) error {
 			return outputProblem("CONFLICT")
 		}
 		obj := scene.At(h.index).S.Elements[id]
+		if e := h.editor; e.inTime() {
+			if e.clock.playing {
+				e.freezeDrawn()
+			}
+			if e.cv.Revision != r.Revision || e.cv.Navigator.Scene != h.sceneID || e.cv.Index != h.index {
+				return outputProblem("CONFLICT")
+			}
+			obj = e.stateAt().Elements[id]
+		}
 		if store.Str(obj["x-kind"]) == "" || obj["x-locked"] == true {
 			return outputProblem("NO_VISIBLE_SELECTION")
 		}

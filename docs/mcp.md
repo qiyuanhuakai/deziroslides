@@ -51,13 +51,14 @@ Read a bounded context first. Review the affected fields before direct writes. S
 
 | 命令 | 适用范围与保护 |
 | --- | --- |
+| `update_content` | 只传 `scene_id`、`element_id` 和 `patch` 可改对象定义。要编辑动画中的对象，另传 `step_id` 和从这一步起点算起的整数 `at_ms`。此时默认逐字段修改生效的来源。详见[定时修改](playhead.md#timed-content)。 |
 | `edit_text_range` | 以 `scene_id`、`element_id`、`field` 定位。`start` 到 `end` 是可见文字的 Unicode 码点半开区间。提交 `expected` 和 `replacement` 或 `format`。保留范围以外的格式。 |
 | `replace_text`、`replace_font` | 批量替换。确认是否纳入备注、页面标题和共享定义。字体替换使用 `family` 和 `replacement`。 |
 | `edit_part` | 用 `part` 加稳定的 `row_id` 和 `column_id` 定位。例如 `point` 改数据点外观，`value` 改值标签。用 `patch`、`unset` 逐项改样式，`label: null` 恢复自动标签。 |
-| `edit_grid` | 数据源使用 `dataset_id`，编辑项放在 `edits`。有多个使用者时明确选择 `mode: "shared"` 或 `mode: "local"`。后者为当前对象分出数据源。 |
+| `edit_grid` | 数据源使用 `dataset_id`，编辑项放在 `edits`。同一对象在不同时间可多次引用同一数据源。要指定某次赋值，同时传 `step_id` 和 `op_id`。有多处引用时选择 `mode: "shared"` 更新共享值，或 `mode: "local"` 仅为当前引用创建副本。 |
 | `edit_timeline` | 先定位 `step_id`，再用 `action_id` 或 `op_id` 定位动作。`patch_values` 按 `op_id` 修改已有字段，例如 `{"patch":{"content":"标题","style":{"fontSize":40}}}`，保留时间、作用范围和其余字段。`insert_key`、`patch_key` 和 `remove_key` 用 `key_time` 定位。删除停顿和合并须明确确认，并处理已有引用。 |
 
-Read `dzs commands TYPE --json` offline and check the connected server's capabilities. Address elements by scene and ID. Supply the exact previous text for a Unicode code point range. Change a chart label with `edit_part` and use `edit_grid` for source values. Choose local or shared scope explicitly for reused data. Timeline key times are normalized from 0 to 1. Preflight the same batch and revision you intend to apply. See the [working example](../scripts/mcp-motion.mjs) for rollback and undo.
+Read `dzs commands TYPE --json` offline and check the connected server's capabilities. Address elements by scene and ID. To change the value in effect within a step, add both `step_id` and `at_ms` to `update_content`. See [timed content edits](playhead.md#timed-content). Supply the exact previous text for a Unicode code point range. Change a chart label with `edit_part` and use `edit_grid` for source values. To edit a dataset assigned by a creation or update, include both `step_id` and `op_id`. Without this pair the target is the object definition. Choose local or shared scope explicitly for reused data, including repeated assignments to one object. A local copy changes only the addressed assignment. Timeline key times are normalized from 0 to 1. Preflight the same batch and revision you intend to apply. See the [working example](../scripts/mcp-motion.mjs) for rollback and undo.
 
 ## 2. 兼容旧客户端的批量提交 · Legacy transactions
 

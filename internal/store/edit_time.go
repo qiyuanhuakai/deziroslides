@@ -61,9 +61,20 @@ func (p *Plan) SourceAt(index, ms int, id, property string) TimedField {
 	return p.ObjectSources(index, id).At(ms, property)
 }
 
+// The compiler keeps the authored keys in the document but lowers extended
+// fields on element and update tracks. Translate only for source lookup so
+// a write still uses the document spelling, including on a creation action.
+func projectedProperty(key string) string {
+	if key == "private" || slices.Contains(extendedFields, key) {
+		return "x-" + key
+	}
+	return key
+}
+
 // OverrideBlock mirrors the compiler's field-level inheritance rules. It is
 // also used before the first drag sample so an unsupported edit never jumps.
 func (table *ObjectSources) OverrideBlock(property, scope string) string {
+	property = projectedProperty(property)
 	if scope == "global" {
 		return "TIME_SCOPE"
 	}
@@ -88,6 +99,7 @@ func (table *ObjectSources) OverrideBlock(property, scope string) string {
 	return ""
 }
 func (table *ObjectSources) At(ms int, property string) TimedField {
+	property = projectedProperty(property)
 	source := TimedField{Kind: "base", Scope: "global", Next: -1}
 	ms = min(max(0, ms), table.end) + table.offset
 	value := fieldValue(table.initial, property)
@@ -226,6 +238,15 @@ func (e Edit) PatchSource(ms int, id string, patch O, mode string) error {
 				break
 			}
 		}
+		if op == nil {
+			if row := TimedOverride(e.Doc, f, id, key); row != nil {
+				if row["locked"] == true {
+					return issue("TIME_DERIVED", "/overrides", id, key)
+				}
+				row["value"] = clone(values[key])
+				continue
+			}
+		}
 		if op == nil || op["action"] != f.Kind || op["locked"] == true {
 			return issue("TIME_DERIVED", "/steps", id, key)
 		}
@@ -234,7 +255,7 @@ func (e Edit) PatchSource(ms int, id string, patch O, mode string) error {
 			if Obj(op["element"])["id"] != id {
 				return issue("CONFLICT", "/steps", id)
 			}
-			Apply(Obj(op["element"]), part)
+			Apply(Obj(op["element"]), localOverride(e.Doc, id, part))
 		case "update":
 			if op["targetId"] != id {
 				return issue("CONFLICT", "/steps", id)
@@ -278,7 +299,35 @@ func (e Edit) insertAt(i int, op O) error {
 	op["op_id"] = Unique("op")
 	prior := step["ops"]
 	step["ops"] = append(List(prior), op)
-	next, err := compileStep(e.Plan.At(i-1), List(step["ops"]), "/steps", map[string]bool{})
+	ops := List(step["ops"])
+	ops = ops[:len(ops):len(ops)]
+	for _, raw := range List(e.Doc["overrides"]) {
+		row := Obj(raw)
+		if row["stepId"] == step["id"] && row["scope"] != "global" {
+			extra, err := stepOverrideOperation(row)
+			if err != nil {
+				step["ops"] = prior
+				return err
+			}
+			ops = append(ops, extra)
+		}
+	}
+	// The preceding state is already projected. Lower the draft in a
+	// separate slice, just as the book compiler does for extended fields.
+	// Otherwise an earlier formula source or image crop fails validation
+	// when appending an unrelated update to the same step.
+	projected := slices.Clone(ops)
+	for j, v := range ops {
+		row := Obj(v)
+		for _, key := range []string{"set", "element"} {
+			if src := Obj(row[key]); src != nil {
+				sub := maps.Clone(src)
+				LowerObject(sub)
+				projected[j] = With(Obj(projected[j]), O{key: sub})
+			}
+		}
+	}
+	next, err := compileStep(e.Plan.At(i-1), projected, "/steps", map[string]bool{})
 	if err != nil {
 		step["ops"] = prior
 		return err
@@ -308,4 +357,28 @@ func (e Edit) insertAt(i int, op O) error {
 		return issue("TIME_DRIFT", "/steps")
 	}
 	return nil
+}
+
+// TimedOverride returns a scoped override only if the generated operation,
+// scene, target, property, authored step and scope all match. A handwritten
+// operation may use the same naming convention and must win in that case.
+func TimedOverride(scene O, f TimedField, id, property string) O {
+	key, ok := strings.CutPrefix(f.OpID, "override_")
+	if !ok || key == "" || id == "" || f.StepID == "" || f.Kind != "update" {
+		return nil
+	}
+	row := Find(scene, "overrides", key)
+	if row == nil || row["targetId"] != id || row["stepId"] != f.StepID || row["property"] != property || cmp.Or(Str(row["scope"]), "step-only") != f.Scope || row["scope"] == "global" {
+		return nil
+	}
+	step := Find(scene, "steps", f.StepID)
+	if step == nil {
+		return nil
+	}
+	for _, v := range List(step["ops"]) {
+		if Obj(v)["op_id"] == f.OpID {
+			return nil
+		}
+	}
+	return row
 }

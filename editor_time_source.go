@@ -53,75 +53,59 @@ type clockDriver struct {
 	keyMS     int
 	keyInfo   *channelPoint
 	keyRatios []float64
+	fields    []string
+	pairs     []transformPair
 }
 
-func (e *nativeEditor) timeDriver(id, key string) *clockDriver {
+func (e *nativeEditor) driversFor(id string) []*clockDriver {
 	if !e.inTime() {
 		return nil
 	}
-	src, off := stepTiming(e.cv.Plan, e.cv.Index)
-	ms := e.clock.ms + off
-	var found *clockDriver
 	if e.clock.drivers == nil {
 		e.clock.drivers = map[string][]*clockDriver{}
 	}
-	if _, ok := e.clock.drivers[id]; !ok {
-		var list []*clockDriver
-		for i := 1; i <= src; i++ {
-			s := e.cv.Plan.At(i)
-			if s.Window != nil && s.Window.Ahead > 0 {
-				continue
-			}
-			for j := range s.Motion {
-				m := &s.Motion[j]
-				if id == "" || slices.Contains(store.List(m.Spec["targets"]), any(id)) {
-					list = append(list, &clockDriver{MotionTrack: m, source: i})
-				}
-			}
-		}
-		e.clock.drivers[id] = list
+	if list, ok := e.clock.drivers[id]; ok {
+		return list
 	}
-	for _, m := range e.clock.drivers[id] {
-		a := m.Spec
-		if m.source == src && m.Start > ms {
+	var list []*clockDriver
+	src := srcStep(e.cv)
+	for i := 1; i <= src; i++ {
+		s := e.cv.Plan.At(i)
+		if s.Window != nil && s.Window.Ahead > 0 {
 			continue
 		}
-		prop := key
-		if id == "" {
-			prop = "camera." + key
+		if s.Transition != nil {
+			list = nil
 		}
-		switch a["kind"] {
-		case "keyframes":
-			k := store.Str(a["property"])
-			if prop == k || (id == "" && cameraProperty(prop) == k) || slices.Contains(store.List(store.Obj(propertyCatalog[k])["components"]), any(prop)) {
-				found = m
-			}
-		case "path", "follow":
-			if id != "" && (key == "x" || key == "y" || key == "z" || key == "w" && recAt(store.List(a["path"]), 0)["w"] != nil || key == "h" && recAt(store.List(a["path"]), 0)["h"] != nil) {
-				found = m
-			}
-		case "camera.path", "camera.move", "camera.fit":
-			if id == "" {
-				found = m
-			}
-		case "unfold", "reflow":
-			if a["axis"] == key {
-				found = m
-			}
-		case "fade", "float", "fadeOut", "collapse", "wipe", "reveal":
-			if key == "visible" {
-				found = m
+		for j := range s.Motion {
+			m := &s.Motion[j]
+			if id == "" || m.Spec["targets"] == id || slices.Contains(store.List(m.Spec["targets"]), any(id)) || hasTransformTarget(m.Spec, id) {
+				list = append(list, &clockDriver{MotionTrack: m, source: i, fields: store.MotionProperties(m.Spec), pairs: cuePairs(m, id)})
 			}
 		}
 	}
-	return found
+	e.clock.drivers[id] = list
+	return list
+}
+func (e *nativeEditor) timeDriver(id, key string) *clockDriver {
+	return e.motionSources(id, key).last()
 }
 
 func (e *nativeEditor) fieldExplanation(id, key string) (string, string, int) {
 	p := e.h.prefs
+	if e.midTransform(id) {
+		return p.T("timePair"), "", e.clock.ms
+	}
+	if d, ok := e.controlFor(id, key); ok {
+		return e.driverName(d), "", e.clock.ms
+	}
 	f := e.clockSource(id, key)
 	_, off := stepTiming(e.cv.Plan, e.cv.Index)
-	if m := e.timeDriver(id, key); m != nil {
+	stack := e.motionSources(id, key)
+	if stack.mixed() {
+		return fmt.Sprintf(p.T("timeLayerCount"), stack.count()), "", e.clock.ms
+	}
+	if m := stack.last(); m != nil {
 		label := p.T("timeDrive")
 		if src, _ := stepTiming(e.cv.Plan, e.cv.Index); m.source != src {
 			label = fmt.Sprintf("%s %d · %s", p.T("step"), m.source, label)
@@ -140,6 +124,13 @@ func (e *nativeEditor) fieldExplanation(id, key string) (string, string, int) {
 			return label, "m" + recID(m.Spec), q.local
 		}
 		return fmt.Sprintf("%s %s s", label, clockText(max(0, m.Start-off))), "m" + recID(m.Spec), max(0, m.Start-off)
+	}
+	if link, ok := e.instanceField(id, key, f); ok {
+		label := link.title(p.T)
+		if f.Next >= 0 {
+			label += " · " + p.T("timeOverride") + " " + clockText(max(0, f.Next-off)) + " s"
+		}
+		return label, "", e.clock.ms
 	}
 	if f.Kind == "base" {
 		label := p.T("timeBase")
@@ -174,11 +165,13 @@ func (e *nativeEditor) timeInspector() {
 	c := &e.clock
 	ui.Dynamic(func() {
 		c.changed.Get()
+		e.controlInspector()
 		if !e.inTime() || e.cv.Index == 0 {
 			return
 		}
 		p := e.h.prefs
 		t := p.T
+		e.transformTools()
 		if c.clipHint != "" {
 			ui.Text(t(c.clipHint)).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Width(s.Fill))
 		}
@@ -198,6 +191,19 @@ func (e *nativeEditor) timeInspector() {
 		}
 		if len(e.selection) == 0 {
 			e.channelChoices("")
+			if len(e.driversFor("")) > 0 {
+				var options []desktop.Choice
+				for _, key := range []string{"x", "y", "zoom", "roll", "tiltX", "tiltY", "perspective"} {
+					if e.timeDriver("", key) == nil {
+						continue
+					}
+					label, _, _ := e.fieldExplanation("", key)
+					options = append(options, desktop.Choice{ID: key, Label: t(key) + " · " + label})
+				}
+				if len(options) > 0 {
+					p.Select(t("timeRange")+" · "+t("camera"), "", options, func(key string) { e.openTimeField("", key) }).Style(s.Width(s.Fill))
+				}
+			}
 			return
 		}
 		var modes []desktop.Choice
@@ -228,10 +234,25 @@ func (e *nativeEditor) timeInspector() {
 		ui.Text(t(mode+"Note")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Width(s.Fill))
 		if len(e.selection) == 1 {
 			id := e.selection[0]
+			if !c.playing && !c.dragging {
+				if pages := e.scenePageList(); len(pages) > 1 {
+					ui.Text(fmt.Sprintf(t("timeImpactPages"), pageReferences(pages))).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Width(s.Fill))
+				}
+			}
+			e.effectChoices(id)
 			e.channelChoices(id)
 			o := e.stateAt().Elements[id]
 			var rows []desktop.Choice
-			for _, key := range []string{"content", "text", "x", "y", "w", "h", "style.fontSize", "style.color", "style.bg", "opacity", "visible", "style.strokeWidth"} {
+			primary := "content"
+			if key, label := contentTimeField(o); key != "" {
+				info, _, _ := e.fieldExplanation(id, key)
+				rows = append(rows, desktop.Choice{ID: key, Label: t(label) + " · " + info})
+				primary = ""
+			}
+			for _, key := range []string{primary, "text", "x", "y", "w", "h", "style.fontSize", "style.color", "style.bg", "opacity", "visible", "style.strokeWidth"} {
+				if key == "" {
+					continue
+				}
 				v := o[key]
 				k := strings.TrimPrefix(key, "style.")
 				if key != k {
@@ -241,7 +262,7 @@ func (e *nativeEditor) timeInspector() {
 					continue
 				}
 				info, _, _ := e.fieldExplanation(id, key)
-				name := t(k)
+				name := t(timeFieldName(key))
 				if key != "content" && key != "text" {
 					name += "  " + fmt.Sprint(v)
 				}
@@ -257,6 +278,40 @@ func (e *nativeEditor) timeInspector() {
 func (e *nativeEditor) openTimeField(id, key string) {
 	if !e.inTime() || !e.prepareSeek() {
 		return
+	}
+	if e.midTransform(id) {
+		e.editTransformPair(id)
+		return
+	}
+	if d, ok := e.controlFor(id, key); ok {
+		e.showDriver(d)
+		return
+	}
+	if field, _ := contentTimeField(e.stateAt().Elements[id]); field != "" && key == field {
+		switch key {
+		case "source":
+			e.fail(e.h.author("editContent", nil))
+		case "crop":
+			e.fail(e.beginCrop(id))
+		case "datasetId":
+			if e.frame != nil {
+				e.showData(e.frame.ByID(id), gridAnchor{})
+			}
+		}
+		return
+	}
+	if stack := e.motionSources(id, key); stack.mixed() {
+		e.showFieldStack(id, key, stack)
+		return
+	}
+	if e.timeDriver(id, key) == nil {
+		if link, ok := e.instanceField(id, key, e.clockSource(id, key)); ok {
+			e.showInstanceField(link)
+			return
+		}
+		if e.openFieldImpact(id, key, e.clockSource(id, key)) {
+			return
+		}
 	}
 	info, uid, ms := e.fieldExplanation(id, key)
 	if uid == "" {
@@ -301,7 +356,7 @@ func (e *nativeEditor) revealClockAction(uid string, ms int) {
 // Decide before the first preview so a gesture cannot appear to work
 // and then jump back when an immutable channel rejects the commit.
 func (e *nativeEditor) timeDragBlock(d *editGesture) string {
-	if !e.inTime() || e.seq.active() || e.seq != nil && e.seq.auto && e.h.shell.MotionOpen() {
+	if e.cv == nil {
 		return ""
 	}
 	var props []string
@@ -315,11 +370,35 @@ func (e *nativeEditor) timeDragBlock(d *editGesture) string {
 	default:
 		return ""
 	}
+	for _, id := range d.ids {
+		if e.midTransform(id) {
+			return "timePairGuard"
+		}
+		for _, k := range props {
+			if e.inTime() && e.motionSources(id, k).mixed() {
+				return "timeLayerGuide"
+			}
+			if src, ok := e.controlFor(id, k); ok {
+				if !src.Offset {
+					return driverReason(src)
+				}
+				if e.inTime() && e.writeMode() != "timeSource" {
+					return "timeOffsetSource"
+				}
+			}
+		}
+	}
+	if !e.inTime() || e.seq.active() || e.seq != nil && e.seq.auto && e.h.shell.MotionOpen() {
+		return ""
+	}
 	if e.writeMode() == "timeFrom" && e.h.scope == "global" {
 		return "TIME_SCOPE"
 	}
 	for _, id := range d.ids {
 		for _, key := range props {
+			if _, ok := e.controlFor(id, key); ok {
+				continue
+			}
 			if m := e.timeDriver(id, key); m != nil {
 				if _, reason := e.channelIndex(m, id, key); reason != "" {
 					return reason
@@ -341,4 +420,26 @@ func (e *nativeEditor) timeDragBlock(d *editGesture) string {
 		}
 	}
 	return ""
+}
+
+// Extended content projects into text nodes for rendering, but its
+// editable source and the synthesized text may have different owners.
+func contentTimeField(o O) (string, string) {
+	switch o["x-kind"] {
+	case "equation":
+		return "source", "equationSource"
+	case "code":
+		return "source", "sourceCode"
+	case "markdown":
+		return "source", "editMarkdown"
+	case "chart", "table":
+		if o["x-datasetId"] != nil {
+			return "datasetId", "gridData"
+		}
+	case "image", "svg":
+		if store.Str(store.Obj(o["x-data"])["videoAssetId"]) == "" {
+			return "crop", "crop"
+		}
+	}
+	return "", ""
 }

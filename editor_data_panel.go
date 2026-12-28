@@ -22,7 +22,7 @@ import (
 // No widget tree, decoded image or text controller per dataset member.
 type dataDock struct {
 	*nativeEditor
-	id, scene                      string
+	id, scene, dataset             string
 	cell, other                    gridAnchor
 	r, c                           int
 	startRow, startCol             int
@@ -101,8 +101,38 @@ func (d *dataDock) refresh() {
 		r, c = min(d.rows-1, d.r), min(d.cols-1, d.c)
 	}
 	id := store.Str(n.Dataset["id"])
-	d.source.Set(fmt.Sprintf(d.h.prefs.T("gridSource"), cmp.Or(store.Str(n.Dataset["title"]), id), len(store.DatasetUses(d.h.doc.Read().Doc, id))))
+	d.dataset = id
+	d.source.Set(fmt.Sprintf(d.h.prefs.T("gridSource"), cmp.Or(store.Str(n.Dataset["title"]), id), len(store.GridBindings(d.h.doc.Read().Doc, id))))
 	d.reset(r, c, false)
+}
+
+// Follow row and column identities across switches. Sampling a new frame
+// with the same dataset must not recreate the dock or interrupt typing.
+func (e *nativeEditor) syncClockGrid() {
+	if e.sheet == nil {
+		return
+	}
+	d := e.sheet.Peek()
+	if d == nil || d.writing {
+		return
+	}
+	n := d.node()
+	if n != nil && d.dataset == store.Str(n.Dataset["id"]) {
+		return
+	}
+	if d.input.Peek() != d.original {
+		d.reportGrid(errors.New("CONFLICT"))
+		return
+	}
+	if n != nil && n.Dataset != nil {
+		if r, c := store.GridIndex(n.Dataset, d.cell.row, d.cell.col); r >= 0 && c >= 0 {
+			d.refresh()
+			return
+		}
+		e.notify(e.h.prefs.T("gridMissingKey"))
+	}
+	d.cancel()
+	e.sheet.Set(nil)
 }
 func (d *dataDock) close() {
 	d.cancel()
@@ -136,7 +166,7 @@ func (d *dataDock) reset(r, c int, extend bool) {
 }
 func (d *dataDock) change() (O, O, error) {
 	n := d.node()
-	if n == nil {
+	if n == nil || d.dataset != store.Str(n.Dataset["id"]) {
 		return nil, nil, errors.New("CONFLICT")
 	}
 	if d.input.Peek() == d.original {

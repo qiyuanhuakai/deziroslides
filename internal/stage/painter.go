@@ -17,6 +17,7 @@ import (
 // scrubbing and camera moves; no pixels persist in the editable document.
 type Renderer struct {
 	strokes traceCache
+	points  pointTiles
 	// PrewarmTraces is set on the live audience renderer. Static exports and
 	// editor previews should not start speculative work.
 	PrewarmTraces bool
@@ -247,6 +248,15 @@ func (r *Renderer) canvas(key string, w, h int) *ui.Canvas {
 
 // Opacity applies to the entire face. Multiplying glyph and background
 // alpha separately would tint white lettering during a fade.
+// plainShapeFace identifies shapes with no other content in the face pass.
+// The caller must still account for the primitive, motion and highlights.
+func plainShapeFace(n *Node) bool {
+	return n.Kind == "shape" && n.Text == "" && n.SourceText == "" && n.Plot == nil &&
+		n.Caption == "" && n.Asset == "" && n.Geometry == nil && n.Comparison == nil &&
+		n.Spawn == nil && n.Blur == 0 && len(n.Appearance) == 0 && n.EditText == nil &&
+		!n.Back && n.Mask == "" && n.Style["shadow"] == nil && n.Style["border"] == nil
+}
+
 func (r *Renderer) layer(p *ui.Painter, n *Node) {
 	st := n.Style
 	if n.Alpha >= 1 || n.Kind == "image" && n.Caption == "" || n.Kind == "text" && !strings.ContainsAny(n.Text, "<$") && st["bg"] == nil && st["fill"] == nil && st["border"] == nil {
@@ -264,6 +274,11 @@ func (r *Renderer) layer(p *ui.Painter, n *Node) {
 	w, h := int(math.Ceil(float64(n.Width+2*pad))), int(math.Ceil(float64(n.Height+2*pad)))
 	if w > 4096 || h > 4096 || w*h > 4<<20 || w*h+r.used > 16<<20 {
 		r.draw(p, n)
+		return
+	}
+	// Small translucent dots share their local coverage, retaining the
+	// original four-pixel margin and draw order.
+	if w <= 72 && h <= 72 && r.paintSmallPoint(p, n, w, h, pad) {
 		return
 	}
 	canvas := r.canvas(n.Source+"#"+n.ID, w, h)
@@ -302,6 +317,7 @@ func (r *Renderer) paint(p *ui.Painter, box ui.Rect, f *Delta, alpha bool) {
 	r.strokes.stats = TraceStats{}
 	scale := min(box.W/f.Width, box.H/f.Height)
 	r.frameID++
+	r.points.sweep(r.frameID)
 	for key, last := range r.strokes.seen {
 		if last+1 < r.frameID {
 			delete(r.strokes.seen, key)

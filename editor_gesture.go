@@ -13,27 +13,27 @@ import (
 )
 
 type editGesture struct {
-	outline        *stage.ShapeGeometry
-	ow, oh         float32
-	renderer       *stage.Renderer
-	snaps          *snapIndex
-	copying, final bool
-	toggle         string
-	mods           ui.Modifiers
-	pending, watch func()
-	last           time.Time
-	mode, dir      string
-	start, pt      ui.Point
-	tr             canvasTransform
-	pan            editorZoom
-	box            ui.Rect
-	state          store.State
-	frame          *stage.Delta
-	ids            []string
-	rev            uint64
-	patches        map[string]O
-	moved, extend  bool
-	guide          int
+	outline                  *stage.ShapeGeometry
+	ow, oh                   float32
+	renderer                 *stage.Renderer
+	snaps                    *snapIndex
+	copying, final           bool
+	toggle                   string
+	mods                     ui.Modifiers
+	pending, watch           func()
+	last                     time.Time
+	mode, dir                string
+	start, pt                ui.Point
+	tr                       canvasTransform
+	pan                      editorZoom
+	box                      ui.Rect
+	state                    store.State
+	frame                    *stage.Delta
+	ids                      []string
+	rev                      uint64
+	patches                  map[string]O
+	moved, extend, effectKey bool
+	guide                    int
 }
 
 func (d *editGesture) marquee() ui.Rect {
@@ -187,7 +187,7 @@ func (e *nativeEditor) pointer(ev ui.PointerEvent) {
 		}
 		tr := e.tr()
 		pt := ui.Point{X: x, Y: y}
-		d := &editGesture{renderer: e.renderer, start: pt, pt: pt, pan: e.pan, tr: tr, state: e.stateAt(), frame: e.frame, rev: e.cv.Revision, ids: e.selection, extend: ev.Mods&(ui.Ctrl|ui.Cmd|ui.Shift) != 0}
+		d := &editGesture{renderer: e.renderer, start: pt, pt: pt, pan: e.pan, tr: tr, state: e.stateAt(), frame: e.frame, rev: e.cv.Revision, ids: e.selection, extend: ev.Mods&(ui.Ctrl|ui.Cmd|ui.Shift) != 0, effectKey: ev.Mods&ui.Alt != 0}
 		if t := e.seq; t != nil && t.active() && e.frame.TimelineProbe != nil {
 			d.state.Elements = t.editingValues(d.state.Elements)
 		}
@@ -271,11 +271,20 @@ func (e *nativeEditor) pointer(ev ui.PointerEvent) {
 			d.mode = "move"
 		}
 		if e.cv.ReadOnly {
+			if d.mode == "move" && d.effectKey && !d.extend && e.inTime() {
+				d.mode = "probe"
+				e.drag = d
+			}
 			return
 		}
 		d.ids = slices.Clone(e.selection)
 		for _, id := range d.ids {
 			if o := d.state.Elements[id]; o == nil || o["x-locked"] == true || o["type"] == "edge" {
+				if d.mode == "move" && d.effectKey && !d.extend && e.inTime() {
+					d.mode = "probe"
+					e.drag = d
+					return
+				}
 				if o["x-locked"] == true {
 					e.notify(e.h.prefs.T("lockedDrag"))
 				}
@@ -301,6 +310,9 @@ func (e *nativeEditor) pointer(ev ui.PointerEvent) {
 		e.snapped = guideSet{}
 		e.cursor.Set(s.CursorDefault)
 		e.repaint()
+		if !d.moved && !d.extend && (d.mode == "marquee" || (d.mode == "move" || d.mode == "probe") && d.effectKey) && e.pickFrameEffect(d) {
+			return
+		}
 		switch d.mode {
 		case "pan":
 			return
@@ -429,7 +441,7 @@ func (e *nativeEditor) dragTo(x, y float32, mods ui.Modifiers) {
 		z.y += dy
 		e.setPan(z)
 		return
-	case "marquee", "placeText", "placeShape":
+	case "marquee", "placeText", "placeShape", "probe":
 		e.repaint()
 		return
 	case "guide":

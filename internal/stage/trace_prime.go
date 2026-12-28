@@ -61,7 +61,7 @@ func (r *Renderer) primeTraces(p *ui.Painter, f *Frame) {
 			if count >= 1<<17 || len(plan.draws) >= 256 {
 				return
 			}
-			if !traceCandidate(n, frame.Scene, f.Highlights) || n.Motion[0]["kind"] == "particles" || n.ComparisonOnly {
+			if len(n.Motion) == 0 || !traceCandidate(n, frame.Scene, f.Highlights) || n.Motion[0]["kind"] == "particles" || n.ComparisonOnly {
 				continue
 			}
 			m := n.Motion[0]

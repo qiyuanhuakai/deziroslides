@@ -362,7 +362,7 @@ func shade(p *ui.Painter, b, q ui.Rect, strength float32) {
 }
 
 func (r *Renderer) effects(p *ui.Painter, f *Frame, alpha float32) {
-	budget := 80000
+	budget := particleBudget
 	for _, n := range f.Nodes {
 		for _, m := range n.Motion {
 			switch m["kind"] {
@@ -377,7 +377,7 @@ func (r *Renderer) effects(p *ui.Painter, f *Frame, alpha float32) {
 				}
 			case "particles":
 				if m["active"] == true && budget > 0 {
-					budget -= particles(p, n, m, alpha, budget)
+					budget -= particles(p, n, m, alpha, budget, nil)
 				}
 			}
 		}
@@ -391,7 +391,12 @@ func seedAt(seed, index uint32) float32 {
 	x ^= x >> 16
 	return float32(x) / 4294967296
 }
-func particles(p *ui.Painter, n *Node, m store.O, alpha float32, budget int) int {
+
+const particleBudget = 80000
+
+// Hit testing reuses the exact seeded positions and the global trail
+// budget. Normal playback stores no particle positions for the editor.
+func particles(p *ui.Painter, n *Node, m store.O, alpha float32, budget int, pick *effectProbe) int {
 	points, _ := m["path"].(*motionPoints)
 	var path []any
 	if points == nil {
@@ -445,12 +450,21 @@ func particles(p *ui.Painter, n *Node, m store.O, alpha float32, budget int) int
 		color := tint(s.Color{R: blend(first.R, last.R), G: blend(first.G, last.G), B: blend(first.B, last.B), A: blend(first.A, last.A)}, gain*(.5+.5*q))
 		size := min(80, max(.5, value(m, "amount", 5)*(.5+q*.7)))
 		x, y := pos(t)
-		p.Fill(ui.Rect{X: x - size*.5, Y: y - size*.5, W: size, H: size}, color, size/2)
+		if pick == nil {
+			p.Fill(ui.Rect{X: x - size*.5, Y: y - size*.5, W: size, H: size}, color, size/2)
+		} else if color.A != 0 && pick.near(x, y, x, y, size/2) {
+			pick.found = true
+		}
 		used++
 		for j := 1; j <= ticks && used < budget; j++ {
 			tail := t - float32(math.Copysign(float64(trail), float64(rate)))*float32(j)/float32(ticks)
 			u, v := pos(clamp(tail))
-			p.StrokePath(new(ui.Path).MoveTo(x, y).LineTo(u, v), .6*size, tint(color, 1-(float32(j)-.5)/float32(ticks)))
+			ink := tint(color, 1-(float32(j)-.5)/float32(ticks))
+			if pick == nil {
+				p.StrokePath(new(ui.Path).MoveTo(x, y).LineTo(u, v), .6*size, ink)
+			} else if ink.A != 0 && pick.near(x, y, u, v, .3*size) {
+				pick.found = true
+			}
 			used++
 			x, y = u, v
 			if tail <= 0 || tail >= 1 {

@@ -19,6 +19,17 @@ func (t *motionTimeline) fieldValues() (map[string]O, O) {
 }
 
 func (t *motionTimeline) fieldTrack(id, prop string) *seqLane {
+	if t.inTime() && t.clock.ms == t.head && t.idx == t.cv.Index {
+		key := strings.TrimPrefix(prop, "camera.")
+		if prop == "camera.focus" {
+			key = "x"
+		}
+		if m := t.timeDriver(id, key); m != nil && m.source == t.source && m.Spec["kind"] == "keyframes" {
+			if l := t.lookup["m"+recID(m.Spec)]; l != nil && !l.disabled {
+				return l
+			}
+		}
+	}
 	var found *seqLane
 	for _, l := range t.lanes {
 		if l.kind != "keyframes" || l.disabled || (id == "" && len(l.targets) > 0) || (id != "" && !slices.Contains(l.targets, id)) {
@@ -65,6 +76,21 @@ func (t *motionTimeline) fieldKey(prop string) (string, string, func()) {
 		}
 		if !store.PropertyAvailable(prop, o) || o["x-locked"] == true {
 			return none()
+		}
+		if t.inTime() {
+			if t.midTransform(id) {
+				return "◩", t.msg("timePairGuard"), func() { t.editTransformPair(id) }
+			}
+			key := strings.TrimPrefix(prop, "camera.")
+			if prop == "camera.focus" {
+				key = "x"
+				if !t.motionSources(id, key).mixed() {
+					key = "y"
+				}
+			}
+			if t.motionSources(id, key).mixed() {
+				return "◩", t.msg("timeLayerGuide"), func() { t.openTimeField(id, key) }
+			}
 		}
 		g, help := "◇", t.msg("seqNewField")
 		if l := t.fieldTrack(id, prop); l != nil {

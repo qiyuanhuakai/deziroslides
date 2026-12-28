@@ -37,6 +37,10 @@ type sourceStrip struct {
 	prepared                                             *stage.Equation
 	base, ready                                          O
 	editing, writing                                     bool
+	timed                                                bool
+	position                                             timeAddress
+	sourceLabel                                          string
+	at                                                   int
 	original, last                                       sourceState
 	input, language, lines, number, align, status, theme *inputValue
 	nowrap                                               *ui.Signal[bool]
@@ -105,6 +109,12 @@ func (d *editDialog) beginSource() error {
 			syntax = "typst"
 		}
 		s.language.Set(syntax)
+	}
+	s.timed = e.inTime() && s.editing
+	if s.timed {
+		s.position = e.clock.address
+		s.sourceLabel, _, _ = e.fieldExplanation(target, "source")
+		s.at = e.clock.ms
 	}
 	s.original = s.values()
 	e.sourceBar.Set(s)
@@ -190,7 +200,9 @@ func (d *sourceStrip) draftNode(v sourceState) (*stage.Node, O, error) {
 	switch d.kind {
 	case "equation":
 		data := store.Ensure(o, "data")
-		data["display"] = v.flag
+		if !d.editing || v.flag != d.original.flag {
+			data["display"] = v.flag
+		}
 		if v.language == "typst" {
 			data["syntax"] = "typst"
 		} else if data["syntax"] == "typst" {
@@ -216,7 +228,9 @@ func (d *sourceStrip) draftNode(v sourceState) (*stage.Node, O, error) {
 		if !d.editing || d.original.lines != v.lines {
 			o["codeLines"] = strings.TrimSpace(v.lines)
 		}
-		store.Ensure(o, "data")["numbers"] = v.flag
+		if !d.editing || v.flag != d.original.flag {
+			store.Ensure(o, "data")["numbers"] = v.flag
+		}
 	case "markdown":
 		if v.flag {
 			o["type"] = "text"
@@ -331,7 +345,7 @@ func (d *sourceStrip) confirm(explicit bool) error {
 		d.finish()
 		return nil
 	}
-	if d.rev != d.h.doc.Read().Revision || d.scene != d.h.sceneID {
+	if d.rev != d.h.doc.Read().Revision || d.scene != d.h.sceneID || d.timed && (!d.inTime() || d.clock.address != d.position || d.clock.ms != d.at) {
 		return errors.New("CONFLICT")
 	}
 	d.refreshSource()
@@ -346,14 +360,20 @@ func (d *sourceStrip) confirm(explicit bool) error {
 			}
 		}
 	}
-	cmd, err := d.editElement(o, d.editing)
-	if err != nil {
-		return err
-	}
 	d.writing = true
 	defer func() { d.writing = false }()
-	if err = d.commands([]any{cmd}, O{"select": []string{recID(d.ready)}}); err != nil {
-		return err
+	if d.timed {
+		if err := d.applySourceAtTime(o); err != nil {
+			return err
+		}
+	} else {
+		cmd, err := d.editElement(o, d.editing)
+		if err != nil {
+			return err
+		}
+		if err = d.commands([]any{cmd}, O{"select": []string{recID(d.ready)}}); err != nil {
+			return err
+		}
 	}
 	if d.kind == "equation" {
 		d.renderer.AcceptEquation(d.shown)
@@ -395,4 +415,33 @@ func (t *contextTarget) restoreEquationBox() error {
 	patch := t.localRectPatch(n, ui.Rect{X: (n.Width - width) * .5, Y: (n.Height - height) * .5, W: width, H: height})
 	patch[t.field("data")] = store.With(n.Data, O{"autoSize": true})
 	return t.patchAll(map[string]O{t.id: patch})
+}
+
+// An inline editor owns the displayed time. Pass only the changed leaves
+// through the same controller as the inspector, keeping simultaneous edits
+// to a formula and its presentation in one history entry.
+func (d *sourceStrip) applySourceAtTime(o O) error {
+	if o["type"] != d.base["type"] {
+		return errors.New(d.T("timeConvertSource"))
+	}
+	id := recID(o)
+	delete(o, "id")
+	delete(o, "type")
+	if st := store.Obj(o["style"]); st != nil {
+		for key, value := range st {
+			if reflect.DeepEqual(store.Obj(d.base["style"])[key], value) {
+				delete(st, key)
+			}
+		}
+		if len(st) == 0 {
+			delete(o, "style")
+		}
+	}
+	if data := store.Obj(o["data"]); len(data) == 0 && d.base["data"] == nil {
+		delete(o, "data")
+	}
+	if len(o) == 0 {
+		return nil
+	}
+	return d.localData(id, o)
 }

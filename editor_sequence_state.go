@@ -378,6 +378,9 @@ func (t *motionTimeline) recordChanges(changes map[string]O, mode string) ([]any
 	}
 	fail := func(k string) ([]any, bool, error) { return nil, false, errors.New(t.msg(k)) }
 	for _, id := range slices.Sorted(maps.Keys(changes)) {
+		if t.midTransform(id) {
+			return fail("timePairGuard")
+		}
 		o := base[id]
 		if o == nil {
 			return fail("seqOutside")
@@ -394,6 +397,15 @@ func (t *motionTimeline) recordChanges(changes map[string]O, mode string) ([]any
 			val, prior := currentKeyValue(prop, next, next), currentKeyValue(prop, o, o)
 			if val == nil || prior == nil || reflect.DeepEqual(val, prior) {
 				continue
+			}
+			if t.inTime() {
+				key := strings.TrimPrefix(prop, "camera.")
+				if prop == "camera.focus" {
+					key = "x"
+				}
+				if t.motionSources(id, key).mixed() || prop == "camera.focus" && t.motionSources(id, "y").mixed() {
+					return fail("timeLayerGuide")
+				}
 			}
 			if l := t.driver(id, prop); l != nil {
 				for _, owner := range l.targets {
@@ -420,7 +432,12 @@ func (t *motionTimeline) recordChanges(changes map[string]O, mode string) ([]any
 				} else {
 					fields := store.Obj(vals[l])
 					if fields == nil {
-						fields = store.Obj(currentKeyValue(name, o, nil))
+						// A sibling component may itself be overlaid by a second
+						// channel. Preserve this lane's key, not its composited value.
+						fields = t.sourceVector(l, id)
+						if fields == nil {
+							return fail("seqOutside")
+						}
 					}
 					fields[prop] = val
 					vals[l] = fields
@@ -463,6 +480,12 @@ func (t *motionTimeline) recordChanges(changes map[string]O, mode string) ([]any
 				return fail("seqNumeric")
 			}
 			origin := currentKeyValue(a, base[l.owner], base[l.owner])
+			if spec["type"] == "vector" && t.inTime() {
+				key := t.focusTarget(l)
+				if own := t.sourceVector(l, key); own != nil {
+					origin = own
+				}
+			}
 			list := []any{}
 			for _, v := range store.List(l.raw["keys"]) {
 				q := store.Obj(v)
@@ -489,4 +512,17 @@ func (t *motionTimeline) recordChanges(changes map[string]O, mode string) ([]any
 		cmds = slices.Insert(cmds, 0, any(O{"type": "insert_step", "after_step_id": nil, "step": O{"id": step, "ops": []any{}}}))
 	}
 	return cmds, needChoice, nil
+}
+
+func (t *motionTimeline) sourceVector(l *seqLane, id string) O {
+	lo, hi := targetInterval(l.spec, l.start, l.end, id)
+	q := channelAt(l.spec, lo, hi, t.head+t.offset)
+	if !q.inside {
+		return nil
+	}
+	v, err := stage.AuthorMotion("sampleKeys", O{"property": l.raw["property"], "keys": l.raw["keys"], "t": q.ratio})
+	if err != nil {
+		return nil
+	}
+	return store.Obj(v["value"])
 }

@@ -323,3 +323,51 @@ func TestTraceDeviceLayerReplay(t *testing.T) {
 	}
 	checkTracePixels(t, render(true), changed, 6)
 }
+
+func TestTraceDormantCarriers(t *testing.T) {
+	d := traceDemo(24)
+	r := NewRenderer()
+	defer r.Release()
+	reference := r.Render(d, 198, 132)
+	var alternating []*Node
+	for i, n := range d.Nodes {
+		m := &Node{ID: "dot" + strconv.Itoa(i), Kind: "shape", Shape: "ellipse", Width: 20, Height: 20, Alpha: 1, Transform: [8]float32{1, 0, 0, 1, 81, 46}, Style: store.O{"bg": "transparent"}}
+		alternating = append(alternating, n, m)
+	}
+	d.Nodes = alternating
+	// Before its delayed particle action starts, the carrier has no Motion
+	// item at all. Its position must not push neighboring lines off the GPU.
+	for i := 0; i < 3; i++ {
+		got := r.Render(d, 198, 132)
+		stats := r.TraceStats()
+		if stats.SkippedFaces != 48 || stats.OrdinaryPaths != 0 || (i == 2 && stats.LayerHits != 1) {
+			t.Fatalf("idle particle carrier split a dense run at %d: %+v", i, stats)
+		}
+		checkTracePixels(t, reference, got, 0)
+	}
+	for i := 1; i < len(alternating); i += 2 {
+		alternating[i].Motion = []store.O{{"kind": "particles", "r": 0.}}
+	}
+	r.Render(d, 198, 132)
+	if r.TraceStats().LayerHits != 1 {
+		t.Fatal("activating the particles invalidated identical strokes")
+	}
+	for i := 1; i < len(alternating); i += 2 {
+		alternating[i].Motion = nil
+	}
+	item := d.Nodes[23]
+	item.Style["bg"] = "#009944"
+	r.Render(d, 198, 132)
+	if r.TraceStats().LayerHits != 0 || traceCandidate(item, d.Scene, nil) {
+		t.Fatal("painted face ignored")
+	}
+	item.Style["bg"] = "transparent"
+	d.Highlights = []store.O{{"sceneId": d.Scene, "elementId": item.ID}}
+	if traceCandidate(item, d.Scene, d.Highlights) {
+		t.Fatal("highlight ignored")
+	}
+	item.Appearance = store.O{"gradient": "#00ffff"}
+	if traceCandidate(item, d.Scene, nil) {
+		t.Fatal("visible gradient ignored")
+	}
+}

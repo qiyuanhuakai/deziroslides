@@ -114,7 +114,7 @@ func (t *contextTarget) partPanel(n *stage.Node) {
 func (t *contextTarget) partData(n *stage.Node) {
 	id := store.Str(n.Dataset["id"])
 	if id != "" {
-		t.partHint(fmt.Sprintf(t.T("gridSource"), cmp.Or(store.Str(n.Dataset["title"]), id), len(store.DatasetUses(t.h.doc.Read().Doc, id))))
+		t.partHint(fmt.Sprintf(t.T("gridSource"), cmp.Or(store.Str(n.Dataset["title"]), id), len(store.GridBindings(t.h.doc.Read().Doc, id))))
 	}
 	source := func(r, c int) {
 		if r >= 0 && c >= 0 {

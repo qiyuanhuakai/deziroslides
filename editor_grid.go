@@ -29,7 +29,7 @@ type gridBatch struct {
 }
 
 func (e *nativeEditor) gridEdit(n *stage.Node, change gridBatch) error {
-	if n == nil || e.cv.ReadOnly || e.frame == nil || e.frame.ByID(n.ID) == nil {
+	if n == nil || e.cv.ReadOnly || e.frame == nil || e.frame.ByID(n.ID) == nil || e.frame.ByID(n.ID).Dataset["id"] != n.Dataset["id"] {
 		return errors.New("CONFLICT")
 	}
 	doc := e.h.doc.Read().Doc
@@ -42,15 +42,25 @@ func (e *nativeEditor) gridEdit(n *stage.Node, change gridBatch) error {
 		return e.localData(n.ID, O{"data": change.patch})
 	}
 	scene, rev, id := e.h.sceneID, e.cv.Revision, n.ID
-	refs := store.DatasetUses(doc, sid)
+	timed := e.inTime()
+	at := e.clock.ms
+	addr := e.clock.address
+	var owner store.TimedField
+	if timed {
+		owner = e.clockSource(id, "datasetId")
+		if owner.Kind != "base" && (owner.OpID == "" || owner.StepID == "" || owner.Kind != "create" && owner.Kind != "update") {
+			return errors.New(e.h.prefs.T("gridReadOnly"))
+		}
+	}
+	refs := store.GridBindings(doc, sid)
 	shared := len(refs) > 1
 	var key [3]string
-	key[0], key[1] = sid, id
+	key[0], key[1] = sid, scene+"\x00"+id+"\x00"+owner.StepID+"\x00"+owner.OpID
 	for _, r := range refs {
-		key[2] += r.Scene + "\x00" + r.Element + "\x00"
+		key[2] += r.Scene + "\x00" + r.Element + "\x00" + r.StepID + "\x00" + r.OpID + "\x00"
 	}
 	execute := func(mode string, keepStyle bool) error {
-		if e.cv.Revision != rev || e.h.sceneID != scene {
+		if e.cv.Revision != rev || e.h.sceneID != scene || e.inTime() != timed || timed && (e.clock.ms != at || e.clock.address != addr) {
 			return errors.New("CONFLICT")
 		}
 		if e.sheet != nil {
@@ -61,16 +71,43 @@ func (e *nativeEditor) gridEdit(n *stage.Node, change gridBatch) error {
 			}
 		}
 		cmd := O{"type": "edit_grid", "scene_id": scene, "element_id": id, "dataset_id": sid, "mode": mode, "edits": change.edits}
-		commands := []any{cmd}
 		cfg := change.patch
 		if keepStyle && change.formats != nil {
 			cfg = change.formats
 		}
-		if cfg != nil {
-			commands = append(commands, patchObject(scene, id, O{"data": cfg}))
-		}
-		if err := e.h.act("page.commands", jsonText(O{"revision": rev, "scene": scene, "commands": commands, "select": []string{id}})); err != nil {
-			return err
+		if timed {
+			if owner.OpID != "" {
+				cmd["step_id"], cmd["op_id"] = owner.StepID, owner.OpID
+			}
+			_, err := e.h.doc.Change(rev, false, func(doc O, root *store.Plan) error {
+				if err := store.ApplyGridEdit(doc, cmd); err != nil {
+					return err
+				}
+				if cfg == nil {
+					return nil
+				}
+				plan, err := root.Local("", scene)
+				if err != nil {
+					return err
+				}
+				return store.EditLocal(doc, "", scene, func(d O) error {
+					ed := store.Edit{Doc: d, Plan: plan, Scope: e.h.scope, I: e.cv.Index, IDs: []string{id}}
+					return e.writeMoment(ed, id, O{"data": cfg})
+				})
+			})
+			if err != nil {
+				return err
+			}
+			e.h.selection = []string{id}
+			e.h.refresh()
+		} else {
+			commands := []any{cmd}
+			if cfg != nil {
+				commands = append(commands, patchObject(scene, id, O{"data": cfg}))
+			}
+			if err := e.h.act("page.commands", jsonText(O{"revision": rev, "scene": scene, "commands": commands, "select": []string{id}})); err != nil {
+				return err
+			}
 		}
 		if mode == "shared" {
 			e.gridGrant = key
@@ -90,16 +127,23 @@ func (e *nativeEditor) gridEdit(n *stage.Node, change gridBatch) error {
 	x := change.input
 	d.build = func() {
 		d.hint(fmt.Sprintf(d.T("gridSource"), cmp.Or(store.Str(data["title"]), sid), len(refs)))
+		if owner.OpID != "" {
+			d.hint(fmt.Sprintf(d.T("gridBinding"), owner.StepID, owner.OpID))
+		}
 		if shared {
 			share = d.selectEnum("gridWrite", cmp.Or(mode, "local"), "local=gridLocal shared=gridShared")
-			var dest []string
-			for _, v := range refs {
-				dest = append(dest, v.Scene+" / "+v.Element)
-				if len(dest) >= 4 {
+			d.hint(d.T("gridCopyScope"))
+			for i, v := range refs {
+				if i >= 4 {
+					d.hint(fmt.Sprintf(d.T("gridOtherRefs"), len(refs)-i))
 					break
 				}
+				where := d.T("timeBase")
+				if v.OpID != "" {
+					where = v.StepID + " / " + v.OpID
+				}
+				d.hint(v.Scene + " / " + v.Element + "     ·     " + where)
 			}
-			d.hint(strings.Join(dest, " · "))
 		}
 		d.hint(change.summary)
 		if change.preview != "" {

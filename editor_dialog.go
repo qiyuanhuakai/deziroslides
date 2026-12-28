@@ -18,6 +18,8 @@ type draftPlayback struct {
 	index int
 }
 type editDialog struct {
+	sourceTime  *timeDraftPosition
+	fieldDraft  func() (store.TimedChange, error)
 	player      *ui.Signal[*draftPlayback]
 	previewStop *ui.Signal[string]
 	keyCursor   *ui.Signal[keyframeCursor]
@@ -41,7 +43,11 @@ type editDialog struct {
 }
 
 func (e *nativeEditor) newDialog(kind string, width float32) *editDialog {
-	return &editDialog{nativeEditor: e, Prefs: e.h.prefs, kind: kind, title: e.h.prefs.T(kind), width: width, rev: e.cv.Revision, scene: e.cv.Navigator.Scene, page: e.cv.Navigator.Current, ok: e.h.prefs.T("apply"), err: ui.NewSignal(""), msg: ui.NewSignal(""), busy: ui.NewSignal(false)}
+	d := &editDialog{nativeEditor: e, Prefs: e.h.prefs, kind: kind, title: e.h.prefs.T(kind), width: width, rev: e.cv.Revision, scene: e.cv.Navigator.Scene, page: e.cv.Navigator.Current, ok: e.h.prefs.T("apply"), err: ui.NewSignal(""), msg: ui.NewSignal(""), busy: ui.NewSignal(false)}
+	if e.inTime() {
+		d.sourceTime = &timeDraftPosition{e.clock.address, e.clock.ms}
+	}
+	return d
 }
 func (d *editDialog) show() {
 	if last := d.dialog.Peek(); last != nil && last != d && last.cancel != nil {
@@ -49,7 +55,7 @@ func (d *editDialog) show() {
 	}
 	d.previewImage = ui.NewSignal[*ui.Bitmap](nil)
 	switch d.kind {
-	case "seqValues", "seqMoveStep", "seqTiming", "seqOffsetKeys", "seqSpreadKeys", "seqStagger", "seqScale", "seqDuration", "seqRetarget", "seqReanchor", "seqJoin", "seqKeyValue", "seqReviewKey", "spaceMotion", "motionEditor", "motionAdvanced", "motionTransition", "changeTransition", "motionArrange", "motionStyle", "motionLibrary", "timeEditor":
+	case "timeImpact", "timeInstanceField", "seqValues", "seqMoveStep", "seqTiming", "seqOffsetKeys", "seqSpreadKeys", "seqStagger", "seqScale", "seqDuration", "seqRetarget", "seqReanchor", "seqJoin", "seqKeyValue", "seqReviewKey", "spaceMotion", "motionEditor", "motionAdvanced", "motionTransition", "changeTransition", "motionArrange", "motionStyle", "motionLibrary", "timeEditor":
 		d.player = ui.NewSignal[*draftPlayback](nil)
 		d.width = 1040
 	}
@@ -254,7 +260,7 @@ func (e *nativeEditor) dialogs() {
 						d.footer()
 						ui.Box().Style(fillRest)
 					}
-					if d.draft != nil {
+					if d.draft != nil || d.fieldDraft != nil && !d.cv.ReadOnly {
 						if d.player != nil && d.player.Get() != nil {
 							d.Button(d.T("hideDraft"), false, false, func() { d.player.Set(nil) })
 						}
