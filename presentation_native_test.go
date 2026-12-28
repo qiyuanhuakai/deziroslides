@@ -58,7 +58,9 @@ func nativeSurface(t *testing.T, kind, locale string) *audienceSurface {
 	}
 	sh.surface = a
 	sh.emit()
-	f, err := a.eval.Sample(0, math.Inf(1), (<-a.jobs).options)
+	initial := <-a.jobs
+	initial.release()
+	f, err := a.eval.Sample(0, math.Inf(1), initial.options)
 	if err != nil {
 		t.Fatal(err)
 	}

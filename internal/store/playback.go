@@ -243,6 +243,23 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 	return &out, nil
 }
 
+// PlaybackStart returns the public pose immediately before a step. Base and
+// transition bases were already filtered by Playback. Intermediate compiler
+// snapshots are not serialized, so they still need the same filtering before
+// a native evaluator can use them in place of the public track history.
+func (p *Plan) PlaybackStart(completed int) State {
+	if completed == 0 {
+		return p.Base
+	}
+	step := &p.Steps[completed-1]
+	if step.Transition != nil {
+		return step.Transition.Base
+	}
+	q := Plan{Base: step.S}
+	q.filterLists(nil, "", nil, nil)
+	return q.Base
+}
+
 // Only replace objects that have editing annotations or dynamic lists.
 // A list in the source can refer to pages outside the exported route.
 func (p *Plan) filterLists(book *Book, sid string, allowed, cited map[string]bool) {

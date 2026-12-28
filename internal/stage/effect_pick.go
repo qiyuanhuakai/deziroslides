@@ -76,7 +76,7 @@ func (f *Frame) PickEffect(x, y, pad float32) EffectHit {
 				continue
 			}
 			q := effectProbe{x: x, y: y, pad: pad}
-			budget -= particles(nil, n, m, 1, budget, &q)
+			budget -= particles(nil, n, m, 1, budget, &q, nil)
 			if q.found && !n.Master && !n.ComparisonOnly && store.Str(m["id"]) != "" {
 				found = effectRoute(n, m)
 			}

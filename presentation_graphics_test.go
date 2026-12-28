@@ -3,6 +3,7 @@ package main
 import (
 	"github.com/qiyuanhuakai/deziroslides/internal/graphics"
 	"testing"
+	"time"
 )
 
 func TestGraphicsSubmissionsAndRefresh(t *testing.T) {
@@ -66,5 +67,27 @@ func TestGraphicsClipsBoundaries(t *testing.T) {
 	clips := graphicsClips(rows)
 	if len(clips) != 3 || clips[0].LastMS != 123.5 || clips[0].Draw.Samples != 1 || clips[1].Draw.Samples != 0 || clips[2].Direction != -1 {
 		t.Fatalf("mixed clips: %+v", clips)
+	}
+}
+
+func TestPlaybackClockRecoversJitter(t *testing.T) {
+	start := time.Unix(1, 0)
+	ms := time.Millisecond
+	beat, delay := nextBeat(time.Time{}, start, start.Add(2*ms), playbackInterval)
+	if !beat.Equal(start.Add(16*ms)) || delay != 14*ms {
+		t.Fatal(beat, delay)
+	}
+	beat, delay = nextBeat(beat, start.Add(19*ms), start.Add(23*ms), playbackInterval)
+	if !beat.Equal(start.Add(32*ms)) || delay != 9*ms {
+		t.Fatal("jitter accumulated", beat, delay)
+	}
+	late := start.Add(136 * ms)
+	beat, delay = nextBeat(beat, late, late.Add(ms), playbackInterval)
+	if !beat.Equal(late.Add(playbackInterval)) || delay != playbackInterval-ms {
+		t.Fatal("attempted catch-up burst", beat, delay)
+	}
+	beat, delay = nextBeat(beat, late, late.Add(4*ms), 140*ms)
+	if !beat.IsZero() || delay != 136*ms {
+		t.Fatal("moving cadence during idle", beat, delay)
 	}
 }

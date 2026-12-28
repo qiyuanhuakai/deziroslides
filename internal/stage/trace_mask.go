@@ -38,6 +38,7 @@ type traceCurve struct {
 	pts    []traceVertex
 	length float32
 	tiles  []traceTileRef
+	gaps   []traceGap
 }
 type traceTileRef struct {
 	x, y        int
@@ -75,11 +76,18 @@ func inkBounds(v []byte) traceBox {
 	return traceBox{x: uint8(x0), y: uint8(y0), w: uint8(x1 - x0), h: uint8(y1 - y0)}
 }
 
+// Between two visits to the same tile the coverage is constant. Store
+// one cropped prefix alongside the finished stroke. The moving endpoint
+// and its tangent always go through the normal rasterizer.
+type traceGap struct{ tile, first, stop int }
+
 type traceSheet struct {
-	boxes []traceBox
-	mask  *ui.Bitmap
-	alpha []byte
-	bytes int64
+	gaps    []traceGap
+	offsets []uint16
+	boxes   []traceBox
+	mask    *ui.Bitmap
+	alpha   []byte
+	bytes   int64
 }
 
 func traceSnap(x float32) float32 { return float32(math.Floor(float64(x*4)+.501)) * .25 }
@@ -112,7 +120,7 @@ func traceGeometry(key traceKey, coords []ui.Point) *traceCurve {
 	radius := float64(key.width*key.scale/2) + 1.5
 	bin := func(x float64) int { return int(math.Floor(x / traceTile)) }
 	index := make(map[[2]int]int)
-	work := 0
+	work, extra := 0, 0
 	for i := 1; i < len(curve.pts); i++ {
 		a, b := curve.pts[i-1].pos, curve.pts[i].pos
 		x, y := float64(a.X), float64(a.Y)
@@ -130,7 +138,15 @@ func traceGeometry(key traceKey, coords []ui.Point) *traceCurve {
 				for tx := x0; tx <= x1; tx++ {
 					k := [2]int{tx, ty}
 					if j, ok := index[k]; ok {
-						work += i - curve.tiles[j].last
+						prev := curve.tiles[j].last
+						work += i - prev
+						// A cached prefix also rasterizes earlier visits to the tile.
+						// Bound that cost separately for repeatedly crossing strokes.
+						cost := prev - curve.tiles[j].first + 4
+						if key.device && i-prev >= 5 && len(curve.gaps) < maxTraceTiles && extra+cost <= 400000 {
+							extra += cost
+							curve.gaps = append(curve.gaps, traceGap{j, prev + 2, i})
+						}
 						curve.tiles[j].last = i
 					} else {
 						if len(curve.tiles) >= maxTraceTiles {
@@ -147,6 +163,15 @@ func traceGeometry(key traceKey, coords []ui.Point) *traceCurve {
 			x += dx
 			y += dy
 		}
+	}
+	// Avoid expanding a sheet beyond the ordinary atlas bound. Prefer
+	// long gaps if a pathological trace would require many prefixes.
+	if n := min(len(curve.tiles), maxTraceTiles-len(curve.tiles)); len(curve.gaps) > n {
+		sort.Slice(curve.gaps, func(i, j int) bool { a, b := curve.gaps[i], curve.gaps[j]; return a.stop-a.first > b.stop-b.first })
+		curve.gaps = append([]traceGap(nil), curve.gaps[:n]...)
+	}
+	if len(curve.gaps) > 1 {
+		sort.Slice(curve.gaps, func(i, j int) bool { return curve.gaps[i].tile < curve.gaps[j].tile })
 	}
 	return curve
 }
@@ -334,22 +359,71 @@ func (r *traceRaster) outline(radius float32) {
 // channels of one opaque bitmap as independent pages without any
 // premultiplication loss. On software keep just the alpha bytes.
 func (c *traceCurve) pack(tiles []traceTileRef, cut traceCut) traceSheet {
-	return packTraceSheet(c.key.device, tiles, func(r *traceRaster, i int) []byte { return r.tile(c, tiles[i], cut) })
+	return packTraceSheet(c.key.device, len(tiles), func(r *traceRaster, i int) []byte { return r.tile(c, tiles[i], cut) })
 }
 
-func packTraceSheet(device bool, tiles []traceTileRef, sample func(*traceRaster, int) []byte) traceSheet {
-	if len(tiles) == 0 {
+func (c *traceCurve) fullSheet(live bool) traceSheet {
+	cut := c.cut(1)
+	n := len(c.tiles)
+	sample := func(r *traceRaster, i int) []byte {
+		if i < n {
+			return r.tile(c, c.tiles[i], cut)
+		}
+		g := c.gaps[i-n]
+		at := g.first - 1
+		return r.tile(c, c.tiles[g.tile], traceCut{at: at, tip: c.pts[at].pos})
+	}
+	s := packTraceSheet(c.key.device, n+len(c.gaps), sample)
+	// Only immutable full masks are reproducible from their own geometry.
+	// A tip can refer to scratch coordinates belonging to the current frame.
+	if s.mask != nil && s.bytes >= 32<<10 {
+		if v, ok := any(s.mask).(interface {
+			ReleasePixelsOnUpload(bool, func() (image.Image, error))
+		}); ok {
+			w, h := s.mask.Size()
+			boxes := s.boxes
+			v.ReleasePixelsOnUpload(live, func() (image.Image, error) {
+				r := traceRasters.Get().(*traceRaster)
+				defer returnRaster(r)
+				return tracePixels(w, h, boxes, func(i int) []byte { return sample(r, i) }), nil
+			})
+		}
+	}
+	if len(c.gaps) == 0 {
+		return s
+	}
+	s.gaps = c.gaps
+	s.offsets = make([]uint16, n+1)
+	for _, g := range c.gaps {
+		s.offsets[g.tile+1]++
+	}
+	for i := 1; i < len(s.offsets); i++ {
+		s.offsets[i] += s.offsets[i-1]
+	}
+	return s
+}
+
+func (s traceSheet) prefix(tile, end int) int {
+	if len(s.offsets) == 0 {
+		return -1
+	}
+	for j := s.offsets[tile]; j < s.offsets[tile+1]; j++ {
+		g := s.gaps[j]
+		if end >= g.first && end < g.stop {
+			return len(s.offsets) - 1 + int(j)
+		}
+	}
+	return -1
+}
+
+func packTraceSheet(device bool, count int, sample func(*traceRaster, int) []byte) traceSheet {
+	if count == 0 {
 		return traceSheet{}
 	}
 	r := traceRasters.Get().(*traceRaster)
-	defer func() {
-		if cap(r.path) > 4096 {
-			r.path = nil
-		}
-		traceRasters.Put(r)
-	}()
-	boxes := make([]traceBox, len(tiles))
-	n := len(tiles) * traceStride * traceStride
+	defer returnRaster(r)
+	boxes := make([]traceBox, count)
+	n := count * traceStride * traceStride
 	var alpha []byte
 	if device {
 		if cap(r.scratch) < n {
@@ -361,7 +435,7 @@ func packTraceSheet(device bool, tiles []traceTileRef, sample func(*traceRaster,
 	}
 	area := 0
 	var counts [traceTile + 1]int
-	for i := range tiles {
+	for i := range count {
 		pix := sample(r, i)
 		b := inkBounds(pix)
 		boxes[i] = b
@@ -383,8 +457,8 @@ func packTraceSheet(device bool, tiles []traceTileRef, sample func(*traceRaster,
 	for i := traceTile - 1; i >= 1; i-- {
 		counts[i] += counts[i+1]
 	}
-	if cap(r.order) < len(tiles) {
-		r.order = make([]int, len(tiles))
+	if cap(r.order) < count {
+		r.order = make([]int, count)
 	}
 	order := r.order[:counts[1]]
 	for i, b := range boxes {
@@ -418,21 +492,39 @@ func packTraceSheet(device bool, tiles []traceTileRef, sample func(*traceRaster,
 	h := max(height[0], height[1], height[2])
 	// NewBitmap can keep contiguous input storage. Own it even on a tip
 	// until the last renderer and all replayable commands have let it go.
+	pixels := tracePixels(w, h, boxes, func(i int) []byte {
+		return alpha[i*traceStride*traceStride:][:traceStride*traceStride]
+	})
+	return traceSheet{boxes: boxes, mask: ui.NewBitmap(pixels), bytes: int64(w * h * 8)}
+}
+
+func returnRaster(r *traceRaster) {
+	if cap(r.path) > 4096 {
+		r.path = nil
+	}
+	traceRasters.Put(r)
+}
+
+// Retain the exact atlas layout across device loss and idle eviction.
+func tracePixels(w, h int, boxes []traceBox, sample func(int) []byte) *image.RGBA {
 	pixels := image.NewRGBA(image.Rect(0, 0, w, h))
 	for i := 3; i < len(pixels.Pix); i += 4 {
 		pixels.Pix[i] = 255
 	}
-	for _, i := range order {
-		b := boxes[i]
+	for i, b := range boxes {
+		if b.w == 0 {
+			continue
+		}
+		alpha := sample(i)
 		for j := 0; j < int(b.h)+2; j++ {
-			offset := (i*traceStride+int(b.y)+j)*traceStride + int(b.x)
+			offset := (int(b.y)+j)*traceStride + int(b.x)
 			start := (int(b.u)+(int(b.v)+j)*w)*4 + int(b.channel)
 			for x, v := range alpha[offset:][:int(b.w)+2] {
 				pixels.Pix[start+4*x] = v
 			}
 		}
 	}
-	return traceSheet{boxes: boxes, mask: ui.NewBitmap(pixels), bytes: int64(w * h * 8)}
+	return pixels
 }
 
 // Match the leading edge of a single unbroken StrokePath mask. The last

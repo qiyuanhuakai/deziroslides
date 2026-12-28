@@ -20,6 +20,7 @@ type streamRevision struct{ nonzero byte }
 // Missing/reordered nodes, a recycled sequence, or an unrelated revision are
 // not a usable acknowledgement. Keep only one extra slice of pointers.
 type streamReceipt struct {
+	slot     *streamRevision // no pointer back into the window or its sampler
 	revision *streamRevision
 	sequence uint64
 	scene    string
@@ -70,6 +71,15 @@ func (e *Evaluator) LastSample() SampleStats { return e.latest }
 // by the caller. A superseded or dropped sample cannot become the base.
 // Treat the resolved nodes as immutable. Each returned list is complete.
 func (e *Evaluator) SampleDelta(index int, ms float64, options store.O, last *Delta) (*Delta, error) {
+	return e.SamplePlayback(index, ms, options, last, nil)
+}
+
+// SamplePlayback has the same acknowledgement protocol as SampleDelta.
+// A non-nil buffer may be reused only after retiring its previous frame.
+func (e *Evaluator) SamplePlayback(index int, ms float64, options store.O, last *Delta, b *PlaybackBuffer) (*Delta, error) {
+	if b.Uses(last) {
+		return nil, errors.New("FRAME_BUFFER_BUSY")
+	}
 	reset := last != nil && !e.accepts(last)
 	if reset {
 		last = nil
@@ -77,10 +87,10 @@ func (e *Evaluator) SampleDelta(index int, ms float64, options store.O, last *De
 		e.acknowledged = last.Sequence
 	}
 	e.sequence++
-	d, err := e.sample(index, ms, options, e.sequence, last)
+	d, err := e.sample(index, ms, options, e.sequence, last, b)
 	if errors.Is(err, errFrameBase) && last != nil {
 		e.sequence++
-		d, err = e.sample(index, ms, options, e.sequence, nil)
+		d, err = e.sample(index, ms, options, e.sequence, nil, b)
 		reset = true
 	}
 	if err == nil {
@@ -91,9 +101,26 @@ func (e *Evaluator) SampleDelta(index int, ms float64, options store.O, last *De
 
 var errFrameBase = errors.New("FRAME_BASE")
 
-func (e *Evaluator) sample(index int, ms float64, options store.O, sequence uint64, last *Delta) (*Delta, error) {
+func (e *Evaluator) sample(index int, ms float64, options store.O, sequence uint64, last *Delta, b *PlaybackBuffer) (*Delta, error) {
 	if index < 0 || index > e.count && options["subplan"] == nil || ms < 0 || math.IsNaN(ms) {
 		return nil, errors.New("INVALID_TIME")
+	}
+	if e.live != nil {
+		if d := e.tryTransition(index, ms, options, sequence, last, b); d != nil {
+			return d, nil
+		}
+		if d := e.tryPoses(index, ms, options, sequence, last, b); d != nil {
+			return d, nil
+		}
+		// A scripted delta may share unchanged nodes with its base for
+		// many frames. Never carry live slot data across this boundary.
+		b.bind(nil)
+		if last != nil && last.receipt != nil && last.receipt.slot != nil {
+			last = nil
+		}
+		if err := e.bindPage(index, options); err != nil {
+			return nil, err
+		}
 	}
 	raw := ""
 	if len(options) > 0 {

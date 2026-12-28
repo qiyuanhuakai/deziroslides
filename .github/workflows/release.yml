@@ -74,7 +74,12 @@ jobs:
           # A complementary pair covers every package and every new test,
           # including subtests. Balance slow editor and rendering tests.
           if [[ "$FILTER" == directwrite ]]; then
-            go test -tags mygo_nowebview -race -count=1 -run '^Test(EditReferenceLabelOnCanvas|PreviewDefersGlyphsUntilDisplay|VisibleThumbnailsReuseResolvedPages|PageSwitchKeepsThumbnailEntries)$' .
+            # Test editor layout and the presenter's isolated worker on the
+            # same MyGo tree as the installers. Keep this inside the existing job.
+            mod=$(node scripts/native-gpu.mjs)
+            go test -modfile="$mod" -tags mygo_nowebview,dzs_graphics -race -count=1 \
+              -run '^Test(EditReferenceLabelOnCanvas|PreviewDefersGlyphsUntilDisplay|VisibleThumbnailsReuseResolvedPages|PageSwitchKeepsThumbnailEntries|PreviewShapesWithItsOwnPainter|PreviewConcurrentText|SpeakerPreview.*)$' \
+              ./internal/stage .
           else
             go test -tags mygo_nowebview -race -count=1 "-$FILTER" '^Test[N-T]' ./...
           fi

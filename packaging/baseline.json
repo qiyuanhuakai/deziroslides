@@ -1,9 +1,9 @@
 {
-  "version": "0.4.20",
+  "version": "0.4.21",
   "sha256": {
-    "linux-amd64.deb": "f14bbc5d9077e7acdb4882c873f2a194f80954c5f4b0e21b21da1b3534507d87",
-    "linux-arm64.deb": "10deb070ee9fce16bbffa7952b1d2c63e45bc09bdae744a7057030a5fa0fbd06",
-    "windows-amd64-setup.exe": "8f18e2d0fc3b5cdb5ea23caad870ecd70661bd665216575c15eb2c71121763ff",
-    "windows-arm64-setup.exe": "bcb82711a28ff51cce1ab75e0eae0bf7306fffd17eb29e3222c7fbbb91a40fd8"
+    "linux-amd64.deb": "52b6424fa4e1f71a3ce1058df228ca30764791c4217ea92e66fbb7a18883f8df",
+    "linux-arm64.deb": "3f7e1a838fb9da5c1409a32c2e40fc9ca648a6f6f2f63d14eaa2de81929c81ec",
+    "windows-amd64-setup.exe": "8b0320972b5d47bf9659fe99721f6464d3513750083e5ae949c154c97ae0f103",
+    "windows-arm64-setup.exe": "2f48f8b89688bf78b8aa8a1b8dc03e3d137d6c53c79c5373768064a4050f5824"
   }
 }

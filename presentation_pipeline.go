@@ -18,6 +18,7 @@ const (
 )
 
 type sampleJob struct {
+	slot           *playbackSlot
 	videoMS        float64
 	base           *stage.Delta
 	key            sampleKey
@@ -42,16 +43,45 @@ type liveSample struct {
 // intermediate sample while a newer time is queued. A stop, reverse, seek
 // or new interaction always closes the run, even on the very same step.
 type livePlayback struct {
-	metrics                   *liveTrace
-	epoch, request, committed uint64
-	visible                   sampleKey
-	ready                     *liveSample
-	interrupted               bool
-	input                     time.Time
-	monitor                   *stage.Delta
-	monitorAt                 time.Time
-	monitorTime, paintTime    time.Duration
-	skipMonitor               bool
+	viewports                   [2]stage.TextViewport
+	slots                       [5]playbackSlot
+	metrics                     *liveTrace
+	epoch, request, committed   uint64
+	visible                     sampleKey
+	ready                       *liveSample
+	interrupted                 bool
+	input                       time.Time
+	monitor                     *stage.Delta
+	monitorAt                   time.Time
+	monitorTime, paintTime      time.Duration
+	skipMonitor                 bool
+	lastAudience, priorityUntil time.Time
+}
+
+// The GUI thread owns reservations. At most the audience, the monitor,
+// a pending paint, a running job and a queued job need separate storage.
+// Only the one serial sample worker can write to a reserved buffer.
+type playbackSlot struct {
+	buffer stage.PlaybackBuffer
+	busy   bool
+}
+
+func (s *livePlayback) reserve(current *stage.Delta) *playbackSlot {
+	for i := range s.slots {
+		slot := &s.slots[i]
+		if slot.busy || s.ready != nil && s.ready.slot == slot || slot.buffer.Uses(current) || slot.buffer.Uses(s.monitor) {
+			continue
+		}
+		slot.busy = true
+		return slot
+	}
+	return nil
+}
+
+func (j sampleJob) release() {
+	if j.slot != nil {
+		j.slot.busy = false
+	}
 }
 
 func (k sampleKey) follows(old sampleKey) bool {
@@ -104,6 +134,7 @@ func (a *audienceSurface) request(job sampleJob) {
 	}
 	if !a.sampled || a.last.index != job.key.index {
 		a.next = nil
+		a.poster.clear()
 		a.nextAt = -1
 		if a.show.speaker != nil {
 			a.nextPlane.Repaint()
@@ -127,6 +158,7 @@ func (a *audienceSurface) request(job sampleJob) {
 	}
 	select {
 	case old := <-a.jobs:
+		old.release()
 		if old.preview {
 			a.scheduledNext = false
 		} else {
@@ -137,6 +169,7 @@ func (a *audienceSurface) request(job sampleJob) {
 		}
 	default:
 	}
+	job.slot = s.reserve(a.current)
 	a.jobs <- job
 }
 
@@ -165,10 +198,38 @@ func (a *audienceSurface) offerPreview() {
 
 func (a *audienceSurface) run() {
 	sh := a.show
+	var warm <-chan time.Time
+	var boundary int
+	var glyphs *stage.TextAhead
 	for {
 		select {
 		case <-sh.stop:
 			return
+		case <-warm:
+			warm = nil
+			if len(a.jobs) != 0 {
+				continue
+			}
+			if glyphs == nil {
+				a.eval.PrepareTransition(boundary)
+				glyphs = a.eval.IncomingText(boundary)
+			}
+			if glyphs != nil && len(a.jobs) == 0 {
+				select {
+				case <-sh.stop:
+					return
+				default:
+				}
+				mygo.RunOnMain(func() {
+					if sh.host.show == sh && a.last.index+1 == boundary && a.last.status == "idle" && !a.moving() &&
+						glyphs.Prime(a.renderer, a.play.viewports) {
+						warm = time.After(5 * time.Millisecond)
+					}
+				})
+				if warm == nil {
+					glyphs = nil
+				}
+			}
 		case job := <-a.jobs:
 			select {
 			case <-sh.stop:
@@ -176,6 +237,16 @@ func (a *audienceSurface) run() {
 			default:
 			}
 			v := a.evaluate(job)
+			if !job.preview {
+				warm = nil
+				glyphs = nil
+				// Keep preparation on the serial sampler. A new live request cancels
+				// the quiet period. Never run a second VM in parallel with playback.
+				if v.err == nil && job.key.status == "idle" && job.key.index >= 0 && sh.public != nil && job.key.index < len(sh.public.Steps) && sh.public.Steps[job.key.index].Transition != nil {
+					boundary = job.key.index + 1
+					warm = time.After(35 * time.Millisecond)
+				}
+			}
 			select {
 			case <-sh.stop:
 				return
@@ -206,7 +277,11 @@ func (a *audienceSurface) evaluate(job sampleJob) *liveSample {
 			v.frame = &stage.Delta{Frame: *next}
 		}
 	} else {
-		v.frame, v.err = a.eval.SampleDelta(job.key.index, job.key.ms, job.options, job.base)
+		var b *stage.PlaybackBuffer
+		if job.slot != nil {
+			b = &job.slot.buffer
+		}
+		v.frame, v.err = a.eval.SamplePlayback(job.key.index, job.key.ms, job.options, job.base, b)
 	}
 	v.finished = time.Now()
 	if v.err == nil {
@@ -222,6 +297,7 @@ func (a *audienceSurface) evaluate(job sampleJob) *liveSample {
 
 func (a *audienceSurface) receive(v *liveSample) {
 	s := &a.play
+	v.release()
 	v.accepted = time.Now()
 	if v.preview {
 		a.scheduledNext = false
@@ -259,21 +335,27 @@ func (a *audienceSurface) receive(v *liveSample) {
 }
 
 func (a *audienceSurface) clearMonitor() {
+	a.play.viewports[1] = stage.TextViewport{}
 	a.play.monitor = nil
 	a.play.monitorAt = time.Time{}
 	a.play.monitorTime = 0
 	a.play.skipMonitor = false
+	a.play.priorityUntil = time.Time{}
+	a.play.lastAudience = time.Time{}
 	a.nextAt = -1
 	a.next = nil
+	a.poster.clear()
 }
 
 func (a *audienceSurface) paintPreview(p *ui.Painter, box ui.Rect, f *stage.Delta) {
 	start := time.Now()
-	// Painting at the monitor's scale must not restart audience prewarming.
-	warm := a.renderer.PrewarmTraces
-	a.renderer.PrewarmTraces = false
-	a.renderer.Paint(p, box, f)
-	a.renderer.PrewarmTraces = warm
+	if !a.paintPoster(p, box, f) {
+		// Painting at the monitor's scale must not restart audience prewarming.
+		warm := a.renderer.PrewarmTraces
+		a.renderer.PrewarmTraces = false
+		a.renderer.Paint(p, box, f)
+		a.renderer.PrewarmTraces = warm
+	}
 	if tr := a.liveMetrics(); tr != nil {
 		tr.NextPaintUS += time.Since(start).Microseconds()
 	}
@@ -314,6 +396,11 @@ func (a *audienceSurface) paintScreen(p *ui.Painter, box ui.Rect, speaker bool) 
 	if speaker {
 		a.renderer.PrewarmTraces = false
 	}
+	if speaker {
+		s.viewports[1].Observe(p, box)
+	} else {
+		s.viewports[0].Observe(p, box)
+	}
 	a.renderer.Paint(p, box, &displayed)
 	a.renderer.PrewarmTraces = warm
 	a.inkOn(p, box, &displayed)
@@ -334,6 +421,9 @@ func (a *audienceSurface) paintScreen(p *ui.Painter, box ui.Rect, speaker bool) 
 		return
 	}
 	a.current = &displayed
+	if a.show.speaker != nil {
+		s.observeAudience(v, end, a.moving())
+	}
 	s.committed = v.request
 	s.visible = v.key
 	a.commitReplayTime(v.sampleJob)
@@ -352,6 +442,18 @@ func (a *audienceSurface) paintScreen(p *ui.Painter, box ui.Rect, speaker bool) 
 	}
 }
 
+// Drawing the scene can be cheap even when GPU submission and the
+// compositor fall behind. If a continuous run missed a delivery, give the
+// audience priority briefly. Seeks, pauses and new runs update both views.
+func (s *livePlayback) observeAudience(v *liveSample, end time.Time, moving bool) {
+	if !moving || s.committed == 0 || !v.key.follows(s.visible) {
+		s.priorityUntil = time.Time{}
+	} else if v.request > s.committed+1 || !s.lastAudience.IsZero() && end.Sub(s.lastAudience) > liveBudget*3/2 {
+		s.priorityUntil = end.Add(500 * time.Millisecond)
+	}
+	s.lastAudience = end
+}
+
 func (s *livePlayback) refreshMonitor(now time.Time, moving bool) bool {
 	cost := s.paintTime + s.monitorTime
 	if cost > liveBudget {
@@ -359,10 +461,12 @@ func (s *livePlayback) refreshMonitor(now time.Time, moving bool) bool {
 	} else if cost < liveBudget*3/4 {
 		s.skipMonitor = false
 	}
-	if !moving || !s.skipMonitor || s.monitor == nil {
+	if !moving || s.monitor == nil || !s.skipMonitor && !now.Before(s.priorityUntil) {
 		return true
 	}
-	interval := monitorBudget
+	// At normal draw cost, skip just one beat while recovering. The
+	// monitor callback starts after the audience draw on that beat.
+	interval := 3 * playbackInterval / 2
 	if cost > monitorBudget {
 		interval = monitorBudget * 2
 	}

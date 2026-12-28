@@ -44,6 +44,8 @@ type liveGroup struct {
 type liveTrace struct {
 	Run, Requested, Submitted, Superseded, Invalidated, Stale, Coalesced, Errors, Resynced int
 	Prefetched, MonitorPaints, MonitorSkipped                                              int
+	NextRasters                                                                            int
+	NextRasterUS                                                                           int64
 	PrefetchUS, NextPaintUS, MonitorUS                                                     int64
 	PrefetchBytes                                                                          int
 	frames                                                                                 [360]liveFrameStats

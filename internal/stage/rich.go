@@ -330,7 +330,7 @@ func codeText(raw, language string, numbers bool, marked, theme string) rt.Text 
 	}
 	return rt.TextOf(pp...)
 }
-func spanRows(k layoutKey, inline *mathRuns) ([]ui.Span, string) {
+func spanRows(k layoutKey, inline *mathRuns, painter *ui.Painter) ([]ui.Span, string) {
 	var raw rt.Text
 	switch k.kind {
 	case "code":
@@ -418,7 +418,7 @@ func spanRows(k layoutKey, inline *mathRuns) ([]ui.Span, string) {
 				if a.Size > 0 {
 					size = a.Size * k.ratio
 				}
-				inline.split(run.Text, size, a.Color, func(v string) { add(v, style) }, func(box formulaBox) {
+				inline.split(painter, run.Text, size, a.Color, func(v string) { add(v, style) }, func(box formulaBox) {
 					spans = append(spans, ui.Span{Text: "\ufffc", ObjectWidth: box.width, ObjectHeight: box.above + box.below, ObjectDescent: box.below, Style: style})
 					text.WriteRune('\ufffc')
 				})

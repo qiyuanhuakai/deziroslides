@@ -39,6 +39,36 @@ func LowerObject(o O) {
 	}
 }
 
+// Projection only writes into elements and patches that need lowering.
+// Common numeric updates, their timing and their easing stay immutable.
+// Keep a private slice: semantic overrides can append operations.
+func projectOps(raw any) any {
+	src, ok := raw.([]any)
+	if !ok {
+		return clone(raw)
+	}
+	out := slices.Clone(src)
+	for i, v := range src {
+		o := Obj(v)
+		if o["action"] == "update" && o["element"] == nil && basicPatch(Obj(o["set"])) {
+			continue
+		}
+		out[i] = clone(v)
+	}
+	return out
+}
+
+func basicPatch(p O) bool {
+	for k := range p {
+		switch k {
+		case "x", "y", "z", "w", "h", "opacity", "rotateZ", "scale", "content":
+		default:
+			return false
+		}
+	}
+	return true
+}
+
 func (b *Book) project(doc, scene O, path string) (O, error) {
 	sid := Str(scene["id"])
 	slide := b.Roots[sid]
@@ -100,7 +130,7 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 	steps := make([]any, len(authored))
 	for i, raw := range authored {
 		step := maps.Clone(Obj(raw))
-		step["ops"] = clone(step["ops"])
+		step["ops"] = projectOps(step["ops"])
 		steps[i] = step
 	}
 	flat := O{"schemaVersion": "1.0.0", "meta": meta, "base": base, "steps": steps}
@@ -263,7 +293,7 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 					return nil, err
 				}
 			}
-			if set := Obj(op["set"]); set != nil {
+			if set := Obj(op["set"]); set != nil && !basicPatch(set) {
 				LowerObject(set)
 				if _, ok := set["x-assetId"]; ok || Has(set, "x-datasetId") || Has(set, "x-data") {
 					tmp := maps.Clone(set)

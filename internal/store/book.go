@@ -240,7 +240,11 @@ func compileBook(d O, old *Plan) (*Plan, error) {
 		}
 		b.Scenes[id] = local
 	}
-	if err := b.validateInteractions(d); err != nil {
+	var prior *Book
+	if old != nil {
+		prior = old.Book
+	}
+	if err := b.validateInteractions(d, prior); err != nil {
 		return nil, err
 	}
 	for _, r := range List(d["routes"]) {
@@ -248,7 +252,7 @@ func compileBook(d O, old *Plan) (*Plan, error) {
 			return nil, err
 		}
 	}
-	b.reverse = dependencyGraph(d)
+	b.reverse = dependencyGraph(d, prior)
 	p := &Plan{Doc: d, Book: b}
 	route, err := p.Route("", false)
 	// Hidden pages remain editable even if nothing is currently presentable.

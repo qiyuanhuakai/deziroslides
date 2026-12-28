@@ -206,6 +206,7 @@ type Evaluator struct {
 	eval         *jsruntime.Instance
 	cues         []store.O
 	count        int
+	live         *playbackPlan
 }
 
 // NewEvaluator binds the same scene data Deck consumes on the Web. Asset
@@ -281,7 +282,7 @@ func withoutResources(p *store.Plan) *store.Plan {
 
 // Sample is random-access. Each evaluator belongs to one goroutine.
 func (e *Evaluator) Sample(index int, ms float64, options store.O) (*Frame, error) {
-	d, err := e.sample(index, ms, options, 0, nil)
+	d, err := e.sample(index, ms, options, 0, nil, nil)
 	if err != nil {
 		return nil, err
 	}

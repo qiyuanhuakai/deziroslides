@@ -58,6 +58,9 @@ func recompile(d O, old *Plan) (*Plan, error) {
 	}
 	for _, v := range sites {
 		sc := Obj(v)
+		if old != nil && old.Book != nil && d["schemaVersion"] == PresentationVersion && sc != nil && sameMap(sc, old.Book.Get("scenes", Str(sc["id"]))) {
+			continue
+		}
 		if Has(Obj(Obj(sc["base"])["camera"]), "x-constraints") {
 			return nil, issue("RESERVED_EXTENSION", "/base/camera/x-constraints")
 		}
@@ -497,7 +500,8 @@ func (st *Step) finish(t *Track) error {
 			s.Order = slices.Delete(s.Order, i, i+1)
 		}
 	case "update", "camera", "hide":
-		next := withStyle(st.S.get(id))
+		current := st.S.get(id)
+		next := withStyle(current)
 		if next["type"] == "edge" {
 			if err := references(st.S, next, t.path+"/set"); err != nil {
 				return err
@@ -505,7 +509,13 @@ func (st *Step) finish(t *Track) error {
 		}
 		st.S.set(id, next)
 		if !t.Temp {
-			st.P.set(id, withStyle(st.P.get(id)))
+			// P and S fork on write. Unless a step-only override has
+			// diverged, a permanent update produces the very same object.
+			if prior := st.P.get(id); sameMap(prior, current) {
+				st.P.set(id, next)
+			} else {
+				st.P.set(id, withStyle(prior))
+			}
 		}
 	}
 	return nil

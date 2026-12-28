@@ -27,6 +27,7 @@ export function geometry(
   // The native painter consumes transform directly. CSS is only needed by
   // browser consumers, where it remains part of every projection.
   css = true,
+  capture?: { from?: Map<string, Projection>; to?: Map<string, Projection> },
 ) {
   const { state: s, fx } = frame,
     c = s.camera;
@@ -52,6 +53,10 @@ export function geometry(
     (mix.targetFrame
       ? geometry(mix.targetFrame, width, height, flat)
       : project(mix.to));
+  if (capture) {
+    capture.from = prev;
+    capture.to = incoming;
+  }
   function element(id: string): Projection {
     const done = result.get(id);
     if (done) return done;

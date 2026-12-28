@@ -5,6 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/qiyuanhuakai/deziroslides/internal/resource"
+	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
 type primeKey struct {
@@ -48,6 +49,7 @@ func (r *Renderer) primeTraces(p *ui.Painter, f *Frame) {
 		return
 	}
 	pr.stop()
+	resource.Shared.BeginVisible(r.scope, resource.Traces)
 	if !resource.Shared.PrefetchOK() {
 		return
 	}
@@ -114,7 +116,7 @@ func (w *traceWarm) run(pages resource.Table[traceKey, *traceStencil], draws []t
 		if curve == nil {
 			continue
 		}
-		q := &traceStencil{curve, curve.pack(curve.tiles, curve.cut(1))}
+		q := &traceStencil{curve, curve.fullSheet(true)}
 		// Cancellation and publication share a short critical section. No
 		// asynchronous result can reinsert a page after scope disposal.
 		w.mu.Lock()
@@ -124,5 +126,20 @@ func (w *traceWarm) run(pages resource.Table[traceKey, *traceStencil], draws []t
 			}
 		}
 		w.mu.Unlock()
+	}
+}
+
+// PreparePlayback starts the platform shader compiler before a dense stroke
+// first reaches the UI thread. No bitmap, scene or device is captured. MyGo
+// shares compiled programs across windows and handles the platform cache.
+func PreparePlayback(p *store.Plan) {
+	for _, step := range p.Steps {
+		for _, m := range step.Motion {
+			switch m.Spec["kind"] {
+			case "trace", "write":
+				coverageProgram()
+				return
+			}
+		}
 	}
 }

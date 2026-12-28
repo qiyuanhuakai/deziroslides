@@ -30,9 +30,10 @@ function bindSeries(
   a: MotionAction,
   key: "path" | "controlPoints",
   fields: string,
-  data: number[],
+  series: number[] | ArrayBuffer,
   ordered?: boolean,
 ) {
+  const data = Array.isArray(series) ? series : new Float64Array(series);
   const width = fields.length,
     count = data.length / width;
   Object.defineProperty(a, key, {
@@ -84,7 +85,11 @@ function bindSeries(
 export class MotionCatalog {
   private ids = new WeakMap<Obj, number>();
 
-  constructor(root: Plan, addresses: CueAddress[], numbers?: number[][]) {
+  constructor(
+    root: Plan,
+    addresses: CueAddress[],
+    numbers?: (number[] | ArrayBuffer)[],
+  ) {
     addresses.forEach((address, index) => {
       let plan = root;
       for (const id of address.scenes ?? [])

@@ -44,6 +44,7 @@ type audienceSurface struct {
 	prefs                                                                    desktop.Prefs
 	renderer                                                                 *stage.Renderer
 	eval                                                                     *stage.Evaluator
+	poster                                                                   speakerPreview
 	play                                                                     livePlayback
 	jobs                                                                     chan sampleJob
 	plane, monitor, nextPlane                                                ui.Element
@@ -84,7 +85,7 @@ type audienceSurface struct {
 }
 
 func newAudience(sh *show, prefs desktop.Prefs) (*audienceSurface, error) {
-	evaluator, err := stage.NewEvaluator(sh.public)
+	evaluator, err := stage.NewPlaybackEvaluator(sh.public)
 	if err != nil {
 		return nil, err
 	}

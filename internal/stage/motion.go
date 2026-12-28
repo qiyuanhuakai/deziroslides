@@ -215,6 +215,10 @@ func reveal(rect ui.Rect, m store.O) ui.Rect {
 }
 
 func (r *Renderer) decorate(p *ui.Painter, n *Node) {
+	if len(n.Motion) == 0 && len(n.Appearance) == 0 && n.Blur == 0 {
+		r.layer(p, n)
+		return
+	}
 	b := ui.Rect{W: n.Width, H: n.Height}
 	look := n.Appearance
 	radius := value(look, "radius", value(n.Style, "radius", 6))
@@ -361,12 +365,40 @@ func shade(p *ui.Painter, b, q ui.Rect, strength float32) {
 	p.Fill(ui.Rect{X: r, Y: y, W: b.X + b.W - r, H: d - y}, c, 0)
 }
 
+type discPainter interface {
+	FillDiscs([]ui.Rect, []s.Color)
+}
+
+// A run ends before any intervening spotlight or trail. Never reorder
+// translucent heads, and never batch pick probes or export rasterization.
+type discBatch struct {
+	rects  []ui.Rect
+	colors []s.Color
+}
+
+func (b *discBatch) flush(p *ui.Painter) {
+	if b != nil && len(b.rects) > 0 {
+		any(p).(discPainter).FillDiscs(b.rects, b.colors)
+		b.rects = b.rects[:0]
+		b.colors = b.colors[:0]
+	}
+}
+
 func (r *Renderer) effects(p *ui.Painter, f *Frame, alpha float32) {
+	var batch *discBatch
+	if _, ok := any(p).(discPainter); ok && p.Accelerated() {
+		batch = &r.discs
+	}
+	paintEffects(p, f, alpha, batch)
+}
+
+func paintEffects(p *ui.Painter, f *Frame, alpha float32, batch *discBatch) {
 	budget := particleBudget
 	for _, n := range f.Nodes {
 		for _, m := range n.Motion {
 			switch m["kind"] {
 			case "spotlight":
+				batch.flush(p)
 				if m["rect"] == nil {
 					b := rect(n.Box)
 					b.X -= 10
@@ -377,11 +409,12 @@ func (r *Renderer) effects(p *ui.Painter, f *Frame, alpha float32) {
 				}
 			case "particles":
 				if m["active"] == true && budget > 0 {
-					budget -= particles(p, n, m, alpha, budget, nil)
+					budget -= particles(p, n, m, alpha, budget, nil, batch)
 				}
 			}
 		}
 	}
+	batch.flush(p)
 }
 
 func seedAt(seed, index uint32) float32 {
@@ -396,7 +429,7 @@ const particleBudget = 80000
 
 // Hit testing reuses the exact seeded positions and the global trail
 // budget. Normal playback stores no particle positions for the editor.
-func particles(p *ui.Painter, n *Node, m store.O, alpha float32, budget int, pick *effectProbe) int {
+func particles(p *ui.Painter, n *Node, m store.O, alpha float32, budget int, pick *effectProbe, batch *discBatch) int {
 	points, _ := m["path"].(*motionPoints)
 	var path []any
 	if points == nil {
@@ -442,16 +475,30 @@ func particles(p *ui.Painter, n *Node, m store.O, alpha float32, budget int, pic
 	trail := value(m, "trail", .038)
 	ticks := min(10, int(math.Ceil(float64(trail*60))))
 	used := 0
+	if ticks > 0 {
+		batch.flush(p)
+		batch = nil
+	}
+	baseSize := value(m, "amount", 5)
 	for i := range min(budget, int(value(m, "count", 42))) {
 		a, q := seedAt(seed, uint32(i)*2), seedAt(seed, uint32(i)*2+1)
 		t := a + raw*rate
 		t -= float32(math.Floor(float64(t)))
 		blend := func(c, d uint8) uint8 { return uint8(float32(c)*(1-t) + float32(d)*t + .5) }
 		color := tint(s.Color{R: blend(first.R, last.R), G: blend(first.G, last.G), B: blend(first.B, last.B), A: blend(first.A, last.A)}, gain*(.5+.5*q))
-		size := min(80, max(.5, value(m, "amount", 5)*(.5+q*.7)))
+		size := min(80, max(.5, baseSize*(.5+q*.7)))
 		x, y := pos(t)
 		if pick == nil {
-			p.Fill(ui.Rect{X: x - size*.5, Y: y - size*.5, W: size, H: size}, color, size/2)
+			dot := ui.Rect{X: x - size*.5, Y: y - size*.5, W: size, H: size}
+			if batch != nil {
+				if len(batch.rects) == 8192 {
+					batch.flush(p)
+				}
+				batch.rects = append(batch.rects, dot)
+				batch.colors = append(batch.colors, color)
+			} else {
+				p.Fill(dot, color, size/2)
+			}
 		} else if color.A != 0 && pick.near(x, y, x, y, size/2) {
 			pick.found = true
 		}

@@ -119,7 +119,14 @@ func textKey(n *Node, w, h float32) layoutKey {
 	}
 	return layoutKey{text: raw, typst: st["mathSyntax"] == "typst", inlineMath: !n.EditingSource && (n.Kind == "text" || n.Kind == "shape" || n.Kind == "markdown") && strings.Contains(raw, "$"), family: family, align: align, vertical: store.Str(st["verticalAlign"]), size: max(.1, min(2048, value(st, "fontSize", size))), weight: float32(FontWeight(st)), line: value(st, "lineHeight", 1.2), letter: value(st, "letterSpacing", 0), width: w, height: h, italic: st["italic"] == true, underline: st["underline"] == true, kind: kind, language: n.Language, codeTheme: store.Str(st["codeTheme"]), marked: code, numbers: n.Data["numbers"] != false, fit: st["boxMode"] == "shrink" || n.AutoFit && store.Str(st["boxMode"]) == "", nowrap: st["boxMode"] == "grow" || st["noWrap"] == true, tabSize: value(st, "tabSize", 0), minSize: value(st, "minFontSize", 0), paragraphGap: max(0, value(st, "paragraphGap", 0)), ratio: 1}
 }
-func shape(k layoutKey) *textLayout {
+func shapeLine(p *ui.Painter, raw string, look s.Attr, width float32) *ui.TextLayout {
+	if p != nil {
+		return p.ShapeText(raw, look, width)
+	}
+	return ui.ShapeText(raw, look, width)
+}
+
+func shape(k layoutKey, painter *ui.Painter) *textLayout {
 	align := s.Start
 	if k.align == "center" {
 		align = s.Center
@@ -137,7 +144,7 @@ func shape(k layoutKey) *textLayout {
 		formulas = &mathRuns{typst: k.typst}
 	}
 	if k.kind != "" || formulas != nil {
-		spans, plain = spanRows(k, formulas)
+		spans, plain = spanRows(k, formulas, painter)
 	}
 	width := max(1, k.width)
 	if k.nowrap {
@@ -145,7 +152,9 @@ func shape(k layoutKey) *textLayout {
 	}
 	var src *ui.TextLayout
 	if len(spans) == 0 {
-		src = ui.ShapeText(plain, attrs, width)
+		src = shapeLine(painter, plain, attrs, width)
+	} else if painter != nil {
+		src = painter.ShapeRichText(spans, attrs, width)
 	} else {
 		src = ui.ShapeRichText(spans, attrs, width)
 	}
@@ -269,7 +278,7 @@ func (r *Renderer) layout(n *Node, box ui.Rect) *textLayout {
 	if name := r.fonts[k.family]; name != "" {
 		k.family = name
 	}
-	if d := n.draftLayout; d != nil && d.key == k && d.value != nil {
+	if d := n.draftLayout; r.textPainter == nil && d != nil && d.key == k && d.value != nil {
 		return d.value
 	}
 	if row, ok := r.layouts.Get(k); ok {
@@ -278,7 +287,7 @@ func (r *Renderer) layout(n *Node, box ui.Rect) *textLayout {
 	if r.Trace != nil {
 		defer elapsed(&r.Trace.Layout)()
 	}
-	row := shape(k)
+	row := shape(k, r.textPainter)
 	if k.fit && (row.metrics.Height > k.height+.2 || row.metrics.Width > k.width+.2) {
 		lo, hi := float32(.25), float32(1)
 		if k.minSize > 0 {
@@ -292,7 +301,7 @@ func (r *Renderer) layout(n *Node, box ui.Rect) *textLayout {
 			}
 			v.ratio = ratio
 			v.size *= ratio
-			next := shape(v)
+			next := shape(v, r.textPainter)
 			if next.metrics.Height > k.height+.2 || next.metrics.Width > k.width+.2 {
 				if i == 0 {
 					row = next
@@ -305,7 +314,7 @@ func (r *Renderer) layout(n *Node, box ui.Rect) *textLayout {
 			}
 		}
 	}
-	if d := n.draftLayout; d != nil {
+	if d := n.draftLayout; r.textPainter == nil && d != nil {
 		d.key, d.value = k, row
 		return row
 	}

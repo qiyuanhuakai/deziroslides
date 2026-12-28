@@ -3,7 +3,9 @@
 package jsruntime
 
 import (
+	"encoding/binary"
 	"fmt"
+	"math"
 	"sync"
 
 	"github.com/MoeForge/moejs"
@@ -33,7 +35,7 @@ type Instance struct {
 func (m *Module) Bind(spec []byte) (*Instance, error) { return m.BindNumbers(spec, nil) }
 
 // NumberList is copied into the new realm at bind time. The VM only sees
-// ordinary arrays of numbers. No host functions or Go references are bound.
+// private buffers of doubles. No host functions or Go references are bound.
 type NumberList interface {
 	NumberCount() int
 	NumberAt(int) float64
@@ -59,12 +61,21 @@ func (m *Module) BindNumbers(spec []byte, series []NumberList) (*Instance, error
 		bank := make([]engine.Value, len(series))
 
 		for i, path := range series {
-			// The realm takes ownership of each slice. Never reuse it for another series.
-			row := make([]engine.Value, path.NumberCount())
-			for j := range row {
-				row[j] = engine.NumberValue(path.NumberAt(j))
+			// Keep numeric data pointer-free, in an isolated backing store.
+			// Typed arrays use the realm's native byte order.
+			count := path.NumberCount()
+			if count < 0 || count > math.MaxInt32/8 {
+				return nil, fmt.Errorf("%s: numeric series too large", m.name)
 			}
-			bank[i] = engine.ObjectValue(vm.Realm().NewArrayFromSlice(row))
+			values := make([]byte, count*8)
+			for j := range count {
+				binary.NativeEndian.PutUint64(values[j*8:], math.Float64bits(path.NumberAt(j)))
+			}
+			buf, err := vm.Realm().NewArrayBuffer(values)
+			if err != nil {
+				return nil, fmt.Errorf("bind %s: %w", m.name, err)
+			}
+			bank[i] = engine.ObjectValue(buf)
 		}
 		args = append(args, engine.ObjectValue(vm.Realm().NewArrayFromSlice(bank)))
 	}

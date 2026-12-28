@@ -190,3 +190,46 @@ func TestForgetDuringLoadAndEarlyRelease(t *testing.T) {
 		t.Fatal("scope count")
 	}
 }
+
+func TestOptionalRetentionLeavesInputsInPlace(t *testing.T) {
+	p := NewPool(100)
+	input := Key{Traces, 0, "atlas"}
+	p.Put(input, 1, 55)
+	lease := p.TryLease(input)
+	defer lease.Release()
+	end := p.Reserve(Traces, 5)
+	if !p.CanRetain(Traces, 12) || p.CanRetain(Traces, 13) || p.CanRetain(Traces, -1) {
+		t.Fatal("trace budget should include active and in-flight bytes")
+	}
+	end()
+	p.Put(Key{Pixels, 0, "background"}, 2, 41)
+	if !p.CanRetain(Traces, 4) || p.CanRetain(Traces, 5) || !p.Contains(input) || p.Snapshot().Total != 96 {
+		t.Fatal("admission should respect total budget without changing the cache")
+	}
+}
+
+func TestVisibleOnlyDefersIdleExpiry(t *testing.T) {
+	p := NewPool(100)
+	scope := NewScope()
+	current := Key{Traces, scope, 1}
+	old := Key{Traces, scope, 2}
+	other := Key{Layouts, scope, 3}
+	p.Put(current, 1, 25)
+	p.Put(old, 2, 12)
+	p.entries[old].used = time.Now().Add(-time.Minute)
+	p.BeginVisible(scope, Traces)
+	p.Lookup(current)
+	p.Put(other, 3, 5)
+	p.Sweep(time.Now().Add(time.Minute))
+	if !p.Contains(current) || p.Contains(old) || p.Contains(other) {
+		t.Fatal("idle protection reached beyond the visible set")
+	}
+	p.Put(Key{Traces, scope, 4}, 4, 53)
+	if p.Contains(current) {
+		t.Fatal("visible data cannot bypass memory limits")
+	}
+	p.Forget(scope)
+	if _, ok := p.visible[scope]; ok || p.Snapshot().Total != 0 {
+		t.Fatal("visible set retained after release")
+	}
+}

@@ -11,6 +11,20 @@
 - **图片和缓存**　按内容和所需尺寸共享解码结果。使用中的、可淘汰的和正在分配的资源分开计数。当前绘制仍引用的资源会保留。后台按使用时间回收冷项，同一轮切页里复用过的内容保留得较久。超出预算时优先减少预取并逐出冷项。高分辨率原图仍可用于裁切和导出。
 - **边界**　缓存字节含估算值，部分已计入 Go 和进程内存。GPU 驱动、系统绘制表面、原生字体、JS 运行时及硬件编解码器无法逐项精确归属。这些数字会重叠，不能相加。计时描述编辑器处理一次绘制所花的时间，无法代表显示器实际点亮的时间。
 
+## 密集动画
+
+测试放映时，固定显卡、窗口分辨率和显示缩放，分别记录单窗口和带演讲者视图的结果。每轮走同一条路线，包含正放、中途暂停并继续、倒放和退出。分别比较连续播放的帧间隔、暂停恢复时的首帧、每轮结束时的私有工作集。60 帧每秒对应约 16.7 毫秒的间隔，计算平均值时要排除主动暂停的时间。
+
+放映会优先绘制观众窗口。连续播放跟不上时，演讲者的当前画面会暂缓刷新。下一步的静态预览按窗口的实际像素大小在后台绘制，同一时间只绘制一张。快速切页时丢弃过期结果，保留最新请求。视频、时钟和分栏等需要实时状态的预览仍在窗口中绘制。诊断中的 `NextPaintUS` 统计窗口绘制耗时，`NextRasterUS` 和 `NextRasters` 分别统计静态预览在后台的绘制耗时和次数。
+
+密集页面按需准备对象的运动轨迹、层级和镜头。可复用的淡入淡出和变形转场会预先解析两侧的对应关系，逐帧只更新变化的属性。遇到交互覆盖、依赖移动端点的连线等情况，自动交回通用求值器。当前步骤的轨迹缓存可以跨过长暂停，仍受原有字节预算约束。退出放映后再等几秒，便于观察回收结果。
+
+开发时可在构建前端后运行以下命令，对照通用求值和放映帧缓冲复用的成本。第一个基准在同一份 640 个对象的合成场景中正放和倒放，第二个基准测量已准备好的跨页变形。结果涵盖单次求值耗时与分配量，实际放映还要测绘制、显卡提交和窗口合成。
+
+```powershell
+go test -tags mygo_nowebview -run '^$' -bench '^BenchmarkDense(Playback|Transition)$' -benchmem ./internal/stage
+```
+
 ## 对照测试
 
 Windows x64，Core Ultra 9 275HX，64 GB，Intel 核显与 GeForce RTX 5080 Laptop GPU。显示缩放 150%，窗口内容区 1706 × 969 逻辑像素。两版均用 Go 1.27.5 构建，在独立配置目录中运行隐藏的 MyGo 窗口并请求真实绘制。脚本没有记录最终由哪块显卡执行绘制。
@@ -70,6 +84,10 @@ $bench.FullName
 ## English
 
 In **Settings → Performance**, start a trace, reproduce the behavior and reopen the dialog. Stop the trace and copy diagnostics. The last 90 samples at two-second intervals and 240 paint records stay local. The report omits text, asset names, paths and screenshots. Frame timing ends at application paint, before display scanout.
+
+For dense motion, keep the GPU, resolution and scale fixed. Test the audience window alone and with the presenter view. Record forward and reverse frame intervals separately from the first frame after a pause, and compare memory at the same point in each run. Under load the presenter preview can refresh less often to prioritize the audience. The next static frame is rendered in the background at the preview's physical size. Only one job can be in flight. Stale results are discarded. Live media, clocks and panels continue to render on the window thread. `NextPaintUS` measures work in the window. `NextRasterUS` and `NextRasters` report time and count for background previews.
+
+Dense slides can reuse prepared motion, projection and layer data. Supported fades and morphs resolve object correspondence once. Runtime overrides and moving connector endpoints use the general evaluator. Current-step stroke masks can survive a long pause within the existing byte budget. The Go benchmarks above compare evaluation and allocations for 640 moving objects and measure a prepared morph separately. Measure rendering and display timing separately.
 
 The table above reports **private working set in MiB** at the end of each phase. Each cell is the median of three fresh processes on Windows x64, a Core Ultra 9 275HX with 64 GB of RAM, a 1706 × 969 logical client area at 150% scale and Go 1.27.5. The machine has Intel integrated graphics and a GeForce RTX 5080 Laptop GPU. The active device was not measured. Both versions ran the same hidden-window rendering scenario, without forced garbage collection or working-set trimming. The v0.3.7 harness omits newer cache counters.
 

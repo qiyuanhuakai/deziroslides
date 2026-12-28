@@ -167,7 +167,7 @@ func (b formulaBox) paint(p *ui.Painter, x, y float32, c s.Color) {
 	}
 }
 
-func mathAtom(text string, size float32, italic, bold bool) formulaBox {
+func mathAtom(painter *ui.Painter, text string, size float32, italic, bold bool) formulaBox {
 	if text == "" {
 		return formulaBox{}
 	}
@@ -176,7 +176,7 @@ func mathAtom(text string, size float32, italic, bold bool) formulaBox {
 		weight = s.Bold
 	}
 	look := s.Of(s.Font("Cambria Math"), s.FontSize(size), s.FontWeight(weight), s.Italic(italic), s.LineHeight(1))
-	l := ui.ShapeText(text, look, 0)
+	l := shapeLine(painter, text, look, 0)
 	if len(l.Lines) == 0 {
 		return formulaBox{}
 	}
@@ -202,6 +202,9 @@ func combineMath(boxes []formulaBox, sep float32) formulaBox {
 	return b
 }
 func (m *mathNode) layout(size float32, depth int) formulaBox {
+	return m.layoutFor(nil, size, depth)
+}
+func (m *mathNode) layoutFor(painter *ui.Painter, size float32, depth int) formulaBox {
 	if m == nil || depth > 96 {
 		return formulaBox{}
 	}
@@ -211,7 +214,7 @@ func (m *mathNode) layout(size float32, depth int) formulaBox {
 		if i >= len(m.Children) {
 			return formulaBox{}
 		}
-		return m.Children[i].layout(size*factor, depth+1)
+		return m.Children[i].layoutFor(painter, size*factor, depth+1)
 	}
 	switch tag {
 	case "annotation", "annotation-xml", "mphantom":
@@ -225,7 +228,7 @@ func (m *mathNode) layout(size float32, depth int) formulaBox {
 		if tag == "mo" && m.display && strings.Contains("∑∏∫∮⋃⋂∬∭∐", m.Text) {
 			size *= 1.37
 		}
-		box := mathAtom(m.Text, size, (tag == "mi" && utf8.RuneCountInString(m.Text) == 1 && m.Variant == "") || strings.Contains(m.Variant, "italic"), strings.Contains(m.Variant, "bold"))
+		box := mathAtom(painter, m.Text, size, (tag == "mi" && utf8.RuneCountInString(m.Text) == 1 && m.Variant == "") || strings.Contains(m.Variant, "italic"), strings.Contains(m.Variant, "bold"))
 		if tag == "mo" && m.Text != "" && !strings.Contains("()[]{}|!,.;:∫∑∏∮⋃⋂∬∭", m.Text) {
 			box = combineMath([]formulaBox{{}, box, {}}, size*.19)
 		}
@@ -318,7 +321,7 @@ func (m *mathNode) layout(size float32, depth int) formulaBox {
 		for _, line := range m.Children {
 			var cells []formulaBox
 			for _, item := range line.Children {
-				cells = append(cells, item.layout(size*.97, depth+2))
+				cells = append(cells, item.layoutFor(painter, size*.97, depth+2))
 			}
 			rows = append(rows, cells)
 		}
@@ -505,7 +508,7 @@ func (r *Renderer) AcceptEquation(n *Node) {
 }
 func (r *Renderer) mathLayout(n *Node) formulaBox {
 	key := equationKey(n)
-	if d := n.Equation; d != nil && d.key == key {
+	if d := n.Equation; r.textPainter == nil && d != nil && d.key == key {
 		return d.box
 	}
 	if box, ok := r.formulas.Get(key); ok {
@@ -514,9 +517,9 @@ func (r *Renderer) mathLayout(n *Node) formulaBox {
 	ast, err := parseSyntax(key.text, key.display, true, key.typst)
 	var box formulaBox
 	if err == nil {
-		box = ast.layout(key.size, 0)
+		box = ast.layoutFor(r.textPainter, key.size, 0)
 	} else {
-		box = mathAtom("⚠ "+key.text, key.size, false, false)
+		box = mathAtom(r.textPainter, "⚠ "+key.text, key.size, false, false)
 	}
 	if n.draftLayout == nil {
 		r.formulas.Put(key, box, equationCost(key))
@@ -529,7 +532,7 @@ func (r *Renderer) equationParts(n *Node) (formulaBox, formulaBox, float32) {
 	size := equationKey(n).size
 	gap := float32(0)
 	if text := store.Str(n.Data["number"]); text != "" && n.Data["display"] != false {
-		number = mathAtom("("+text+")", size*.72, false, false)
+		number = mathAtom(r.textPainter, "("+text+")", size*.72, false, false)
 		gap = number.width + size*.65
 	}
 	return box, number, gap

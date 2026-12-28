@@ -59,7 +59,21 @@ func dependencies(d O, kind string, row O, fn func(dependency)) {
 		}
 	})
 }
-func dependencyGraph(d O) backrefs {
+func dependencyGraph(d O, prior *Book) backrefs {
+	// Reuse references from unchanged scenes. Rebuild slide references
+	// since slides can inherit document defaults. Keep document order
+	// without sharing reverse slices with an undo snapshot.
+	var previous map[string][]dependency
+	if prior != nil && prior.reverse != nil {
+		previous = make(map[string][]dependency)
+		for ref, points := range prior.reverse {
+			for _, p := range points {
+				if p.collection == "scenes" {
+					previous[p.id] = append(previous[p.id], ref)
+				}
+			}
+		}
+	}
 	graph := backrefs{}
 	for _, k := range collections {
 		if k == "sections" || k == "routes" || k == "links" || k == "assets" {
@@ -68,6 +82,12 @@ func dependencyGraph(d O) backrefs {
 		for _, raw := range List(d[k]) {
 			row := Obj(raw)
 			point := dependency{k, Str(row["id"])}
+			if k == "scenes" && previous != nil && row != nil && sameMap(row, prior.Get(k, point.id)) {
+				for _, ref := range previous[point.id] {
+					graph[ref] = append(graph[ref], point)
+				}
+				continue
+			}
 			deps := map[dependency]bool{}
 			dependencies(d, k, row, func(ref dependency) {
 				if !deps[ref] {
@@ -239,7 +259,7 @@ func Salvage(ctx context.Context, path string, replacements map[string]O) (*Resc
 		}
 		file.Extensions[n] = contents
 	}
-	graph := dependencyGraph(d)
+	graph := dependencyGraph(d, nil)
 	for i := range out.Issues {
 		x := &out.Issues[i]
 		x.Pages = affectedPageIDs(graph.affected([]dependency{{x.Collection, x.ID}}))

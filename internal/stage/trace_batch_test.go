@@ -78,7 +78,7 @@ func TestTraceCoverage(t *testing.T) {
 				c.collect(n, 1, 1)
 				c.draws[0].key.device = mode == 2
 				if mode != 0 {
-					c.prepare(c.draws)
+					c.prepare(c.draws, false)
 				}
 				return ui.RenderDraw(w, h, 1, func(p *ui.Painter, b ui.Rect) {
 					p.Fill(b, s.RGB(7, 23, 43), 0)
@@ -248,7 +248,7 @@ func TestTraceGeometryLimitsAndDeduplication(t *testing.T) {
 	for range 12 {
 		r.strokes.collect(d.Nodes[0], 1, 1)
 	}
-	r.strokes.prepare(r.strokes.draws)
+	r.strokes.prepare(r.strokes.draws, false)
 	if r.TraceStats().Builds != 1 {
 		t.Fatal("identical paths built more than once")
 	}
@@ -294,7 +294,7 @@ func TestTraceDeviceLayerReplay(t *testing.T) {
 					return
 				}
 				if !r.traceLayer(p, &d.Frame, c.draws, view, true, true) {
-					c.prepare(c.draws)
+					c.prepare(c.draws, false)
 					c.record(p, c.draws, inverseTrace(view), view.Then(ui.Matrix{A: density, D: density}))
 				}
 			})
@@ -321,7 +321,25 @@ func TestTraceDeviceLayerReplay(t *testing.T) {
 	if q := r.TraceStats(); q.Hits != 4 || q.Builds != 0 || q.LayerHits != 0 {
 		t.Fatalf("wrong mask lifetime: %+v", q)
 	}
+	// Even after the new transform settles, a second canvas must not take
+	// ownership of the first canvas's four replay inputs. Original and
+	// transformed views can alternate in the two presentation windows.
+	checkTracePixels(t, changed, render(false), 0)
+	if q := r.TraceStats(); q.LayerBuilds != 0 || q.Hits != 4 || q.Builds != 0 {
+		t.Fatalf("duplicate device replay: %+v", q)
+	}
 	checkTracePixels(t, render(true), changed, 6)
+	d.Nodes[0].Transform[4] -= 4
+	checkTracePixels(t, second, render(false), 0)
+	if r.TraceStats().LayerHits != 1 {
+		t.Fatal("original replay was displaced")
+	}
+	resource.Shared.Forget(r.scope)
+	render(false)
+	render(false)
+	if r.TraceStats().LayerBuilds != 1 {
+		t.Fatal("stale reverse index prevented admission after eviction")
+	}
 }
 
 func TestTraceDormantCarriers(t *testing.T) {
@@ -393,7 +411,7 @@ func TestSharedTraceTipsMatchIndividualStrokes(t *testing.T) {
 		for i := range c.draws {
 			c.draws[i].key.device = true
 		}
-		c.prepare(c.draws)
+		c.prepare(c.draws, false)
 		return ui.RenderDraw(170, 110, 1, func(p *ui.Painter, b ui.Rect) {
 			p.Fill(b, s.RGB(7, 23, 43), 0)
 			if batch {
@@ -409,4 +427,204 @@ func TestSharedTraceTipsMatchIndividualStrokes(t *testing.T) {
 		})
 	}
 	checkTracePixels(t, draw(false), draw(true), 0)
+}
+
+// Revisited cells have a stable image between separate visits. Rendering
+// cached prefixes must be pixel identical to trimming every tile afresh.
+func TestTracePrefixCrossings(t *testing.T) {
+	d := traceDemo(7)
+	r := NewRenderer()
+	defer r.Release()
+	c := &r.strokes
+	for _, n := range d.Nodes {
+		c.collect(n, 1, 1)
+	}
+	draws := c.draws
+	for i := range draws {
+		draws[i].key.device = true
+	}
+	c.prepare(draws, false)
+	plain := append([]traceDraw(nil), draws...)
+	gaps := 0
+	for i := range plain {
+		q := *plain[i].page.curve
+		gaps += len(q.gaps)
+		q.gaps = nil
+		plain[i].page = &traceStencil{&q, q.fullSheet(false)}
+	}
+	if gaps == 0 {
+		t.Fatal("expected revisited tiles")
+	}
+	draw := func(run []traceDraw) *image.RGBA {
+		return ui.RenderDraw(156, 112, 1, func(p *ui.Painter, b ui.Rect) {
+			p.Fill(b, s.RGB(7, 23, 43), 0)
+			c.record(p, run, ui.Identity, ui.Identity)
+		})
+	}
+	var cached, baseline int
+	for _, f := range []float32{.01, .16, .49, .68, .91, 1, .74, .43, .19} {
+		for i := range draws {
+			draws[i].fraction = f
+			plain[i].fraction = f
+		}
+		c.stats = TraceStats{}
+		a := draw(plain)
+		baseline += c.stats.TipTiles
+		c.stats = TraceStats{}
+		b := draw(draws)
+		cached += c.stats.TipTiles
+		checkTracePixels(t, a, b, 0)
+	}
+	if cached >= baseline {
+		t.Fatalf("tips %d >= %d", cached, baseline)
+	}
+}
+
+func TestTraceTipReuseAndInvalidation(t *testing.T) {
+	ren := NewRenderer()
+	defer ren.Release()
+	c := &ren.strokes
+	d := traceDemo(6)
+	for _, n := range d.Nodes {
+		n.Motion[0]["r"] = .47
+		c.collect(n, 1, 1)
+	}
+	for i := range c.draws {
+		c.draws[i].key.device = true
+	}
+	c.prepare(c.draws, false)
+	c.nextFrame(1)
+	a, parts := c.tipAtlas(c.draws)
+	if a.mask == nil || len(parts) != len(d.Nodes) {
+		t.Fatal("missing mask")
+	}
+	c.nextFrame(2)
+	b, _ := c.tipAtlas(c.draws)
+	if a.mask != b.mask {
+		t.Fatal("presenter re-uploaded identical tips")
+	}
+	c.draws[1].fraction = .58
+	changed, _ := c.tipAtlas(c.draws)
+	if changed.mask == nil || changed.mask == a.mask {
+		t.Fatal("stale mask after seek")
+	}
+	c.draws[0], c.draws[1] = c.draws[1], c.draws[0]
+	if _, ok := c.reuseTips(c.draws); ok {
+		t.Fatal("stale mask after reordering")
+	}
+	c.nextFrame(4)
+	if _, ok := c.atlas.Get(0); ok {
+		t.Fatal("inactive tip still reachable")
+	}
+}
+
+func TestHollowShapeSingleStroke(t *testing.T) {
+	r := NewRenderer()
+	defer r.Release()
+	n := Node{ID: "ring", Kind: "shape", Shape: "ellipse", Width: 350, Height: 350,
+		Alpha: .42, Style: store.O{"bg": "transparent", "border": "#cfd9ff", "borderWidth": 1.45}}
+	for _, scale := range []float32{.45, 1, 1.75} {
+		size := int(370*scale) + 2
+		draw := func(layer bool) *image.RGBA {
+			return ui.RenderDraw(size, size, 1, func(p *ui.Painter, b ui.Rect) {
+				p.Fill(b, s.RGB(18, 23, 33), 0)
+				p.Transform(ui.Matrix{A: scale, D: scale, X: 6.25, Y: 7.5}, func() {
+					if layer {
+						r.layer(p, &n)
+					} else {
+						r.draw(p, &n)
+					}
+				})
+			})
+		}
+		checkTracePixels(t, draw(false), draw(true), 0)
+	}
+	if _, ok := r.composites.Get("#ring"); ok {
+		t.Fatal("allocated a color surface for a hollow ring")
+	}
+	delete(n.Style, "bg")
+	if singleOutline(&n) {
+		t.Fatal("default shape fill was ignored")
+	}
+	n.Style["fill"] = "transparent"
+	if !singleOutline(&n) {
+		t.Fatal("fill alias ignored")
+	}
+	for _, key := range []string{"shadow", "bg"} {
+		n.Style[key] = "#123456"
+		if singleOutline(&n) {
+			t.Fatalf("ignored %s", key)
+		}
+		delete(n.Style, key)
+	}
+	n.Text = "label"
+	if singleOutline(&n) {
+		t.Fatal("label must fade with the shape")
+	}
+}
+
+func TestSimpleShapeOpacity(t *testing.T) {
+	r := NewRenderer()
+	defer r.Release()
+	n := Node{ID: "bar", Kind: "shape", Shape: "pill", Width: 46, Height: 18, Style: store.O{"fill": "#ff0000"}, Alpha: .5}
+	draw := func(layer bool) *image.RGBA {
+		return ui.RenderDraw(64, 32, 1, func(p *ui.Painter, b ui.Rect) {
+			p.Fill(b, s.RGB(0, 0, 0), 0)
+			if layer {
+				r.layer(p, &n)
+			} else {
+				r.draw(p, &n)
+			}
+		})
+	}
+	a, b := draw(true), draw(false)
+	checkTracePixels(t, b, a, 0)
+	if v := a.RGBAAt(20, 9); v.R < 126 || v.R > 129 || v.G != 0 || v.B != 0 {
+		t.Fatalf("double or missing opacity %v", v)
+	}
+	if _, ok := r.composites.Get("#bar"); ok {
+		t.Fatal("solid bar allocated a render target")
+	}
+	n.Text = "label"
+	if plainShapeFace(&n) {
+		t.Fatal("label requires group opacity")
+	}
+	n.Text = ""
+	n.Caption = "alt"
+	if plainShapeFace(&n) {
+		t.Fatal("caption requires group opacity")
+	}
+	n.Caption = ""
+	n.Appearance = store.O{"gradient": "#ededff"}
+	if plainShapeFace(&n) {
+		t.Fatal("gradient was treated as a solid bar")
+	}
+}
+
+// This path is also exercised by the production GPU build on a CPU
+// canvas. It checks both the batch cutoff and the order of mixed effects.
+func TestParticleBatchOrder(t *testing.T) {
+	if _, ok := any((*ui.Painter)(nil)).(discPainter); !ok {
+		t.Skip("requires native graphics")
+	}
+	pulse := func(count int, trail float64, color string) store.O {
+		return store.O{"kind": "particles", "active": true, "seed": 144., "raw": .48, "amount": 5.2, "count": float64(count), "trail": trail, "color": color, "endColor": "#e5c912"}
+	}
+	f := &Frame{Width: 180, Height: 128, Nodes: []*Node{
+		{Box: [4]float32{14, 23, 132, 75}, Motion: []store.O{pulse(4500, 0, "#891be2"), pulse(4096, 0, "#4765ed")}},
+		{Box: [4]float32{14, 23, 132, 75}, Motion: []store.O{pulse(21, .1, "#f05aff"), pulse(79, 0, "#00d582")}},
+		{Box: [4]float32{53, 35, 61, 54}, Motion: []store.O{{"kind": "spotlight", "raw": .4}}},
+		{Box: [4]float32{14, 23, 132, 75}, Motion: []store.O{pulse(98, 0, "#44adff")}},
+	}}
+	paint := func(batch *discBatch) *image.RGBA {
+		return ui.RenderDraw(200, 150, 1.25, func(p *ui.Painter, b ui.Rect) {
+			p.Fill(b, s.RGB(9, 21, 60), 0)
+			p.Transform(ui.Matrix{A: .98, D: 1.03, X: 1.5, Y: 1.75}, func() { paintEffects(p, f, .78, batch) })
+		})
+	}
+	var batch discBatch
+	checkTracePixels(t, paint(nil), paint(&batch), 0)
+	if cap(batch.rects) < 8192 || len(batch.rects) != 0 || len(batch.colors) != 0 {
+		t.Fatal("disc run not flushed")
+	}
 }

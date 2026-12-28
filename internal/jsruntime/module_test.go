@@ -56,3 +56,31 @@ func TestNoDynamicCodeAndStrictContract(t *testing.T) {
 		}
 	}
 }
+
+type testNumbers []float64
+
+func (n testNumbers) NumberCount() int       { return len(n) }
+func (n testNumbers) NumberAt(i int) float64 { return n[i] }
+
+func TestNativeBuffersKeepPrecisionAndIsolation(t *testing.T) {
+	bundle := Bundle("series.js", `export function bind(input,values) {
+   const a=new Float64Array(values[0]), b=new Float64Array(values[1]);
+   return ()=>JSON.stringify([a.length,a[0]++,a[1],a[2],b[0]]);
+ }`)
+	source := testNumbers{1, -123.125, 1.0000000000000002}
+	for range 2 {
+		vm, err := bundle.BindNumbers([]byte("{}"), []NumberList{source, source})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := 1; i <= 2; i++ {
+			raw, err := vm.Call()
+			if err != nil || string(raw) != fmt.Sprintf("[3,%d,-123.125,1.0000000000000002,1]", i) {
+				t.Fatal(string(raw), err)
+			}
+		}
+		if source[0] != 1 {
+			t.Fatal("viewer changed host data")
+		}
+	}
+}

@@ -2,15 +2,22 @@ package store
 
 import (
 	"fmt"
+	"maps"
 	"strings"
 )
 
-func (b *Book) validateInteractions(d O) error {
+func (b *Book) validateInteractions(d O, prior *Book) error {
 	for i, variable := range List(d["variables"]) {
 		if err := checkVariable(Obj(variable), fmt.Sprintf("/variables/%d", i)); err != nil {
 			return err
 		}
 	}
+	// Expressions can read global variables and dataset fields. Identity
+	// comparisons are valid only for immutable records in a prior book.
+	// Even a new row with the same ID can invalidate a column reference.
+	sameInputs := prior != nil &&
+		maps.EqualFunc(b.Collections["variables"], prior.Collections["variables"], sameMap) &&
+		maps.EqualFunc(b.Collections["datasets"], prior.Collections["datasets"], sameMap)
 	var scenes []string
 	graph := map[string][]string{}
 	for idx, v := range List(d["scenes"]) {
@@ -19,7 +26,21 @@ func (b *Book) validateInteractions(d O) error {
 		scenes = append(scenes, id)
 		where := fmt.Sprintf("/scenes/%d", idx)
 		local := b.Scenes[id]
-		if err := validateSpace(s, local, where); err != nil {
+		bindings := List(s["bindings"])
+		// Anchor and semantic zoom checks depend on just this immutable
+		// raw scene and its projection. Always revalidate references to
+		// other scenes, global variables and slides, even on a cache hit.
+		if prior != nil && prior.Scenes[id] == local && sameMap(prior.Get("scenes", id), s) {
+			if sameInputs {
+				// Both the binding targets and the expression dependencies
+				// are unchanged. Keep rechecking actions and view targets.
+				bindings = nil
+			}
+			if len(List(s["events"])) == 0 && len(List(s["views"])) == 0 &&
+				len(List(s["variables"])) == 0 && len(bindings) == 0 {
+				continue
+			}
+		} else if err := validateSpace(s, local, where); err != nil {
 			return err
 		}
 		for _, field := range []string{"events", "views", "stages", "variables"} {
@@ -103,7 +124,7 @@ func (b *Book) validateInteractions(d O) error {
 		}
 		deps := map[string][]string{}
 		var nodes []string
-		for i, item := range List(s["bindings"]) {
+		for i, item := range bindings {
 			binding := Obj(item)
 			target := Str(binding["targetId"])
 			key := bindingKey(binding)

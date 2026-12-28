@@ -17,7 +17,8 @@ import (
 var displayPixels atomic.Int64
 var displayWindows atomic.Int32
 
-// Only a workspace switch or the end of a show requests a collection. An
+// Workspace replacement, completion of indexing and the end of a show
+// each release a large object graph. Schedule a single idle check. An
 // idle application must never collect on a timer, and continued editing
 // postpones any pending request. No document or window is retained here.
 var reclaimAfter atomic.Int64
@@ -37,10 +38,11 @@ func reclaimIdle(now time.Time) {
 	if pending == 0 || now.UnixNano() < pending || !reclaimAfter.CompareAndSwap(pending, 0) {
 		return
 	}
-	samples := []metrics.Sample{{Name: "/memory/classes/total:bytes"}, {Name: "/memory/classes/heap/released:bytes"}}
+	samples := []metrics.Sample{{Name: "/memory/classes/total:bytes"}, {Name: "/memory/classes/heap/released:bytes"}, {Name: "/gc/heap/live:bytes"}}
 	metrics.Read(samples)
 	reserved := int64(samples[0].Value.Uint64()) - int64(samples[1].Value.Uint64())
-	if reserved > 192*resource.MiB {
+	live := int64(samples[2].Value.Uint64())
+	if reserved > 192*resource.MiB || reserved >= 96*resource.MiB && reserved-live >= 40*resource.MiB {
 		debug.FreeOSMemory()
 	}
 }

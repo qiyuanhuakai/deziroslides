@@ -226,3 +226,72 @@ func TestLiveFollows(t *testing.T) {
 		t.Fatal("normal playback")
 	}
 }
+
+func TestPlaybackSlotsRetireQueuedAndInFlightJobs(t *testing.T) {
+	a, w := pipelineTest(t)
+	next := func(i int) {
+		a.request(sampleJob{key: sampleKey{index: 1, status: "playing", direction: "forward", ms: float64(10 * i)}})
+	}
+	next(1)
+	running := takeSample(t, a)
+	if running.slot == nil || !running.slot.busy {
+		t.Fatal("no running slot")
+	}
+	for i := 2; i <= 30; i++ {
+		next(i)
+	}
+	queued := takeSample(t, a)
+	if queued.slot == nil || queued.slot == running.slot || !running.slot.busy {
+		t.Fatal("overwrote running slot")
+	}
+	a.receive(a.evaluate(running))
+	next(31)
+	subsequent := takeSample(t, a)
+	if subsequent.slot == nil || subsequent.slot == running.slot || subsequent.slot == queued.slot {
+		t.Fatal("overwrote pending paint")
+	}
+	a.receive(a.evaluate(queued))
+	a.receive(a.evaluate(subsequent))
+	w.Frame()
+	for i := range a.play.slots {
+		if a.play.slots[i].busy {
+			t.Fatal("leaked slot", i)
+		}
+	}
+}
+
+func TestMonitorYieldsOnlyDuringContinuousOverrun(t *testing.T) {
+	now := time.Now()
+	key := sampleKey{index: 2, ms: 10, status: "playing", direction: "forward"}
+	s := livePlayback{committed: 10, visible: key, monitor: &stage.Delta{}, monitorAt: now, lastAudience: now}
+	v := &liveSample{sampleJob: sampleJob{request: 11, key: key}}
+	v.key.ms = 26
+	s.observeAudience(v, now.Add(playbackInterval), true)
+	if !s.refreshMonitor(now.Add(playbackInterval), true) {
+		t.Fatal("healthy animation lost a monitor update")
+	}
+	v.request = 12
+	v.key.ms = 42
+	s.monitorAt = now.Add(playbackInterval)
+	s.observeAudience(v, now.Add(2*playbackInterval), true)
+	if s.refreshMonitor(now.Add(2*playbackInterval), true) || !s.refreshMonitor(now.Add(3*playbackInterval), true) {
+		t.Fatal("monitor did not yield exactly one beat after coalescing")
+	}
+	if !s.refreshMonitor(now.Add(2*playbackInterval), false) {
+		t.Fatal("paused sample was not delivered")
+	}
+	s.monitorAt = now.Add(time.Second)
+	if !s.refreshMonitor(s.monitorAt, true) {
+		t.Fatal("monitor did not recover")
+	}
+	v.request = 11
+	s.observeAudience(v, s.monitorAt, true)
+	if s.refreshMonitor(s.monitorAt, true) {
+		t.Fatal("late presentation with no request gap was ignored")
+	}
+	v.key.index++
+	s.observeAudience(v, s.monitorAt, true)
+	if !s.refreshMonitor(s.monitorAt, true) {
+		t.Fatal("navigation was delayed")
+	}
+}

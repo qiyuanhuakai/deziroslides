@@ -1,3 +1,4 @@
+import { transitionRecipe, type TransitionEnds } from "./nativeTransition";
 import { buildShape } from "./shapeGeometry";
 import { frameMatches, checkCamera } from "./preview";
 import {
@@ -79,6 +80,7 @@ function scene(
   catalog?: MotionCatalog,
   streaming = false,
   probe?: SampleProbe,
+  prepareTransition = false,
 ) {
   const { width: w, height: h, plan } = deck;
   if (!sample.constrained)
@@ -94,6 +96,7 @@ function scene(
     }
   }
   const reuse = memo?.prepare(frame, i, settings, !!opts.flat);
+  const ends: TransitionEnds | undefined = prepareTransition ? {} : undefined;
   const geo = geometry(
     frame,
     w,
@@ -108,6 +111,7 @@ function scene(
     },
     reuse?.geo,
     false,
+    ends,
   );
   probe?.mark(2);
   const out = makeFrame(plan, i, frame, w, h, geo, issues, reuse?.ready);
@@ -323,6 +327,9 @@ function scene(
     (v) => !v.startsWith("BACK_FACE:") && !v.startsWith("TEXT_ANCHOR:"),
   );
   return Object.assign(out, {
+    ...(ends
+      ? { transitionRecipe: transitionRecipe(plan, i, frame, out, ends) }
+      : {}),
     events,
     controls: def.controls,
     cameraState: frame.state.camera,
@@ -330,7 +337,7 @@ function scene(
   });
 }
 
-export function bind(raw: string, numbers?: number[][]) {
+export function bind(raw: string, numbers?: (number[] | ArrayBuffer)[]) {
   const ir: SceneIR & { cueIndex?: CueAddress[] } = JSON.parse(raw);
   if (ir.version !== SCENE_VERSION) throw Error("SCENE_VERSION");
   const catalog = ir.cueIndex?.length
@@ -345,6 +352,7 @@ export function bind(raw: string, numbers?: number[][]) {
     sequence = 0,
     base = 0,
     measure = 0,
+    prepareTransition = 0,
   ) => {
     const probe =
       measure && typeof Date !== "undefined" && typeof Date.now === "function"
@@ -495,6 +503,7 @@ export function bind(raw: string, numbers?: number[][]) {
         catalog,
         sequence > 0,
         probe,
+        !!prepareTransition,
       );
       // Timeline probes expose only requested geometry and editable style.
       if (opts.canvasOverview) result.cameraState = sample.state.camera;

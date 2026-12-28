@@ -320,7 +320,7 @@ func (e *nativeEditor) refresh(v CanvasView) {
 			if workspace || e.eval == nil || prev.Plan != v.Plan {
 				e.renderer.Bind(v.Plan)
 				var err error
-				e.eval, err = stage.NewEvaluator(v.Plan)
+				e.eval, err = stage.NewCanvasEvaluator(v.Plan)
 				if err != nil {
 					e.problem = err.Error()
 					e.frame = nil

@@ -106,6 +106,7 @@ func (h *host) startSession(index int, mode presentationMode, routeID string, se
 	if err != nil {
 		return err
 	}
+	stage.PreparePlayback(public)
 	r.Plan, err = route.Playback(true)
 	if err != nil {
 		return err
@@ -127,8 +128,9 @@ func (h *host) startSession(index int, mode presentationMode, routeID string, se
 		s.pauseCapture()
 	}
 	s.rehearse = mode == rehearsal
-	reclaimAfter.Store(0)
 	h.show = s
+	// A collection requested by indexing must never fire during playback.
+	reclaimAfter.Store(0)
 	ds := mygo.Screen.Displays()
 	s.titleKey = "audience"
 	if mode == readingView {
@@ -174,16 +176,28 @@ func (h *host) startSession(index int, mode presentationMode, routeID string, se
 	return nil
 }
 
+// Leave a little lead time for submission to a 60 Hz compositor.
+const playbackInterval = 16 * time.Millisecond
+
 // The leader owns navigation and recording time on the main thread. The
 // render worker may skip a sample, never a navigation or recording event.
 func (h *host) broadcast(s *show) {
-	timer := time.NewTimer(time.Millisecond * 16)
+	timer := time.NewTimer(playbackInterval)
+	var beat time.Time
 	defer timer.Stop()
 	for {
 		select {
 		case <-s.stop:
 			return
 		case <-s.tick:
+			// input already emitted the new state on the GUI thread.
+			// Wake an idle clock for the next frame. During a run, keep
+			// its deadline even if pointer events arrive faster than it.
+			if beat.IsZero() {
+				beat = time.Now().Add(playbackInterval)
+				timer.Reset(playbackInterval)
+			}
+			continue
 		case <-timer.C:
 		}
 		tickStart := time.Now()
@@ -194,10 +208,10 @@ func (h *host) broadcast(s *show) {
 			}
 			s.emit()
 			if s.surface.moving() {
-				next = 16 * time.Millisecond
+				next = playbackInterval
 			}
 			if s.review != nil {
-				next = 16 * time.Millisecond
+				next = playbackInterval
 				if s.review.finished && !s.review.paused && s.now()-s.review.origin > s.review.replay.Duration+650 {
 					h.finishShow()
 					return
@@ -207,13 +221,32 @@ func (h *host) broadcast(s *show) {
 				return
 			}
 			if s.leader.Automatic && s.leader.Remaining > 0 && s.leader.Status == "idle" {
-				next = max(16*time.Millisecond, min(next, time.Duration(s.leader.Remaining*1e6)))
+				next = max(playbackInterval, min(next, time.Duration(s.leader.Remaining*1e6)))
 			}
 		})
-		// Include time spent waiting for the GUI in the next deadline.
-		// The leader still advances from its clock, never by frame count.
-		timer.Reset(max(time.Millisecond, next-time.Since(tickStart)))
+		// Charge both timer jitter and GUI work against the same clock.
+		// The leader advances by elapsed time, never by frame count.
+		var delay time.Duration
+		beat, delay = nextBeat(beat, tickStart, time.Now(), next)
+		timer.Reset(delay)
 	}
+}
+
+// Carry small delays forward instead of slowly slipping out of phase
+// with a 60 Hz display. After a long stall discard old deadlines without
+// sending a burst of stale frames.
+func nextBeat(beat, start, now time.Time, interval time.Duration) (time.Time, time.Duration) {
+	if interval != playbackInterval {
+		return time.Time{}, max(time.Millisecond, interval-now.Sub(start))
+	}
+	if beat.IsZero() || start.Sub(beat) >= playbackInterval {
+		beat = start
+	}
+	due := beat.Add(playbackInterval)
+	if now.Sub(due) >= playbackInterval {
+		due = now
+	}
+	return due, max(time.Millisecond, due.Sub(now))
 }
 
 func (h *host) speaker() {

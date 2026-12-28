@@ -196,6 +196,9 @@ func (e *encoder) encode(v any, depth int) error {
 }
 
 type decoder struct {
+	// A dense slide repeats the same keys and easing names thousands of
+	// times. Share short, immutable values within this one record only.
+	words        map[string]any
 	b            []byte
 	depth, nodes int
 }
@@ -321,6 +324,20 @@ func (d *decoder) value(depth int, at recordField) (any, error) {
 		p, err := d.take(count)
 		if err != nil || !utf8.Valid(p) {
 			return nil, invalid("/string")
+		}
+		if len(p) <= 24 {
+			if text, ok := d.words[string(p)]; ok {
+				return text, nil
+			}
+			if len(d.words) < 384 {
+				if d.words == nil {
+					d.words = make(map[string]any)
+				}
+				key := string(p)
+				val := any(key)
+				d.words[key] = val
+				return val, nil
+			}
 		}
 		return string(p), nil
 	}

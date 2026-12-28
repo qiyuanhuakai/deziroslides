@@ -16,8 +16,11 @@ import (
 // Renderer is per show. Bitmap identity and shaped glyph layouts survive
 // scrubbing and camera moves; no pixels persist in the editable document.
 type Renderer struct {
-	strokes traceCache
-	points  pointTiles
+	// Only set on a fresh renderer inside Preview.Render.
+	textPainter *ui.Painter
+	strokes     traceCache
+	discs       discBatch
+	points      pointTiles
 	// PrewarmTraces is set on the live audience renderer. Static exports and
 	// editor previews should not start speculative work.
 	PrewarmTraces bool
@@ -148,9 +151,8 @@ func (r *Renderer) wire(p *ui.Painter, n *Node) {
 		l.draw(p, x-2048, y-50, color)
 	}
 }
-func (r *Renderer) draw(p *ui.Painter, n *Node) {
+func shapeFill(n *Node) (s.Color, float32) {
 	st := n.Style
-	box := ui.Rect{W: n.Width, H: n.Height}
 	fill := st["bg"]
 	if fill == nil {
 		fill = st["fill"]
@@ -163,7 +165,13 @@ func (r *Renderer) draw(p *ui.Painter, n *Node) {
 	if n.Shape == "pill" {
 		radius = min(n.Width, n.Height) / 2
 	}
-	bg := colorOf(fill, def, n.Alpha)
+	return colorOf(fill, def, n.Alpha), radius
+}
+
+func (r *Renderer) draw(p *ui.Painter, n *Node) {
+	st := n.Style
+	box := ui.Rect{W: n.Width, H: n.Height}
+	bg, radius := shapeFill(n)
 	edge := colorOf(st["border"], "transparent", n.Alpha)
 	sw := value(st, "borderWidth", 2)
 	var path *ui.Path
@@ -246,20 +254,48 @@ func (r *Renderer) canvas(key string, w, h int) *ui.Canvas {
 	return canvas
 }
 
-// Opacity applies to the entire face. Multiplying glyph and background
-// alpha separately would tint white lettering during a fade.
-// plainShapeFace identifies shapes with no other content in the face pass.
+// bareShape identifies shapes with no other content in the face pass.
 // The caller must still account for the primitive, motion and highlights.
-func plainShapeFace(n *Node) bool {
+func bareShape(n *Node) bool {
 	return n.Kind == "shape" && n.Text == "" && n.SourceText == "" && n.Plot == nil &&
 		n.Caption == "" && n.Asset == "" && n.Geometry == nil && n.Comparison == nil &&
 		n.Spawn == nil && n.Blur == 0 && len(n.Appearance) == 0 && n.EditText == nil &&
-		!n.Back && n.Mask == "" && n.Style["shadow"] == nil && n.Style["border"] == nil
+		!n.Back && n.Mask == "" && n.Style["shadow"] == nil
+}
+
+func plainShapeFace(n *Node) bool {
+	return n.Style["border"] == nil && bareShape(n)
+}
+
+func singleOutline(n *Node) bool {
+	if n.Style["border"] == nil || len(n.Motion) != 0 || !bareShape(n) {
+		return false
+	}
+	// The fill must be absent even at full opacity. A nearly transparent
+	// face can round to zero for just one frame of a fade.
+	bg := n.Style["bg"]
+	if bg == nil {
+		bg = n.Style["fill"]
+	}
+	return bg == "transparent"
 }
 
 func (r *Renderer) layer(p *ui.Painter, n *Node) {
 	st := n.Style
-	if n.Alpha >= 1 || n.Kind == "image" && n.Caption == "" || n.Kind == "text" && !strings.ContainsAny(n.Text, "<$") && st["bg"] == nil && st["fill"] == nil && st["border"] == nil {
+	// A solid bar has just one source of coverage. Draw it at the final
+	// transform, including rounded ends, instead of allocating and sampling
+	// a separate padded render target for every translucent line segment.
+	if (n.Shape == "rect" || n.Shape == "pill") && plainShapeFace(n) && st["borderDash"] == nil && st["clip"] != true {
+		ink, radius := shapeFill(n)
+		if ink.A != 0 {
+			p.Fill(ui.Rect{W: n.Width, H: n.Height}, ink, radius)
+		}
+		return
+	}
+	// A hollow shape has only one stroke. Preserve its vector edges at
+	// the final scale without allocating an intermediate color surface.
+	// Compound faces still fade as a unit so glyphs don't pick up the fill.
+	if n.Alpha >= 1 || singleOutline(n) || n.Kind == "image" && n.Caption == "" || n.Kind == "text" && !strings.ContainsAny(n.Text, "<$") && st["bg"] == nil && st["fill"] == nil && st["border"] == nil {
 		r.draw(p, n)
 		return
 	}
@@ -317,6 +353,7 @@ func (r *Renderer) paint(p *ui.Painter, box ui.Rect, f *Delta, alpha bool) {
 	r.strokes.stats = TraceStats{}
 	scale := min(box.W/f.Width, box.H/f.Height)
 	r.frameID++
+	r.strokes.nextFrame(r.frameID)
 	r.points.sweep(r.frameID)
 	r.preparePoints(p, &f.Frame)
 	defer clear(r.points.active)
@@ -328,6 +365,13 @@ func (r *Renderer) paint(p *ui.Painter, box ui.Rect, f *Delta, alpha bool) {
 	r.renderScale = scale * max(1, p.Scale()) * max(1, f.View.Zoom)
 	if r.PrewarmTraces {
 		r.primeTraces(p, &f.Frame)
+		// During full-screen entry the screen scale is known before
+		// MyGo's animation heuristics settle. Skip intermediate raster
+		// sizes only for text aligned to the slide itself.
+		if viewport, ok := any(p).(interface{ SetViewportTextScale(float32) float32 }); ok && p.Accelerated() && !f.Camera && (f.View.Zoom == 0 || f.View.Zoom == 1) {
+			previous := viewport.SetViewportTextScale(scale)
+			defer viewport.SetViewportTextScale(previous)
+		}
 	}
 	defer r.finishFrame()
 	w, h := f.Width*scale, f.Height*scale

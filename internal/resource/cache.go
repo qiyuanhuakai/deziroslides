@@ -80,7 +80,13 @@ type Stats struct {
 	Reasons  map[string]uint64 `json:"evictionCount"`
 }
 
+type visibleSet struct {
+	kind  Kind
+	since time.Time
+}
+
 type Pool struct {
+	visible            map[Scope]visibleSet
 	mu                 sync.Mutex
 	entries            map[Key]*entry
 	work               map[Key]*flight
@@ -134,6 +140,17 @@ func (p *Pool) Snapshot() Stats {
 	}
 	return out
 }
+
+// CanRetain estimates whether an optional cache entry can grow by extra
+// bytes without displacing the inputs that make the next frame fast.
+// It is an admission hint. Reserve and Put still enforce the shared budget.
+func (p *Pool) CanRetain(k Kind, extra int64) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	u := p.usage(k)
+	return !p.pressure && extra >= 0 && extra <= u.Limit-u.total() && extra <= p.limit-p.total
+}
+
 func (p *Pool) PrefetchOK() bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -203,6 +220,22 @@ func (p *Pool) trimLocked() {
 	}
 }
 
+// BeginVisible protects assets of the active presentation step from
+// idle sweeping while the speaker pauses. They remain fully charged and
+// eligible for eviction by the normal byte limits. Begin the next step
+// before looking up its resources, so old inputs can expire independently.
+func (p *Pool) BeginVisible(scope Scope, kind Kind) {
+	if scope == 0 {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.visible == nil {
+		p.visible = make(map[Scope]visibleSet)
+	}
+	p.visible[scope] = visibleSet{kind, time.Now()}
+}
+
 // Forget detaches entries immediately. A live frame keeps its pinned values
 // until its last lease is released, even if the same key has since been reused.
 func (p *Pool) Forget(scope Scope) {
@@ -211,6 +244,7 @@ func (p *Pool) Forget(scope Scope) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	delete(p.visible, scope)
 	for k := range p.work {
 		if k.Owner == scope {
 			delete(p.work, k)
@@ -278,6 +312,9 @@ func (p *Pool) Sweep(now time.Time) {
 		e := pos.Value.(*entry)
 		pos = pos.Prev()
 		if e.pins > 0 {
+			continue
+		}
+		if v, ok := p.visible[e.key.Owner]; ok && e.key.Kind == v.kind && !e.used.Before(v.since) {
 			continue
 		}
 		age := now.Sub(e.used)

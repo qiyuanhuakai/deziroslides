@@ -26,7 +26,7 @@ type mathRuns struct {
 	draw  []mathRun
 }
 
-func (a *mathRuns) split(src string, size float32, ink s.Color, add func(string), place func(formulaBox)) {
+func (a *mathRuns) split(painter *ui.Painter, src string, size float32, ink s.Color, add func(string), place func(formulaBox)) {
 	start := 0
 	for _, bounds := range inlinePattern.FindAllStringIndex(src, 256) {
 		l, r := bounds[0], bounds[1]
@@ -47,7 +47,7 @@ func (a *mathRuns) split(src string, size float32, ink s.Color, add func(string)
 		if err != nil {
 			continue
 		}
-		box := tree.layout(size, 0)
+		box := tree.layoutFor(painter, size, 0)
 		if box.width <= 0 {
 			continue
 		}

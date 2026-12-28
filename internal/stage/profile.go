@@ -1,11 +1,14 @@
 package stage
 
 import (
+	"image"
+	"maps"
 	"runtime"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/qiyuanhuakai/deziroslides/internal/resource"
+	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
 // CacheBytes reports local references, not an extra charge for shared pixels.
@@ -35,6 +38,31 @@ func (r *Renderer) initCaches() {
 	r.rasterized = resource.Table[svgKey, *ui.Bitmap]{Owner: r.scope, Kind: resource.SVG}
 	r.composites = resource.Table[string, *ui.Canvas]{Owner: r.scope, Kind: resource.Surfaces}
 	r.cleanup = runtime.AddCleanup(r, (*bitmapViews).releaseAll, r.cache)
+}
+
+// Preview carries only immutable presentation inputs across the thread
+// boundary. It has no access to the live renderer or its media callbacks.
+type Preview struct {
+	resources store.O
+	fonts     map[string]string
+	noStep    string
+}
+
+func (r *Renderer) StaticPreview() Preview {
+	return Preview{r.resources, maps.Clone(r.fonts), r.NoStep}
+}
+
+// RenderDraw lends the callback a private text system. Its fonts and
+// layouts must stay together and must not survive the callback. A shared
+// layout would let two different text locks guard the very same font.
+func (v Preview) Render(f *Delta, width, height int) *image.RGBA {
+	return ui.RenderDraw(width, height, 1, func(p *ui.Painter, box ui.Rect) {
+		r := NewRenderer()
+		defer r.Release()
+		r.resources, r.fonts, r.NoStep = v.resources, v.fonts, v.noStep
+		r.textPainter = p
+		r.Paint(p, box, f)
+	})
 }
 
 // Release detaches scoped resources without invalidating already-recorded

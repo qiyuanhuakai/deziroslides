@@ -32,18 +32,42 @@ type traceLayerKey struct {
 	stamp     uint64
 	hardware  bool
 }
+
+// Shader.DrawInstances copies its input. Each renderer can reuse the same
+// typed uniforms across all stationary masks and moving tips.
+type coverageBindings struct {
+	values            *shader.Values
+	x, y, ink, corner shader.Uniform
+}
+
+func (b *coverageBindings) options(mask *ui.Bitmap, inv ui.Matrix, ink s.Color, corner ui.Point) shader.Options {
+	if b.values == nil {
+		sh := coverageProgram()
+		b.values = sh.NewValues()
+		b.x, b.y = sh.Uniform("InvX"), sh.Uniform("InvY")
+		b.ink, b.corner = sh.Uniform("Ink"), sh.Uniform("Corner")
+	}
+	b.values.Vec3(b.x, inv.A, inv.C, inv.X).Vec3(b.y, inv.B, inv.D, inv.Y)
+	b.values.Color(b.ink, ink).Vec2(b.corner, corner.X, corner.Y)
+	return shader.Options{Images: [4]*ui.Bitmap{mask}, Values: b.values}
+}
+
 type traceCache struct {
-	pages   resource.Table[traceKey, *traceStencil]
-	layers  resource.Table[traceLayerKey, *traceSurface]
-	owners  map[traceKey]traceLayerKey
-	rects   []ui.Rect
-	data    []float32
-	draws   []traceDraw
-	partial []traceTileRef
-	tips    []traceTip
-	points  []ui.Point
-	stats   TraceStats
-	seen    map[traceLayerKey]uint64
+	bindings        coverageBindings
+	atlas           resource.Table[int, traceSheet]
+	frame, cachedAt uint64
+	pending         []tipKey
+	pages           resource.Table[traceKey, *traceStencil]
+	layers          resource.Table[traceLayerKey, *traceSurface]
+	owners          map[traceKey]traceLayerKey
+	rects           []ui.Rect
+	data            []float32
+	draws           []traceDraw
+	partial         []traceTileRef
+	tips            []traceTip
+	points          []ui.Point
+	stats           TraceStats
+	seen            map[traceLayerKey]uint64
 }
 
 // TraceStats describes work actually recorded by this renderer. It measures
@@ -59,6 +83,7 @@ func (r *Renderer) TraceStats() TraceStats { return r.strokes.stats }
 func (c *traceCache) init(scope resource.Scope) {
 	c.pages.Owner, c.pages.Kind = scope, resource.Traces
 	c.layers.Owner, c.layers.Kind = scope, resource.Traces
+	c.atlas.Owner, c.atlas.Kind = scope, resource.Traces
 }
 
 type traceDraw struct {
@@ -165,22 +190,20 @@ type traceSurface struct {
 }
 
 func (q *traceStencil) cost() int64 {
-	return 384 + q.sheet.bytes + int64(cap(q.curve.pts))*16 + int64(cap(q.curve.tiles))*32 + int64(cap(q.sheet.boxes))*12
+	return 384 + q.sheet.bytes + int64(cap(q.curve.pts))*16 + int64(cap(q.curve.tiles))*32 + int64(cap(q.sheet.boxes))*12 + int64(cap(q.sheet.offsets))*2 + int64(cap(q.curve.gaps))*24
 }
 func (c *traceCache) lookup(key traceKey) *traceStencil {
-	if page, ok := c.pages.Get(key); ok {
-		return page
-	}
 	if owner, ok := c.owners[key]; ok {
 		if layer, ok := c.layers.Get(owner); ok {
 			return layer.retained[key]
 		}
 		delete(c.owners, key)
 	}
-	return nil
+	page, _ := c.pages.Get(key)
+	return page
 }
 
-func (c *traceCache) prepare(draws []traceDraw) {
+func (c *traceCache) prepare(draws []traceDraw, live bool) {
 	var missing []int
 	var unique map[traceKey]int
 	for i := range draws {
@@ -225,12 +248,12 @@ func (c *traceCache) prepare(draws []traceDraw) {
 				if curve == nil {
 					continue
 				}
-				n := int64(len(curve.tiles))*(traceStride*traceStride+64) + int64(cap(curve.pts))*16
+				n := int64(len(curve.tiles)+len(curve.gaps))*(traceStride*traceStride+64) + int64(cap(curve.pts))*16
 				if bytes.Add(n) > limit {
 					continue
 				}
 				pending[k] = resource.Shared.Reserve(resource.Traces, n)
-				d.page = &traceStencil{curve, curve.pack(curve.tiles, curve.cut(1))}
+				d.page = &traceStencil{curve, curve.fullSheet(live)}
 				bytes.Add(d.page.cost() - n)
 			}
 		})
@@ -253,26 +276,39 @@ func (c *traceCache) prepare(draws []traceDraw) {
 	}
 }
 
+// A device canvas retains its replay inputs. Do not charge the same paths
+// to a second snapshot (a presenter view, or a shrinking completed run on
+// reverse playback). Evicting a large snapshot can otherwise leave *both*
+// windows rebuilding every path on the same frame.
+func (c *traceCache) deviceLayerCost(draws []traceDraw, size int64) (int64, bool) {
+	extra := size * 2
+	for i := range draws {
+		d := &draws[i]
+		if _, owned := c.owners[d.key]; owned {
+			return 0, false
+		}
+		if d.page != nil {
+			extra += int64(len(d.page.curve.tiles))*96 + 512
+		}
+	}
+	return extra, resource.Shared.CanRetain(resource.Traces, extra)
+}
+
 func (c *traceCache) remember(key traceLayerKey, bmp *ui.Bitmap, draws []traceDraw, size int64) {
 	layer := &traceSurface{bitmap: bmp}
 	if key.hardware {
-		size *= 2
 		if c.owners == nil || len(c.owners) > 2048 {
 			c.owners = make(map[traceKey]traceLayerKey)
 		}
-		layer.retained = make(map[traceKey]*traceStencil)
+		layer.retained = make(map[traceKey]*traceStencil, len(draws))
 		for i := range draws {
 			d := &draws[i]
-			if d.page == nil {
-				continue
-			}
-			size += int64(len(d.page.curve.tiles))*96 + 512
-			if layer.retained[d.key] == nil {
+			if d.page != nil && layer.retained[d.key] == nil {
 				layer.retained[d.key] = d.page
 				size += d.page.cost()
 			}
 		}
-		// An oversized surface should not evict its reusable component paths.
+		// Some inputs may have already fallen out of the cache.
 		if size > resource.Shared.Limit()*7/10 {
 			return
 		}
@@ -294,6 +330,7 @@ func inverseTrace(m ui.Matrix) ui.Matrix {
 
 var coverageProgram = sync.OnceValue(func() *shader.Shader {
 	return shader.MustCompile(`package main
+// deziroslides:coverage/padded-v1
 var InvX,InvY vec3
 var Ink vec4
 var Corner vec2
@@ -341,9 +378,7 @@ func (c *traceCache) tiles(p *ui.Painter, sheet traceSheet, tiles []traceTileRef
 		if len(c.rects) == 0 {
 			return
 		}
-		opts := shader.Options{Images: [4]*ui.Bitmap{sheet.mask}, Uniforms: map[string]any{
-			"InvX": [3]float32{inv.A, inv.C, inv.X}, "InvY": [3]float32{inv.B, inv.D, inv.Y}, "Ink": ink, "Corner": [2]float32{corner.X, corner.Y},
-		}}
+		opts := c.bindings.options(sheet.mask, inv, ink, corner)
 		c.stats.DeviceBatches++
 		coverageProgram().DrawInstances(p, shader.Instances{Rects: c.rects, Data: c.data, Stride: 7}, opts)
 		c.rects = c.rects[:0]
@@ -351,7 +386,13 @@ func (c *traceCache) tiles(p *ui.Painter, sheet traceSheet, tiles []traceTileRef
 	}
 	for i, t := range tiles {
 		if t.last >= end {
-			continue
+			if t.first > end {
+				continue
+			}
+			i = sheet.prefix(i, end)
+			if i < 0 {
+				continue
+			}
 		}
 		x, y := float32(t.x), float32(t.y)
 		b := sheet.boxes[i]
@@ -389,20 +430,68 @@ func (c *traceCache) visit(d *traceDraw, emit func(traceSheet, []traceTileRef, i
 	if cut.at == len(curve.pts) {
 		return
 	}
+	c.forgetTips()
 	c.partial = c.partial[:0]
-	for _, t := range curve.tiles {
-		if t.first <= cut.at && t.last >= cut.at {
+	for j, t := range curve.tiles {
+		if t.first <= cut.at && t.last >= cut.at && d.page.sheet.prefix(j, cut.at) < 0 {
 			c.partial = append(c.partial, t)
 		}
 	}
 	c.stats.TipTiles += len(c.partial)
 	tip := curve.pack(c.partial, cut)
+	tip.transient()
 	emit(tip, c.partial, len(curve.pts), ink)
+}
+
+// Only moving tips get this hint. They are immutable for the lifetime of
+// the command and their pixels remain available for a later replay. The
+// static stroke sheets keep their ordinary cache and restore policy.
+func (s traceSheet) transient() {
+	if s.mask == nil {
+		return
+	}
+	if v, ok := any(s.mask).(interface{ MarkTransientMask() }); ok {
+		v.MarkTransientMask()
+	}
 }
 
 type traceTip struct {
 	cut        traceCut
 	first, end int
+}
+
+// The audience and presenter often paint the same cut at the same device
+// scale. The mask depends only on the stroke and its progress. Colors,
+// transforms, clips and z order are still applied in each view.
+type tipKey struct {
+	stroke   traceKey
+	fraction float32
+}
+
+func (c *traceCache) nextFrame(frame uint64) {
+	c.frame = frame
+	if c.cachedAt != 0 && frame > c.cachedAt+1 {
+		c.forgetTips()
+	}
+}
+
+func (c *traceCache) forgetTips() {
+	if c.cachedAt != 0 {
+		c.atlas.Drop(0)
+		c.cachedAt = 0
+	}
+}
+
+func (c *traceCache) reuseTips(draws []traceDraw) (traceSheet, bool) {
+	if c.cachedAt == 0 || len(c.pending) != len(draws) {
+		return traceSheet{}, false
+	}
+	for i, d := range draws {
+		if d.page == nil || c.pending[i] != (tipKey{d.key, d.fraction}) {
+			return traceSheet{}, false
+		}
+	}
+	return c.atlas.Get(0)
 }
 
 // Mix only the coverage data, never the compositing order. Uploading a
@@ -419,7 +508,12 @@ func (c *traceCache) tipAtlas(draws []traceDraw) (traceSheet, []traceTip) {
 	if active < 2 {
 		return traceSheet{}, nil
 	}
+	if s, ok := c.reuseTips(draws); ok {
+		c.stats.TipTiles += len(c.partial)
+		return s, c.tips
+	}
 	c.tips = slices.Grow(c.tips[:0], len(draws))[:len(draws)]
+	c.forgetTips()
 	c.partial = c.partial[:0]
 	for i := range draws {
 		d := &draws[i]
@@ -428,8 +522,8 @@ func (c *traceCache) tipAtlas(draws []traceDraw) (traceSheet, []traceTip) {
 			curve := d.page.curve
 			tip.cut = curve.cut(d.fraction)
 			if tip.cut.at < len(curve.pts) {
-				for _, t := range curve.tiles {
-					if t.first <= tip.cut.at && t.last >= tip.cut.at {
+				for j, t := range curve.tiles {
+					if t.first <= tip.cut.at && t.last >= tip.cut.at && d.page.sheet.prefix(j, tip.cut.at) < 0 {
 						// Bound the temporary atlas for pathological self-intersections.
 						if len(c.partial) == 4096 {
 							return traceSheet{}, nil
@@ -444,13 +538,25 @@ func (c *traceCache) tipAtlas(draws []traceDraw) (traceSheet, []traceTip) {
 	}
 	c.stats.TipTiles += len(c.partial)
 	current := 0
-	sheet := packTraceSheet(true, c.partial, func(r *traceRaster, index int) []byte {
+	sheet := packTraceSheet(true, len(c.partial), func(r *traceRaster, index int) []byte {
 		// packTraceSheet samples once in source order before rearranging tiles.
 		for index >= c.tips[current].end {
 			current++
 		}
 		return r.tile(draws[current].page.curve, c.partial[index], c.tips[current].cut)
 	})
+	sheet.transient()
+	if c.frame != 0 && sheet.mask != nil && sheet.bytes <= 2*resource.MiB {
+		c.pending = slices.Grow(c.pending[:0], len(draws))[:len(draws)]
+		for i := range draws {
+			if draws[i].page == nil {
+				return sheet, c.tips
+			}
+			c.pending[i] = tipKey{draws[i].key, draws[i].fraction}
+		}
+		c.atlas.Put(0, sheet, sheet.bytes+int64(len(sheet.boxes))*16)
+		c.cachedAt = c.frame
+	}
 	return sheet, c.tips
 }
 
@@ -525,7 +631,7 @@ func (r *Renderer) paintTraceRun(p *ui.Painter, f *Frame, i int, alpha float32, 
 		if (reuse || !hardware) && r.traceLayer(p, f, run, view, hardware, reuse) {
 			return
 		}
-		c.prepare(run)
+		c.prepare(run, r.PrewarmTraces)
 		c.record(p, run, inverseTrace(view), view.Then(ui.Matrix{A: p.Scale(), D: p.Scale()}))
 	}
 	// Isolate large completed runs. Adjacent active and short runs share
@@ -613,8 +719,13 @@ func (r *Renderer) traceLayer(p *ui.Painter, f *Frame, draws []traceDraw, view u
 				return false
 			}
 		}
-		c.prepare(draws)
+		c.prepare(draws, r.PrewarmTraces)
+		size := int64(w*h)*4 + 256
 		if hardware {
+			var fits bool
+			if size, fits = c.deviceLayerCost(draws, size); !fits {
+				return false
+			}
 			end := resource.Shared.Reserve(resource.Traces, int64(w*h)*8)
 			surface := ui.NewCanvas(w, h)
 			// A device replay may need the original immutable commands.
@@ -636,7 +747,7 @@ func (r *Renderer) traceLayer(p *ui.Painter, f *Frame, draws []traceDraw, view u
 			layer = c.composite(draws, local, w, h)
 		}
 		if reuse {
-			c.remember(key, layer, draws, int64(w*h)*4+256)
+			c.remember(key, layer, draws, size)
 		}
 	}
 	r.used += w * h

@@ -214,6 +214,9 @@ func (h *host) openEditor(p *store.Project, starter bool) bool {
 					return
 				}
 				h.refresh()
+				if h.show == nil {
+					requestReclaim()
+				}
 			})
 		}()
 	}

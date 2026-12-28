@@ -28,3 +28,27 @@ go test -modfile="$M" -tags mygo_nowebview,dzs_graphics ./internal/graphics .
 ```
 
 An ordinary `go test -tags mygo_nowebview ./...` uses upstream MyGo without those hooks. Such builds label the missing diagnostics and disable the preference control. See [dense strokes](dense-strokes.md) and [frame transport](frame-stream.md) for stage-level behavior.
+
+## MyGo build changes in v0.4.22
+
+[The build script](../scripts/native-gpu.mjs) verifies MyGo [v1.0.0-beta.17](https://github.com/egoist/mygo/releases/tag/v1.0.0-beta.17) against `go.sum`, copies the module and checks every replacement site for a single match. The private copy changes 15 source files and adds 13 implementation files plus four tests. The [templates](../scripts/mygo) and two files from [internal/graphics](../internal/graphics) describe the additions. A plain build omits these extensions.
+
+| Area | What DeziroSlides adds | Upstream context |
+| --- | --- | --- |
+| Adapter selection and recovery | Rank Windows adapters, respect explicit choices and try compatible devices after initialization failure. On Linux, prefer the compositor's default and constrain Vulkan alternatives. | Selection and retry are application policies. [MyGo #2981](https://github.com/egoist/mygo/issues/2981) describes the historical cross-adapter risk. |
+| Diagnostics | Attribute time to drawing, masks, texture transfers and presentation. Record the actual backend for each window. | These counters support app diagnostics. They do not measure monitor scanout. |
+| Image and glyph reuse | On D3D11, share eligible textures across presentation windows, detach updated bitmaps and retire temporary masks early. Rebuild released stroke pixels from the source on demand. | Upstream already shares [devices](https://github.com/egoist/mygo/issues/1517) and trims [idle resources](https://github.com/egoist/mygo/issues/3329). These extensions use knowledge of the slide lifetime. |
+| Dense effects | Batch ordered discs, reuse instance buffers and select a specialized shader for padded coverage tiles. | These are renderer optimizations. [MyGo #4143](https://github.com/egoist/mygo/issues/4143) discusses general batch coalescing. Its scope differs from drawing a sequence of overlapping translucent dots. |
+| Text | Settle glyphs at a known slide scale and warm a limited number of upcoming labels between draws. | These hooks depend on the slide viewport and the next transition. The concurrency fix below works with stock MyGo. |
+
+### Concurrent preview text
+
+`ui.RenderDraw` supplies a private text system. Use `p.ShapeText` and `p.ShapeRichText` on that painter, including for equation glyphs. A layout created by the package-level functions can refer to a shared font. Two offscreen jobs drawing it under different text-system locks can race on DirectWrite's lazy `Font.usesIntegerPPEM` flags. A Windows race test reproduced this with stock beta.16 and beta.17. [MyGo #4382](https://github.com/egoist/mygo/issues/4382) discusses related API coverage. The preview renderer confines its layouts to one callback and drops them before returning the text system to the pool.
+
+The Windows release check covers concurrent previews, rich text, formulas and editor thumbnails with the same MyGo source as the release binaries. The application also tests `ui.RenderDraw` without the graphics extension.
+
+### Fixes taken from upstream
+
+A Windows stress run on beta.16 completed the slide changes but reported a race at shutdown. A final `RunOnMain` called `Backend.Signal` while `Backend.Exiting` cleared the hidden window handle. [MyGo #4663](https://github.com/egoist/mygo/pull/4663) synchronizes those posts with teardown in beta.17. The graphics extension preserves upstream activity tracking and shutdown code.
+
+The [rich-text context menu](https://github.com/egoist/mygo/issues/4690) and [Windows automation socket discovery](https://github.com/egoist/mygo/issues/4691) fixes also ship in beta.17. Our editor uses localized edit items. The automation test still specifies its own endpoint to isolate test runs. The production MCP server communicates over standard input and output.
