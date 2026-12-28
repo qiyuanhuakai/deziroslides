@@ -16,7 +16,7 @@ import (
 type clockMark struct {
 	ms               int
 	op, object, kind string
-	instant          bool
+	instant, finish  bool
 }
 type clockEvents struct {
 	all    []clockMark
@@ -38,16 +38,16 @@ func compileEvents(p *store.Plan, index int) *clockEvents {
 	duration := p.At(index).Duration
 	src, offset := stepTiming(p, index)
 	step := p.At(src)
-	add := func(ms int, op, owner, kind string, instant bool) {
+	add := func(ms int, op, owner, kind string, instant, finish bool) {
 		ms -= offset
 		if ms >= 0 && ms <= duration {
-			e.all = append(e.all, clockMark{ms, op, owner, kind, instant})
+			e.all = append(e.all, clockMark{ms, op, owner, kind, instant, finish})
 		}
 	}
 	for _, tr := range step.Tracks {
-		add(tr.Start, "o"+tr.OpID, tr.ID, tr.Action, tr.End == tr.Start)
+		add(tr.Start, "o"+tr.OpID, tr.ID, tr.Action, tr.End == tr.Start, false)
 		if tr.End != tr.Start {
-			add(tr.End, "o"+tr.OpID, tr.ID, tr.Action, false)
+			add(tr.End, "o"+tr.OpID, tr.ID, tr.Action, false, true)
 		}
 	}
 	for _, tr := range step.Motion {
@@ -60,18 +60,28 @@ func compileEvents(p *store.Plan, index int) *clockEvents {
 		ratios := nodeRatios(a)
 		for i, owner := range targets {
 			start, end := targetClock(tr, i, len(targets))
-			add(int(math.Round(start)), id, owner, store.Str(a["kind"]), tr.Start == tr.End)
+			add(int(math.Round(start)), id, owner, store.Str(a["kind"]), tr.Start == tr.End, false)
 			if tr.End != tr.Start {
 				for _, t := range ratios {
 					if t > 0 && t < 1 {
-						add(int(math.Round(start+(end-start)*t)), id, owner, store.Str(a["kind"]), false)
+						add(int(math.Round(start+(end-start)*t)), id, owner, store.Str(a["kind"]), false, false)
 					}
 				}
-				add(int(math.Round(end)), id, owner, store.Str(a["kind"]), false)
+				add(int(math.Round(end)), id, owner, store.Str(a["kind"]), false, false)
 			}
 		}
 	}
-	slices.SortStableFunc(e.all, func(a, b clockMark) int { return a.ms - b.ms })
+	slices.SortStableFunc(e.all, func(a, b clockMark) int {
+		// The compiler completes running operations before applying new
+		// operations at the same boundary. Preserve authored order at ties.
+		if a.ms == b.ms && a.finish != b.finish {
+			if a.finish {
+				return -1
+			}
+			return 1
+		}
+		return a.ms - b.ms
+	})
 	return e
 }
 func targetClock(tr store.MotionTrack, i, n int) (float64, float64) {

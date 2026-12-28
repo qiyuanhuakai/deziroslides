@@ -59,6 +59,9 @@ func (t *motionTimeline) stopChoices() []desktop.Choice {
 }
 func (t *motionTimeline) laneChoices(l *seqLane) []desktop.Choice {
 	list := "seqTiming seqEarlier seqLater seqMoveStep seqAlignStart seqAlignEnd seqStagger seqScale seqDuration"
+	if l.legacy && len(store.OperationValues(l.raw)) > 0 {
+		list = "seqValues " + list
+	}
 	if !l.legacy {
 		list += " copy seqPaste seqRetarget seqReverse seqDisable"
 	}
@@ -256,6 +259,8 @@ func (t *motionTimeline) run(op string) {
 			return
 		}
 		t.commit(cmds)
+	case "seqValues":
+		t.editValues(l)
 	case "seqStagger", "seqScale", "seqDuration", "seqTiming", "seqRetarget", "seqMoveStep":
 		if l != nil {
 			t.timingDialog(op, l)

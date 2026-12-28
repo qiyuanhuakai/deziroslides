@@ -97,7 +97,7 @@ func commandSchema() O {
 			case "brief", "mapping", "action", "element", "step", "op", "slide", "scene", "section", "patch", "record":
 				rule = O{"type": "object"}
 			case "operation":
-				rule = O{"enum": strings.Fields("insert patch replace remove move unlock duplicate split join unjoin delete_stop insert_key patch_key remove_key")}
+				rule = O{"enum": strings.Fields("insert patch patch_values replace remove move unlock duplicate split join unjoin delete_stop insert_key patch_key remove_key")}
 			case "index", "at_ms", "hold_ms":
 				rule = O{"type": "integer", "minimum": 0}
 				if k != "index" {

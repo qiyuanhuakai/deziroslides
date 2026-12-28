@@ -125,3 +125,15 @@ Use **Edit this branch** from the interaction simulator or a paused interactive 
 Scrubbing evaluates the same simulated variables, layers and view without replaying input, navigation or sound. Object edits change the source. The simulation stays in the editor window and never changes the starting state for previews, thumbnails, playback or export.
 
 Return to the same step to resume. **Reset branch** clears the simulation for that step while keeping document edits and the current time. Returning to the content view or changing the relevant interaction definitions also clears it. Undo cannot restore a discarded simulation.
+
+## 同一毫秒有多条变化
+
+将时间尺停在标记上，从步骤菜单打开「此刻的动作」。列表先显示刚结束的普通动作，再按执行顺序列出该时刻的变化。选择一次即时变化，或在动画轨道菜单选择「编辑动作值」。对照动作 ID、目标和作用范围，单独修改这条动作已有的文本、数值、显隐或样式。这里显示原始值，左侧预览展示整帧。
+
+如果同一毫秒后执行的动作又修改了这个字段，面板会指出覆盖它的动作 ID。修改前一条动作不会改动后一条。点击「预览更改」后再应用。锁定片段需先解锁。原来的相对时序、后续覆盖和其他通道保持不变。
+
+## Multiple changes at the same instant
+
+Stop on a marker and open **Actions here** from the step menu. Finishing operations come first. Select an instantaneous change or choose **Edit action values** in the timeline. Check the target, ID and scope. The fields show that operation's own values while the preview shows the complete frame.
+
+When another operation takes over the same field at the same instant, the form identifies it. Edit only the intended text, number, visibility or style. Preview before applying. Relative timing, other fields and later actions remain intact. Unlock locked clips before editing.

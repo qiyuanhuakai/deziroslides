@@ -55,7 +55,7 @@ Read a bounded context first. Review the affected fields before direct writes. S
 | `replace_text`、`replace_font` | 批量替换。确认是否纳入备注、页面标题和共享定义。字体替换使用 `family` 和 `replacement`。 |
 | `edit_part` | 用 `part` 加稳定的 `row_id` 和 `column_id` 定位。例如 `point` 改数据点外观，`value` 改值标签。用 `patch`、`unset` 逐项改样式，`label: null` 恢复自动标签。 |
 | `edit_grid` | 数据源使用 `dataset_id`，编辑项放在 `edits`。有多个使用者时明确选择 `mode: "shared"` 或 `mode: "local"`。后者为当前对象分出数据源。 |
-| `edit_timeline` | 先定位 `step_id`，再用 `action_id` 或 `op_id` 定位动作。`insert_key`、`patch_key` 和 `remove_key` 用 `key_time` 定位。删除停顿和合并须明确确认，并处理已有引用。 |
+| `edit_timeline` | 先定位 `step_id`，再用 `action_id` 或 `op_id` 定位动作。`patch_values` 按 `op_id` 修改已有字段，例如 `{"patch":{"content":"标题","style":{"fontSize":40}}}`，保留时间、作用范围和其余字段。`insert_key`、`patch_key` 和 `remove_key` 用 `key_time` 定位。删除停顿和合并须明确确认，并处理已有引用。 |
 
 Read `dzs commands TYPE --json` offline and check the connected server's capabilities. Address elements by scene and ID. Supply the exact previous text for a Unicode code point range. Change a chart label with `edit_part` and use `edit_grid` for source values. Choose local or shared scope explicitly for reused data. Timeline key times are normalized from 0 to 1. Preflight the same batch and revision you intend to apply. See the [working example](../scripts/mcp-motion.mjs) for rollback and undo.
 

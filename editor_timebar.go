@@ -30,7 +30,14 @@ func (e *nativeEditor) timeCommand(op string) {
 	}
 	if uid, ok := strings.CutPrefix(op, "timeOp/"); ok {
 		if e.inTime() && e.prepareSeek() {
-			e.revealClockAction(uid, c.ms)
+			at := c.ms
+			e.revealClockAction(uid, at)
+			if t := e.seq; t != nil && t.current() != nil && t.current().uid == uid {
+				l := t.current()
+				if l.legacy && l.start == l.end && l.start == at+t.offset && len(store.OperationValues(l.raw)) > 0 {
+					t.editValues(l)
+				}
+			}
 		}
 		return
 	}
@@ -275,6 +282,7 @@ func (e *nativeEditor) timeBar() {
 				c.changed.Get()
 				return [4]bool{c.enabled, c.playing, c.filter, len(c.focus) > 0 && len(e.selection) == 0}
 			})
+			stamp := ui.NewMemo(func() uint64 { return e.state.Get().Revision })
 			// Rebuild the menu once at a boundary, never on every playback frame.
 			marker := ui.NewMemo(func() int {
 				c.changed.Get()
@@ -315,6 +323,7 @@ func (e *nativeEditor) timeBar() {
 					items = append(items, desktop.Choice{Label: t("step"), Children: cues})
 				}
 				if ms := marker.Get(); ms >= 0 {
+					stamp.Get()
 					if ops := e.clockChoices(ms); len(ops) > 0 {
 						items = append(items, desktop.Choice{Label: fmt.Sprintf("%s · %d", t("timeChanges"), len(ops)), Children: ops})
 					}
@@ -460,6 +469,9 @@ func (e *nativeEditor) clockChoices(ms int) []desktop.Choice {
 		name := lane.visualName(e.seq)
 		if name == "" {
 			name = event.kind
+		}
+		if event.object != "" {
+			name += " · " + event.object
 		}
 		label := fmt.Sprintf("%d   %s · %s", len(out)+1, name, event.op[1:])
 		out = append(out, desktop.Choice{ID: "timeOp/" + event.op, Label: label})

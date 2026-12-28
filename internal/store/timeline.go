@@ -191,6 +191,11 @@ func editTimeline(d, scene, c O) error {
 		return issue("USER_LAYOUT_LOCKED", "/"+field, id, name)
 	}
 	switch op {
+	case "patch_values":
+		if !legacy || Has(c, "unset") || Has(c, "action") {
+			return bad("op_id")
+		}
+		return patchOperationValues(rec, Obj(c["patch"]))
 	case "insert_key", "patch_key", "remove_key":
 		if legacy || rec["kind"] != "keyframes" {
 			return bad("action_id")

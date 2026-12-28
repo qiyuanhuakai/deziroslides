@@ -49,7 +49,7 @@ func (d *editDialog) show() {
 	}
 	d.previewImage = ui.NewSignal[*ui.Bitmap](nil)
 	switch d.kind {
-	case "seqMoveStep", "seqTiming", "seqOffsetKeys", "seqSpreadKeys", "seqStagger", "seqScale", "seqDuration", "seqRetarget", "seqReanchor", "seqJoin", "seqKeyValue", "seqReviewKey", "spaceMotion", "motionEditor", "motionAdvanced", "motionTransition", "changeTransition", "motionArrange", "motionStyle", "motionLibrary", "timeEditor":
+	case "seqValues", "seqMoveStep", "seqTiming", "seqOffsetKeys", "seqSpreadKeys", "seqStagger", "seqScale", "seqDuration", "seqRetarget", "seqReanchor", "seqJoin", "seqKeyValue", "seqReviewKey", "spaceMotion", "motionEditor", "motionAdvanced", "motionTransition", "changeTransition", "motionArrange", "motionStyle", "motionLibrary", "timeEditor":
 		d.player = ui.NewSignal[*draftPlayback](nil)
 		d.width = 1040
 	}
