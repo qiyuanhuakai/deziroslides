@@ -1,12 +1,12 @@
 {
   "target": "linux-amd64",
-  "version": "0.4.20",
-  "date": "2026-12-28T03:44:16Z",
-  "notes": "DeziroSlides v0.4.20",
-  "url": "https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.20/DeziroSlides-0.4.20-linux-amd64.update",
-  "size": 43196655,
-  "sha256": "1f07f8a7e722b78c65256ba2264dccdad52662cfad6c0bad558c389e71e24cfd",
-  "signature": "yiBR6U2FyZIlCO3wAVK+e5m81GcYR6w3wekjUVpmMHwADxIw2sPE+N2w5bl3z//2x7NruKajZWFhPA1wWvuSDA==",
-  "signature2": "FJHUBDOwEiVJeRldTUjSrEG3HRPA3VeX5aMNYE6loGTUdmYy5JgZMsHv5VgnKjuCeF1LUnkKS1UstSjveKJLAA==",
-  "proof": "D755wCkW4Uob+xG4QJ7by8R4ibbB9Q+XuDZWCodLznmCLDV2VcAbWDeeJF0u/EJTS9d9j0pbssCcnLr+dDi3CA=="
+  "version": "0.4.21",
+  "date": "2026-12-28T06:02:25Z",
+  "notes": "DeziroSlides v0.4.21",
+  "url": "https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.21/DeziroSlides-0.4.21-linux-amd64.update",
+  "size": 43231079,
+  "sha256": "a812bd89a0fba27107bd4e3dd30ae70d6352684e70684cf31912b6b8b38e27c2",
+  "signature": "p8C/+U076ySyXyYkP0PfsNDr9J6rUmZ6jsTIo12MJCPfSUy0Z6xshx+4WkMN23GCZM1+ks5UaNwzmHbj5NheAQ==",
+  "signature2": "pzW0piQD2k+LAPzLCW/+NVD2INk8qMvvTs2i3mTm9On3gUYS8hEJluSmXYc8TO7UyS5aSOEtV4LVi5lPlwJxCg==",
+  "proof": "a/f2d4yZW2ooiU8acck08k+r3vnGfmTpzwZIND2jLNXfIy+Pq/LJ+BNFNpubhcnZW8PhhsNpJ5OL0L66KoqxAg=="
 }
