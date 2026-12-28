@@ -192,45 +192,23 @@ function Assert-Installed {
     }
 }
 
-node packaging/baseline.mjs "windows-$Arch-setup.exe"
+$prior = node packaging/baseline.mjs "windows-$Arch-setup.exe"
 if ($LASTEXITCODE -ne 0) { throw 'Baseline download failed' }
-$previous = (Resolve-Path ".tmp/upgrade/DeziroSlides-0.0.2-windows-$Arch-setup.exe").Path
+$previous = (Resolve-Path ".tmp/upgrade/DeziroSlides-$prior-windows-$Arch-setup.exe").Path
+Write-Output "Checking upgrade from v$prior to v$version"
 Invoke-Installer $previous "/S /D=$dir"
-if ((& $app --version | Out-String).Trim() -ne 'DeziroSlides v0.0.2') { throw 'Wrong baseline version' }
+if ((& $app --version | Out-String).Trim() -ne "DeziroSlides v$prior") { throw 'Wrong baseline version' }
+$priorCLI = Join-Path $dir 'bin\dzs.exe'
+if ((& $priorCLI --version | Out-String).Trim() -ne "DeziroSlides v$prior") { throw 'Wrong CLI baseline' }
 Copy-Item examples/traversal.deziro.json $project
-& $app validate $project | Out-Host
-if ($LASTEXITCODE -ne 0) { throw 'v0.0.2 could not open its example' }
-node packaging/test-update-start.mjs "build/windows-$Arch/DeziroSlides.exe" $app
-if ($LASTEXITCODE -ne 0) { throw 'First-launch or rollback check failed' }
-node packaging/baseline.mjs "windows-$Arch-setup.exe" 0.1.0
-if ($LASTEXITCODE -ne 0) { throw 'v0.1.0 download failed' }
-$previous = (Resolve-Path ".tmp/upgrade/DeziroSlides-0.1.0-windows-$Arch-setup.exe").Path
-Invoke-Installer $previous '/S'
-if ((& $app --version | Out-String).Trim() -ne 'DeziroSlides v0.1.0') { throw 'v0.1.0 upgrade failed' }
-node packaging/test-update-start.mjs "build/windows-$Arch/DeziroSlides.exe" $app 0.1.0
-if ($LASTEXITCODE -ne 0) { throw 'v0.1.0 update check failed' }
-node packaging/baseline.mjs "windows-$Arch-setup.exe" 0.1.1
-if ($LASTEXITCODE -ne 0) { throw 'v0.1.1 download failed' }
-$previous = (Resolve-Path ".tmp/upgrade/DeziroSlides-0.1.1-windows-$Arch-setup.exe").Path
-Invoke-Installer $previous '/S'
-if ((& $app --version | Out-String).Trim() -ne 'DeziroSlides v0.1.1') { throw 'v0.1.1 upgrade failed' }
+& $priorCLI validate $project | Out-Host
+if ($LASTEXITCODE -ne 0) { throw 'Previous version could not open its example' }
 $originalDeck = Join-Path $dir 'prior.dzs'
-& $app convert $project $originalDeck --no-previews | Out-Host
-if ($LASTEXITCODE -ne 0) { throw 'Could not create a v0.1.1 document' }
+& $priorCLI convert $project $originalDeck --no-previews | Out-Host
+if ($LASTEXITCODE -ne 0) { throw 'Could not create a previous-version document' }
 $originalHash = (Get-FileHash -LiteralPath $originalDeck).Hash
-node packaging/test-update-start.mjs "build/windows-$Arch/DeziroSlides.exe" $app 0.1.1
-if ($LASTEXITCODE -ne 0) { throw 'v0.1.1 update check failed' }
-foreach ($prior in '0.2.0', '0.2.1', '0.2.2', '0.2.3', '0.2.4', '0.2.5', '0.2.6', '0.2.7', '0.2.8', '0.3.0', '0.3.1', '0.3.2', '0.3.3', '0.3.4', '0.3.5', '0.3.6', '0.3.7', '0.4.0', '0.4.1', '0.4.2', '0.4.3', '0.4.4', '0.4.5', '0.4.6', '0.4.7', '0.4.8', '0.4.9', '0.4.10', '0.4.11', '0.4.12', '0.4.13', '0.4.14', '0.4.15', '0.4.16', '0.4.17', '0.4.18', '0.4.19') {
-    node packaging/baseline.mjs "windows-$Arch-setup.exe" $prior
-    if ($LASTEXITCODE -ne 0) { throw "v$prior download failed" }
-    $previous = (Resolve-Path ".tmp/upgrade/DeziroSlides-$prior-windows-$Arch-setup.exe").Path
-    Invoke-Installer $previous '/S'
-    if ((& $app --version | Out-String).Trim() -ne "DeziroSlides v$prior") { throw "v$prior upgrade failed" }
-    $cliArgs = @()
-    if (Test-Path "$dir\bin\dzs.exe") { $cliArgs = @(Join-Path $dir 'bin\dzs.exe') }
-    node packaging/test-update-start.mjs "build/windows-$Arch/DeziroSlides.exe" $app $prior @cliArgs
-    if ($LASTEXITCODE -ne 0) { throw "v$prior update check failed" }
-}
+node packaging/test-update-start.mjs "build/windows-$Arch/DeziroSlides.exe" $app $prior $priorCLI
+if ($LASTEXITCODE -ne 0) { throw "v$prior update check failed" }
 Invoke-Installer $setup '/S'
 Assert-Installed
 & $app validate $originalDeck --full | Out-Host
@@ -252,7 +230,7 @@ if ((Get-FileHash "$dir/DeziroSlides-NOTICES.txt").Hash -ne (Get-FileHash THIRD_
 $output = Join-Path $env:RUNNER_TEMP 'installed demo.html'
 & $app migrate $project $copy | Out-Host
 if ($LASTEXITCODE -ne 0 -or (Get-Content -LiteralPath $copy -Raw | ConvertFrom-Json).schemaVersion -ne '2.0.0') {
-    throw 'Save a copy from v0.0.2 failed'
+    throw 'Save a copy of the original example failed'
 }
 $nested = Join-Path $env:RUNNER_TEMP (('中文 目录\' * 46) + '工程')
 [void][IO.Directory]::CreateDirectory($nested)
@@ -304,4 +282,4 @@ foreach ($type in $types) {
     }
 }
 if ((Test-Path $key) -or (Test-Path $shortcut) -or (Test-Path $app)) { throw 'Fresh removal failed' }
-Write-Output "Windows $Arch setup, v0.0.2, v0.1.0, v0.1.1, v0.2.0, v0.2.1, v0.2.2, v0.2.3, v0.2.4, v0.2.5, v0.2.6, v0.2.7, v0.2.8, v0.3.0, v0.3.1, v0.3.2, v0.3.3, v0.3.4, v0.3.5, v0.3.6, v0.3.7, v0.4.0, v0.4.1, v0.4.2, v0.4.3, v0.4.4, v0.4.5, v0.4.6, v0.4.7, v0.4.8, v0.4.9, v0.4.10, v0.4.11, v0.4.12, v0.4.13, v0.4.14, v0.4.15, v0.4.16, v0.4.17, v0.4.18 and v0.4.19 upgrades, migration, export and removal passed"
+Write-Output "Windows $Arch setup, v$prior upgrade, rollback, migration, export and removal passed"

@@ -1,13 +1,21 @@
 #!/usr/bin/env bash
 # Package binaries produced by scripts/build.mjs. Run from the repository root.
 set -euo pipefail
-version=${1:?usage: bash packaging/build.sh VERSION ARCH}
+version=${1:?usage: bash packaging/build.sh VERSION ARCH [windows|linux|both]}
 arch=${2:?missing architecture}
+platform=${3:-both}
+[[ "$platform" =~ ^(windows|linux|both)$ ]]
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$arch" =~ ^(amd64|arm64)$ ]]
 mkdir -p dist
-bash packaging/thumbnail.sh "$arch"
-node packaging/skill-install.mjs
-makensis -WX -V2 -NOCD -DVERSION="$version" -DARCH="$arch" packaging/windows.nsi
+if [[ "$platform" != linux ]]; then
+  bash packaging/thumbnail.sh "$arch"
+  node packaging/skill-install.mjs
+  makensis -WX -V2 -NOCD -DVERSION="$version" -DARCH="$arch" packaging/windows.nsi
+else
+  # A Linux-only job has no Windows build to generate the icon set.
+  go run ./cmd/resources "$arch" "$version"
+fi
+if [[ "$platform" == windows ]]; then exit 0; fi
 
 root=$(mktemp -d)
 trap 'rm -rf -- "$root"' EXIT

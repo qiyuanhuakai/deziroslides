@@ -10,16 +10,263 @@ concurrency:
   group: stable-release
   cancel-in-progress: false
 jobs:
-  tests:
+  source:
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      reuse: ${{ steps.lookup.outputs.reuse }}
+    steps:
+      - name: Look for successful main CI on this commit
+        id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Only trust a completed push to this repository's main. A PR,
+          # manual run, newer revision, or missing result runs CI here.
+          url="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=$GITHUB_SHA&per_page=10"
+          if runs=$(gh api "$url"); then
+            run=$(jq -r --arg repo "$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" '
+              [.workflow_runs[] | select(.head_repository.full_name == $repo and
+                .head_sha == $sha and .event == "push" and .head_branch == "main" and
+                .status == "completed" and .conclusion == "success")][0].html_url // empty' <<< "$runs")
+            if [[ -n "$run" ]]; then
+              echo "Reusing successful checks from $run" | tee -a "$GITHUB_STEP_SUMMARY"
+              echo "reuse=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "Run the daily checks against this exact revision." >> "$GITHUB_STEP_SUMMARY"
+          echo "reuse=false" >> "$GITHUB_OUTPUT"
+
+  daily:
+    needs: source
+    if: needs.source.outputs.reuse != 'true'
+    uses: ./.github/workflows/ci.yml
+
+  race:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare
+        with:
+          runtime: "true"
+      - run: go test -tags mygo_nowebview -race -count=1 ./...
+
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, edge]
+        shard: [1, 2]
+    runs-on: ${{ matrix.browser == 'edge' && 'windows-latest' || 'ubuntu-24.04' }}
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare
+      - name: Build the native test client
+        run: go build -trimpath -tags mygo_nowebview,mygo_noinspector,e2e -o .tmp/dev$(go env GOEXE) .
+      - name: Test offline HTML and two-window playback
+        working-directory: frontend
+        env:
+          ENGINE: ${{ matrix.browser }}
+          PART: ${{ matrix.shard }}
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            npx playwright install --with-deps "$ENGINE"
+          fi
+          npx playwright test --project="$ENGINE" --shard="$PART/2"
+      - name: Benchmark the software renderer
+        if: matrix.browser == 'chromium' && matrix.shard == 1
+        working-directory: frontend
+        run: node tests/benchmark-motion.mjs --quick --software
+      - uses: actions/upload-artifact@v6
+        if: failure()
+        with:
+          name: traces-${{ matrix.browser }}-${{ matrix.shard }}
+          path: frontend/test-results/**/trace.zip
+
+  installers:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [windows, linux]
+        arch: [amd64, arm64]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare
+      - name: Prepare Linux installer tools
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends desktop-file-utils
+      - name: Prepare Windows installer tools
+        if: matrix.platform == 'windows'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends nsis
+          curl -fsSL --retry 3 --max-time 180 https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64.tar.xz -o "$RUNNER_TEMP/llvm-mingw.tar.xz"
+          echo "7f4e94c4c3a22644d55d161c15c3c0cb4aae2373a83af87e460bb8c0af7058be  $RUNNER_TEMP/llvm-mingw.tar.xz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/llvm-mingw"
+          tar -xf "$RUNNER_TEMP/llvm-mingw.tar.xz" -C "$RUNNER_TEMP/llvm-mingw" --strip-components=1
+          echo "$RUNNER_TEMP/llvm-mingw/bin" >> "$GITHUB_PATH"
+      - name: Build one installer
+        env:
+          TARGET: ${{ matrix.platform }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          version=$(node -p 'require("./frontend/package.json").version')
+          node scripts/build.mjs "$TARGET" "$ARCH" "$version"
+          bash packaging/build.sh "$version" "$ARCH" "$TARGET"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: installer-${{ matrix.platform }}-${{ matrix.arch }}
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true
+          compression-level: 1
+          path: |
+            dist/*-setup.exe
+            dist/*.deb
+            build/windows-*/DeziroSlides.exe
+            build/windows-*/bin/dzs.exe
+            build/windows-*/check-thumbnail.exe
+            build/windows-*/DeziroSlides-Thumbnail.dll
+            build/linux-*/DeziroSlides
+            build/linux-*/bin/dzs
+
+  verify-install:
+    needs: installers
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows
+            os: windows-latest
+            arch: amd64
+          - platform: windows
+            os: windows-11-arm
+            arch: arm64
+          - platform: linux
+            os: ubuntu-24.04
+            arch: amd64
+          - platform: linux
+            os: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v7
+        with:
+          name: installer-${{ matrix.platform }}-${{ matrix.arch }}
+      - name: Check Windows setup, upgrade and removal
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./packaging/test-windows.ps1 -Arch ${{ matrix.arch }}
+      - name: Check Debian installation, upgrade and removal
+        if: runner.os == 'Linux'
+        run: bash packaging/test-linux.sh
+
+  attest-installers:
+    needs: [source, daily, race, browser, verify-install]
+    # The only permitted skip is an exact match for a successful main CI.
+    if: >-
+      !cancelled() && needs.source.result == 'success' &&
+      (needs.daily.result == 'success' ||
+       (needs.source.outputs.reuse == 'true' && needs.daily.result == 'skipped')) &&
+      needs.race.result == 'success' && needs.browser.result == 'success' &&
+      needs.verify-install.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: read
       attestations: write
       id-token: write
       artifact-metadata: write
-    uses: ./.github/workflows/ci.yml
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: installer-*
+          merge-multiple: true
+      - name: Identify exactly the four tested installers
+        shell: bash
+        run: |
+          shopt -s nullglob
+          files=(dist/*-setup.exe dist/*.deb)
+          test "${#files[@]}" = 4
+          for arch in amd64 arm64; do
+            test -s dist/*-windows-"$arch"-setup.exe
+            test -s dist/*-linux-"$arch".deb
+          done
+      - name: Sign installer provenance with GitHub
+        if: github.ref_type == 'tag'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: |
+            dist/*-setup.exe
+            dist/*.deb
+      - name: Verify GitHub provenance against the source commit
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for file in dist/*-setup.exe dist/*.deb; do
+            gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" --source-digest "$GITHUB_SHA" --source-ref "$GITHUB_REF"
+          done
+
+  # Manual dispatch on a branch exercises the same tests, build and packaging
+  # inputs with read-only permissions. It cannot sign updates or publish.
+  rehearsal:
+    needs: attest-installers
+    if: >-
+      !cancelled() && needs.attest-installers.result == 'success' && github.ref_type != 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: installer-*
+          merge-multiple: true
+      - name: Check package inputs and exercise the updater with a disposable test key
+        run: |
+          VERSION=$(node -p 'require("./frontend/package.json").version')
+          test -f "docs/releases/v$VERSION.md"
+          bash packaging/prepare-release.sh "$VERSION"
+          go test -count=1 -tags mygo_nowebview -run '^TestNativeUpdateCycle$' -v ./internal/updates
+
   package:
-    needs: tests
-    if: github.ref_type == 'tag'
+    needs: attest-installers
+    if: >-
+      !cancelled() && needs.attest-installers.result == 'success' && github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -34,7 +281,8 @@ jobs:
           node-version: 22
       - uses: actions/download-artifact@v7
         with:
-          name: installer-candidates
+          pattern: installer-*
+          merge-multiple: true
       - name: Check release version and commit signature
         env:
           GH_TOKEN: ${{ github.token }}
@@ -44,31 +292,14 @@ jobs:
           test "v$version" = "$GITHUB_REF_NAME"
           test -f "docs/releases/$GITHUB_REF_NAME.md"
           echo "VERSION=$version" >> "$GITHUB_ENV"
-      - name: Verify tested installers are present
-        run: |
-          for arch in amd64 arm64; do
-            test -s "dist/DeziroSlides-$VERSION-windows-$arch-setup.exe"
-            test -s "dist/DeziroSlides-$VERSION-linux-$arch.deb"
-          done
-          chmod +x build/linux-amd64/DeziroSlides
-          go build -o build/package ./cmd/package
+      - name: Verify package inputs and build public samples
+        run: bash packaging/prepare-release.sh "$VERSION"
       - name: Sign in-app update payloads and manifests
         env:
           SLIDES_UPDATE_KEY: ${{ secrets.SLIDES_UPDATE_KEY }}
         run: build/package "$VERSION" windows-amd64 windows-arm64 linux-amd64 linux-arm64
-      - name: Build public samples and verify the exact asset list
-        run: |
-          for sample in traversal route geometry explore; do
-            cp "examples/$sample.deziro.json" dist/
-            build/linux-amd64/DeziroSlides validate "dist/$sample.deziro.json"
-          done
-          for sample in traversal.dzs route.dzs geometry.dzs explore.dzs minimal.dzs minimal.dzst minimal.dzss; do
-            cp "examples/dzs/$sample" dist/
-            build/linux-amd64/DeziroSlides validate "dist/$sample" --full
-          done
-          build/linux-amd64/DeziroSlides export dist/explore.dzs dist/DeziroSlides-demo.html
-          build/linux-amd64/DeziroSlides export dist/geometry.dzs dist/DeziroSlides-report.html
-          node packaging/release.mjs seal "$VERSION" dist
+      - name: Seal and verify the exact asset list
+        run: node packaging/release.mjs seal "$VERSION" dist
       - name: Install the signed Linux archive through MyGo in a disposable client
         run: SLIDES_VERIFY_RELEASE="$PWD/dist" go test -count=1 -tags mygo_nowebview -run '^TestNativeUpdateCycle$' -v ./internal/updates
       - name: Publish from a draft

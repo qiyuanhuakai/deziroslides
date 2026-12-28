@@ -1,0 +1,30 @@
+name: Prepare DeziroSlides
+description: Set up the toolchains and build the player embedded in the Go programs.
+inputs:
+  runtime:
+    description: Install Linux desktop and media dependencies for native tests.
+    required: false
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v6
+      with:
+        go-version-file: go.mod
+    - uses: actions/setup-node@v6
+      with:
+        node-version: 22
+        cache: npm
+        cache-dependency-path: frontend/package-lock.json
+    - name: Prepare the native GTK runtime and a virtual display
+      if: inputs.runtime == 'true' && runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y --no-install-recommends libgtk-4-1 xvfb xauth dbus-x11 libvulkan1 mesa-vulkan-drivers fonts-noto-cjk poppler-utils python3-msgpack ffmpeg libpulse0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
+    - name: Build embedded player and engine
+      shell: bash
+      run: |
+        npm ci --prefix frontend --no-fund --no-audit
+        npm run build --prefix frontend
+        mkdir -p .tmp

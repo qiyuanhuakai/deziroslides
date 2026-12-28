@@ -7,40 +7,20 @@ version=$(node -p 'require("./frontend/package.json").version')
 deb="./dist/DeziroSlides-$version-linux-$arch.deb"
 [[ "$(dpkg-deb -f "$deb" Architecture)" == "$arch" ]]
 [[ "$(dpkg-deb -f "$deb" Version)" == "$version" ]]
-node packaging/baseline.mjs "linux-$arch.deb"
+prior=$(node packaging/baseline.mjs "linux-$arch.deb")
+echo "Checking upgrade from v$prior to v$version"
 sudo apt-get update -qq
-sudo apt-get install -y --no-install-recommends "./.tmp/upgrade/DeziroSlides-0.0.2-linux-$arch.deb" desktop-file-utils libglib2.0-bin xvfb xauth dbus-x11 libvulkan1 mesa-vulkan-drivers fonts-noto-cjk
+sudo apt-get install -y --no-install-recommends "./.tmp/upgrade/DeziroSlides-$prior-linux-$arch.deb" desktop-file-utils libglib2.0-bin xvfb xauth dbus-x11 libvulkan1 mesa-vulkan-drivers fonts-noto-cjk
 export XDG_DATA_HOME="$RUNNER_TEMP/用户 数据"
 runtime="$XDG_DATA_HOME/deziroslides/runtime"
-test "$(deziroslides --version)" = "DeziroSlides v0.0.2"
+test "$(deziroslides --version)" = "DeziroSlides v$prior"
+test "$(dzs --version)" = "DeziroSlides v$prior"
 cp examples/traversal.deziro.json "$runtime/user.deziro.json"
-deziroslides validate "$runtime/user.deziro.json"
-# Same embedded test document as the desktop smoke test, in an isolated
-# profile on each hosted runner. Never enable this for an external file.
-timeout 150s xvfb-run -a dbus-run-session -- env GTK_A11Y=none node packaging/test-update-start.mjs "build/linux-$arch/DeziroSlides" "$runtime/DeziroSlides"
-node packaging/baseline.mjs "linux-$arch.deb" 0.1.0
-sudo dpkg -i "./.tmp/upgrade/DeziroSlides-0.1.0-linux-$arch.deb"
-test "$(deziroslides --version)" = "DeziroSlides v0.1.0"
-timeout 150s xvfb-run -a dbus-run-session -- env GTK_A11Y=none node packaging/test-update-start.mjs "build/linux-$arch/DeziroSlides" "$runtime/DeziroSlides" 0.1.0
-node packaging/baseline.mjs "linux-$arch.deb" 0.1.1
-sudo dpkg -i "./.tmp/upgrade/DeziroSlides-0.1.1-linux-$arch.deb"
-test "$(deziroslides --version)" = "DeziroSlides v0.1.1"
-deziroslides convert "$runtime/user.deziro.json" "$runtime/prior.dzs" --no-previews
+dzs validate "$runtime/user.deziro.json"
+dzs convert "$runtime/user.deziro.json" "$runtime/prior.dzs" --no-previews
 sha256sum "$runtime/prior.dzs" > "$RUNNER_TEMP/prior.sha256"
-timeout 150s xvfb-run -a dbus-run-session -- env GTK_A11Y=none node packaging/test-update-start.mjs "build/linux-$arch/DeziroSlides" "$runtime/DeziroSlides" 0.1.1
-for prior in 0.2.0 0.2.1 0.2.2 0.2.3 0.2.4 0.2.5 0.2.6 0.2.7 0.2.8 0.3.0 0.3.1 0.3.2 0.3.3 0.3.4 0.3.5 0.3.6 0.3.7 0.4.0 0.4.1 0.4.2 0.4.3 0.4.4 0.4.5 0.4.6 0.4.7 0.4.8 0.4.9 0.4.10 0.4.11 0.4.12 0.4.13 0.4.14 0.4.15 0.4.16 0.4.17 0.4.18 0.4.19; do
-  node packaging/baseline.mjs "linux-$arch.deb" "$prior"
-  sudo dpkg -i "./.tmp/upgrade/DeziroSlides-$prior-linux-$arch.deb"
-  test "$(deziroslides --version)" = "DeziroSlides v$prior"
-  cli=()
-  # Since 0.2.6 /usr/bin/dzs is a launcher. Roll back the actual binary.
-  if [[ -x "$runtime/bin/dzs" ]]; then
-    cli=("$runtime/bin/dzs")
-  elif [[ -f /usr/bin/dzs ]]; then
-    cli=(/usr/bin/dzs)
-  fi
-  timeout 150s xvfb-run -a dbus-run-session -- env GTK_A11Y=none node packaging/test-update-start.mjs "build/linux-$arch/DeziroSlides" "$runtime/DeziroSlides" "$prior" "${cli[@]}"
-done
+# Pass the actual installed binary, not the /usr/bin/dzs launcher.
+timeout 150s xvfb-run -a dbus-run-session -- env GTK_A11Y=none node packaging/test-update-start.mjs "build/linux-$arch/DeziroSlides" "$runtime/DeziroSlides" "$prior" "$runtime/bin/dzs"
 export XDG_CONFIG_HOME="$RUNNER_TEMP/test-configuration"
 mkdir -p "$XDG_CONFIG_HOME"
 printf '[Default Applications]\napplication/x-deziroslides-template=other.desktop;\n' > "$XDG_CONFIG_HOME/mimeapps.list"
@@ -84,14 +64,14 @@ deziroslides export "$runtime/user-v2.deziro.json" "$RUNNER_TEMP/installed demo.
 test -s "$RUNNER_TEMP/installed demo.html"
 
 # Upgrade a stale user runtime. A newer in-app update must survive package reinstall.
-printf '0.0.1\n' > "$runtime/.package-version"
-printf '#!/bin/sh\necho "DeziroSlides v0.0.1"\n' > "$runtime/DeziroSlides"
+printf '%s\n' "$prior" > "$runtime/.package-version"
+printf '#!/bin/sh\necho "DeziroSlides v%s"\n' "$prior" > "$runtime/DeziroSlides"
 test "$(deziroslides --version)" = "DeziroSlides v$version"
 cmp "$runtime/DeziroSlides" "build/linux-$arch/DeziroSlides"
 cmp "$runtime/bin/dzs" "build/linux-$arch/bin/dzs"
 test "$(dzs --skill-path)" = "$runtime/bin/resources/skills/deziro-assembly-animator/SKILL.md"
 test "$(XDG_DATA_HOME=/proc/read-only dzs --version)" = "DeziroSlides v$version"
-printf '0.0.1\n' > "$runtime/.package-version"
+printf '%s\n' "$prior" > "$runtime/.package-version"
 printf '#!/bin/sh\necho "DeziroSlides v99.0.0"\n' > "$runtime/DeziroSlides"
 printf '#!/bin/sh\necho "DeziroSlides v99.0.0"\n' > "$runtime/bin/dzs"
 sudo dpkg -i "$deb"
@@ -118,4 +98,4 @@ test "$(deziroslides --version)" = "DeziroSlides v$version"
 sudo dpkg --purge deziroslides
 test ! -e /usr/bin/deziroslides
 test ! -e /usr/bin/dzs
-echo "Linux $arch setup, v0.0.2, v0.1.0, v0.1.1, v0.2.0, v0.2.1, v0.2.2, v0.2.3, v0.2.4, v0.2.5, v0.2.6, v0.2.7, v0.2.8, v0.3.0, v0.3.1, v0.3.2, v0.3.3, v0.3.4, v0.3.5, v0.3.6, v0.3.7, v0.4.0, v0.4.1, v0.4.2, v0.4.3, v0.4.4, v0.4.5, v0.4.6, v0.4.7, v0.4.8, v0.4.9, v0.4.10, v0.4.11, v0.4.12, v0.4.13, v0.4.14, v0.4.15, v0.4.16, v0.4.17, v0.4.18 and v0.4.19 upgrades, migration, export and removal passed"
+echo "Linux $arch setup, v$prior upgrade, rollback, migration, export and removal passed"

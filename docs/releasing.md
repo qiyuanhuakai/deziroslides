@@ -32,11 +32,19 @@ done
 
 `build/` 存放构建中间文件。`dist/` 生成 Windows 当前用户安装程序和 Linux Debian 包。Windows 使用与更新器相同的应用标识注册卸载信息。Linux 启动器在首次运行时复制程序到用户数据目录，系统包升级时保留较新的应用内更新。只读环境会直接使用系统副本。开发实例关闭应用内安装。桌面安装版使用 `mygo_nowebview,mygo_noinspector,mygo_updates`，使更新后的首次启动接受 MyGo 的启动检查。CLI 使用 `mygo_nowebview,mygo_noinspector,dzscli`。只有带 `e2e` 构建标签的调试版可启用 MyGo 自动化接口。
 
+## CI 与发布用时
+
+日常 CI 目标为 5 分钟内，标签发布目标为 10 分钟内。以 GitHub Actions 从触发到结束的总时长计，包含排队和下载。任务超时只用来终止卡住的执行器，超时会让检查失败。
+
+- **日常检查**　拉取请求和 `main` 推送并行运行 Windows、Linux 的单元测试与桌面集成测试，覆盖 Go 静态检查、前端、许可文件、原生编辑、演讲者窗口、录制、MCP、无头导出，以及 Chromium 和 Edge 的离线放映、计时和密集点线场景。
+- **发布检查**　只复用本仓库 `main` 上同一提交已通过的推送 CI。未找到匹配结果时，发布流程会调用完整日常检查。Linux 竞态检测、三个浏览器的[分片测试](https://playwright.dev/docs/test-sharding)和四个平台的打包并行运行。每个平台验证本次构建的同一份安装包，签名时[汇集四组产物](https://github.com/actions/download-artifact)。
+- **不发布的演练**　在 GitHub Actions 中对分支手动运行 Release。演练执行构建、测试、安装校验、公开样例导出和临时密钥更新测试。正式签名、发布与更新源写入只在标签上运行。
+
 ## 发布流程
 
 1. 进入 `frontend` 目录，用 `npm version 0.4.20 --no-git-tag-version` 更新包版本和锁文件，示例版本请替换成目标版本。在 `docs/releases/v0.4.20.md` 写发布说明，并同步 `internal/dzs/types.go` 中的 `Writer`、MCP 创作能力版本和随附指南。打包时构建脚本统一注入应用版本、MyGo 版本和 Windows 资源版本。
-2. 提交并推送到 `main`，检查 Windows 和 Ubuntu 的 [CI](../.github/workflows/ci.yml)。CI 包含 Go 静态检查、测试、Linux 竞争检测、原生依赖检查、原生编辑器、双窗口放映、MCP 和 Playwright 测试。四个安装包由对应架构的执行器测试安装、从真实 v0.0.2、v0.1.0、v0.1.1、v0.2.0、v0.2.1、v0.2.2、v0.2.3、v0.2.4、v0.2.5、v0.2.6、v0.2.7、v0.2.8、v0.3.0 至 v0.4.19 升级、文件关联、缩略图、迁移副本、导出、卸载和用户文件保留。[文稿启动测试](../packaging/test-open.mjs)从包含中文、空格、`#` 和 `%` 的目录启动程序。Windows 另通过系统默认打开动作检查应用实际读入的路径。[首次启动测试](../packaging/test-update-start.mjs)在临时副本中分别模拟刚完成更新和首次启动被中断，核对实际运行的程序版本、文件摘要和旧稿完整性。
-3. 将已通过 CI 且带有 GitHub 签名的主分支提交 ID 存入 `COMMIT_SHA`。执行 `git tag v0.4.20 "$COMMIT_SHA"` 和 `git push origin refs/tags/v0.4.20`。轻量标签直接指向该提交，标签本身不另签名。[发布工作流](../.github/workflows/release.yml) 再次运行检查，校验标签和包版本，从同一工作流下载测试过的安装包及对应二进制文件。签名阶段不再重新编译应用。
+2. 将[唯一升级基线](../packaging/baseline.json)换成上一正式版的版本号和四个安装包的 SHA-256，可从该版已验证的 `SHA256SUMS` 获取。每个平台只下载并校验自己对应的一个旧包。提交到 `main`，等待 [CI](../.github/workflows/ci.yml) 通过。
+3. 将通过 CI 且带有 GitHub 签名的提交 ID 存入 `COMMIT_SHA`。执行 `git tag v0.4.20 "$COMMIT_SHA"` 和 `git push origin refs/tags/v0.4.20`。轻量标签指向已签名的提交。[发布工作流](../.github/workflows/release.yml) 检查版本、升级、文稿保留、关联、缩略图、迁移、导出、卸载和全新安装。[启动测试](../packaging/test-open.mjs)覆盖中文与特殊字符路径。[更新回退测试](../packaging/test-update-start.mjs)分别核对正常启动和启动中断后的版本、文件摘要与用户文稿。
 4. 签名步骤读取仓库 Actions secret `SLIDES_UPDATE_KEY`。它是 Go Ed25519 私钥的 Base64 编码，须与 [内嵌公钥](../internal/updates/public.key.txt) 匹配。只在签名步骤提供私钥。不要将私钥、日志中的凭据或自定义镜像密钥提交到 Git。
 5. 打包步骤只加入四份公开 JSON、七份 DZS 系列样稿和两份默认移除备注的 HTML。校验脚本检查固定文件列表、四对清单和更新包，并生成 `SHA256SUMS`。额外文件、空文件、缺件和符号链接都会阻止上传。
 6. 将文件上传到草稿，下载后重新校验，并与本次构建的摘要清单逐字节比较。公开后再完整下载并复核。工作流只把通过校验的四份清单通过 [GitHub 签名提交](../packaging/mirror.mjs)写入独立的 `updates` 分支。提交时锁定预期父提交，推送后再拉取核对内容。重跑不会修改已公开的版本，历史版本也不会回退最新清单。
@@ -47,7 +55,7 @@ v0.3.1 至 v0.3.6 重新序列化更新清单时会丢弃 `signature2`。这些�
 
 普通测试用临时密钥构建隔离客户端并通过本地 HTTPS 服务运行 MyGo 的检查和安装。发布前另用已签名的真实归档运行同一测试。可在 Windows 或 Linux 的仓库根目录将 `SLIDES_VERIFY_RELEASE` 设为发布目录的绝对路径，运行 `go test -count=1 -tags mygo_nowebview -run TestNativeUpdateCycle -v ./internal/updates`。测试只在临时目录替换文件。
 
-从 v0.2.0 起，CI 的独立签名任务在两套编辑器检查和四套安装测试全部通过后运行。任务只读取已通过安装测试的两个 `-setup.exe` 和两个 `.deb`，通过 GitHub Actions 签发[构建来源证明](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)。外部拉取请求不运行签名任务。核对时把文件名、完整提交 ID 和来源引用换成本次下载所属的值。
+标签发布的独立签名任务在日常检查、竞态检测、浏览器回归和四套安装测试全部通过后运行。任务只读取已通过安装测试的两个 `-setup.exe` 和两个 `.deb`，通过 GitHub Actions 签发[构建来源证明](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)。外部拉取请求不运行签名任务。核对时把文件名、完整提交 ID 和来源引用换成本次下载所属的值。
 
 ```sh
 COMMIT_SHA=$(git rev-parse refs/tags/v0.4.20^{commit})

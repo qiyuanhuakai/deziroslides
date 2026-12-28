@@ -18,9 +18,11 @@ import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 
-const [installed, baseline, from = "0.0.2"] = process.argv.slice(2);
-if (!installed || !baseline)
-  throw Error("usage: test-update-start.mjs CANDIDATE PREVIOUS");
+const [installed, baseline, from] = process.argv.slice(2);
+if (!installed || !baseline || !from)
+  throw Error(
+    "usage: test-update-start.mjs CANDIDATE PREVIOUS VERSION [PREVIOUS_CLI]",
+  );
 const version = JSON.parse(
   readFileSync("frontend/package.json", "utf8"),
 ).version;
