@@ -47,8 +47,18 @@ jobs:
     uses: ./.github/workflows/ci.yml
 
   race:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            filter: run
+          - os: ubuntu-24.04
+            filter: skip
+          - os: windows-latest
+            filter: directwrite
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v6
         with:
@@ -56,7 +66,18 @@ jobs:
       - uses: ./.github/actions/prepare
         with:
           runtime: "true"
-      - run: go test -tags mygo_nowebview -race -count=1 ./...
+      - name: Race detector
+        shell: bash
+        env:
+          FILTER: ${{ matrix.filter }}
+        run: |
+          # A complementary pair covers every package and every new test,
+          # including subtests. Balance slow editor and rendering tests.
+          if [[ "$FILTER" == directwrite ]]; then
+            go test -tags mygo_nowebview -race -count=1 -run '^Test(EditReferenceLabelOnCanvas|PreviewDefersGlyphsUntilDisplay|VisibleThumbnailsReuseResolvedPages|PageSwitchKeepsThumbnailEntries)$' .
+          else
+            go test -tags mygo_nowebview -race -count=1 "-$FILTER" '^Test[N-T]' ./...
+          fi
 
   browser:
     strategy:

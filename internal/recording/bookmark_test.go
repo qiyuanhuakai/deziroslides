@@ -54,6 +54,34 @@ func TestBookmarkIsAnOccurrence(t *testing.T) {
 	}
 }
 
+// A review seek can land between milliseconds. ReturnMS recombines the
+// relative pose and visit offsets, which need not sum to the same float.
+func TestBookmarkSubmillisecondOffsets(t *testing.T) {
+	_, plan := testPlan(t)
+	pose := func(at float64) Event {
+		return Event{At: at, Pose: &Pose{Address: address(plan, 0, nil), Duration: 3400, Status: "playing", Direction: "forward", View: presenter.View{Zoom: 1}}}
+	}
+	v := Visit{ID: "visit", SceneID: plan.Stops[0].SceneID, SlideID: plan.Stops[0].SlideID, Duration: 500.2371, Events: []Event{pose(0), pose(.2744)}}
+	r := Resolve(plan, Take{ID: "test", Visits: []Visit{v}})
+	if len(r.Issues) != 0 {
+		t.Fatal(r.Issues)
+	}
+	ms := v.Duration / 2
+	b, err := r.Locate(ms)
+	if err != nil || b.VisitID != v.ID || b.Pose != 1 {
+		t.Fatal(err, b)
+	}
+	at, err := r.ReturnMS(b)
+	if err != nil || !(math.Abs(at-ms) <= 1e-6) {
+		t.Fatalf("return to %.17g ms gave %.17g ms: %v", ms, at, err)
+	}
+	got, err := r.Locate(at)
+	if err != nil || got.VisitID != b.VisitID || got.Pose != b.Pose || got.SceneID != b.SceneID || got.StepID != b.StepID {
+		t.Fatal(err, got)
+	}
+	t.Logf("position before and after return: %.17g / %.17g ms", ms, at)
+}
+
 func TestBookmarkSoloSource(t *testing.T) {
 	v := Visit{ID: "clip", Duration: 400, Events: []Event{{At: 0, Pose: &Pose{Address: Address{SlideID: "parent", LocalID: "branch", LocalStep: "join", Columns: map[string]string{"c": "inside"}}}}}}
 	st := presenter.State{Explore: O{"local": O{"columns": O{"c": O{"sceneId": "nested"}}, "soloClock": O{"viewId": "c"}}}, Position: 100, Duration: 450, Status: "playing"}

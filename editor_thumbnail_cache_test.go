@@ -1,11 +1,31 @@
 package main
 
 import (
+	"runtime"
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
+
+func TestPreviewDefersGlyphsUntilDisplay(t *testing.T) {
+	if runtime.GOOS != "windows" && runtime.GOOS != "linux" {
+		t.Skip("platform does not share these font caches")
+	}
+	draws := 0
+	preview := stagePreview(func() *ui.Bitmap {
+		draws++
+		return nil
+	})
+	if draws != 0 {
+		t.Fatal("rasterized on the preview worker before the UI accepted the result")
+	}
+	preview.bitmap()
+	if draws != 1 {
+		t.Fatalf("expected one draw upon display, got %d", draws)
+	}
+}
 
 func TestVisibleThumbnailsReuseResolvedPages(t *testing.T) {
 	e, w := nativeEditorTest(t, store.NewPresentation(), "zh", 1280, 800)

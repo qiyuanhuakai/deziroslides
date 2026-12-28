@@ -107,6 +107,10 @@ func (r desktopRun) wait(name string, ready func() bool) {
 			log.Printf("dialog %q: %q", d.kind, d.err.Peek())
 		}
 		if s := r.show; s != nil {
+			if v := s.review; v != nil {
+				log.Printf("review displayed=%t paused=%t video=%.17g target=%.17g bookmark=%t",
+					v.displayed, v.paused, v.videoMS, v.pauseTime, r.editor.returnTo.Peek() != nil)
+			}
 			log.Printf("stage %d target %d drawn %d candidate %t: %s", s.surface.index(), s.surface.play.request, s.surface.play.committed, s.surface.play.ready != nil, s.surface.warning.Peek())
 		}
 	})

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"os"
 	"path/filepath"
 	"sync/atomic"
@@ -98,13 +99,30 @@ func (r desktopRun) recording() {
 	r.wait("reviewed frame", func() bool {
 		return r.show != nil && r.show.review.displayed && r.show.review.videoMS == anchor
 	})
+	var bookmark recording.Bookmark
 	mygo.RunOnMain(func() {
 		r.show.surface.choose("recEditSource")
 		requireDesktop(r.show == nil && r.editor.returnTo.Peek() != nil, "source bookmark was not retained")
+		bookmark = r.editor.returnTo.Peek().mark
+		requireDesktop(bookmark.VideoMS == anchor, "captured a different review frame")
 		r.editor.resumeReplay(r.editor.returnTo.Peek())
 	})
 	r.wait("returned to reviewed frame", func() bool {
-		return r.show != nil && r.show.review != nil && r.show.review.displayed && r.show.review.videoMS == anchor && r.editor.returnTo.Peek() == nil
+		if r.show == nil || r.show.review == nil || !r.show.review.displayed || r.editor.returnTo.Peek() != nil {
+			return false
+		}
+		review := r.show.review
+		// ReturnMS reconstructs the time from visit and pose offsets. Requiring
+		// bit equality after subtraction and addition can reject the same
+		// instant. Keep the check within one nanosecond and verify occurrence.
+		if math.Abs(review.videoMS-anchor) > 1e-6 {
+			return false
+		}
+		got, err := review.replay.Locate(review.videoMS)
+		checkDesktop(err)
+		requireDesktop(got.VisitID == bookmark.VisitID && got.Pose == bookmark.Pose &&
+			got.SceneID == bookmark.SceneID && got.StepID == bookmark.StepID, "returned to a different recording occurrence")
+		return true
 	})
 	mygo.RunOnMain(func() {
 		requireDesktop(r.show.review.paused, "return resumed playback")
