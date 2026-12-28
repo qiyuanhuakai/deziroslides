@@ -174,7 +174,7 @@ func (e *nativeEditor) timeInspector() {
 	c := &e.clock
 	ui.Dynamic(func() {
 		c.changed.Get()
-		if !e.inTime() {
+		if !e.inTime() || e.cv.Index == 0 {
 			return
 		}
 		p := e.h.prefs

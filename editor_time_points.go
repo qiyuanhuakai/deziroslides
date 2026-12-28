@@ -237,7 +237,7 @@ func (e *nativeEditor) visibleMoment(id string, preferred int) (int, bool) {
 				continue
 			}
 			seen[ms] = true
-			f, err := e.eval.Sample(i, float64(ms), O{"editClock": true, "flat": e.cv.Ortho})
+			f, err := e.eval.Sample(i, float64(ms), e.editOptions(i, O{"editClock": true, "flat": e.cv.Ortho}))
 			if err == nil && f != nil && f.EditFrame != nil && clockVisible(f, f.EditFrame.State(st.S), id) {
 				return ms, true
 			}

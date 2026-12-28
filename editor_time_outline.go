@@ -72,7 +72,7 @@ func (e *nativeEditor) showHiddenOutline(id string, preferred int) {
 		seen[ms] = true
 		scene := e.stateAt()
 		if ms != e.clock.ms {
-			f, err := e.eval.Sample(e.cv.Index, float64(ms), O{"editClock": true, "flat": e.cv.Ortho})
+			f, err := e.eval.Sample(e.cv.Index, float64(ms), e.editOptions(e.cv.Index, O{"editClock": true, "flat": e.cv.Ortho}))
 			if err != nil || f == nil || f.EditFrame == nil {
 				continue
 			}
@@ -99,7 +99,7 @@ func (e *nativeEditor) showHiddenOutline(id string, preferred int) {
 			edit[owner] = O{"visible": true, "opacity": 1., "mask": nil, "clip": nil}
 			owner = store.Str(o["parentId"])
 		}
-		f, err := e.eval.Sample(e.cv.Index, float64(ms), O{"edit": edit, "handles": true, "flat": e.cv.Ortho})
+		f, err := e.eval.Sample(e.cv.Index, float64(ms), e.editOptions(e.cv.Index, O{"edit": edit, "handles": true, "flat": e.cv.Ortho}))
 		if err != nil || f == nil {
 			continue
 		}

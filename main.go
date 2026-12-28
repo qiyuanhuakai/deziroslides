@@ -108,7 +108,7 @@ func (h *host) model() *desktop.Model {
 	r := h.local(root)
 	requested := h.index
 	h.index = min(max(0, h.index), len(r.Steps))
-	if e := h.editor; e != nil && e.cv != nil && e.clock.enabled && e.restoring == nil &&
+	if e := h.editor; e != nil && e.cv != nil && e.clock.enabled && e.cv.Index > 0 && e.restoring == nil &&
 		e.cv.Revision != r.Revision && e.cv.Navigator.Scene == h.sceneID && e.cv.Navigator.Current == h.slideID && e.cv.Index == requested && e.clock.address.step != r.Plan.ID(h.index) {
 		if idx := r.Plan.Index(e.clock.address.step); idx > 0 {
 			h.index = idx

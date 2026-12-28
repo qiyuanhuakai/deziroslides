@@ -126,7 +126,7 @@ func (t *motionTimeline) newKeyTracks(prop string, ids []string, rev uint64) err
 	if index == 0 {
 		index = t.source
 	}
-	sample, err := t.eval.Sample(index, float64(t.head), O{"timelineProbe": ids})
+	sample, err := t.eval.Sample(index, float64(t.head), t.editOptions(index, O{"timelineProbe": ids}))
 	if err != nil {
 		return err
 	}

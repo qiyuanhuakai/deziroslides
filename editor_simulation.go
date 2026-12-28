@@ -39,7 +39,7 @@ func (d *editDialog) simulation() {
 		tick := ui.NewSignal(0)
 		sample := func(list []O) {
 			i, _ := strconv.Atoi(step.Peek())
-			f, e := ev.Sample(i, math.Inf(1), O{"interactions": list, "preview": true, "simulate": true})
+			f, e := ev.Sample(i, math.Inf(1), O{"interactions": list, "preview": true, "simulate": true, "captureSimulation": true})
 			d.report(e)
 			if e != nil {
 				return
@@ -163,6 +163,15 @@ func (d *editDialog) simulation() {
 			if len(vars) > 0 {
 				d.hint(strings.Join(vars, "     "))
 			}
+			d.Button(d.T("branchUse"), true, !canEditBranch(frame), func() {
+				if d.rev != d.h.doc.Read().Revision || d.scene != d.h.sceneID {
+					d.report(outputProblem("CONFLICT"))
+					return
+				}
+				at := frame
+				d.dismiss()
+				d.fail(d.editBranchAt(at, d.rev))
+			}).Tooltip(d.T("branchHelp"))
 			if len(frame.Issues) > 0 {
 				d.hint(strings.Join(frame.Issues, " · "))
 			}

@@ -225,6 +225,13 @@ func (t *motionTimeline) trialTools() {
 	if t.frame.Preview["mode"] == "single" {
 		p.ToolKey(t.msg("seqReturnGroup"), false, func() { t.trialEvent(O{"type": "compare", "returnToGroup": true}) })
 	}
+	if canEditBranch(&t.frame.Frame) {
+		p.ToolKey(t.msg("branchUse"), false, func() {
+			if t.playIndex != 0 && t.frame != nil {
+				t.report(t.editBranchAt(&t.frame.Frame, t.cv.Revision))
+			}
+		}).Tooltip(t.msg("branchHelp"))
+	}
 	p.ToolKey(t.msg("simulateReset"), false, func() { t.trialEvent(O{"type": "restart"}) })
 	ui.Text(func() string {
 		if n := t.notice.Get(); n != "" {

@@ -305,7 +305,7 @@ func (h *host) act(k, v string) error {
 	next, sel, scope := i, ids, h.scope
 	_, err := h.changeScene(r.Revision, h.sceneID, func(d O, plan *store.Plan) error {
 		ed := store.Edit{Doc: d, Plan: plan, I: i, Scope: scope, IDs: ids}
-		timed := h.editor.inTime()
+		timed := i > 0 && h.editor.inTime()
 		apply := func(id string, patch O) error {
 			if timed {
 				e := h.editor

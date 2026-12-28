@@ -109,3 +109,19 @@ Content view keeps authored objects available for editing. Choose **View slide e
 **Show this object on arrival** makes one target visible immediately. Other targets keep their staggered timing. Later exits and emphasis remain active. Switch it off to restore the effect. Review multiple changes and apply them together, or cancel without changing the deck. **Locate entrance** opens the corresponding timeline lane. Keyframe visibility and object transformations stay under timeline control.
 
 The optional `x-entryVisible` target list is stored on the original action. Older players may ignore it. Re-export existing HTML to use the updated player.
+
+## 保留交互分支来编辑
+
+在「模拟交互」中点击控件、按键或进入子场景，再选「在此分支编辑」。动画工作区中暂停的交互试播也有同一入口。画布下方会显示当前场景、阶段和变量。进入子场景后，编辑的是该场景的源对象。
+
+拖动时间尺会在当前分支里重新计算画面，保留变量、图层和视角。它不会重放输入、导航或声音。对象修改正常写入原稿，模拟结果只保存在窗口中。预览、缩略图、放映和导出仍从文稿自己的初始状态开始。
+
+切换步骤后再返回仍可继续编辑。选「重置分支」会清除当前步骤的模拟状态，保留文稿修改和当前时刻。返回内容视图或更改相关交互定义也会清除分支。文稿撤销不会恢复已清除的模拟。
+
+## Edit a simulated branch
+
+Use **Edit this branch** from the interaction simulator or a paused interactive preview in the animation workspace. The bar under the canvas identifies the scene, stage and variable values. Following a link to a subscene opens that scene for editing.
+
+Scrubbing evaluates the same simulated variables, layers and view without replaying input, navigation or sound. Object edits change the source. The simulation stays in the editor window and never changes the starting state for previews, thumbnails, playback or export.
+
+Return to the same step to resume. **Reset branch** clears the simulation for that step while keeping document edits and the current time. Returning to the content view or changing the relevant interaction definitions also clears it. Undo cannot restore a discarded simulation.

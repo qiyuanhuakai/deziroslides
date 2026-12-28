@@ -5651,6 +5651,22 @@
     "触发一次",
     "Run once"
   ],
+  "branchUse": [
+    "在此分支编辑",
+    "Edit this branch"
+  ],
+  "branchHelp": [
+    "保留当前场景的模拟变量、图层和视角。拖动时间尺不会重放交互。对象修改会写入文稿，模拟状态只在此编辑窗口内有效。",
+    "Keep the simulated variables, layers and view in this scene. Scrubbing does not replay events. Object edits change the document. The simulation stays in this window."
+  ],
+  "branchTitle": [
+    "模拟分支",
+    "Simulated branch"
+  ],
+  "branchLeave": [
+    "重置分支",
+    "Reset branch"
+  ],
   "simulateReset": [
     "重置模拟",
     "Reset preview"

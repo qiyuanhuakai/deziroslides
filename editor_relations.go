@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -40,7 +39,7 @@ func (d *editDialog) placement(kind, target, source string, params O) O {
 	if d.eval == nil {
 		return nil
 	}
-	f, err := d.eval.Sample(d.cv.Index, math.Inf(1), O{"placement": O{"target": target, "source": source, "kind": kind, "params": params}, "noViews": true})
+	f, err := d.eval.Sample(d.cv.Index, d.editPosition(), d.editOptions(d.cv.Index, O{"placement": O{"target": target, "source": source, "kind": kind, "params": params}, "noViews": true}))
 	if err != nil {
 		return nil
 	}
@@ -52,7 +51,7 @@ func (d *editDialog) unlinkRelation(r O) []any {
 	}
 	kind, target := store.Str(r["type"]), store.Str(r["targetId"])
 	if kind == "fit" {
-		f, err := d.eval.Sample(d.cv.Index, math.Inf(1), O{"noViews": true})
+		f, err := d.eval.Sample(d.cv.Index, d.editPosition(), d.editOptions(d.cv.Index, O{"noViews": true}))
 		if err != nil {
 			return nil
 		}

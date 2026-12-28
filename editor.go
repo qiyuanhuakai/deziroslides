@@ -355,7 +355,8 @@ func (e *nativeEditor) sample(ms float64, patches map[string]O) {
 	if e.eval == nil {
 		return
 	}
-	if math.IsInf(ms, 1) && e.clock.enabled && e.cv.Index > 0 {
+	authorClock := math.IsInf(ms, 1) && e.clock.enabled && (e.cv.Index > 0 || e.clock.branch != nil)
+	if authorClock {
 		if len(patches) == 0 {
 			e.drawMoment(e.clock.ms)
 			return
@@ -363,6 +364,9 @@ func (e *nativeEditor) sample(ms float64, patches map[string]O) {
 		ms = float64(e.clock.ms)
 	}
 	opts := O{"handles": true}
+	if authorClock {
+		e.editOptions(e.cv.Index, opts)
+	}
 	// Resting on an ordinary slide always exposes its authored objects.
 	// Finite samples are a deliberate animation preview.
 	if math.IsInf(ms, 1) && len(e.cv.Plan.Steps) > 0 && e.cv.Plan.OrdinarySlide() {
@@ -523,6 +527,7 @@ func (e *nativeEditor) content() {
 				e.feedback()
 			})
 			e.recordingBar()
+			e.branchBar()
 			e.timeBar()
 			e.dataPanel()
 		})

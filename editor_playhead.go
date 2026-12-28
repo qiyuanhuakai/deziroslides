@@ -41,6 +41,8 @@ type drawnMoment struct {
 	frame    *stage.Delta
 }
 type editClock struct {
+	branch   *editBranch
+	branches map[timeAddress]*editBranch
 	drawn    drawnMoment
 	ghost    *timeOutline
 	media    map[string]*timeMovie
@@ -108,6 +110,7 @@ func (c *editClock) prepare(v *CanvasView, restore *editorPosition) {
 	next := timeKey(v)
 	if c.saved == nil || next.workspace != c.address.workspace {
 		c.saved = make(map[timeAddress]editMoment)
+		c.branches = nil
 		c.editMoment = editMoment{}
 		c.stats = seekStats{}
 	}
@@ -133,7 +136,8 @@ func (c *editClock) prepare(v *CanvasView, restore *editorPosition) {
 	c.events = nil
 	c.sources = nil
 	c.drivers = nil
-	if v.Index == 0 || next.step == "" {
+	c.restoreBranch(v)
+	if (v.Index == 0 || next.step == "") && c.branch == nil {
 		c.enabled = false
 	}
 	if c.enabled {
@@ -162,7 +166,7 @@ func clockHasObject(v *CanvasView, id string) bool {
 	return slices.ContainsFunc(step.Tracks, func(t *store.Track) bool { return t.ID == id && t.Action == "create" })
 }
 func (e *nativeEditor) inTime() bool {
-	return e != nil && e.cv != nil && e.clock.enabled && e.clock.logical.Elements != nil && e.clock.revision == e.cv.Revision && e.cv.Index > 0
+	return e != nil && e.cv != nil && e.clock.enabled && e.clock.logical.Elements != nil && e.clock.revision == e.cv.Revision && (e.cv.Index > 0 || e.clock.branch != nil)
 }
 func (h *host) editorState(r store.Snapshot) store.State {
 	e := h.editor
@@ -245,7 +249,7 @@ func (e *nativeEditor) publishTime() {
 }
 func (e *nativeEditor) acceptMoment(ms int, d *stage.Delta) {
 	c := &e.clock
-	if e.cv.Index == 0 || d == nil || d.EditFrame == nil {
+	if (e.cv.Index == 0 && c.branch == nil) || d == nil || d.EditFrame == nil {
 		return
 	}
 	if !c.enabled {
@@ -268,12 +272,12 @@ func (e *nativeEditor) acceptMoment(ms int, d *stage.Delta) {
 	e.publishTime()
 }
 func (e *nativeEditor) drawMoment(ms int) bool {
-	if e.eval == nil || e.cv == nil || e.cv.Index == 0 {
+	if e.eval == nil || e.cv == nil || (e.cv.Index == 0 && e.clock.branch == nil) {
 		return false
 	}
 	start := time.Now()
 	ms = min(max(0, ms), e.cv.Plan.At(e.cv.Index).Duration)
-	opts := O{"handles": true, "editClock": true}
+	opts := e.editOptions(e.cv.Index, O{"handles": true, "editClock": true})
 	if e.cv.Ortho {
 		opts["flat"] = true
 	}
@@ -397,6 +401,7 @@ func (e *nativeEditor) contentView() {
 	}
 	ids := slices.Clone(c.focus)
 	c.enabled = false
+	c.forgetBranch()
 	e.clearTimeMovies()
 	c.ghost = nil
 	c.ms = 0

@@ -488,8 +488,10 @@ func (t *motionTimeline) frameAt(i, ms int, overrides map[string]O) error {
 		opts["interactions"] = t.trial.history
 		opts["preview"] = true
 		opts["simulate"] = true
+		opts["captureSimulation"] = true
 	}
 	if editing {
+		t.editOptions(i, opts)
 		opts["editClock"] = true
 		opts["timelineProbe"] = t.selection
 		if t.overview {
@@ -510,7 +512,7 @@ func (t *motionTimeline) frameAt(i, ms int, overrides map[string]O) error {
 	f, err := t.eval.Sample(i, float64(ms), opts)
 	if err == nil && editing && t.base == nil {
 		if l := t.current(); l != nil && l.kind == "path" {
-			if origin, e := t.eval.Sample(i, float64(max(0, l.start-t.offset)), O{"timelineDraft": []any{O{"id": l.id, "skip": true}}, "timelineProbe": t.selection}); e == nil {
+			if origin, e := t.eval.Sample(i, float64(max(0, l.start-t.offset)), t.editOptions(i, O{"timelineDraft": []any{O{"id": l.id, "skip": true}}, "timelineProbe": t.selection})); e == nil {
 				t.base = origin.TimelineProbe
 			}
 		}

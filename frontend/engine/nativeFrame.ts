@@ -613,6 +613,23 @@ export function bind(raw: string) {
           variables: opts.simulate ? { ...x?.shared, ...loc?.vars } : undefined,
           stage_id: opts.simulate ? loc?.stageId : undefined,
           stack: x?.stack.map((f) => f.local.sceneId),
+          // Authoring can freeze the resolved branch, without retaining a
+          // navigation stack, media clock, input history or callbacks. Rebase
+          // the focused scene as the root of its own local editing plan.
+          branch:
+            opts.simulate && opts.captureSimulation && x && loc
+              ? {
+                  state: {
+                    serial: x.serial,
+                    index: i,
+                    local: { ...loc, step: i, soloClock: undefined },
+                    shared: x.shared,
+                    stack: [],
+                    undoDepth: 0,
+                  },
+                  ms: hostMs,
+                }
+              : undefined,
         };
       if (edits) result.edits = edits;
       const packed = sequence ? stream.encode(result, sequence, base) : result;
