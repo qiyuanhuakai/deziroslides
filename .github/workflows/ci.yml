@@ -126,15 +126,12 @@ jobs:
             SLIDES_ONLY_AUTHOR=1 .tmp/dev.exe
             SLIDES_ONLY_RECORDING=1 .tmp/dev.exe
           fi
-      - name: Smoke test offline playback, timing and dense scenes
+      - name: Smoke test Chromium playback, timing and dense scenes
+        if: runner.os == 'Linux'
         working-directory: frontend
         run: |
-          browser=edge
-          if [[ "$RUNNER_OS" == "Linux" ]]; then
-            browser=chromium
-            npx playwright install --with-deps chromium
-          fi
-          npx playwright test --project="$browser" tests/offline.spec.ts tests/timing.spec.ts tests/dense.spec.ts
+          npx playwright install --with-deps chromium
+          npx playwright test --project=chromium tests/offline.spec.ts tests/timing.spec.ts tests/dense.spec.ts
       - uses: actions/upload-artifact@v6
         if: always()
         with:

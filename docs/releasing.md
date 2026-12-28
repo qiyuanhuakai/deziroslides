@@ -36,8 +36,9 @@ done
 
 日常 CI 目标为 5 分钟内，标签发布目标为 10 分钟内。以 GitHub Actions 从触发到结束的总时长计，包含排队和下载。任务超时只用来终止卡住的执行器，超时会让检查失败。
 
-- **日常检查**　拉取请求和 `main` 推送并行运行 Windows、Linux 的单元测试与桌面集成测试，覆盖 Go 静态检查、前端、许可文件、原生编辑、演讲者窗口、录制、MCP、无头导出，以及 Chromium 和 Edge 的离线放映、计时和密集点线场景。
-- **发布检查**　只复用本仓库 `main` 上同一提交已通过的推送 CI。未找到匹配结果时，发布流程会调用完整日常检查。Linux 全量竞态检测、Windows 字体与缩略图竞态检测、三个浏览器的[分片测试](https://playwright.dev/docs/test-sharding)和四个平台的打包并行运行。每个平台验证本次构建的同一份安装包，签名时[汇集四组产物](https://github.com/actions/download-artifact)。
+- **日常检查**　拉取请求和 `main` 推送并行运行 Windows、Linux 的单元测试与桌面集成测试，覆盖 Go 静态检查、前端、许可文件、原生编辑、演讲者窗口、录制、MCP 和无头导出。离线放映、计时和密集点线场景只在 Linux 的 Chromium 上做冒烟测试。
+- **发布检查**　只复用本仓库 `main` 上同一提交已通过的推送 CI。未找到匹配结果时，发布流程会调用完整日常检查。Linux 全量竞态检测、Windows 字体与缩略图竞态检测、Chromium 全套测试的[两个分片](https://playwright.dev/docs/test-sharding)和四个平台的打包并行运行。每个平台验证本次构建的同一份安装包，签名时[汇集四组产物](https://github.com/actions/download-artifact)。
+- **按需验证 Firefox**　大幅调整离线播放器、渲染方式、输入事件或窗口通信时，在 Actions 中打开 [Browser compatibility](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/browser.yml)，选择待测分支和 `firefox`，运行完整用例。也可以执行 `gh workflow run browser.yml --ref 分支名 -f engine=firefox`。这个流程只测试所选浏览器，不打包、不发布。Edge 保留为本地 Playwright 项目。
 - **竞态检测**　Linux 用同一个表达式分别执行 `go test -race -run` 和 `go test -race -skip`，两组互补，新增测试也会自动进入其中一组。Windows 另测 DirectWrite 与编辑器预览并发绘制。
 - **不发布的演练**　在 GitHub Actions 中对分支手动运行 Release。演练执行构建、测试、安装校验、公开样例导出和临时密钥更新测试。正式签名、发布与更新源写入只在标签上运行。
 
