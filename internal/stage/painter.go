@@ -19,6 +19,8 @@ type Renderer struct {
 	// Only set on a fresh renderer inside Preview.Render.
 	textPainter *ui.Painter
 	strokes     traceCache
+	runs        vectorRuns
+	filters     compositeCache
 	discs       discBatch
 	points      pointTiles
 	// PrewarmTraces is set on the live audience renderer. Static exports and
@@ -351,6 +353,8 @@ func (r *Renderer) paint(p *ui.Painter, box ui.Rect, f *Delta, alpha bool) {
 	}
 	r.used = 0
 	r.strokes.stats = TraceStats{}
+	r.runs.stats = BatchStats{}
+	r.filters.stats = FilterStats{}
 	scale := min(box.W/f.Width, box.H/f.Height)
 	r.frameID++
 	r.strokes.nextFrame(r.frameID)

@@ -78,7 +78,10 @@ func (g TextGeometry) Span(a, b int) []ui.Rect {
 		return nil
 	}
 	var out []ui.Rect
-	for _, q := range g.shaped.SelectionVisual(g.glyph(min(a, b)), g.glyph(max(a, b)), true) {
+	// One layout contains the entire text box, including its internal
+	// newlines. SelectionVisual's final argument extends a selection
+	// beyond the paragraph, discarding the supplied end when true.
+	for _, q := range g.shaped.SelectionVisual(g.glyph(min(a, b)), g.glyph(max(a, b)), false) {
 		out = append(out, ui.Rect{X: g.left + q.X, Y: g.top + q.Y, W: q.W, H: q.H})
 	}
 	return out

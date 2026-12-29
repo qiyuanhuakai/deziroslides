@@ -10,8 +10,8 @@ import (
 
 const sceneOps = "create_base_element delete_base_element update_base_element insert_step delete_step reorder_steps update_step_meta insert_op update_op delete_op set_camera"
 
-var localCollections = strings.Fields("events views stages layers planes variables containers namedViews occurrences relations beats overrides instances controls diagrams")
-var documentOps = strings.Fields("insert_slide update_slide delete_slide duplicate_slide move_slide insert_section update_section delete_section move_section set_meta resize apply_layout set_scene set_motion edit_timeline upsert_record delete_record upsert_scene_item delete_scene_item update_content edit_text_range edit_part reorder_elements reset_style detach_references edit_grid replace_text replace_font replace_asset assign_plane derive_route pair_terms rebuild_algorithm sync_members replace_object set_parameter duplicate_instance detach_instance upgrade_instances split_entity set_brief set_outline")
+var localCollections = strings.Fields("events views stages layers planes variables containers namedViews occurrences relations beats overrides instances controls diagrams simulations composites")
+var documentOps = strings.Fields("insert_slide update_slide delete_slide duplicate_slide move_slide insert_section update_section delete_section move_section set_meta resize apply_layout set_scene set_motion edit_timeline upsert_record delete_record upsert_scene_item delete_scene_item update_content edit_text_range edit_part reorder_elements reset_style detach_references edit_grid replace_text replace_font replace_asset assign_plane derive_route pair_terms rebuild_algorithm rebuild_generator sync_members replace_object set_parameter duplicate_instance detach_instance upgrade_instances split_entity set_brief set_outline")
 
 func CommandNames() []string { return append(strings.Fields(sceneOps), documentOps...) }
 
@@ -249,7 +249,7 @@ func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result, so
 	}
 	var err error
 	switch k {
-	case "pair_terms", "rebuild_algorithm", "edit_text_range", "edit_part", "edit_timeline", "edit_grid", "set_motion", "set_scene", "upsert_scene_item", "delete_scene_item", "assign_plane":
+	case "pair_terms", "rebuild_algorithm", "rebuild_generator", "edit_text_range", "edit_part", "edit_timeline", "edit_grid", "set_motion", "set_scene", "upsert_scene_item", "delete_scene_item", "assign_plane":
 		if scene == "" && page != "" {
 			scene = SlideScene(d, page)
 		}
@@ -279,6 +279,9 @@ func executeBook(d, c O, i int, guards map[string]map[string]bool, r *Result, so
 		d["protections"] = clone(c["protections"])
 	case "pair_terms":
 		err = pairTerms(Find(d, "scenes", scene), c)
+		affect(scene)
+	case "rebuild_generator":
+		err = applyGenerator(Find(d, "scenes", scene), c)
 		affect(scene)
 	case "rebuild_algorithm":
 		err = applyAlgorithm(d, Find(d, "scenes", scene), c, affect)

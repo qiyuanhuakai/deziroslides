@@ -315,7 +315,19 @@ func (r *Renderer) pane(p *ui.Painter, v *Pane, alpha float32, marks []store.O, 
 }
 
 func (r *Renderer) paintFrame(p *ui.Painter, f *Frame, alpha float32, marks []store.O, view ui.Matrix) {
+	r.paintStack(p, f, alpha, marks, view)
+	r.effects(p, f, alpha)
+	for _, v := range f.Panes {
+		r.pane(p, v, alpha, marks, view)
+	}
+}
+
+func (r *Renderer) paintNodes(p *ui.Painter, f *Frame, alpha float32, marks []store.O, view ui.Matrix) {
 	for i := 0; i < len(f.Nodes); {
+		if j := r.paintVectorRun(p, f, i, alpha, marks, view); j > i {
+			i = j
+			continue
+		}
 		if j := r.paintTraceRun(p, f, i, alpha, marks, view); j > i {
 			i = j
 			continue
@@ -353,9 +365,5 @@ func (r *Renderer) paintFrame(p *ui.Painter, f *Frame, alpha float32, marks []st
 				}
 			}
 		})
-	}
-	r.effects(p, f, alpha)
-	for _, v := range f.Panes {
-		r.pane(p, v, alpha, marks, view)
 	}
 }

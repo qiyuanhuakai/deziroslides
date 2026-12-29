@@ -63,8 +63,38 @@ func (l *seqLane) duration(ms int, p O) {
 		p["speed"] = 1
 	}
 }
+
+// Imported and generated actions often store every transform as "update".
+// Use the same specific name in the animation list and the timeline. Unknown
+// or non-geometric changes must not look like a pure move.
+func updateLabel(patch O) string {
+	label := ""
+	for key := range patch {
+		var op string
+		switch key {
+		case "x", "y":
+			op = "actionMove"
+		case "w", "h":
+			op = "poseScale"
+		case "rotateZ":
+			op = "rotate"
+		default:
+			return "update"
+		}
+		if label != "" && label != op {
+			label = "actionTransform"
+		} else {
+			label = op
+		}
+	}
+	return cmp.Or(label, "update")
+}
+
 func (l *seqLane) visualName(t *motionTimeline) string {
 	if l.legacy {
+		if l.kind == "update" {
+			return t.msg(updateLabel(store.Obj(l.raw["set"])))
+		}
 		return t.msg(l.kind)
 	}
 	if l.kind == "keyframes" {

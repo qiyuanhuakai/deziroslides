@@ -276,7 +276,7 @@ func (r *report) structure() {
 		step := r.d.StepAt(s)
 		if book != nil && !checked[s.Scene] {
 			scene := book.Get("scenes", s.Scene)
-			animated[s.Scene] = readsClock(scene["diagrams"]) || readsClock(scene["bindings"])
+			animated[s.Scene] = len(store.List(scene["simulations"])) > 0 || readsClock(scene["diagrams"]) || readsClock(scene["bindings"])
 		}
 		if s.Step != 0 && (step.Duration == 0 || !animated[s.Scene]) && len(step.Tracks) == 0 && len(step.Motion) == 0 && len(step.Span) == 0 && step.Transition == nil {
 			r.add(i, "EMPTY_STOP", "", "advice", .66, O{"duration_ms": step.Duration})

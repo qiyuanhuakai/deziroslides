@@ -370,3 +370,40 @@ func prepareDraft(plan *store.Plan, index int, ms float64, opts O) (preparedPrev
 func showBitmap(bitmap *ui.Bitmap, height float32) {
 	ui.Box().Style(s.Height(s.Length(height)), s.NoShrink(true), s.Width(s.Fill), s.Overflow(s.Clip), s.Radius(7), s.Background(s.RGB(29, 34, 43))).Draw(func(p *ui.Painter, r ui.Rect) { p.Image(bitmap, r, ui.Contain) })
 }
+
+// Keep hexadecimal input for precise data work and give the same swatch
+// and picker as the inspector. Opening it never changes the draft.
+func (d *editDialog) draftColor(key, current, fallback string) *inputValue {
+	d.header(key)
+	v := ui.NewSignal(current)
+	ui.Row().Style(centeredRow).Children(func() {
+		open := ui.NewSignal(false)
+		swatch := d.Button("", false, false, func() { open.Set(true) }).Label(d.T(key)).Tooltip(d.T(key)).Style(s.Width(34), s.Height(32), s.Padding(0), s.Align(s.Center), s.Justify(s.Center))
+		swatch.Children(func() {
+			ui.Dynamic(func() {
+				ink, err := s.ParseHex(strings.TrimSpace(v.Get()))
+				if err != nil {
+					ink, _ = s.ParseHex(fallback)
+				}
+				ui.Box().PassThrough(true).Style(s.Width(23), s.Height(21), s.Radius(4), s.Background(ink))
+			})
+		})
+		ui.Popover(swatch, open, func(panel ui.Element) {
+			panel.Style(s.Padding(10), s.Width(265), s.Gap(8), s.Align(s.Stretch))
+			ink, err := s.ParseHex(strings.TrimSpace(v.Peek()))
+			if err != nil {
+				ink, _ = s.ParseHex(fallback)
+			}
+			picked := ui.NewSignal(ink)
+			ui.ColorPicker(picked).Label(d.T(key))
+			d.Button(d.T("apply"), true, false, func() {
+				ink := picked.Peek()
+				ink.A = 255
+				v.Set(strings.ToUpper(hexColorTool(ink)))
+				open.Set(false)
+			})
+		})
+		d.Field(d.T(key), v).Style(fillRest)
+	})
+	return v
+}

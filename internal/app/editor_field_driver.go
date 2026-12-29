@@ -34,6 +34,9 @@ func (e *nativeEditor) controlFor(id, key string) (store.FieldDriver, bool) {
 	return store.FieldDriver{}, false
 }
 func driverReason(d store.FieldDriver) string {
+	if d.Kind == "simulation" {
+		return "dynDirect"
+	}
 	if d.Kind == "diagram" {
 		return "diagramDirect"
 	}
@@ -47,6 +50,9 @@ func driverReason(d store.FieldDriver) string {
 }
 func (e *nativeEditor) driverName(d store.FieldDriver) string {
 	t := e.h.prefs.T
+	if d.Kind == "simulation" {
+		return t("dynamicsEditor") + " · " + d.Target
+	}
 	if d.Kind == "diagram" {
 		return t("diagramEditor") + " · " + d.Target
 	}
@@ -103,6 +109,10 @@ func (e *nativeEditor) controlledPatch(id string, patch O) string {
 }
 func (e *nativeEditor) showDriver(d store.FieldDriver) {
 	if e.cv == nil || e.cv.ReadOnly {
+		return
+	}
+	if d.Kind == "simulation" {
+		e.fail(e.openAuthor(O{"kind": "dynamicsEditor", "target": d.Target, "extra": O{"simulation": d.Relation}}))
 		return
 	}
 	if d.Kind == "diagram" {

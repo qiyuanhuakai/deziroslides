@@ -117,6 +117,7 @@ type OfficePage struct {
 	Warnings      []string
 }
 type OfficeObject struct {
+	Composite  *stage.CompositeRun `json:"-"`
 	TextBounds *[4]float64
 
 	ViewID, ViewScene, LocalID  string      `json:"-"`

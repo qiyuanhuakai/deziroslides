@@ -44,7 +44,12 @@ const names = [
   "tangent.dzs",
   "rearrange.dzs",
   "contours.dzs",
+  "gridRule.dzs",
+  "spring.dzs",
+  "vortex.dzs",
+  "layers.dzs",
   "DeziroSlides-sine.html",
+  "DeziroSlides-spring.html",
 ];
 const payload = (target) => `DeziroSlides-${version}-${target}`;
 for (const target of targets) {

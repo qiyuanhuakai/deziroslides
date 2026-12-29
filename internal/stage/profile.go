@@ -31,6 +31,8 @@ func (r *Renderer) initCaches() {
 	r.vectors = map[string]*ui.SVG{}
 	r.scope = resource.NewScope()
 	r.strokes.init(r.scope)
+	r.filters.planes = resource.Table[planeKey, *filterPlane]{Owner: r.scope, Kind: resource.Surfaces}
+	r.runs.paths = resource.Table[vectorBatchKey, *vectorBatch]{Owner: r.scope, Kind: resource.Scenes}
 	r.cache = &bitmapViews{owner: r.scope, images: map[string]bitmapView{}}
 	r.charts = resource.Table[string, *ui.SVG]{Owner: r.scope, Kind: resource.Charts}
 	r.layouts = resource.Table[layoutKey, *textLayout]{Owner: r.scope, Kind: resource.Layouts}

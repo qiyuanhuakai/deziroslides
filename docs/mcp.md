@@ -19,6 +19,10 @@ By default the server owns an in-memory document and exits on stdin EOF. Pass `-
 
 Read `components` and `algorithms` with `get_document`. Use `set_parameter` for scoped changes. Call `preview_algorithm` with the proposed `request` before sending a `rebuild_algorithm` command. Keep the original and ask the author to review a candidate marked `requires_review`. Recheck the revision before applying changes. See [Interactive lessons](interactive.en.md).
 
+在 `gridRule` 示例中，读 `get_document.generators`，再用 `preview_generator` 预览 `{"request":{"generator_id":"samples","freeze":true}}`。核对 `candidate.releases`、`ports` 和 `events`。要更改规则，提供完整的 `rule` 和原标识。需要作者审阅时保留原稿。确认版本后用 `rebuild_generator` 提交已预检的修改。
+
+On `gridRule`, read `generators` with `get_document` and call `preview_generator` with `{"request":{"generator_id":"samples","freeze":true}}`. Check the release count, ports and events in `candidate`. To change the rule, supply the full `rule` with the same ID. Leave candidates requiring review to the author. Recheck the revision and preflight `rebuild_generator` before committing.
+
 ## 1. 确认目标和版本 · Read before editing
 
 完成 `initialize`、`notifications/initialized` 后调用 `tools/list`。通过 `tools/call` 传入工具名和 `arguments`。下面的 JSON 给出各次调用的参数。工具结果由 `content[0].text` 中的 JSON 返回。先判断 `isError`。

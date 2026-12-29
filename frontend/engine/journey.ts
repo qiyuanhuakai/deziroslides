@@ -1,3 +1,10 @@
+import {
+  type SimulationTrack,
+  recordSimulationInput,
+  resetSimulationInputs,
+  scenePosition,
+  simulationVars,
+} from "./simulationInput";
 import { zoomAt, unitView, type ZoomView } from "./wheel";
 import type { Obj, Plan } from "./plan";
 import {
@@ -30,7 +37,8 @@ import {
 // The desktop leader and the standalone file both use this state machine.
 // It consumes JSON values, never a script, template, or function from a slide.
 // Clocks, frame interpolation and input de-duplication belong to the leader.
-export type Location = Comparison &
+export type Location = SimulationTrack &
+  Comparison &
   ViewPose & {
     sceneId: string;
     // The shared playback clock can drive a focused column while its
@@ -600,6 +608,33 @@ export class Journey {
       l.unmatched =
         !!id && !explicit && rows(scene()).length > 0 && match.length === 1;
     }
+    function trackTime(target: Location | Column) {
+      return "ms" in target
+        ? scenePosition(localPlan(p, target.sceneId), target.step, target.ms)
+        : scenePosition(
+            timeline(),
+            current(),
+            x.local.soloClock?.parent.positionMs ?? data.positionMs,
+          );
+    }
+    function syncInputs() {
+      const update = (target: Location | Column, source: Obj) => {
+        if (source.simulations?.length)
+          target.vars = simulationVars(target, source, trackTime(target));
+      };
+      update(x.local, scene());
+      for (const column of Object.values(x.local.columns))
+        update(column, sceneDef(p, column.sceneId));
+    }
+    function recordInput(
+      target: Location | Column,
+      source: Obj,
+      id: string,
+      value: unknown,
+    ) {
+      if (source.simulations?.length)
+        recordSimulationInput(target, source, trackTime(target), id, value);
+    }
     function fire(evt: Obj) {
       const local = x.local;
       const channel: Column | undefined = evt.viewId
@@ -695,6 +730,7 @@ export class Journey {
               );
               const dest = sharedDef(def) ? x.shared : target.vars;
               dest[def.id] = valueFor(def, value);
+              recordInput(target, source, def.id, dest[def.id]);
               break;
             }
             default:
@@ -761,6 +797,7 @@ export class Journey {
               fail("INVALID_ENUM");
             const vars = sharedDef(variable!) ? x.shared : dest.vars;
             vars[variable!.id] = value;
+            recordInput(dest, def, variable!.id, value);
           }
           if (widget.eventId)
             fire({
@@ -773,6 +810,7 @@ export class Journey {
           break;
         }
         case "resetControls": {
+          resetSimulationInputs(dest, def, dest.vars);
           for (const widget of def.controls ?? []) {
             const variable = variableDefs(p, def).find(
               (d) => d.id === widget.variableId,
@@ -1051,6 +1089,7 @@ export class Journey {
         x.local = atStageTime(p, scene(), x.local, data.positionMs);
         if (x.local.mode === "single") rememberStage();
       }
+      if (input.type === "event") syncInputs();
       switch (input.type) {
         case "start":
         case "jump":
@@ -1098,6 +1137,7 @@ export class Journey {
         default:
           fail("INVALID_ACTION");
       }
+      syncInputs();
       if (notices.size) x.problem = [...notices][0];
       if (moveHistory) this.history.pop();
       if (start || input.type === "jump") this.history = [];

@@ -135,3 +135,28 @@ func TestAlgorithmProtocol(t *testing.T) {
 		t.Fatal("source changed", err)
 	}
 }
+
+func TestGeneratorProtocol(t *testing.T) {
+	doc, err := store.NewExample("gridRule", "en", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := store.New(doc, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := Service{Store: db}
+	before := db.Read()
+	out, err := svc.Call(t.Context(), "preview_generator", O{"request": O{"generator_id": "samples", "freeze": true}})
+	c := store.Obj(out["candidate"])
+	if err != nil || c["releases"] != 12 || store.Str(c["candidate_digest"]) == "" || len(store.List(c["events"])) == 0 {
+		t.Fatal(c, err)
+	}
+	out, err = svc.Call(t.Context(), "get_document", O{})
+	if err != nil || len(store.List(out["generators"])) != 1 || db.Read().Revision != before.Revision {
+		t.Fatal("changed input", err)
+	}
+	if len(store.List(store.Obj(store.List(out["generators"])[0])["ports"])) != 12 {
+		t.Fatal("member ports missing")
+	}
+}

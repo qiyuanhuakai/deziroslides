@@ -103,7 +103,7 @@ func (p *Plan) InspectScene(id string) (*Plan, error) {
 // NeedsRuntime covers both explicit live bindings and controls derived from
 // a component. Thumbnail, authoring and playback must use the same projection.
 func (b *Book) NeedsRuntime(sc O) bool {
-	for _, field := range []string{"views", "bindings", "events", "controls", "diagrams"} {
+	for _, field := range []string{"views", "bindings", "events", "controls", "diagrams", "simulations", "composites"} {
 		if len(List(sc[field])) != 0 {
 			return true
 		}

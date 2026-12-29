@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-var Lessons = strings.Fields("sine waves sort sortCompare linear tangent rearrange contours")
+var Lessons = strings.Fields("sine waves sort sortCompare linear tangent rearrange contours gridRule spring vortex layers")
 var Examples = append(strings.Fields("flow comparison curve matrix camera summary"), Lessons...)
 
 // NewExample supplies ordinary editable records. The same factory is used by the

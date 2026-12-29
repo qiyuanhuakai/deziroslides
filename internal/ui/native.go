@@ -38,6 +38,9 @@ func (p Prefs) Field(label string, sig *ui.Signal[string]) *ui.TextInputElement 
 func (p Prefs) Area(label string, v *ui.Signal[string], readOnly, mono bool) *ui.TextAreaElement {
 	return p.appearance().kit.TextArea(ui.Current(), v, controls.FieldOptions{Label: label, ReadOnly: readOnly, Monospace: mono})
 }
+func (p Prefs) Range(label string, signal *ui.Signal[float64], low, high, step float64) ui.Element {
+	return p.appearance().kit.Slider(signal, controls.SliderOptions{Label: label, Min: low, Max: high, Step: step}).Style(s.Height(27), s.MinWidth(0), s.Grow(1))
+}
 func (p Prefs) Toggle(label string, on bool, fn func(bool)) ui.Element {
 	v := ui.NewSignal(on)
 	return p.appearance().form.Toggle(ui.Current(), v, label).OnChange(func() { fn(v.Peek()) })

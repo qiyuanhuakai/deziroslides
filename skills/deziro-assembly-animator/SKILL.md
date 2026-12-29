@@ -5,7 +5,7 @@ description: 使用本地 DeziroSlides 与 dzs MCP 创作、接管或审阅可�
 
 # DeziroSlides · DZS 创作与交接
 
-本指南适配 v0.5.0-rc.1。保留既有入口 `deziro-assembly-animator`。初次连接或处理并发修改时，按工作语言读 [中文示例](references/quickstart.zh.md) 或 [English examples](references/quickstart.en.md)。安装位置可由 `dzs --skill-path` 查询。MCP 配置见 `dzs mcp --help`。
+本指南适配 v0.5.0-rc.2。保留既有入口 `deziro-assembly-animator`。初次连接或处理并发修改时，按工作语言读 [中文示例](references/quickstart.zh.md) 或 [English examples](references/quickstart.en.md)。安装位置可由 `dzs --skill-path` 查询。MCP 配置见 `dzs mcp --help`。
 
 ## 了解任务与现稿
 
@@ -29,6 +29,11 @@ description: 使用本地 DeziroSlides 与 dzs MCP 创作、接管或审阅可�
 ## 小范围修改
 
 用 `dzs commands TYPE --json` 离线查看命令，连接后核对当前服务的命令集。始终用场景和稳定 ID 定位。`edit_text_range` 使用可见文字的 Unicode 码点区间和 `expected`。用 `edit_part` 修改图表标签或局部样式，`edit_grid` 修改源数据，`edit_timeline` 修改动作或关键帧。共享数据先核对引用。保留裁切坐标和路径参数，检查演讲者备注及绑定仍指向正确的步骤。
+
+## 批量图形与模拟
+
+- 先用 `dzs inspect FILE --generators --json` 读取成员标识、来源和手调结果。保留原标识。用 `dzs generate FILE --request rule.json --dry-run --json` 或 MCP `preview_generator` 核对成员、动作和绑定。若 `requires_review` 为真，让作者在编辑器里比较。固化会解除规则绑定，仅在明确需要独立图形时使用。
+- 检查模拟的起点、调参前后、回退再继续和最后一个停驻点。现场参数只有在明确保留时才写入。交付 HTML 时核对遮罩、纹理和运动模糊的简化提示。
 
 ## 验证和交付
 

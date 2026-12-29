@@ -20,7 +20,22 @@ import (
 
 func NativeOffice(f *stage.Frame, r *stage.Renderer, layout bool) *OfficePage {
 	out := &OfficePage{Version: OfficeVersion, Width: float64(f.Width), Height: float64(f.Height), Background: f.Background}
-	for _, n := range f.Nodes {
+	runs := f.CompositeRuns()
+	for i := 0; i < len(f.Nodes); i++ {
+		n := f.Nodes[i]
+		if len(runs) > 0 && runs[0].Start == i {
+			run := runs[0]
+			runs = runs[1:]
+			ids := []string{}
+			for _, item := range run.Members() {
+				ids = append(ids, item.ID)
+			}
+			region := run.Bounds()
+			node := stage.Node{ID: n.ID, Name: run.ID, Kind: "panel", Alpha: 1, Box: [4]float32{region.X, region.Y, region.W, region.H}, Width: region.W, Height: region.H}
+			out.Objects = append(out.Objects, &OfficeObject{Node: node, Name: run.ID, Reason: "PPTX_COMPOSITE", Covers: ids, Composite: run})
+			i = run.End - 1
+			continue
+		}
 		if n.ComparisonOnly {
 			continue
 		}
@@ -241,7 +256,7 @@ func (d *Delivery) ResolvePage(index int, page *OfficePage, layer OfficeLayer) e
 				if err != nil {
 					return err
 				}
-				if len(raw) == 0 && o.Clip != nil {
+				if len(raw) == 0 && (o.Clip != nil || o.Composite != nil) {
 					nodes = nodes[:len(nodes)-1]
 					continue
 				}
@@ -271,6 +286,9 @@ func (d *Delivery) ResolvePage(index int, page *OfficePage, layer OfficeLayer) e
 	page.Objects = nodes
 	if page.SourceCount == 0 {
 		page.SourceCount = len(nodes)
+		for _, o := range nodes {
+			page.SourceCount += max(0, len(o.Covers)-1)
+		}
 	}
 	return nil
 }

@@ -24,7 +24,7 @@ type editBranch struct {
 func branchStamp(v *CanvasView) string {
 	meta := store.Obj(v.Plan.Doc["meta"])
 	scene := store.Obj(store.Obj(meta["x-scenes"])[v.Navigator.Scene])
-	return store.Digest([]any{meta["x-variables"], meta["x-links"], scene["events"], scene["controls"], scene["variables"], scene["layers"], scene["bindings"], scene["views"], scene["stages"], scene["namedViews"]})
+	return store.Digest([]any{meta["x-variables"], meta["x-links"], scene["events"], scene["controls"], scene["variables"], scene["layers"], scene["bindings"], scene["simulations"], scene["composites"], scene["views"], scene["stages"], scene["namedViews"]})
 }
 func (c *editClock) forgetBranch() {
 	delete(c.branches, c.address)
@@ -155,6 +155,24 @@ func (e *nativeEditor) branchBar() {
 		ui.Row().Style(centeredRow, p.Chrome(), s.NoShrink(true), s.Padding(3, 8)).Children(func() {
 			ui.Text(p.T("branchTitle")).Style(s.FontWeight(s.Bold), s.FontSize(13), s.SingleLine(true))
 			ui.Text(b.label).Style(fillRest, s.SingleLine(true), s.FontSize(13)).Tooltip(b.label + "\n" + p.T("branchHelp"))
+			if len(store.List(store.Obj(b.state["local"])["simulationInputs"])) > 0 && !e.cv.ReadOnly {
+				p.ToolAction("save", p.T("branchKeep"), false, func() {
+					if b != e.clock.branch || branchStamp(e.cv) != b.stamp {
+						e.notify(p.T("conflict"))
+						return
+					}
+					r := e.h.doc.Read()
+					cmds, err := store.CommitSimulationInputs(store.Find(r.Doc, "scenes", e.h.sceneID), store.List(store.Obj(b.state["local"])["simulationInputs"]))
+					if err == nil {
+						err = e.h.act("page.commands", jsonText(O{"revision": e.cv.Revision, "scene": e.h.sceneID, "commands": cmds}))
+					}
+					if err != nil {
+						e.fail(err)
+					} else {
+						e.resetBranch()
+					}
+				}).Tooltip(p.T("branchKeepTip"))
+			}
 			p.ToolKey(p.T("branchLeave"), false, e.resetBranch).Tooltip(p.T("branchHelp"))
 		})
 	})

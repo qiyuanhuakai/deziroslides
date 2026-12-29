@@ -18,7 +18,7 @@ import (
 
 var fileCommands = map[string]string{
 	"locate":  "scene= element= op= asset= entity= component= instance= relation= recording= visit= occurrence= control= route= beat= dataset= variable=",
-	"inspect": "recordings parameters algorithms", "algorithm": "request= dry-run", "validate": "full " + layoutFlags, "apply": "commands= mode= task= overwrite dry-run " + layoutFlags, "unpack": "git", "pack": "overwrite no-previews",
+	"inspect": "recordings parameters algorithms generators", "generate": "request= dry-run", "algorithm": "request= dry-run", "validate": "full " + layoutFlags, "apply": "commands= mode= task= overwrite dry-run " + layoutFlags, "unpack": "git", "pack": "overwrite no-previews",
 	"new": "template= example= language= overwrite no-previews", "template": "examples overwrite no-previews language= preflight",
 	"extract": "scene= slide= elements= step= resolve= rebind= overwrite no-previews preflight",
 	"convert": "overwrite no-previews git", "thumbnail": "size=", "salvage": "replace= no-previews preflight",
@@ -168,7 +168,7 @@ func filesCLI(args []string, native bool) error {
 		return thumbnailFile(src, dst, size)
 	}
 	gitSource := flags["git"] != ""
-	if op == "inspect" && (flags["recordings"] != "" || flags["parameters"] != "" || flags["algorithms"] != "") {
+	if op == "inspect" && (flags["recordings"] != "" || flags["parameters"] != "" || flags["algorithms"] != "" || flags["generators"] != "") {
 		project, e := store.OpenProject(src, false)
 		if e != nil {
 			return e
@@ -179,6 +179,9 @@ func filesCLI(args []string, native bool) error {
 		report := O{}
 		if flags["recordings"] != "" {
 			report["recordings"] = store.RecordingSummaries(project.Doc)
+		}
+		if flags["generators"] != "" {
+			report["generators"] = store.GeneratorSummaries(project.Doc)
 		}
 		if flags["algorithms"] != "" {
 			report["algorithms"] = store.Algorithms(project.Doc)
@@ -295,7 +298,7 @@ func filesCLI(args []string, native bool) error {
 		}
 		d = p.Doc
 		switch op {
-		case "algorithm":
+		case "algorithm", "generate":
 			if flags["request"] == "" || flags["dry-run"] != "" && dst != "" {
 				return outputProblem("INVALID_ARGUMENT")
 			}
@@ -309,7 +312,11 @@ func filesCLI(args []string, native bool) error {
 			if err != nil || len(raw) > 2<<20 || json.Unmarshal(raw, &cmd) != nil || cmd == nil {
 				return outputProblem("INVALID_ARGUMENT")
 			}
-			candidate, info, err := store.PreviewAlgorithm(p.Plan, cmd)
+			preview := store.PreviewAlgorithm
+			if op == "generate" {
+				preview = store.PreviewGenerator
+			}
+			candidate, info, err := preview(p.Plan, cmd)
 			if err != nil {
 				return err
 			}

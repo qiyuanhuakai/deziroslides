@@ -185,6 +185,19 @@ func officeObjectLayer(r *stage.Renderer, o *exporter.OfficeObject, d *exporter.
 			}
 		}
 	}
+	if o.Composite != nil {
+		layer := r.RenderComposite(o.Composite, d.Width, d.Height, float32(m), float32(dx), float32(dy))
+		if n.Alpha < 1 {
+			for j, v := range layer.Pix {
+				layer.Pix[j] = byte(float32(v)*n.Alpha + .5)
+			}
+		}
+		data, box, err := officeCrop(layer, o, k, x, y)
+		if err == errEmptyOfficeLayer {
+			return nil, [4]float64{}, nil
+		}
+		return data, box, err
+	}
 	layer := r.RenderLayer(&n, d.Width, d.Height, float32(m), float32(dx), float32(dy))
 	return officeCrop(layer, o, k, x, y)
 }

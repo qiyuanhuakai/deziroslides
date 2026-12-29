@@ -83,7 +83,7 @@ func (s *Store) runCommands(expected uint64, commands []any, respect, check bool
 			if source == "ai" {
 				// Only the author can accept a lossy rebuild in the review dialog.
 				// Previewing a candidate does not confer permission to apply it.
-				if cmd["type"] == "rebuild_algorithm" && Has(cmd, "accept_candidate") {
+				if (cmd["type"] == "rebuild_algorithm" || cmd["type"] == "rebuild_generator") && Has(cmd, "accept_candidate") {
 					return issue("AUTHOR_ONLY", "/accept_candidate")
 				}
 				if cmd["type"] == "edit_protections" || cmd["type"] == "visual_intent" {

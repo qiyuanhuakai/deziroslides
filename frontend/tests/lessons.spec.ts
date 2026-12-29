@@ -106,6 +106,10 @@ for (const name of [
   "tangent",
   "rearrange",
   "contours",
+  "spring",
+  "vortex",
+  "gridRule",
+  "layers",
 ]) {
   test(
     "offline lesson reaches a stop and reverses: " + name,
@@ -121,6 +125,15 @@ for (const name of [
           ]),
         );
       const initial = await state();
+      if (name === "layers") {
+        const neon = frame
+          .locator(".dz-layer")
+          .filter({ has: page.locator('[data-id="wave"]') });
+        await expect(neon.locator("feGaussianBlur")).toHaveCount(2); // glow and mask feather
+        await expect(neon.locator("feComposite[operator=in]")).toHaveCount(1);
+        await expect(neon.locator("[data-id]")).toHaveCount(3);
+        await expect(frame.locator(".dz-layer [data-id=title]")).toHaveCount(0);
+      }
       await step("ArrowRight", name === "waves" ? 2400 : 12000);
       await expect(frame).toHaveAttribute("data-step-index", "1");
       if (name === "waves") {
@@ -161,3 +174,34 @@ for (const name of [
     },
   );
 }
+
+test("spring rewinds its live slider without changing the earlier trace", async ({
+  page,
+}, info) => {
+  const { frame, step, errors } = await openLesson(page, info, "spring");
+  const slider = page.locator('input[data-control="damping"]');
+  const path = () =>
+    frame.locator('[data-id="trace"] path').first().getAttribute("d");
+  await step("ArrowRight", 1380);
+  await page.keyboard.press("k");
+  await page.clock.runFor(80);
+  const point = await frame.getAttribute("data-position-ms");
+  const trace = await path();
+  expect(trace?.length).toBeGreaterThan(12);
+  await slider.evaluate((el: HTMLInputElement) => {
+    el.value = "0.5";
+    for (const type of ["input", "change"])
+      el.dispatchEvent(new Event(type, { bubbles: true }));
+  });
+  await page.clock.runFor(96);
+  await expect(slider).toHaveValue("0.5");
+  expect(await frame.getAttribute("data-position-ms")).toBe(point);
+  expect(await path()).toBe(trace);
+  await step("k", 6000);
+  await step("ArrowLeft", 6000);
+  await expect(frame).toHaveAttribute("data-step-index", "0");
+  await expect(slider).toHaveValue("0.075");
+  await step("ArrowRight", 6000);
+  await expect(slider).toHaveValue("0.5");
+  expect(errors).toEqual([]);
+});

@@ -11,7 +11,7 @@ dzs validate talk.dzs --visual --width 1920 --height 1080 --json
 dzs export talk.dzs show.html --reading --verify --json
 ```
 
-`--example` 可选 `flow`、`comparison`、`curve`、`matrix`、`camera`、`summary`，也可使用[交互式讲解示例](interactive.md)中的 `sine`、`waves`、`sort`、`sortCompare`、`linear`、`tangent`、`rearrange`、`contours`。`--language en` 创建英文内容。示例数据仅用于教学。运行 `dzs --skill-path` 找到配套指南与中英文示例。
+`--example` 可选 `flow`、`comparison`、`curve`、`matrix`、`camera`、`summary`，也可使用[交互式讲解示例](interactive.md)中的 `sine`、`waves`、`sort`、`sortCompare`、`linear`、`tangent`、`rearrange`、`contours`、`gridRule`、`spring`、`vortex`、`layers`。`--language en` 创建英文内容。示例数据仅用于教学。运行 `dzs --skill-path` 找到配套指南与中英文示例。
 
 ## 修改组件参数
 
@@ -45,6 +45,38 @@ dzs algorithm items.dzs next.dzs --request insert.json --json
 ```
 
 `brief` 按轮次停顿，`full` 按事件停顿。可以把第二个 3 写成 `{"id":"C","value":3}`，其中 `C` 来自原记录。`algorithm` 只写新文件。若 `requires_review` 为真，保留原稿，请作者在编辑器中比较候选。外部事件序列使用 `kind: "trace"` 和与输入匹配的 `events`。
+
+## 从规则生成图形
+
+下例把稳定分组示例中的 12 个数字固化为独立图形，保留动作。把请求保存为 `detach.json`。
+
+```json
+{"generator_id":"samples","freeze":true}
+```
+
+```sh
+dzs new grid.dzs --example gridRule --language zh
+dzs inspect grid.dzs --generators --json
+dzs generate grid.dzs --request detach.json --dry-run --json
+dzs generate grid.dzs editable.dzs --request detach.json --json
+```
+
+要从头生成一排五个数字，可把 `detach.json` 换成保存了下列请求的 `row.json`，并指定一个新的输出文件名。多页文稿要加上 `scene_id`。
+
+```json
+{
+  "generator_id": "points",
+  "rule": {
+    "kind": "repeat",
+    "series": {"count": 5, "start": 1, "step": 1},
+    "frame": {"x": 80, "y": 82, "w": 480, "h": 90},
+    "template": {"size": 52, "text": "{{value}}"}
+  },
+  "animate": false
+}
+```
+
+`kind` 支持 `grid`、`repeat`、`bars`、`graph`、`curve` 和 `field`。更新既有规则时先读 `generators`，按原标识修改 `rule`。`--dry-run` 返回成员值与位置（`ports`）、动作（`events`）、待解除的绑定数量（`releases`，固化时）和审阅状态。若 `requires_review` 为真，交由作者在编辑器中核对。`generate` 不覆盖原稿。
 
 ## 用 Git 管理可编辑源文件
 

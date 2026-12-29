@@ -56,7 +56,7 @@ func (d *editDialog) show() {
 	}
 	d.previewImage = ui.NewSignal[*ui.Bitmap](nil)
 	switch d.kind {
-	case "shapeTrack", "termEditor", "algorithmCompareEdit", "algorithmEditor", "diagramEditor", "timeImpact", "timeInstanceField", "seqValues", "seqMoveStep", "seqTiming", "seqOffsetKeys", "seqSpreadKeys", "seqStagger", "seqScale", "seqDuration", "seqRetarget", "seqReanchor", "seqJoin", "seqKeyValue", "seqReviewKey", "spaceMotion", "motionEditor", "motionAdvanced", "motionTransition", "changeTransition", "motionArrange", "motionStyle", "motionLibrary", "timeEditor":
+	case "compositeEditor", "dynamicsEditor", "ruleEditor", "shapeTrack", "termEditor", "algorithmCompareEdit", "algorithmEditor", "diagramEditor", "timeImpact", "timeInstanceField", "seqValues", "seqMoveStep", "seqTiming", "seqOffsetKeys", "seqSpreadKeys", "seqStagger", "seqScale", "seqDuration", "seqRetarget", "seqReanchor", "seqJoin", "seqKeyValue", "seqReviewKey", "spaceMotion", "motionEditor", "motionAdvanced", "motionTransition", "changeTransition", "motionArrange", "motionStyle", "motionLibrary", "timeEditor":
 		d.player = ui.NewSignal[*draftPlayback](nil)
 		d.width = 1040
 	}
@@ -440,6 +440,15 @@ func (d *editDialog) configure() bool {
 		return true
 	case "beatEditor":
 		d.beatForm()
+		return true
+	case "compositeEditor":
+		d.compositeForm()
+		return true
+	case "dynamicsEditor":
+		d.dynamicsForm()
+		return true
+	case "ruleEditor":
+		d.build = d.generatorForm
 		return true
 	case "scienceExamples":
 		d.build = func() { d.transaction(d.exampleForm("sine", store.Lessons)) }

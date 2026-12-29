@@ -33,7 +33,8 @@ const layoutUsage = `
 type commandInfo struct{ name, usage, summary, details string }
 
 var commands = []commandInfo{
-	{"inspect", "FILE", "Print a container index as JSON.", "  --recordings            List private recording and visit IDs and durations only.\n  --parameters            Resolve component parameters, sources and instance overrides.\n  --algorithms            List stable item IDs, event facts and narrative stops."},
+	{"inspect", "FILE", "Print a container index as JSON.", "  --recordings            List private recording and visit IDs and durations only.\n  --parameters            Resolve component parameters, sources and instance overrides.\n  --algorithms            List stable item IDs, event facts and narrative stops.\n  --generators            List rule inputs, computed ports, overrides and transitions."},
+	{"generate", "INPUT [CANDIDATE.dzs] --request FILE", "Build ordinary editable objects from a bounded generator rule.", "  --request FILE          JSON with scene_id, generator_id and rule. Set animate to false for a static result.\n                          Use freeze=true instead of rule to release the binding.\n  --dry-run               Check the whole deck and report ports and affected edits without writing.\n  Example: dzs generate original.dzs candidate.dzs --request grid.json"},
 	{"algorithm", "INPUT [CANDIDATE.dzs] --request FILE", "Rebuild an algorithm lesson into a new file without modifying INPUT.", `  --request FILE          JSON with scene_id, input, route (full or brief), optional stops.
                           For kind trace supply a complete events array using stable item IDs.
   --dry-run               Report review, event and stop information without writing a file.
@@ -137,7 +138,7 @@ var commands = []commandInfo{
 	{"unpack", "FILE DIRECTORY", "Unpack a container into an empty directory.", "  --git  Create project.deziro.json and project.files/ with ID-based paths."},
 	{"new", "OUTPUT.dzs (--template FILE.dzst | --example NAME)", "Create a presentation from a template or built-in example.", `  --example NAME          flow, comparison, curve, matrix, camera, summary,
                           sine, waves, sort, sortCompare, linear, tangent,
-                          rearrange or contours.
+                          rearrange, contours, gridRule, spring, vortex or layers.
   --language zh|en        Language for example text (default zh).
 ` + writeFlags},
 	{"template", "INPUT [OUTPUT.dzst]", "Extract a reusable template.", `  --examples              Include example content.

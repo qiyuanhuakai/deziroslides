@@ -1,3 +1,5 @@
+import { simulationVars } from "./simulationInput";
+import { simulationState } from "./dynamics";
 import { diagramState } from "./diagrams";
 import { constrain } from "./constraints";
 import {
@@ -197,7 +199,11 @@ export function liveBoundary(
     const sid = deck.plan.stops![i].sceneId;
     const def = sceneDef(plan, sid);
     return (
-      def.diagrams?.length || def.bindings?.length || def.motionControls?.length
+      def.simulations?.length ||
+      def.composites?.length ||
+      def.diagrams?.length ||
+      def.bindings?.length ||
+      def.motionControls?.length
     );
   };
   if (!active(step) && !active(step - 1)) return;
@@ -228,6 +234,12 @@ export function liveFrame(
   w: number,
   h: number,
 ) {
+  const def = sceneDef(plan, local.sceneId);
+  if (def.simulations?.length)
+    local = {
+      ...local,
+      vars: simulationVars(local, def, frame.clock?.sceneMs ?? 0),
+    };
   let s = bindState(
     plan,
     frame.state,
@@ -238,7 +250,7 @@ export function liveFrame(
     h,
     frame.clock,
   );
-  const info = sceneDef(plan, local.sceneId);
+  const info = def;
   if (info.diagrams?.length) {
     s = diagramState(
       s,
@@ -252,6 +264,16 @@ export function liveFrame(
       },
       issues,
       frame.viewportScale ?? 1,
+    );
+  }
+  if (info.simulations?.length) {
+    s = simulationState(
+      s,
+      info,
+      frame.clock?.sceneMs ?? 0,
+      local.simulationInputs,
+      issues,
+      frame.clock?.stepProgress === 1,
     );
   }
   if (s !== frame.state || !frame.constrained)

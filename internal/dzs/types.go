@@ -47,7 +47,7 @@ const (
 	Format       = "DeziroSlides"
 	Version      = "1.0"
 	Model        = "2.0.0"
-	Writer       = "0.5.0-rc.1"
+	Writer       = "0.5.0-rc.2"
 	Manifest     = "manifest.msgpack"
 	Document     = "document.msgpack"
 	Cover        = "previews/cover.webp"

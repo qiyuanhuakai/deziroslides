@@ -20,6 +20,18 @@ func newLesson(kind string, doc, sc, page O, prefix string, tx func(string, stri
 	l := &lesson{doc: doc, scene: sc, page: page, prefix: prefix, tx: tx, slots: O{}, params: []any{}, steps: []any{}}
 	page["background"] = "#0B1525"
 	switch kind {
+	case "layers":
+		l.layerLesson()
+	case "spring":
+		l.spring()
+	case "vortex":
+		if err := l.vortex(); err != nil {
+			return nil, err
+		}
+	case "gridRule":
+		if err := l.grouping(); err != nil {
+			return nil, err
+		}
 	case "contours":
 		l.contourLesson()
 	case "rearrange":

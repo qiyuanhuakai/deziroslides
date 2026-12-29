@@ -43,9 +43,9 @@ func TestTeachingStops(t *testing.T) {
 				}
 			}
 			html := makePlan("html", Options{})
-			counts := map[string]int{"sine": 2, "waves": 3, "linear": 4, "tangent": 2}
+			counts := map[string]int{"sine": 2, "waves": 3, "linear": 4, "tangent": 2, "spring": 2, "vortex": 1}
 			scope := html.Disclosure()
-			if scope["liveControls"] != counts[name] || len(scope["limitedPages"].([]int)) != 0 || scope["notes"] == true {
+			if scope["liveControls"] != counts[name] || (len(scope["limitedPages"].([]int)) > 0) != (name == "layers") || scope["notes"] == true {
 				t.Fatal(scope)
 			}
 			if name == "sortCompare" && scope["linkedScenes"] != 2 {

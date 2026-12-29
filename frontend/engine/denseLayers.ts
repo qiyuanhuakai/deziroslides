@@ -185,6 +185,7 @@ export class DenseLayers {
       s.border ||
       s.shadow ||
       s.clip ||
+      node.parentElement?.classList.contains("dz-layer") ||
       node.style.filter ||
       (shape !== "ellipse" && shape !== "pill" && shape !== "rect") ||
       !m.every(Number.isFinite)

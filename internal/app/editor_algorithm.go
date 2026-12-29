@@ -17,6 +17,15 @@ func (e *nativeEditor) lessonInspector() {
 	}
 	sc := e.h.doc.Visible().Book.Get("scenes", e.cv.Navigator.Scene)
 	p := e.h.prefs
+	if len(store.List(sc["composites"])) > 0 {
+		p.ToolAction("layers", p.T("compositeEditor"), e.cv.ReadOnly, func() { e.tool("compositeEditor") })
+	}
+	if len(store.List(sc["simulations"])) > 0 {
+		p.ToolAction("timeline", p.T("dynamicsEditor"), e.cv.ReadOnly, func() { e.tool("dynamicsEditor") })
+	}
+	if len(store.List(sc["generators"])) > 0 {
+		p.ToolAction("settings", p.T("ruleEditor"), e.cv.ReadOnly, func() { e.tool("ruleEditor") })
+	}
 	if e.hasTerms(sc) {
 		p.ToolAction("equation", p.T("termEditor"), e.cv.ReadOnly, e.openTerms)
 	}
@@ -148,7 +157,11 @@ func (d *editDialog) reviewAlgorithm(cmd O) error {
 	if r.Revision != d.rev {
 		return errors.New("CONFLICT")
 	}
-	proposal, info, err := store.PreviewAlgorithm(r.Plan, cmd)
+	preview := store.PreviewAlgorithm
+	if cmd["type"] == "rebuild_generator" {
+		preview = store.PreviewGenerator
+	}
+	proposal, info, err := preview(r.Plan, cmd)
 	if err != nil {
 		return err
 	}

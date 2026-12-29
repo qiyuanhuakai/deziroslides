@@ -375,6 +375,14 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 		if o.Position != nil && *o.Position > float64(route.At(i).Duration) {
 			return nil, fail("INVALID_POSITION", "position_ms", stop.SlideID, stop.StepID)
 		}
+		if !warned[stop.SceneID] && len(store.List(store.Obj(runtime[stop.SceneID])["composites"])) > 0 && (format == "html" || d.Editable()) {
+			code := "PPTX_COMPOSITE"
+			if format == "html" {
+				code = "HTML_DECORATIONS"
+				warned[stop.SceneID] = true
+			}
+			d.Warnings = append(d.Warnings, store.Problem{Code: code, Path: "/scenes/" + stop.SceneID + "/composites", IDs: []string{stop.SceneID}})
+		}
 		if format != "html" && route.Book != nil && !warned[stop.SceneID] {
 			warn := func(code string) {
 				d.Warnings = append(d.Warnings, store.Problem{Code: code, Path: "/scenes/" + stop.SceneID, IDs: []string{stop.SceneID}})

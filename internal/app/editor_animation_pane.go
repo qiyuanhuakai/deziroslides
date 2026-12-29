@@ -16,6 +16,7 @@ import (
 // The inspector is a second view of the timeline. Its index contains only
 // references to authored actions, never sampled frames or motion previews.
 type animationBrowser struct {
+	scroll   *ui.ScrollState
 	picker   *ui.Signal[*effectPicker]
 	search   *ui.Signal[string]
 	all      *ui.Signal[bool]
@@ -37,9 +38,10 @@ type animationItem struct {
 }
 
 func newAnimationBrowser() animationBrowser {
-	return animationBrowser{picker: ui.NewSignal[*effectPicker](nil), search: ui.NewSignal(""), all: ui.NewSignal(false), closed: map[int]bool{}, expanded: map[string]bool{}}
+	return animationBrowser{scroll: ui.NewScrollState(), picker: ui.NewSignal[*effectPicker](nil), search: ui.NewSignal(""), all: ui.NewSignal(false), closed: map[int]bool{}, expanded: map[string]bool{}}
 }
 func (b *animationBrowser) reset() {
+	b.scroll.ScrollTo(0, 0)
 	b.picker.Set(nil)
 	b.plan = nil
 	b.steps = nil
@@ -188,91 +190,181 @@ func (t *motionTimeline) focusAnimation(step int, uid string, extend bool) {
 }
 
 func (t *motionTimeline) animationPane() {
+	p := t.h.prefs
+	m := p.Metrics()
 	ui.Dynamic(func() {
-		if picker := t.browser.picker.Get(); picker != nil && picker.valid() {
-			picker.view()
+		picker := t.browser.picker.Get()
+		if picker != nil && picker.valid() || t.pose != nil {
+			ui.ScrollView().ScrollbarStyle(p.Scrollbars()).Style(fillRest, s.Padding(m.Padding, m.PanelInset), s.Gap(m.Gap), s.Align(s.Stretch)).Children(func() {
+				if picker != nil && picker.valid() {
+					picker.view()
+				} else {
+					t.inspector()
+				}
+			})
 			return
 		}
 		t.animationList()
 	})
 }
 func (t *motionTimeline) animationList() {
-	p := t.h.prefs
-	b := &t.browser
+	p, b := t.h.prefs, &t.browser
 	if t.lookup == nil && t.source != 0 {
 		t.readLanes()
 	}
-	if t.pose != nil {
-		t.inspector()
-		return
-	}
-	ui.Row().Style(centeredRow, s.Wrap(true), s.Gap(3), s.NoShrink(true)).Children(func() {
-		p.ToolAction("addMotion", t.msg("motionEditor"), t.cv.ReadOnly, func() { t.tool("motionEditor") })
-		p.ToolIcon("motionBrush", t.msg("motionBrush"), false, t.cv.ReadOnly || len(t.selection) == 0, func() { t.run("motionBrush") })
-		p.ToolIcon("timeline", t.msg("animationTime"), t.h.shell.MotionOpen(), t.cv.ReadOnly, func() { t.expandAnimation("") })
-		p.ToolIcon("relationEditor", t.msg("linksNav"), false, false, t.openLinks)
-	})
-	ui.Row().Style(centeredRow, s.NoShrink(true), s.Gap(2)).Children(func() {
-		p.Field(t.msg("animationSearch"), b.search).Placeholder(t.msg("animationSearch")).Style(fillRest, s.Height(p.Metrics().Field))
+	m := p.Metrics()
+	ui.Column().Style(s.NoShrink(true), s.Padding(m.Padding+2, m.PanelInset, m.Gap, m.PanelInset), s.Gap(m.Gap), s.Align(s.Stretch)).Children(func() {
+		ui.Row().Style(centeredRow, s.NoShrink(true), s.Gap(max(4, m.Gap-2))).Children(func() {
+			p.PanelAction("addMotion", t.msg("motionEditor"), t.cv.ReadOnly, func() { t.tool("motionEditor") })
+			p.PanelIcon("motionBrush", t.msg("motionBrush"), false, t.cv.ReadOnly || len(t.selection) == 0, func() { t.run("motionBrush") })
+			p.PanelIcon("timeline", t.msg("animationTime"), t.h.shell.MotionOpen(), t.cv.ReadOnly, func() { t.expandAnimation("") })
+			p.PanelIcon("relationEditor", t.msg("linksNav"), false, false, t.openLinks)
+		})
+		p.PanelSearch("animationSearch", "animationSearchShort", b.search)
 		ui.Dynamic(func() {
-			if b.search.Get() != "" {
-				p.ToolIcon("closeWindow", t.msg("reviewClear"), false, false, func() { b.search.Set("") })
-			}
+			p.PanelScope("motionList", "animationAll", "animationSelected", !b.all.Get() && len(t.selection) > 0, len(t.selection) == 0, func(selection bool) { b.all.Set(!selection) })
 		})
-	})
-	ui.Dynamic(func() {
-		t.change.Get()
-		all := b.all.Get()
-		ui.Row().Style(centeredRow, s.NoShrink(true), s.Wrap(true), s.Gap(2)).Children(func() {
-			p.ToolKey(t.msg("animationAll"), all || len(t.selection) == 0, func() { b.all.Set(true) })
-			p.ToolKey(t.msg("animationSelected"), !all && len(t.selection) > 0, func() { b.all.Set(false) }).Disabled(len(t.selection) == 0)
-		})
-		ui.Row().Style(centeredRow, s.NoShrink(true), s.Wrap(true), s.Gap(2)).Children(func() {
-			if t.playIndex != 0 {
-				p.ToolAction("stop", t.msg("animationStop"), false, t.stopPlayback)
-			} else {
-				p.ToolAction("preview", t.msg("animationPage"), len(t.cv.Plan.Steps) == 0 && !t.interactive(), func() { t.playPane("seqAcross") })
-				p.ToolAction("preview", t.msg("animationPlayStep"), t.source == 0, func() { t.playPane("seqStep") })
+		ui.Dynamic(func() {
+			t.change.Get()
+			ui.Row().Style(centeredRow, s.NoShrink(true), s.Gap(5)).Children(func() {
+				if t.playIndex != 0 {
+					p.PanelAction("stop", t.msg("animationStop"), false, t.stopPlayback)
+					return
+				}
+				p.PanelAction("preview", t.msg("animationPage"), len(t.cv.Plan.Steps) == 0 && !t.interactive(), func() { t.playPane("seqAcross") })
+				p.PanelAction("seqLast", t.msg("animationPlayStep"), t.source == 0, func() { t.playPane("seqStep") })
 				if t.cv.Plan.OrdinarySlide() && len(t.cv.Plan.Steps) > 0 {
-					p.ToolIcon("entryView", t.msg("entryView"), false, false, func() { t.inspectEntry("") })
+					p.PanelIcon("entryView", t.msg("entryView"), false, false, func() { t.inspectEntry("") })
 				}
-				if t.current() != nil {
-					p.ToolAction("preview", t.msg("animationPlayItem"), false, func() { t.playPane("seqSelected") })
-				}
+			})
+			if len(t.selected) > 1 {
+				t.navHint(fmt.Sprintf(t.msg("animationActive"), len(t.selected)))
 			}
 		})
-		if len(t.selected) > 1 {
-			t.navHint(fmt.Sprintf(t.msg("animationActive"), len(t.selected)))
-		}
 		ui.Dynamic(func() {
 			if msg := t.notice.Get(); msg != "" {
 				t.navHint(msg)
 			}
 		})
-		groups := t.visibleAnimations(b.search.Get(), all)
-		if len(groups) == 0 {
-			k := "animationMissing"
-			if len(t.pageAnimations()) == 0 {
-				k = "animationEmpty"
-			}
-			t.navHint(t.msg(k))
-		}
-		for _, g := range groups {
-			name := fmt.Sprintf(t.msg("animationStep"), g.step)
-			ui.Divider()
-			ui.Row().Style(centeredRow, s.NoShrink(true), s.Gap(2)).Children(func() {
-				icon := "collapseOp"
-				if b.closed[g.step] {
-					icon = "expandOp"
-				}
-				p.ToolAction(icon, name, false, func() { b.closed[g.step] = !b.closed[g.step]; t.touch() }).Tooltip(g.title)
-				ui.Spacer()
-				p.ToolValue(t.animationStepTrigger(g.step), func() { t.seek(g.step) }).Tooltip(fmt.Sprintf(t.msg("animationGo"), g.step) + " · " + g.title)
-			})
-			if b.closed[g.step] {
+	})
+	ui.Divider()
+	ui.Column().Style(fillRest, s.Align(s.Stretch), s.Padding(4, max(6, m.PanelInset-5), m.Padding, max(6, m.PanelInset-5))).Children(func() {
+		t.animationRows()
+	})
+}
+
+// Flatten the expanded hierarchy once. A motion-heavy page only mounts
+// controls for visible actions; a timing editor may change a row's height.
+type animationLine struct {
+	id, title       string
+	step, count     int
+	item            animationItem
+	open            bool
+	active, current bool
+}
+
+func (t *motionTimeline) animationRows() {
+	p, b := t.h.prefs, &t.browser
+	type lines struct{ items []animationLine }
+	data := ui.NewMemo(func() *lines {
+		t.change.Get()
+		t.componentScope.Get()
+		result := &lines{}
+		filter := b.search.Get()
+		current := t.current()
+		for _, group := range t.visibleAnimations(filter, b.all.Get()) {
+			step := group.step
+			head := strconv.Itoa(step)
+			result.items = append(result.items, animationLine{id: head, title: group.title, step: step, count: len(group.rows), open: !b.closed[step]})
+			if b.closed[step] {
 				continue
 			}
-			t.componentTracks(g)
+			parts := map[*componentOwner][]animationItem{}
+			if filter == "" {
+				for _, item := range group.rows {
+					if owner := t.selectedComponent(item.targets); owner != nil {
+						parts[owner] = append(parts[owner], item)
+					}
+				}
+			}
+			action := func(item animationItem) {
+				active := t.source == step && slices.Contains(t.selected, item.lane.uid)
+				result.items = append(result.items, animationLine{id: head + "/action/" + item.lane.uid, step: step, item: item, active: active, current: active && current != nil && current.uid == item.lane.uid})
+			}
+			for _, item := range group.rows {
+				var owner *componentOwner
+				if filter == "" {
+					owner = t.selectedComponent(item.targets)
+				}
+				if owner == nil {
+					action(item)
+					continue
+				}
+				items := parts[owner]
+				if len(items) == 0 {
+					continue
+				}
+				delete(parts, owner)
+				key := head + "/component/" + recID(owner.instance)
+				open := b.expanded[key] || t.source == step && slices.ContainsFunc(items, func(v animationItem) bool { return slices.Contains(t.selected, v.lane.uid) })
+				result.items = append(result.items, animationLine{id: key, title: fmt.Sprintf(t.msg("componentActions"), componentName(owner.definition), len(items)), step: step, open: open})
+				if open {
+					for _, sub := range items {
+						action(sub)
+					}
+				}
+			}
+		}
+		return result
+	})
+	watchChange(b.search.Get, func(_, _ string) { b.scroll.ScrollTo(0, 0) })
+	watchChange(b.all.Get, func(_, _ bool) { b.scroll.ScrollTo(0, 0) })
+	ui.Dynamic(func() {
+		if len(data.Get().items) != 0 {
+			return
+		}
+		k := "animationMissing"
+		if len(t.pageAnimations()) == 0 {
+			k = "animationEmpty"
+		}
+		t.navHint(t.msg(k))
+	})
+	list := ui.List(func() []animationLine { return data.Get().items }, func(line animationLine) string { return line.id }, func(line animationLine, _ ui.ListRow) {
+		if line.item.lane != nil {
+			ui.Column().Style(s.Align(s.Stretch), s.NoShrink(true), s.Gap(4), s.MinWidth(0)).Children(func() {
+				t.displayAnimation(line.step, line.item)
+			})
+			return
+		}
+		icon := "expandOp"
+		if line.open {
+			icon = "collapseOp"
+		}
+		step := line.step
+		if line.count == 0 {
+			p.ToolAction(icon, line.title, false, func() {
+				if line.open && t.source == step {
+					t.selected = nil
+				}
+				b.expanded[line.id] = !line.open
+				t.touch()
+			}).Style(s.MinWidth(0), s.Width(s.Fill)).Tooltip(line.title)
+			return
+		}
+		label := fmt.Sprintf(t.msg("animationStep"), step)
+		ui.Row().Style(centeredRow, s.NoShrink(true), s.Gap(3)).Children(func() {
+			p.ToolAction(icon, label, false, func() { b.closed[step] = line.open; t.touch() }).Tooltip(cmp.Or(line.title, label)).Style(s.Padding(0, 4))
+			p.PaneCount(line.count)
+			ui.Spacer()
+			p.ToolValue(t.animationStepTrigger(step), func() { t.seek(step) }).Style(s.TextColor(s.Palette.TextMuted), s.Padding(0, 5), s.FontSize(12), s.MinWidth(0)).Tooltip(fmt.Sprintf(t.msg("animationGo"), step) + " · " + line.title)
+		})
+	}).EstimatedRowHeight(52).Overscan(3).Style(fillRest, s.Gap(4)).Label(t.msg("motionList"))
+	list.Element.TrackScroll(b.scroll).ScrollbarStyle(p.Scrollbars())
+	ui.Watch(func() int {
+		return slices.IndexFunc(data.Get().items, func(line animationLine) bool { return line.current })
+	}, func(i, _ int) {
+		if i >= 0 {
+			list.ScrollTo(i, 0)
 		}
 	})
 }
@@ -356,7 +448,12 @@ func (t *motionTimeline) displayAnimation(step int, it animationItem) {
 		status = t.msg("animationOff")
 	}
 	detail := fmt.Sprintf("%s  ·  %s  ·  %d ms", it.label, status, l.end-l.start)
-	ui.Row().Style(centeredRow, s.NoShrink(true), s.Gap(2)).OnKey(func(ev ui.KeyEvent) bool {
+	p := t.h.prefs
+	active := selected()
+	box := ui.ButtonBase().Label(name + " · " + it.label).Tooltip(it.name + "\n" + detail).FocusRing(true).AccessSelected(selected)
+	box.Style(p.PaneRow(selected), s.Direction(s.Horizontal), s.MinHeight(57), s.Gap(8), s.Padding(8, 9), s.Cursor(s.CursorPointer)).OnClick(func() {
+		t.focusAnimation(step, l.uid, t.ctx.Modifiers()&(ui.Shift|ui.Ctrl|ui.Cmd) != 0)
+	}).OnKey(func(ev ui.KeyEvent) bool {
 		if ev.Mods != ui.Alt || ev.Key != ui.KeyUp && ev.Key != ui.KeyDown {
 			return false
 		}
@@ -368,18 +465,38 @@ func (t *motionTimeline) displayAnimation(step int, it animationItem) {
 		}
 		return t.reorderKey(ev)
 	}).Children(func() {
-		t.navItem(name+" · "+it.label, name, detail, selected, func() {
-			t.focusAnimation(step, l.uid, t.ctx.Modifiers()&(ui.Shift|ui.Ctrl|ui.Cmd) != 0)
+		p.AnimationOrdinal(it.ordinal, active)
+		ui.Column().PassThrough(true).Style(fillRest, s.Align(s.Stretch), s.Gap(4)).Children(func() {
+			title := ui.Text(it.name).PassThrough(true).Style(s.FontSize(13), s.FontWeight(550), s.SingleLine(true), s.MinWidth(0))
+			if active {
+				title.Style(s.FontWeight(650))
+			}
+			ui.Row().PassThrough(true).Style(centeredRow, s.NoShrink(true), s.Gap(5)).Children(func() {
+				ui.Text(it.label+"  ·  "+status).PassThrough(true).Style(fillRest, s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+				ui.Text(fmt.Sprintf("%d ms", l.end-l.start)).PassThrough(true).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.NoShrink(true))
+			})
+			duration := float32(max(1, t.cv.Plan.At(step).Duration))
+			p.PanelInterval(float32(l.start)/duration, float32(l.end)/duration, active)
 		})
 	})
-	if cur := t.current(); cur != nil && cur.uid == l.uid && t.source == step && !t.cv.ReadOnly {
-		t.animationControls(cur)
+	if cur := t.current(); cur != nil && cur.uid == l.uid && t.source == step {
+		ui.Column().Style(s.Padding(3, 7, 6, 7), s.Gap(5), s.Align(s.Stretch), s.NoShrink(true)).Children(func() {
+			ui.Row().Style(centeredRow, s.NoShrink(true)).Children(func() {
+				if !t.cv.ReadOnly {
+					ui.Text(t.msg("animationTiming")).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.SingleLine(true), s.MinWidth(0))
+				}
+				ui.Spacer()
+				p.ToolAction("preview", t.msg("animationPlayItem"), t.playIndex != 0, func() { t.playPane("seqSelected") })
+			})
+			if !t.cv.ReadOnly {
+				t.animationControls(cur)
+			}
+		})
 	}
 }
 func (t *motionTimeline) animationControls(l *seqLane) {
 	p := t.h.prefs
 	muted := t.locked(l)
-	t.navHint(t.msg("animationTiming"))
 	t.timingInputs(l)
 	t.inlineEffectSettings(l, muted)
 	row := func(body func()) {
@@ -421,49 +538,6 @@ func (t *motionTimeline) animationControls(l *seqLane) {
 			}
 			text := t.msg("semKinds."+store.Str(rel["type"])) + " · " + t.label(store.Str(rel["targetId"]))
 			p.ToolAction("relationEditor", fmt.Sprintf(t.msg("animationGroup"), text), false, t.openLinks)
-		}
-	}
-}
-
-func (t *motionTimeline) componentTracks(g animationStep) {
-	p := t.h.prefs
-	b := &t.browser
-	t.componentScope.Get()
-	byOwner := map[*componentOwner][]animationItem{}
-	for _, it := range g.rows {
-		if owner := t.selectedComponent(it.targets); owner != nil {
-			byOwner[owner] = append(byOwner[owner], it)
-		}
-	}
-	for _, it := range g.rows {
-		owner := t.selectedComponent(it.targets)
-		if owner == nil || b.search.Get() != "" {
-			t.displayAnimation(g.step, it)
-			continue
-		}
-		items := byOwner[owner]
-		if len(items) == 0 {
-			continue
-		}
-		delete(byOwner, owner)
-		id := fmt.Sprintf("%d/%s", g.step, recID(owner.instance))
-		opened := b.expanded[id] || t.source == g.step && slices.ContainsFunc(items, func(item animationItem) bool { return slices.Contains(t.selected, item.lane.uid) })
-		key := "expandOp"
-		if opened {
-			key = "collapseOp"
-		}
-		title := fmt.Sprintf(t.msg("componentActions"), componentName(owner.definition), len(items))
-		p.ToolAction(key, title, false, func() {
-			if opened && t.source == g.step {
-				t.selected = nil
-			}
-			b.expanded[id] = !opened
-			t.touch()
-		})
-		if opened {
-			for _, item := range items {
-				t.displayAnimation(g.step, item)
-			}
 		}
 	}
 }

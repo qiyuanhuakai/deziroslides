@@ -14,6 +14,7 @@ import (
 // the same command set as the transaction executor. Optional fields use ?.
 var arguments = map[string]string{
 	"pair_terms":         "scene_id step_id from to ?pairs ?copy ?emphasis ?duration_ms ?at",
+	"rebuild_generator":  "scene_id generator_id ?rule ?animate ?freeze",
 	"rebuild_algorithm":  "scene_id ?kind ?input ?events ?route ?stops ?language ?alignment",
 	"sync_members":       "scene_id members ?anchor_id ?columns ?gap ?row_gap ?remove_ids ?step_id ?stagger_ms",
 	"duplicate_instance": "scene_id instance_id ?step_id ?copy_data",
@@ -127,7 +128,7 @@ func commandSchema() O {
 				}}
 			case "start", "end":
 				rule = O{"type": "integer", "minimum": 0, "description": "Unicode code point offset in visible text. Start inclusive, end exclusive."}
-			case "brief", "mapping", "action", "element", "step", "op", "slide", "scene", "section", "patch", "record":
+			case "rule", "brief", "mapping", "action", "element", "step", "op", "slide", "scene", "section", "patch", "record":
 				rule = O{"type": "object"}
 			case "operation":
 				rule = O{"enum": strings.Fields("insert patch patch_values replace remove move unlock duplicate split join unjoin delete_stop insert_key patch_key remove_key")}
@@ -168,7 +169,7 @@ func commandSchema() O {
 				rule = O{"type": "integer", "minimum": 0, "maximum": 1000}
 			case "outline", "steps":
 				rule = O{"type": "array", "items": O{"type": "object"}}
-			case "match_case", "whole_word", "shared", "notes", "titles", "only_instance", "copy_data", "pinned", "reset", "preserve_source", "delete_slides", "continuity", "replace":
+			case "animate", "freeze", "match_case", "whole_word", "shared", "notes", "titles", "only_instance", "copy_data", "pinned", "reset", "preserve_source", "delete_slides", "continuity", "replace":
 				rule = O{"type": "boolean"}
 			case "width", "height":
 				rule = O{"type": "number", "exclusiveMinimum": 0}
@@ -177,7 +178,7 @@ func commandSchema() O {
 			case "collection":
 				values := "scenes themes masters layouts assets datasets references routes variables links entities components outline"
 				if strings.HasSuffix(name, "scene_item") {
-					values = "events views stages layers planes variables containers namedViews occurrences relations beats overrides instances controls diagrams"
+					values = "events views stages layers planes variables containers namedViews occurrences relations beats overrides instances controls diagrams simulations composites"
 				}
 				rule = O{"enum": strings.Fields(values)}
 			}
@@ -211,7 +212,7 @@ func commandSchema() O {
 func (s *Service) capabilities() O {
 	return O{"authoring": s.authorCapabilities(), "schema_version": store.PresentationVersion, "command_names": store.CommandNames(), "command_schema": commandSchema(),
 		"document_schema": json.RawMessage(contract.Presentation), "motion_schema": json.RawMessage(contract.Motion), "motion_version": 1, "legacy_schema": json.RawMessage(contract.Document),
-		"layouts": store.Layouts, "content_features": []string{dzs.Direct, dzs.Sequence, dzs.Parameters, dzs.Diagrams, dzs.Algorithm, dzs.ShapePath}, "content_types": strings.Fields("shape group text edge markdown image svg code equation table chart figure citation reference"),
+		"layouts": store.Layouts, "content_features": []string{dzs.Direct, dzs.Sequence, dzs.Parameters, dzs.Diagrams, dzs.Generators, dzs.Simulations, dzs.Composites, dzs.Algorithm, dzs.ShapePath}, "content_types": strings.Fields("shape group text edge markdown image svg code equation table chart figure citation reference"),
 		"selectors": strings.Fields("slide_id scene_id view_id step_id step_index stop route"), "export_enabled": s.Export != nil,
 		"export": O{"formats": strings.Fields("html pdf png pptx mp4 sequence"), "movie": O{"timing": strings.Fields("animation fixed rehearsal recording"), "fps": []int{30, 60}, "resolution": strings.Fields("720p 1080p 4k"), "quality": strings.Fields("standard high"), "sequence": true, "opts": strings.Fields("from to hold_ms recording_id visits narration laser annotations background transparent"), "microphone": false}, "preflight": true, "detailed": true, "renderer": strings.Fields("auto mygo web"), "pptx": O{
 			"modes": strings.Fields("image editable motion"), "default": "image", "text": strings.Fields("editable layout"), "morph": strings.Fields("auto off"), "video": true, "play": strings.Fields("click auto"), "clips": "page.step[]", "native": strings.Fields("text shape connector table path image group none"), "raster": "scene/id[]", "motion_default_states": "all", "report": "pptx.pages"}}}

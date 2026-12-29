@@ -21,7 +21,7 @@ func sceneFeatures(book *store.Book, id string, runtime store.O) sceneDelivery {
 	def := book.Get("scenes", id)
 	local := book.Scenes[id]
 	f := sceneDelivery{
-		sequence: def["algorithm"] != nil || len(store.List(def["diagrams"])) > 0,
+		sequence: len(store.List(def["composites"])) > 0 || def["algorithm"] != nil || slices.ContainsFunc(store.List(def["generators"]), func(v any) bool { return store.Obj(v)["animate"] == true }) || len(store.List(def["diagrams"])) > 0 || len(store.List(def["simulations"])) > 0,
 		live:     len(store.List(runtime["controls"])) > 0 || len(store.List(def["events"])) > 0 || len(store.List(def["views"])) > 0 || hasInteractiveCue(local),
 	}
 	for _, s := range local.Steps {
@@ -58,7 +58,7 @@ func (d *Delivery) Disclosure() store.O {
 	affected := []int{}
 	limited := map[string]bool{}
 	for _, w := range d.Warnings {
-		if len(w.IDs) > 0 && slices.Contains([]string{"STATIC_INTERACTION", "PPTX_LESSON_STATES", "STATIC_MOTION"}, w.Code) {
+		if len(w.IDs) > 0 && slices.Contains([]string{"STATIC_INTERACTION", "PPTX_LESSON_STATES", "STATIC_MOTION", "PPTX_COMPOSITE", "HTML_DECORATIONS"}, w.Code) {
 			limited[w.IDs[0]] = true
 		}
 	}

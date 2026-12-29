@@ -19,7 +19,7 @@ func (p *Plan) FieldDrivers(i int) map[string][]FieldDriver {
 	rows := List(sc["bindings"])
 	program := List(p.At(i).S.Camera["x-constraints"])
 	out := map[string][]FieldDriver{}
-	if len(rows)+len(program)+len(List(sc["diagrams"])) == 0 {
+	if len(rows)+len(program)+len(List(sc["diagrams"]))+len(List(sc["simulations"])) == 0 {
 		return out
 	}
 	appendRow := func(d FieldDriver) {
@@ -55,6 +55,24 @@ func (p *Plan) FieldDrivers(i int) map[string][]FieldDriver {
 				}
 			}
 			appendRow(FieldDriver{Kind: "diagram", Target: Str(item["targetId"]), Relation: Str(graph["id"]), Fields: fields, Last: len(p.Steps)})
+		}
+	}
+	for _, raw := range List(sc["simulations"]) {
+		m := Obj(raw)
+		for _, slot := range simulationSlots {
+			if !Has(m, slot) {
+				continue
+			}
+			fields := []string{"x", "y", "w", "h"}
+			switch slot {
+			case "plotId":
+				fields = []string{"geometry"}
+			case "targetId":
+				fields = []string{"x", "y"}
+			case "readoutId":
+				fields = []string{"text", "content", "source", "value"}
+			}
+			appendRow(FieldDriver{Kind: "simulation", Target: Str(m[slot]), Relation: Str(m["id"]), Fields: fields, Last: len(p.Steps)})
 		}
 	}
 	for _, raw := range program {

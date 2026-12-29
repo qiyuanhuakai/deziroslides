@@ -80,14 +80,14 @@ func (e *nativeEditor) renameObject() {
 	d.show()
 }
 
-func (e *nativeEditor) objectTreeTools() {
+func (e *nativeEditor) objectTreeTools(count int) {
 	p := e.h.prefs
-	ui.Row().Style(centeredRow, s.NoShrink(true), s.Padding(0, 5), s.Gap(2)).Children(func() {
-		ui.Dynamic(func() {
-			all := e.wholeTree.Get()
-			p.ToolIcon("overview", p.T("navAllTip"), all, false, func() { e.wholeTree.Set(!all) })
-		})
-		p.ToolIcon("relationEditor", p.T("linksNav"), false, false, e.openLinks)
+	m := p.Metrics()
+	ui.Row().Style(centeredRow, s.NoShrink(true), s.Gap(5), s.Padding(0, 1, 0, 4)).Children(func() {
+		ui.Text(p.T("treeNav")).Style(s.FontSize(12), s.FontWeight(600), s.SingleLine(true))
+		p.PaneCount(count)
+		ui.Spacer()
+		p.ToolIcon("relationEditor", p.T("linksNav"), false, false, e.openLinks).Style(s.Width(m.Target(28)))
 		ui.Dynamic(func() {
 			model := e.h.shell.Model.Get()
 			ids := model.Selected
@@ -115,7 +115,7 @@ func (e *nativeEditor) objectTreeTools() {
 				}
 			}
 			add("linksNav")
-			p.ToolMenu(p.T("navLayerTools"), items, func(k string) {
+			p.ToolGlyphMenu("more", p.T("navLayerTools"), items, func(k string) {
 				switch k {
 				case "navTogglePreview":
 					e.inspectEntry("")
@@ -128,7 +128,7 @@ func (e *nativeEditor) objectTreeTools() {
 				default:
 					e.tool(k)
 				}
-			}).Style(s.MinWidth(0))
+			}).Style(s.Width(m.Target(28)))
 		})
 	})
 }
@@ -149,7 +149,7 @@ func (e *nativeEditor) addStepObjects(entries []navEntry) []navEntry {
 			return
 		}
 		seen[id] = true
-		n := navEntry{id: id, name: e.displayObjectName(o), parent: store.Str(o["parentId"]), detail: t(store.Str(o["type"])) + " · " + id, step: i, locked: o["x-locked"] == true, hidden: o["visible"] == false}
+		n := navEntry{kind: store.Str(o["type"]), id: id, name: e.displayObjectName(o), parent: store.Str(o["parentId"]), detail: t(store.Str(o["type"])) + " · " + id, step: i, locked: o["x-locked"] == true, hidden: o["visible"] == false}
 		if step != i {
 			n.detail = fmt.Sprintf(t("navSlot"), i) + " · " + n.detail
 		}
@@ -231,7 +231,7 @@ func (e *nativeEditor) groupInstances(entries []navEntry) []navEntry {
 				key := "\x00" + id
 				if !made[owner] {
 					made[owner] = true
-					out = append(out, navEntry{id: key, instance: id, owner: owner, step: n.step, name: componentName(owner.definition), detail: fmt.Sprintf(e.h.prefs.T("componentMembers"), len(store.Obj(owner.instance["slots"]))) + " · " + id})
+					out = append(out, navEntry{kind: "group", id: key, instance: id, owner: owner, step: n.step, name: componentName(owner.definition), detail: fmt.Sprintf(e.h.prefs.T("componentMembers"), len(store.Obj(owner.instance["slots"]))) + " · " + id})
 				}
 				n.parent = key
 			}

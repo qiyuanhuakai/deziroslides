@@ -10,9 +10,9 @@ Ask an agent to break a derivation into steps. Adjust the diagrams, labels and t
 
 [Download a five-slide report](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.22/DeziroSlides-report.html) · [Download an interactive demo](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.22/DeziroSlides-demo.html) · [Browse editable samples](../examples/dzs)
 
-[Try v0.5.0-rc.1](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.5.0-rc.1) · [Eight editable lessons](interactive.en.md) · [Download the sine demo as HTML](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0-rc.1/DeziroSlides-sine.html)
+[Try v0.5.0-rc.2](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.5.0-rc.2) · [12 editable lessons](interactive.en.md) · [Download the spring demo as HTML](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0-rc.2/DeziroSlides-spring.html)
 
-![The desktop editor at 2.1 seconds, with the point, coordinates and sine value shown at the same instant.](authoring-en.png)
+![Stable partition in the editor. Objects lists the editable numbers and Animation shows when each move begins and how long it lasts.](authoring-en.png)
 
 **New in v0.4.22** · [Dense animations](memory.md) reuse drawing data across frames. The presenter view prepares its next preview in the background. Dragging, committing and undoing edits reuse unchanged parts of the document. **Users of v0.3.1 through v0.3.6 should upgrade once with the installer below** to restore in-app updates.
 

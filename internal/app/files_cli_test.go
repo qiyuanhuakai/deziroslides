@@ -251,3 +251,44 @@ func TestAlgorithmCLI(t *testing.T) {
 		t.Fatal("wrong route")
 	}
 }
+
+func TestGeneratorCLI(t *testing.T) {
+	dir := t.TempDir()
+	src, dst, req := filepath.Join(dir, "table.dzs"), filepath.Join(dir, "editable.dzs"), filepath.Join(dir, "request.json")
+	run := func(args ...string) {
+		t.Helper()
+		if err := filesCLI(args, false); err != nil {
+			t.Fatal(args, err)
+		}
+	}
+	run("new", "--example", "gridRule", src)
+	run("inspect", src, "--generators")
+	before, err := os.ReadFile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, _ := json.Marshal(O{"generator_id": "samples", "freeze": true})
+	if err = os.WriteFile(req, payload, 0600); err != nil {
+		t.Fatal(err)
+	}
+	run("generate", src, "--request", req, "--dry-run")
+	run("generate", src, dst, "--request", req)
+	if err = filesCLI([]string{"generate", src, src, "--request", req}, false); err == nil || store.FileError(err).Code != "CONFLICT" {
+		t.Fatal("overwrote input", err)
+	}
+	after, err := os.ReadFile(src)
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatal("input changed")
+	}
+	p, err := store.OpenProject(dst, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a := p.Origin.Container.Archive; a != nil {
+		defer a.Close()
+	}
+	sc := store.Obj(store.List(p.Doc["scenes"])[0])
+	if len(store.GeneratorSummaries(p.Doc)) != 0 || len(store.List(sc["steps"])) != 1 || len(store.List(store.Obj(sc["base"])["elements"])) < 12 {
+		t.Fatal("objects or steps lost on freeze")
+	}
+}

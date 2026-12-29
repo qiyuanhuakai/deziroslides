@@ -126,15 +126,18 @@ func (p panel) inspector() {
 			p.lastObject = id
 		}
 	}
+	if tab == "motion" && p.PageID != "" && p.AnimationPane != nil {
+		if p.Workspace() == MotionWorkspace {
+			ui.Column().Style(s.Padding(5, p.Metrics().PanelInset, 0), s.Align(s.Stretch), s.NoShrink(true)).Children(p.workspaceTools)
+		}
+		p.AnimationPane()
+		return
+	}
 	ui.ScrollView().TrackScroll(p.inspectorScroll).ScrollbarStyle(p.Scrollbars()).Style(flex, s.Padding(p.Metrics().PanelInset-2, p.Metrics().PanelInset), s.Gap(p.Metrics().Gap)).Children(func() {
 		switch tab {
 		case "motion":
 			if p.Workspace() == MotionWorkspace {
 				p.workspaceTools()
-			}
-			if p.PageID != "" && p.AnimationPane != nil {
-				p.AnimationPane()
-				return
 			}
 			if p.PageID != "" {
 				ui.Row().Style(row).Children(func() {

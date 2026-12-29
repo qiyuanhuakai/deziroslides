@@ -53,6 +53,7 @@ func (s *Service) Server(version string) *server.MCPServer {
 		"get_step_state":         "Read immutable P and S states by step_id or step_index (0 is Base).",
 		"validate_commands":      "Dry-run an ordered atomic command batch against expected_revision. Layout locks are respected by default.",
 		"mutate_scene":           "Commit a validated command batch as one undo record. Use expected_revision from get_document.",
+		"preview_generator":      "Build a detached editable candidate from a rule, or preview releasing its bindings. Returns stable ports, computed values, affected edits and a digest.",
 		"preview_algorithm":      "Validate an algorithm update in isolation. Returns a candidate digest, a review summary and the stops. Unresolved edits require author review in the editor.",
 		"auto_layout_graph":      "Suggest local coordinates for nodes. Does not mutate the document.",
 		"wait_for_render_settle": "Render the requested step in an isolated preview. Capture only capture_target, release afterwards.",
@@ -69,6 +70,9 @@ func (s *Service) Server(version string) *server.MCPServer {
 		required := []string{}
 		schema := O{"type": "object", "properties": props, "additionalProperties": false}
 		switch name {
+		case "preview_generator":
+			props["request"] = O{"type": "object", "required": []string{"scene_id", "generator_id"}, "properties": O{"scene_id": O{"type": "string"}, "generator_id": O{"type": "string"}, "rule": O{"type": "object"}, "animate": O{"type": "boolean"}, "freeze": O{"type": "boolean"}}, "additionalProperties": false}
+			required = []string{"request"}
 		case "preview_algorithm":
 			props["request"] = O{"type": "object", "properties": algorithmArgs(), "additionalProperties": false}
 			required = []string{"request"}
@@ -295,18 +299,25 @@ func (s *Service) call(ctx context.Context, name string, a O, r store.Snapshot) 
 	case "list_recordings":
 		out["recordings"] = store.RecordingSummaries(r.Doc)
 		return out, nil
-	case "preview_algorithm":
+	case "preview_algorithm", "preview_generator":
 		request := store.Obj(a["request"])
 		if request == nil {
 			return nil, invalid("request")
 		}
-		_, info, err := store.PreviewAlgorithm(r.Plan, request)
+		preview := store.PreviewAlgorithm
+		if name == "preview_generator" {
+			preview = store.PreviewGenerator
+		}
+		_, info, err := preview(r.Plan, request)
 		if err != nil {
 			return nil, err
 		}
 		out["candidate"] = info
 		return out, nil
 	case "get_document":
+		if rules := store.GeneratorSummaries(r.Doc); len(rules) > 0 {
+			out["generators"] = rules
+		}
 		if models := store.Algorithms(r.Doc); len(models) > 0 {
 			out["algorithms"] = models
 		}

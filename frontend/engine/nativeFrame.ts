@@ -1,3 +1,4 @@
+import { simulationVars } from "./simulationInput";
 import { transitionRecipe, type TransitionEnds } from "./nativeTransition";
 import { buildShape } from "./shapeGeometry";
 import { frameMatches, checkCamera } from "./preview";
@@ -81,6 +82,7 @@ function scene(
   streaming = false,
   probe?: SampleProbe,
   prepareTransition = false,
+  past?: (lag: number) => Frame,
 ) {
   const { width: w, height: h, plan } = deck;
   if (!sample.constrained)
@@ -321,6 +323,42 @@ function scene(
         spawn: { ...fx.spawn.anim.source, progress: fx.progress },
       });
   }
+  // Re-sample the actual clock and camera. Never measure the previous
+  // displayed frame: cold seek, rewind and movie export must agree.
+  const history = new Map<number, ReturnType<typeof geometry>>();
+  const composites = def.composites?.map((group: Obj) => ({
+    id: group.id,
+    targets: group.targets,
+    effects: group.effects
+      .filter((fx: Obj) => fx.enabled !== false)
+      .map((fx: Obj) => {
+        if (fx.kind !== "motionBlur" || !past || !frame.clock?.stepMs)
+          return fx;
+        const id = fx.driverId ?? group.targets[0],
+          current = geo.get(id);
+        if (!current) return fx;
+        const lag = Math.min(frame.clock.stepMs, fx.shutterMs ?? 50);
+        let other = history.get(lag);
+        if (!other) {
+          const previous = stageFrame(plan, past(lag), i, !!opts.flat).frame;
+          other = geometry(previous, w, h, !!opts.flat);
+          history.set(lag, other);
+        }
+        const from = other.get(id);
+        if (!from) return fx;
+        const a = from.point(0.5, 0.5),
+          b = current.point(0.5, 0.5);
+        const dx = a[0] - b[0],
+          dy = a[1] - b[1],
+          k = Math.min(1, 256 / Math.max(1, Math.hypot(dx, dy)));
+        return {
+          ...fx,
+          dx: dx * k,
+          dy: dy * k,
+          samples: quality ? Math.min(4, fx.samples ?? 8) : fx.samples,
+        };
+      }),
+  }));
   reuse?.save(out.nodes);
   probe?.mark(3);
   out.issues = out.issues.filter(
@@ -332,6 +370,7 @@ function scene(
       : {}),
     events,
     controls: def.controls,
+    composites,
     cameraState: frame.state.camera,
     matches: opts.preview ? frameMatches(deck, i) : undefined,
   });
@@ -417,7 +456,7 @@ export function bind(raw: string, numbers?: (number[] | ArrayBuffer)[]) {
         root.plan.document.meta["x-sceneId"] ??
         "";
       const info = sceneDef(root.plan, sid);
-      const loc = x?.local.followMs
+      let loc = x?.local.followMs
         ? atStageTime(root.plan, info, x.local, hostMs)
         : x?.local;
       const issues: string[] = [];
@@ -512,6 +551,11 @@ export function bind(raw: string, numbers?: (number[] | ArrayBuffer)[]) {
         return sample;
       };
       const sample = get(deck, i, hostMs, loc);
+      if (loc && info.simulations?.length)
+        loc = {
+          ...loc,
+          vars: simulationVars(loc, info, sample.clock?.sceneMs ?? 0),
+        };
       const editing = opts.canvasOverview
         ? {
             ...sample,
@@ -540,6 +584,7 @@ export function bind(raw: string, numbers?: (number[] | ArrayBuffer)[]) {
         sequence > 0,
         probe,
         !!prepareTransition,
+        (lag) => get(deck, i, editing.clock!.stepMs - lag, loc),
       );
       // Timeline probes expose only requested geometry and editable style.
       if (opts.canvasOverview) result.cameraState = sample.state.camera;
@@ -608,6 +653,16 @@ export function bind(raw: string, numbers?: (number[] | ArrayBuffer)[]) {
             catalog,
             sequence > 0,
             probe,
+            false,
+            (lag) =>
+              get(
+                sub,
+                c.step,
+                Math.min(sub.plan.steps[c.step - 1]?.durationMs ?? 0, time) -
+                  lag,
+                c,
+                pane.pose[2],
+              ),
           );
           issues.push(...frame.issues);
           pane.frame = frame;

@@ -26,6 +26,16 @@ func (b *Book) validateInteractions(d O, prior *Book) error {
 		scenes = append(scenes, id)
 		where := fmt.Sprintf("/scenes/%d", idx)
 		local := b.Scenes[id]
+		if Has(s, "composites") && (prior == nil || !sameMap(prior.Get("scenes", id), s)) {
+			if err := checkComposites(s, where+"/composites"); err != nil {
+				return err
+			}
+		}
+		if Has(s, "generators") && (prior == nil || !sameMap(prior.Get("scenes", id), s)) {
+			if err := checkGenerators(s, where+"/generators"); err != nil {
+				return err
+			}
+		}
 		if Has(s, "algorithmComparison") {
 			if _, err := pairedSources(d, s); err != nil {
 				return err
@@ -50,7 +60,7 @@ func (b *Book) validateInteractions(d O, prior *Book) error {
 				bindings = nil
 			}
 			if len(List(s["events"])) == 0 && len(List(s["views"])) == 0 &&
-				len(List(s["variables"])) == 0 && len(List(s["diagrams"])) == 0 && len(bindings) == 0 {
+				len(List(s["variables"])) == 0 && len(List(s["diagrams"])) == 0 && len(List(s["simulations"])) == 0 && len(bindings) == 0 {
 				continue
 			}
 		} else if err := validateSpace(s, local, where); err != nil {
@@ -64,6 +74,9 @@ func (b *Book) validateInteractions(d O, prior *Book) error {
 		rules, e := b.rules(s, where)
 		if e != nil {
 			return e
+		}
+		if err := rules.checkDynamics(where + "/simulations"); err != nil {
+			return err
 		}
 		if err := rules.checkDiagrams(where + "/diagrams"); err != nil {
 			return err

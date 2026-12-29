@@ -10,9 +10,9 @@
 
 [下载五页汇报示例](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.22/DeziroSlides-report.html) · [下载交互演示](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.22/DeziroSlides-demo.html) · [打开示例源文件目录](examples/dzs)
 
-[试用 v0.5.0-rc.1](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.5.0-rc.1) · [八个可编辑示例的操作指南](docs/interactive.md) · [下载正弦曲线演示 HTML](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0-rc.1/DeziroSlides-sine.html)
+[试用 v0.5.0-rc.2](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.5.0-rc.2) · [12 个可编辑示例的操作指南](docs/interactive.md) · [下载阻尼弹簧演示 HTML](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0-rc.2/DeziroSlides-spring.html)
 
-![在原生编辑器把播放头停在 2.1 秒，可直接检查曲线上的点、坐标和函数值。](docs/authoring-zh.png)
+![稳定分组示例。左侧「对象」列出可编辑的数字，右侧「动画」显示每次移动的起点和时长。](docs/authoring-zh.png)
 
 **v0.4.22**　放映时复用[密集动画的绘制数据](docs/memory.md#密集动画)，在后台生成下一步预览，减少双窗口的重复计算。拖动对象、提交修改和撤销时只重新计算受影响的内容。 **v0.3.1 至 v0.3.6 请用下方安装包升级一次**，之后可在应用内更新。
 

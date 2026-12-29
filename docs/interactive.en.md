@@ -2,7 +2,7 @@
 
 [中文](interactive.md) · [CLI](cli.md) · [MCP](mcp.md)
 
-In **v0.5.0-rc.1**, choose **Insert → Interactive lessons** to add an editable slide to your deck. To try the editor in a separate document, run this command in an empty directory and open the result.
+In **v0.5.0-rc.2**, choose **Insert → Interactive lessons** to add an editable slide to your deck. To try the editor in a separate document, run this command in an empty directory and open the result.
 
 ```sh
 dzs new sine.dzs --example sine --language en
@@ -23,7 +23,7 @@ dzs new sine.dzs --example sine --language en
 - **Record a change within a step.** Enable **Record changes** at 0 seconds, seek to 3 seconds and drag an object. Its first movement starts when you enabled recording. For a color change between 3 and 5 seconds, first key the existing color at 3, then change it at 5. Turn off recording when done.
 - **Attach a label.** Select the label, choose **Link → Follow object** and click a circle. Drag the label to adjust its offset. Drag the circle to move both objects. Right-click and choose **Connections** to inspect the source. Detaching preserves the current appearance.
 
-## Eight editable lessons
+## Twelve editable lessons
 
 Replace `sine` in the command above with a name in the table. Use `--language zh` for Chinese.
 
@@ -37,6 +37,28 @@ Replace `sine` in the command above with a name in the table. Use `--language zh
 | `tangent` | Adjust the contact point and initial gap. Compare the two slopes as the points approach. |
 | `rearrange` | Use **Animate → Match equation terms** to follow each occurrence of x and see where they combine. |
 | `contours` | Open **Path morph and trim** on a morph action. Adjust contours, subpath pairing and the visible length at a key. |
+| `gridRule` | Follow 14 and 10 to the second row. The partition keeps 14 first. Search for “Move” in **Animation**. |
+| `spring` | Pause, raise the damping ratio and continue. Seek back to the earlier peaks to compare amplitudes. |
+| `vortex` | Change the spin and compare the two radii. Select individual arrows to adjust them. |
+| `layers` | Select the curve and disable its mask in **Layer effects**. Compare the extent of the glow with the line itself. |
+
+## Turn a rule into motion
+
+1. Open **Insert → Object generator** on `gridRule`. Choose `samples` and **Inspect a member** to see its input, computed value and center. Change a value and keep the record ID. It connects a record to its color, manual offset and labels.
+2. Preview the result and review any edits that cannot carry over before adopting the candidate. If the rule exceeds a count or time limit, reduce the input range. The last valid result stays in place.
+3. Choose **Detach as independent shapes** to finish by hand. Review the bindings to release. The shapes and actions remain editable and future rule changes leave them alone.
+
+## Explore a simulation and keep a trial
+
+Use **Insert → Motion simulation** to link a spring, particle or vector field to an object. The solver steps through simulation time independently of the display refresh rate. Seeking back uses the initial state or the latest valid checkpoint and runs forward.
+
+On `spring`, open **Interact → Try interactions**. Seek, change a parameter and scrub forward. To write that trial to the slide, choose the branch and click **Keep inputs**. Use **Reset branch** to return to the preset. Changes made during a presentation last for that session only.
+
+## Apply effects to several objects
+
+In **Insert → Layer effects**, choose the members. Effects run from top to bottom. Add a glow, then a mask set to **Only the preceding glow** to crop the light while keeping the original line intact. Leave labels outside the layer to keep them sharp. An intervening object splits a layer into separate runs to preserve stacking order.
+
+Offline HTML approximates some masks and omits procedural textures and directional motion blur. Editable PPTX turns each consecutive run of filtered objects into a local picture. Use native playback or video for the full effects.
 
 ## Refine an existing lesson
 

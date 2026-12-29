@@ -12,7 +12,7 @@ import (
 )
 
 func TestLessonCanvas(t *testing.T) {
-	for _, name := range []string{"sine", "sort", "sortCompare", "linear", "tangent", "rearrange", "contours"} {
+	for _, name := range []string{"sine", "sort", "sortCompare", "linear", "tangent", "rearrange", "contours", "gridRule", "spring", "vortex", "layers"} {
 		for _, language := range []string{"zh", "en"} {
 			t.Run(name+"/"+language, func(t *testing.T) {
 				d, err := store.NewExample(name, language, "")
@@ -20,6 +20,9 @@ func TestLessonCanvas(t *testing.T) {
 					t.Fatal(err)
 				}
 				e, w := nativeEditorTest(t, d, language, 1480, 915)
+				if len(e.cv.Plan.Steps) == 0 {
+					t.Fatal("teaching example must have a stop", name)
+				}
 				e.do("seek", "1")
 				e.seekMoment(2100)
 				e.choose(nil)

@@ -9,7 +9,8 @@ export type ViewPose = {
   fan?: number;
   effects?: Obj[];
 };
-export type Column = Position &
+export type Column = import("./simulationInput").SimulationTrack &
+  Position &
   ViewPose & { sceneId: string; vars: Obj; layers: Obj };
 export type Comparison = {
   override?: boolean;

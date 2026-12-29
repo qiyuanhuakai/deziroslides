@@ -18,6 +18,24 @@ import (
 // rather than using the editor's history or the presenter's live session.
 func (d *editDialog) simulation() {
 	d.width = 785
+	var frame *stage.Frame
+	tick := ui.NewSignal(0)
+	// Keep the commit action reachable even with many controls or long
+	// variable summaries. Only the simulation body should scroll.
+	d.footer = func() {
+		ui.Dynamic(func() {
+			tick.Get()
+			d.Button(d.T("branchUse"), true, !canEditBranch(frame), func() {
+				if d.rev != d.h.doc.Read().Revision || d.scene != d.h.sceneID {
+					d.report(outputProblem("CONFLICT"))
+					return
+				}
+				at := frame
+				d.dismiss()
+				d.fail(d.editBranchAt(at, d.rev))
+			}).Tooltip(d.T("branchHelp"))
+		})
+	}
 	d.build = func() {
 		plan, err := d.h.doc.Read().InspectScene(d.scene)
 		if err != nil {
@@ -31,15 +49,27 @@ func (d *editDialog) simulation() {
 		}
 		_, renderer := stage.Select(plan, "stageNative")
 		ui.OnCleanup(renderer.Release)
-		d.hint(d.T("simulateTip"))
-		step := d.pick("simulateStep", strconv.Itoa(d.cv.Index), d.stopOptions(plan))
+		info := store.Obj(store.Obj(store.Obj(plan.Doc["meta"])["x-scenes"])[d.scene])
+		dynamics := len(store.List(info["simulations"])) > 0
+		if dynamics {
+			d.hint(d.T("dynTrialTip"))
+		} else {
+			d.hint(d.T("simulateTip"))
+		}
+		initial := d.cv.Index
+		if dynamics && initial == 0 && len(plan.Steps) > 0 {
+			initial = 1
+		}
+		step := d.pick("simulateStep", strconv.Itoa(initial), d.stopOptions(plan))
 		var board ui.Element
 		var history []O
-		var frame *stage.Frame
-		tick := ui.NewSignal(0)
 		sample := func(list []O) {
 			i, _ := strconv.Atoi(step.Peek())
-			f, e := ev.Sample(i, math.Inf(1), O{"interactions": list, "preview": true, "simulate": true, "captureSimulation": true})
+			ms := math.Inf(1)
+			if dynamics && i > 0 {
+				ms = float64(plan.At(i).Duration) / 4
+			}
+			f, e := ev.Sample(i, ms, O{"interactions": list, "preview": true, "simulate": true, "captureSimulation": true})
 			d.report(e)
 			if e != nil {
 				return
@@ -83,7 +113,11 @@ func (d *editDialog) simulation() {
 			}
 		}
 		var start stage.Hit
-		board = ui.Box().Focusable().Label(d.T("simulateEvents")).Style(s.Width(s.Fill), s.Height(332), s.NoShrink(true), s.Radius(6), s.Overflow(s.Clip), s.Background(s.RGB(24, 27, 33)), s.Cursor(s.CursorPointer)).
+		window := ui.Current()
+		previewHeight := s.Dynamic(func() s.Attr {
+			return s.Height(s.Length(min(332, max(176, window.Size().Get().Height*.92-480))))
+		})
+		board = ui.Box().Focusable().Label(d.T("simulateEvents")).Style(s.Width(s.Fill), previewHeight, s.NoShrink(true), s.Radius(6), s.Overflow(s.Clip), s.Background(s.RGB(24, 27, 33)), s.Cursor(s.CursorPointer)).
 			Draw(func(p *ui.Painter, b ui.Rect) {
 				if frame != nil {
 					renderer.Paint(p, b, &stage.Delta{Frame: *frame})
@@ -132,7 +166,67 @@ func (d *editDialog) simulation() {
 			}
 		})
 		sample(nil)
-		ui.Watch(step.Get, func(_, _ string) { sample(nil) })
+		watchChange(step.Get, func(_, _ string) { sample(nil) })
+		if dynamics {
+			active := ui.NewMemo(func() int {
+				tick.Get()
+				if frame == nil || frame.Preview["scene_id"] != d.scene || frame.Step < 1 || frame.Step > len(plan.Steps) {
+					return -1
+				}
+				return frame.Step
+			})
+			ui.Dynamic(func() {
+				index := active.Get()
+				if index < 1 {
+					return
+				}
+				add := func(a O) {
+					n := len(history)
+					if n > 0 && history[n-1]["type"] == a["type"] && history[n-1]["controlId"] == a["controlId"] {
+						next := slices.Clone(history)
+						next[n-1] = a
+						sample(next)
+					} else {
+						push(a)
+					}
+				}
+				rangeRow := func(label string, lo, hi, by float64, current func() float64, run func(float64)) {
+					if !(hi > lo && by > 0) {
+						return
+					}
+					value := ui.NewSignal(current())
+					ui.Row().Style(centeredRow, s.NoShrink(true), s.Gap(12)).Children(func() {
+						ui.Text(label).Style(s.Width(152), s.SingleLine(true), s.FontSize(13))
+						d.Range(label, value, lo, hi, by)
+						ui.Text(func() string { return fmt.Sprintf("%.4g", value.Get()) }).Style(s.Width(62), s.SingleLine(true), s.FontSize(13))
+					})
+					watchChange(value.Get, func(now, _ float64) {
+						if frame != nil && frame.Step == index && current() != now {
+							run(now)
+						}
+					})
+					watchChange(tick.Get, func(_, _ int) {
+						if frame != nil && frame.Step == index {
+							value.Set(current())
+						}
+					})
+				}
+				rangeRow(d.T("dynPosition"), 0, float64(plan.At(index).Duration), 1, func() float64 { return store.Num(frame.Preview["position_ms"], 0) }, func(v float64) { add(O{"type": "seekMs", "value": v}) })
+				for _, v := range store.List(info["controls"]) {
+					item := store.Obj(v)
+					if item["kind"] != "slider" {
+						continue
+					}
+					name := store.Str(item["label"])
+					if name == "" {
+						name = recID(item)
+					}
+					rangeRow(name, store.Num(item["min"], 0), store.Num(item["max"], 100), store.Num(item["step"], 1), func() float64 {
+						return store.Num(store.Obj(frame.Preview["variables"])[store.Str(item["variableId"])], 0)
+					}, func(v float64) { add(O{"type": "widget", "controlId": item["id"], "value": v}) })
+				}
+			})
+		}
 		d.ContextMenu(board, nil, func() []desktop.Command { return actionsFor(controls(), run) })
 		ui.Dynamic(func() {
 			tick.Get()
@@ -163,15 +257,6 @@ func (d *editDialog) simulation() {
 			if len(vars) > 0 {
 				d.hint(strings.Join(vars, "     "))
 			}
-			d.Button(d.T("branchUse"), true, !canEditBranch(frame), func() {
-				if d.rev != d.h.doc.Read().Revision || d.scene != d.h.sceneID {
-					d.report(outputProblem("CONFLICT"))
-					return
-				}
-				at := frame
-				d.dismiss()
-				d.fail(d.editBranchAt(at, d.rev))
-			}).Tooltip(d.T("branchHelp"))
 			if len(frame.Issues) > 0 {
 				d.hint(strings.Join(frame.Issues, " · "))
 			}

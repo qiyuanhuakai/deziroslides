@@ -1,3 +1,4 @@
+import { BrowserLayers } from "./composites";
 import { shapeD } from "./shapeGeometry";
 import { constrain } from "./constraints";
 import { DenseLayers } from "./denseLayers";
@@ -108,6 +109,7 @@ const radius = (o: Obj) =>
       ? "999px"
       : px(o.style?.radius ?? (o.type === "text" ? 0 : 14));
 export class Scene {
+  private layers = new BrowserLayers();
   private effects = new Effects(this);
   private dense = new DenseLayers(this);
   releaseBuffers() {
@@ -625,6 +627,14 @@ export class Scene {
         delete node.dataset.minFit;
       }
     }
+    this.layers.draw(
+      this.stage,
+      this.deck.plan.document.meta["x-scenes"]?.[sid]?.composites,
+      geo,
+      elements,
+      this.nodes,
+      this.lines,
+    );
     this.syncClock(resolution);
     const hasEffects =
       frame.motion &&

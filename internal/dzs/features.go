@@ -22,6 +22,9 @@ const (
 	SpaceMap    = "space.map.v1"
 	Layout      = "views.layout.v1"
 	Decoration  = "motion.decoration.v1"
+	Generators  = "science.generators.v1"
+	Simulations = "science.dynamics.v1"
+	Composites  = "visual.composites.v1"
 	Diagrams    = "science.diagrams.v1"
 	Parameters  = "authoring.parameters.v2"
 )
@@ -29,7 +32,7 @@ const (
 func Supported(features []any) bool {
 	for _, v := range features {
 		switch v {
-		case Semantics, Components, Protections, Controls, Recording, Timeline, Keyframes, Sequence, Direct, Geometry, SpaceMap, Layout, Decoration, Diagrams, Parameters, Algorithm, ShapePath:
+		case Semantics, Components, Protections, Controls, Recording, Timeline, Keyframes, Sequence, Direct, Geometry, SpaceMap, Layout, Decoration, Diagrams, Generators, Simulations, Composites, Parameters, Algorithm, ShapePath:
 		default:
 			return false
 		}
@@ -46,6 +49,15 @@ func Features(d Object) ([]any, []any) {
 	visit = func(value any) {
 		switch o := value.(type) {
 		case Object:
+			if len(array(o["generators"])) > 0 {
+				req[Generators] = true
+			}
+			if len(array(o["simulations"])) > 0 {
+				req[Simulations] = true
+			}
+			if len(array(o["composites"])) > 0 {
+				req[Composites] = true
+			}
 			if obj(o["algorithm"]) != nil {
 				req[Algorithm] = true
 			}

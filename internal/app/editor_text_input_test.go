@@ -136,3 +136,51 @@ func TestTextClientListAndScript(t *testing.T) {
 		t.Fatal("lost vertical alignment", out)
 	}
 }
+
+func TestInlineSelectionStopsAtFocus(t *testing.T) {
+	d := gestureFixture(t)
+	sc := store.Obj(store.List(d["scenes"])[0])
+	o := store.Definition(sc, "A")
+	o["w"], o["h"] = 720., 190.
+	o["style"] = O{"fontSize": 32.}
+	o["content"] = `A long sample<br>text with <span style="color:#bb4422;font-size:38px">color</span> 甲乙丙`
+	store.Obj(sc["base"])["elements"] = []any{o}
+	e, w := nativeEditorTest(t, d, "zh", 1500, 980)
+	e.editObject("A")
+	w.Frame()
+	x := e.text
+	x.node()
+	g := x.shape
+	if got := x.doc.Text().String(); got != "A long sample\ntext with color 甲乙丙" {
+		t.Fatalf("%q", got)
+	}
+	for _, r := range [][2]int{{2, 3}, {6, 2}, {23, 27}, {31, 32}, {2, 18}, {18, 2}, {8, 8}} {
+		x.doc.SetSelection(r[0], r[1])
+		w.Frame()
+		a, b := x.doc.Selection()
+		rects := g.Span(a, b)
+		if a == b {
+			if len(rects) != 0 {
+				t.Fatal("empty range was painted")
+			}
+			continue
+		}
+		end := g.Caret(max(a, b))
+		var right float32 = -1
+		for _, rect := range rects {
+			if rect.Y > end.Y+.1 {
+				t.Errorf("range %v spills onto a later line: %+v", r, rect)
+				break
+			}
+			if abs32(rect.Y-end.Y) < .1 {
+				right = max(right, rect.X+rect.W)
+			}
+		}
+		if abs32(right-end.X) > .25 {
+			t.Errorf("range %v ends at %v, highlight ends at %v", r, end.X, right)
+		}
+		if a == 2 && b == 18 {
+			saveNativeUI(t, w, "selection-through-two-lines")
+		}
+	}
+}

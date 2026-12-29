@@ -202,24 +202,7 @@ func RebuildAlgorithm(scene, cmd O) (*AlgorithmCandidate, error) {
 	base := Ensure(next, "base")
 	base["elements"] = mergeGenerated(oldElements, List(base["elements"]), nodes, "id", &review, false)
 	next["steps"] = mergeGenerated(oldSteps, List(next["steps"]), steps, "id", &review, true)
-	// A removed item cannot silently redirect a label to a different copy
-	// of the same number. Keep unrelated labels; disclose a lost link once.
-	prev := recordMap(oldElements, "id")
-	after := recordMap(nodes, "id")
-	missing := func(v any) bool { id := Str(v); return prev[id] != nil && after[id] == nil }
-	for _, key := range []string{"relations", "overrides", "occurrences"} {
-		if !Has(next, key) {
-			continue
-		}
-		next[key] = slices.DeleteFunc(List(next[key]), func(v any) bool {
-			obj := Obj(v)
-			if missing(obj["targetId"]) || missing(obj["elementId"]) || missing(obj["sourceId"]) || slices.ContainsFunc(List(obj["sourceIds"]), missing) {
-				review = append(review, Str(obj["id"]))
-				return true
-			}
-			return false
-		})
-	}
+	pruneGeneratedRefs(next, oldElements, nodes, &review)
 	if len(review) > 0 && len(ambiguous) > 0 {
 		review = append(review, "? "+strings.Join(ambiguous, ", "))
 	}
@@ -312,4 +295,62 @@ func PreviewAlgorithm(plan *Plan, request O) (*Plan, O, error) {
 	summary["requires_review"] = len(proposed.Review) > 0
 	summary["candidate_digest"] = proposed.Digest
 	return candidate, summary, nil
+}
+
+func pruneGeneratedRefs(next O, oldElements, nodes []any, review *[]string) {
+	// A removed item cannot silently redirect a label to a different copy
+	// of the same number. Keep unrelated labels; disclose a lost link once.
+	prev := recordMap(oldElements, "id")
+	after := recordMap(nodes, "id")
+	missing := func(v any) bool { id := Str(v); return prev[id] != nil && after[id] == nil }
+	// Keep surviving targets. Never silently redirect a shutter driver,
+	// remove a mask or change the simulation's physical body. Every lost
+	// dependency is included in the review before the scene is committed.
+	if Has(next, "simulations") {
+		next["simulations"] = slices.DeleteFunc(List(next["simulations"]), func(v any) bool {
+			m := Obj(v)
+			for _, slot := range simulationSlots {
+				if missing(m[slot]) {
+					*review = append(*review, Str(m["id"]))
+					if slot == "targetId" {
+						return true
+					}
+					delete(m, slot)
+				}
+			}
+			return false
+		})
+	}
+	if Has(next, "composites") {
+		next["composites"] = slices.DeleteFunc(List(next["composites"]), func(v any) bool {
+			layer := Obj(v)
+			for _, op := range List(layer["effects"]) {
+				e := Obj(op)
+				if missing(e["maskId"]) || missing(e["driverId"]) {
+					*review = append(*review, Str(layer["id"]))
+					return true
+				}
+			}
+			targets := List(layer["targets"])
+			remaining := slices.DeleteFunc(targets, missing)
+			if len(remaining) != len(targets) {
+				*review = append(*review, Str(layer["id"]))
+				layer["targets"] = remaining
+			}
+			return len(remaining) == 0
+		})
+	}
+	for _, key := range []string{"relations", "overrides", "occurrences"} {
+		if !Has(next, key) {
+			continue
+		}
+		next[key] = slices.DeleteFunc(List(next[key]), func(v any) bool {
+			obj := Obj(v)
+			if missing(obj["targetId"]) || missing(obj["elementId"]) || missing(obj["sourceId"]) || slices.ContainsFunc(List(obj["sourceIds"]), missing) {
+				*review = append(*review, Str(obj["id"]))
+				return true
+			}
+			return false
+		})
+	}
 }
