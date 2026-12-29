@@ -80,29 +80,3 @@ func TestDeltaReconstruction(t *testing.T) {
 		t.Fatal("accepted stale delta")
 	}
 }
-
-func BenchmarkFrame(b *testing.B) {
-	p := sample(b, "flow")
-	e, err := NewEvaluator(p)
-	if err != nil {
-		b.Fatal(err)
-	}
-	b.Run("open", func(b *testing.B) {
-		b.ReportAllocs()
-		for b.Loop() {
-			if _, e := NewEvaluator(p); e != nil {
-				b.Fatal(e)
-			}
-		}
-	})
-	b.Run("motion", func(b *testing.B) {
-		b.ReportAllocs()
-		i := 0
-		for b.Loop() {
-			if _, err := e.Sample(1, float64((i*7)%280), nil); err != nil {
-				b.Fatal(err)
-			}
-			i++
-		}
-	})
-}

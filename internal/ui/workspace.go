@@ -234,11 +234,10 @@ func (p panel) workspaceMenu(small bool) {
 		active = b.Custom[custom].Name
 	}
 	title := active
-	if custom >= 0 {
-		title = shortWorkspaceTitle(active)
-	}
 	if small {
 		title = p.T("workspaceMenu")
+	} else if custom >= 0 {
+		title = p.shortWorkspaceTitle(active)
 	}
 	actions := make([]Choice, 0, 10+len(b.Custom))
 	for _, v := range workspaceKeys {

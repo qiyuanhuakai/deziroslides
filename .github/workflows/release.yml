@@ -79,7 +79,7 @@ jobs:
             mod=$(node scripts/native-gpu.mjs)
             go test -modfile="$mod" -tags mygo_nowebview,dzs_graphics -race -count=1 \
               -run '^Test(EditReferenceLabelOnCanvas|PreviewDefersGlyphsUntilDisplay|VisibleThumbnailsReuseResolvedPages|PageSwitchKeepsThumbnailEntries|PreviewShapesWithItsOwnPainter|PreviewConcurrentText|SpeakerPreview.*)$' \
-              ./internal/stage .
+              ./internal/stage ./internal/app
           else
             go test -tags mygo_nowebview -race -count=1 "-$FILTER" '^Test[N-T]' ./...
           fi

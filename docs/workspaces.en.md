@@ -29,6 +29,8 @@ Press **F6** to temporarily hide the second toolbar, side panes and timeline. Pr
 
 Press **F1** to search by key or command. Pin the floating toolbar at the top of the canvas or hide it from its overflow menu. Press **F8** to bring it back. In a stepped scene check **Global**, **From here** or **This step** before you edit.
 
+On both ordinary slides and stepped scenes, the buttons after **Shape** in the second row insert images, tables, charts and equations. In a narrow window, hover over an icon to see its name. Choose **Global** to show a new object from the initial view or **From here** to introduce it at the current step. **This step** lets you edit existing objects but disables insertion.
+
 - **Selection and groups.** Hover to see an outline. Click to select. Each selected object has its own border. Tab and Shift+Tab cycle through objects. Use the context menu to reach an object underneath another. Ctrl+G groups objects. Press Enter or F2 to edit inside the group, Esc to leave it and Ctrl+Shift+G to ungroup.
 - **Position and size.** Hold Ctrl to drag a copy, Shift to constrain movement and Alt to suspend snapping. The arrow keys move the selection by one pixel, or ten with Shift. Shift toggles the aspect constraint while resizing. Groups scale uniformly.
 - **Text.** Double-click to place the caret. Select a range to change its size or color. Click the unit next to the size field to switch between px and pt. Ctrl+Enter applies the edit and Esc discards it. Ctrl+F finds text, Ctrl+H replaces it. Ctrl+Shift+H opens font replacement across the deck.

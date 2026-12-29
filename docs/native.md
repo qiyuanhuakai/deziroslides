@@ -38,9 +38,9 @@ Linux 的离屏绘制需要 Pango、Cairo 和系统字体。原生版式检查�
 npm ci --prefix frontend
 npm run build --prefix frontend
 go test -tags mygo_nowebview ./... -count=1
-go test -tags mygo_nowebview . ./internal/ui -run 'Menu|Popover|Inline|EditingIME|ContextHover' -count=1
+go test -tags mygo_nowebview ./internal/app ./internal/ui -run 'Menu|Popover|Inline|EditingIME|ContextHover' -count=1
 go build -tags mygo_nowebview,mygo_noinspector,dzscli -o .tmp/dzs-test.exe .
 node scripts/headless.mjs .tmp/dzs-test.exe
 ```
 
-本轮在 Windows 11 x64 和同机 WSL 2 的 Ubuntu 24.04 x64 上执行，处理器为 Intel Core Ultra 9 275HX。Linux 桌面使用 Xvfb，另用无显示会话验证命令行和 MCP。浏览器测试覆盖 Edge、Chromium、Firefox。Windows 与 Linux 的 x64、ARM64 安装包均做了本地构建。Linux ARM64 使用 QEMU 验证了命令行、预览和缺库报错，未在 ARM64 真机上测试桌面。
+本轮在 Windows 11 x64 和同机 WSL 2 的 Ubuntu 24.04 x64 上执行。Linux 桌面使用 Xvfb，另用无显示会话验证命令行和 MCP。浏览器测试覆盖 Edge、Chromium、Firefox。Windows 与 Linux 的 x64、ARM64 安装包均做了本地构建。Linux ARM64 使用 QEMU 验证了命令行、预览和缺库报错，未在 ARM64 真机上测试桌面。

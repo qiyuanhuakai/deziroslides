@@ -345,7 +345,7 @@ test("stripped notes, inert markup, blocked speaker fallback", async ({
 test("UTF-16 range sample, reverse from arbitrary step, no accumulated drift", async ({
   page,
 }) => {
-  const raw = readFileSync(resolve(root, "spec.md"), "utf8")
+  const raw = readFileSync(resolve(root, "docs/spec.md"), "utf8")
     .split("```json")[1]
     .split("```")[0];
   const json = resolve(tmp, "range.deziro.json"),

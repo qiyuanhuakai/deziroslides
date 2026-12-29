@@ -109,6 +109,8 @@ npm run build --prefix frontend
 go run -tags mygo_nowebview,mygo_noinspector .
 ```
 
+[Entry point](../main.go) · [Editor and player](../internal/app) · [UI controls](../internal/ui) · [Renderer](../internal/stage) · [Document store](../internal/store)
+
 [Build and release](releasing.md) · [Document model](../schema/deziro-v2.schema.json) · [Third-party notices](../THIRD_PARTY_NOTICES.txt)
 
 The app and offline player use [MITNC-1.0](../LICENSE) (MIT + NO CLAUDE). DeziroSlides uses deziro-ui under its MITNC-1.0 option. Authors manage rights to their presentations and media.

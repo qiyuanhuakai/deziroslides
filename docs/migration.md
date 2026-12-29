@@ -59,4 +59,4 @@ dzs export traversal.dzs steps.pdf --states all --preflight
 
 遇到不支持的格式版本、损坏的资源或悬空引用时，请保留原件并检查校验输出中的路径。仅修改 `schemaVersion` 无法重建页面及场景的引用关系。
 
-[迁移实现](../internal/store/book.go) · [首次保存与文件保护测试](../migration_test.go) · [逐步一致性测试](../internal/store/book_test.go) · [English guide](en.md)
+[迁移实现](../internal/store/book.go) · [首次保存与文件保护测试](../internal/app/migration_test.go) · [逐步一致性测试](../internal/store/book_test.go) · [English guide](en.md)

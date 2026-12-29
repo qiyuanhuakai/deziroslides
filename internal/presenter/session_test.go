@@ -241,24 +241,3 @@ func TestPlaybackOfStageIntervalAndSoloReturn(t *testing.T) {
 		t.Fatal(l.State)
 	}
 }
-
-func BenchmarkSession(b *testing.B) {
-	l := explorationLeader(b)
-	b.Run("open", func(b *testing.B) {
-		b.ReportAllocs()
-		for b.Loop() {
-			if s := newSession(l.Plan, false); s.err != nil {
-				b.Fatal(s.err)
-			}
-		}
-	})
-	b.Run("event", func(b *testing.B) {
-		b.ReportAllocs()
-		ev := Input{Type: "event", Event: store.O{"type": "activate", "elementId": "count"}}
-		for b.Loop() {
-			if _, _, e := l.journey.step(l.State, ev); e != nil {
-				b.Fatal(e)
-			}
-		}
-	})
-}

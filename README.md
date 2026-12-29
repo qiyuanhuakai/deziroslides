@@ -108,6 +108,8 @@ npm run build --prefix frontend
 go run -tags mygo_nowebview,mygo_noinspector .
 ```
 
+[应用入口](main.go) · [编辑器与放映](internal/app) · [界面控件](internal/ui) · [绘制引擎](internal/stage) · [文稿存储](internal/store)
+
 [构建与发布](docs/releasing.md) · [文稿模型](schema/deziro-v2.schema.json) · [第三方许可声明](THIRD_PARTY_NOTICES.txt)
 
 应用和离线播放器采用 [MITNC-1.0](LICENSE)（MIT + NO CLAUDE）。deziro-ui 使用其双许可中的 MITNC-1.0。文稿与媒体的授权由创作者管理。

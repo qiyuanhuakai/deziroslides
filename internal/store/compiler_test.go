@@ -71,7 +71,7 @@ func TestConformance(t *testing.T) {
 	}
 }
 func TestSpec(t *testing.T) {
-	text := string(read(t, "../../spec.md"))
+	text := string(read(t, "../../docs/spec.md"))
 	_, s, _ := strings.Cut(text, "```json")
 	s, _, _ = strings.Cut(s, "```")
 	d, err := Parse([]byte(s))

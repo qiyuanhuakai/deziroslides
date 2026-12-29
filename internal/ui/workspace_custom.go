@@ -36,17 +36,15 @@ func (b WorkspaceProfiles) base() string {
 	return b.Active
 }
 
-func shortWorkspaceTitle(title string) string {
-	// Bound the button only. The menu and tooltip carry the full name.
-	var width int
-	for i, r := range title {
-		width++
-		if r > 127 {
-			width++
-		}
-		if width > 16 {
-			return title[:i] + "…"
-		}
+func (p panel) shortWorkspaceTitle(title string) string {
+	// Measure the label separately from its dropdown chevron. A character
+	// count can let wide glyphs cover the next toolbar action.
+	c := ui.Current()
+	theme := p.Kit.Theme(c)
+	style := s.Of(s.Font(theme.Font), s.FontSize(theme.FontSize), s.SingleLine(true))
+	line := c.ShapeText(title, style, 100)
+	if line.Truncated && len(line.Lines) != 0 {
+		return string(line.Runes[:line.Lines[0].End]) + "…"
 	}
 	return title
 }

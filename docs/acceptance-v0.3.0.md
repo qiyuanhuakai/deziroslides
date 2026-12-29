@@ -4,7 +4,7 @@
 
 ## 环境
 
-- Windows 11 家庭版 Insider Preview，内部版本 29728，x64。Intel Core Ultra 9 275HX，64 GB 内存。机器配有 Intel Graphics 和 NVIDIA GeForce RTX 5080 Laptop GPU。本页的软件绘制测试未用独显性能作为基线。
+- Windows 11 x64。
 - 同机 Ubuntu 24.04，WSL 2，x64。用 Xvfb 和 WebKitGTK 运行桌面测试，虚拟显示器没有可用的 Vulkan 设备。本机未实测 ARM64 硬件。
 - Go 1.27.5、Node.js 22、MyGo 1.0.0-beta.11。Windows 文件检查使用 Open XML SDK 3.5.1、LibreOffice 26.8.4.1 和 FFmpeg 7.1.3。
 
@@ -22,7 +22,6 @@
 
 - Windows 和 Ubuntu 的桌面冒烟测试实际打开 MyGo 观众舞台与演讲者窗口。核对屏幕绘制、菜单交互、切换后端、步骤和会话恢复。虚拟屏幕测试不覆盖真实投影仪热插拔。
 - Playwright 在 Chromium、Firefox 和 Edge 合计 186 项通过。包括单文件与整体移动后的文件夹、阅读和放映定位、屏蔽网络、全屏被拒、双窗口、触屏控件和拖动编辑。前端单元测试 62 项通过。Go 测试、静态检查和 Linux 并发检测通过。
-- 软件渲染快速测试使用 1600 × 900、设备像素比 1。2,000 个粒子使用 Canvas，六次抽测的平均帧率在 54.69 至 56.78 fps 之间。200 条 SVG 曲线为 59.92 至 60.06 fps。第 20 次释放后活动实例为 0。数值只反映这组浏览器样本。
 - 录制验证暂停、继续、回放、重录和保存。Windows 使用合成音频检查拒绝授权、输入电平、断开与静音续录，以及 AAC 音轨。未调用真实麦克风。验证默认无声输出和显式选择旁白。
 - 导出 1080p、30 fps 的流程示例。四个停驻点各停留 1,500 ms，动画合计 840 ms，预检与实际编码均为 206 帧。另检查 4K、60 fps 短片、透明 PNG 序列、连续帧编号及取消后保留目标文件。
 - 用 Office 2021 规则检查 10 个 PPTX 样本共 29 页，Open XML SDK 未报告结构错误。LibreOffice 实际打开并转出 PDF，检查页数及文本提取。嵌入视频样本含 2 个 332 × 110 的 H.264 片段，每段 9 帧。未在 Microsoft PowerPoint 实机验证断行、Morph、媒体播放或兼容性。

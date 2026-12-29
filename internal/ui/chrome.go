@@ -226,8 +226,10 @@ type menuState struct {
 }
 type toolState struct {
 	Prefs
-	scope                                                         string
-	static, base, readOnly, ortho, pair, group, ungroup, selected bool
+	scope                          string
+	page, subscene, static, base   bool
+	readOnly, ortho                bool
+	pair, group, ungroup, selected bool
 }
 
 func ordinary(m *Model) bool { return m != nil && m.PageID != "" && (len(m.Cards) == 1 || m.Ordinary) }
@@ -239,9 +241,14 @@ func sameBottom(a, b *Model) bool {
 }
 
 func (p panel) tools() toolState {
-	return toolState{p.Prefs, p.Model.Scope, ordinary(p.Model), p.Index == 0, p.ReadOnly, p.Ortho,
-		len(p.Selected) == 2 && p.selectedKinds("shape", "text"),
-		len(p.Selected) > 1 && p.selectedKinds("shape", "text", "group"), len(p.Selected) == 1 && p.selectedKinds("group"), len(p.Selected) > 0}
+	return toolState{
+		Prefs: p.Prefs, scope: p.Model.Scope, page: p.PageID != "", subscene: p.Subscene,
+		static: ordinary(p.Model), base: p.Index == 0, readOnly: p.ReadOnly, ortho: p.Ortho,
+		pair:     len(p.Selected) == 2 && p.selectedKinds("shape", "text"),
+		group:    len(p.Selected) > 1 && p.selectedKinds("shape", "text", "group"),
+		ungroup:  len(p.Selected) == 1 && p.selectedKinds("group"),
+		selected: len(p.Selected) > 0,
+	}
 }
 func (w *Shell) content() {
 	menu := ui.NewMemo(func() menuState {
@@ -271,7 +278,7 @@ func (w *Shell) content() {
 	ui.Dynamic(func() { menu.Get(); w.panelFor(w.Model.Peek()).header(tools.Get(), compact.Get(), small.Get()) })
 	ui.Dynamic(func() {
 		if !w.FocusMode.Get() {
-			w.panelFor(w.Model.Peek()).toolBar(tools.Get(), small.Get())
+			w.panelFor(w.Model.Peek()).toolBar(tools.Get(), compact.Get(), small.Get())
 		}
 	})
 	ui.Row().Style(flex, s.Align(s.Stretch), w.DockOrientation()).Children(func() {
@@ -453,39 +460,54 @@ func (p panel) header(state toolState, compact, small bool) {
 	})
 	ui.Divider()
 }
-func (p panel) toolBar(state toolState, small bool) {
+func (p panel) toolBar(state toolState, compact, small bool) {
 	m := p.Metrics()
 	ui.Row().Style(row, s.Height(m.Control+2*m.Padding-4), s.Padding(0, m.PanelInset-2), s.Gap(2), p.appearance().chrome(ui.Current())).Children(func() {
 		blocked := state.readOnly || state.scope == "step-only"
+		// The scope selector shares this row on stepped pages. Collapse
+		// arrangement labels first, then insert labels, keeping all targets.
+		tool := func(id, label string, iconOnly, disabled bool, run func()) ui.Element {
+			if iconOnly {
+				return p.ToolIcon(id, p.T(label), false, disabled, run)
+			}
+			return p.ToolAction(id, p.T(label), disabled, run)
+		}
 		p.ToolAction("text", p.T("text"), blocked, func() { p.Do("placeText", "") }).Tooltip(p.T("placeTextHint"))
 		p.ToolAction("shape", p.T("shape"), blocked, func() { p.Do("shapeLibrary", "") }).Tooltip(p.T("shapeLibrary"))
-		static := state.static
-		if static {
+		scoped := state.page && !state.static
+		if state.page {
 			for _, item := range []struct{ kind, label string }{{"image", "staticImage"}, {"table", "table"}, {"chart", "staticChart"}, {"equation", "equation"}} {
-				p.ToolAction(item.kind, p.T(item.label), blocked, func() { p.Do("author", item.kind) }).Tooltip(p.T(item.kind))
+				hint := p.T(item.kind)
+				if state.readOnly {
+					hint += " · " + p.T("readOnlyBadge")
+				} else if blocked {
+					hint += " · " + p.T("tempCreate")
+				}
+				tool(item.kind, item.label, scoped && small, blocked, func() { p.Do("author", item.kind) }).Tooltip(hint)
 			}
 		}
 		p.toolDivider()
-		p.action("edge", blocked || !state.pair).Tooltip(p.T("pair"))
+		iconsOnly := scoped && compact
+		tool("edge", "edge", iconsOnly, blocked || !state.pair, p.run("edge")).Tooltip(p.T("edge") + " · " + p.T("pair"))
 		p.toolDivider()
 		if state.ungroup {
-			p.action("ungroup", blocked).Tooltip(p.T("ungroup") + "  Ctrl+Shift+G")
+			tool("ungroup", "ungroup", iconsOnly, blocked, p.run("ungroup")).Tooltip(p.T("ungroup") + "  Ctrl+Shift+G")
 		} else {
-			p.action("group", blocked || !state.group).Tooltip(p.T("group") + "  Ctrl+G")
+			tool("group", "group", iconsOnly, blocked || !state.group, p.run("group")).Tooltip(p.T("group") + "  Ctrl+G")
 		}
-		p.ToolAction("alignLeft", p.T("alignTools"), state.readOnly || !state.selected, func() { p.Do("author", "alignObjects") }).Tooltip(p.T("alignObjects"))
+		tool("alignLeft", "alignTools", iconsOnly, state.readOnly || !state.selected, func() { p.Do("author", "alignObjects") }).Tooltip(p.T("alignObjects"))
 		ui.Spacer()
-		if !static {
-			ui.Column().Style(s.Width(296), s.Align(s.Stretch)).Children(func() {
+		if !state.static {
+			ui.Column().Style(s.Width(296), s.Shrink(1), s.MinWidth(232), s.Align(s.Stretch)).Children(func() {
 				p.scopeControl(state)
 			})
 			ui.Spacer()
 		}
 		p.workspaceMenu(small)
 		p.toolDivider()
-		if p.PageID != "" {
+		if state.page {
 			kind := "motionTransition"
-			if state.selected || p.Subscene {
+			if state.selected || state.subscene {
 				kind = "motionEditor"
 			}
 			run := func() { p.Do("author", kind) }

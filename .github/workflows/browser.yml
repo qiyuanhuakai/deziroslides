@@ -47,10 +47,6 @@ jobs:
           esac
           npx playwright install --with-deps "$ENGINE"
           npx playwright test --project="$ENGINE" --shard="$PART/2"
-      - name: Benchmark the software renderer
-        if: inputs.engine == 'chromium' && matrix.shard == 1
-        working-directory: frontend
-        run: node tests/benchmark-motion.mjs --quick --software
       - uses: actions/upload-artifact@v6
         if: failure()
         with:

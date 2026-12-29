@@ -103,32 +103,3 @@ func TestCurveDecoderSharesLimitsAndFallback(t *testing.T) {
 		check(b, 5, 1024)
 	}
 }
-
-func BenchmarkDenseCurveDecode(b *testing.B) {
-	rows := make([]any, 256)
-	for i := range rows {
-		rows[i] = Object{"t": float64(i) / 255, "x": float64(i) * 1.314159265, "y": float64(256 - i)}
-	}
-	motion := make([]any, 256)
-	for i := range motion {
-		motion[i] = Object{"id": fmt.Sprint(i), "kind": "path", "path": rows}
-	}
-	data, err := Marshal(Object{"steps": []any{Object{"motion": motion}}})
-	if err != nil {
-		b.Fatal(err)
-	}
-	for _, tc := range []struct {
-		name string
-		at   recordField
-	}{{"editable", ordinary}, {"immutable", sceneField}} {
-		b.Run(tc.name, func(b *testing.B) {
-			b.ReportAllocs()
-			b.SetBytes(int64(len(data)))
-			for b.Loop() {
-				if _, err := unmarshal(data, 64, tc.at); err != nil {
-					b.Fatal(err)
-				}
-			}
-		})
-	}
-}

@@ -2647,8 +2647,8 @@
     "Add or choose a step first"
   ],
   "tempCreate": [
-    "临时作用域不支持增删图元",
-    "Change scope to add or delete objects"
+    "切换到「全局」或「从本步」后可添加或删除对象。",
+    "Choose Global or From here to add or delete objects."
   ],
   "invalid": [
     "输入无效",

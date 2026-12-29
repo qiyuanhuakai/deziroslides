@@ -142,6 +142,85 @@ func TestStaticSlideUsesAuthoringTools(t *testing.T) {
 	}
 }
 
+func TestStepSlideInsertTools(t *testing.T) {
+	for _, lang := range []string{"zh", "en"} {
+		for _, density := range []string{"compact", "standard", "touch"} {
+			t.Run(lang+"/"+density, func(t *testing.T) {
+				m := workbenchSlide(lang)
+				m.Density = density
+				m.Cards = append(m.Cards, Card{ID: "cue"})
+				m.Index, m.Scope = 1, "from-step"
+				var action, value string
+				shell := New(m, func(k, v string) { action, value = k, v })
+				w := ui.NewTester(shell.View, 1500, 720)
+				defer w.Close()
+				w.Frame()
+				if err := shell.editWorkspace("saveWorkspace", "WWWWWWWWWWWWWWWW"); err != "" {
+					t.Fatal(err)
+				}
+				check := func(width float32, disabled bool) {
+					t.Helper()
+					w.Resize(width, 720)
+					w.Frame()
+					scope, ok := w.Find(m.T("scope"))
+					if !ok || scope.W < 220 {
+						t.Fatal("missing or compressed scope", scope)
+					}
+					right, ok := w.Find(m.T("hideInspector"))
+					if !ok || right.X+right.W > width+.5 {
+						t.Fatal("clipped inspector toggle", right, width)
+					}
+					if w.HasText("WWWWWWWWWWWWWWWW") {
+						t.Fatal("workspace name should be shortened in the toolbar")
+					}
+					prev, _ := w.Find(m.T("shape"))
+					for _, item := range [][2]string{{"staticImage", "image"}, {"table", "table"}, {"staticChart", "chart"}, {"equation", "equation"}} {
+						name := m.T(item[0])
+						button, ok := w.AccessNamed(name)
+						r := button.Bounds
+						if !ok || button.Disabled != disabled || r.W < m.Metrics().Control-.5 || r.X < prev.X+prev.W-.5 || r.X+r.W > scope.X || r.Center().Y != prev.Center().Y {
+							t.Fatalf("%s at width %g: %v disabled=%v, previous=%v scope=%v", name, width, r, button.Disabled, prev, scope)
+						}
+						action, value = "", ""
+						w.ClickAt(r.Center())
+						w.Frame()
+						if disabled && action != "" || !disabled && (action != "author" || value != item[1]) {
+							t.Fatal(name, width, action, value)
+						}
+						prev = r
+					}
+				}
+				for _, width := range []float32{1500, 1280, 1210, 1074} {
+					check(width, false)
+				}
+				// Legacy canvases can share all other tool state with a
+				// presentation. Switching back must restore the insert actions.
+				legacy := *m
+				legacy.PageID = ""
+				shell.Model.Set(&legacy)
+				w.Frame()
+				if _, ok := w.Find(m.T("staticChart")); ok {
+					t.Fatal("legacy canvas has no presentation data model")
+				}
+				shell.Model.Set(m)
+				check(1074, false)
+				next := *m
+				next.Scope = "step-only"
+				shell.Model.Set(&next)
+				check(1074, true)
+				locked := *m
+				locked.ReadOnly = true
+				shell.Model.Set(&locked)
+				check(1500, true)
+				base := *m
+				base.Index, base.Scope = 0, "global"
+				shell.Model.Set(&base)
+				check(1500, false)
+			})
+		}
+	}
+}
+
 func TestSwitchUpdatesNotesTitleAndTools(t *testing.T) {
 	first := Model{Prefs: Prefs{Material: "flat", Language: "en"}, PageID: "p1", PageTitle: "North", PageNumber: 1, PageCount: 3, Title: "Travel", Layout: "blank", Scope: "global", Cards: []Card{{ID: "page", Note: "One"}}, Width: 1280, Height: 720}
 	var got string

@@ -24,7 +24,7 @@ For focused developer tests on a POSIX shell, run
 
 ```sh
 M=$(node scripts/native-gpu.mjs)
-go test -modfile="$M" -tags mygo_nowebview,dzs_graphics ./internal/graphics .
+go test -modfile="$M" -tags mygo_nowebview,dzs_graphics ./internal/graphics ./internal/app
 ```
 
 An ordinary `go test -tags mygo_nowebview ./...` uses upstream MyGo without those hooks. Such builds label the missing diagnostics and disable the preference control. See [dense strokes](dense-strokes.md) and [frame transport](frame-stream.md) for stage-level behavior.

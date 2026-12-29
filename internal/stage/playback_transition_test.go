@@ -163,25 +163,3 @@ func TestTransitionFallback(t *testing.T) {
 		expectFullSample(t, &d.Frame, fullSamples(t, p)(2, 817, nil))
 	}
 }
-
-func BenchmarkDenseTransition(b *testing.B) {
-	p := denseTransition(b, "morph")
-	e, err := NewPlaybackEvaluator(p)
-	if err != nil {
-		b.Fatal(err)
-	}
-	e.PrepareTransition(2)
-	if e.live == nil || e.live.transition == nil {
-		b.Fatal("transition did not compile")
-	}
-	var last *Delta
-	var slots [2]PlaybackBuffer
-	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		last, err = e.SamplePlayback(2, 1+float64(i*17%1748), nil, last, &slots[i%2])
-		if err != nil {
-			b.Fatal(err)
-		}
-	}
-}

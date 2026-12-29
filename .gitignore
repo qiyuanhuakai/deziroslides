@@ -16,3 +16,18 @@ playwright-report/
 test-results/
 *.log
 slides_windows_*.syso
+
+# Private development files and measurement output
+/.local/
+bench/
+benchmark*
+bench-*
+bench_*
+bench.*
+*_bench_test.go
+*_benchmark_test.go
+*.bench.*
+*.bench
+*.pprof
+*.prof
+/scripts/memory-fixture.py
