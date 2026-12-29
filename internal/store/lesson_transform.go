@@ -71,7 +71,7 @@ func (l *lesson) linear() {
 
 func (l *lesson) tangent() {
 	t := l.tx
-	l.head(t("微积分    /    导数", "CALCULUS    /    DERIVATIVES"), t("两点逐渐靠近，割线趋近切线", "As Q nears P, the secant approaches the tangent"))
+	l.head(t("微积分    /    导数", "CALCULUS    /    DERIVATIVES"), t("两点逐渐靠近，割线趋近切线", "The secant approaches the tangent at P"))
 	const teal, amber = "#56E3C6", "#FFBF73"
 	a := l.slider("a", t("切点横坐标 a", "Contact point a"), "", .6, .2, 1.2, .1)
 	start := l.slider("gap", t("初始间距 h", "Initial gap h"), "", 1.2, .3, 1.2, .1)

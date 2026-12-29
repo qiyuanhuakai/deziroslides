@@ -29,6 +29,28 @@ async function openLesson(page: Page, info: TestInfo, name: string) {
   await page.clock.runFor(96);
   const frame = page.locator("#screen .frame").first();
   await expect(frame).toHaveAttribute("data-step-index", "0");
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  // Inspect inner panes as well as the top-level scene. Linux's fallback
+  // fonts can wrap a heading or pseudocode line that fits on Windows.
+  const captions = frame.locator('[data-id="title"], [data-id^="line_"]');
+  await expect(captions.first()).toBeVisible();
+  const overflow = await captions.evaluateAll((nodes) =>
+    nodes
+      .filter(
+        (el) =>
+          el.scrollHeight > el.clientHeight + 1 ||
+          el.scrollWidth > el.clientWidth + 1,
+      )
+      .map((el) => [
+        el.getAttribute("data-id"),
+        el.textContent,
+        el.scrollWidth,
+        el.scrollHeight,
+      ]),
+  );
+  expect(overflow).toEqual([]);
   const step = async (key: string, ms: number) => {
     await page.keyboard.press(key);
     await page.clock.runFor(64);
@@ -89,11 +111,6 @@ for (const name of [
     "offline lesson reaches a stop and reverses: " + name,
     async ({ page }, info) => {
       const { frame, errors, step } = await openLesson(page, info, name);
-      const title = frame.locator('[data-id="title"]').first();
-      const titleFits = await title.evaluate(
-        (el) => el.scrollHeight <= el.clientHeight + 1,
-      );
-      expect(titleFits).toBe(true);
       const state = () =>
         frame.evaluate((el) =>
           Array.from(el.querySelectorAll("[data-id]")).map((n) => [
