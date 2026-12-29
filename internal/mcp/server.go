@@ -128,6 +128,8 @@ func (s *Service) Server(version string) *server.MCPServer {
 				props[key] = O{"type": "boolean"}
 			}
 			props["language"] = O{"enum": []string{"en", "zh"}}
+			props["player_theme"] = O{"enum": []string{"flat", "glass", "scifi", "cove", "folio"}}
+			props["player_dark"] = O{"type": "boolean", "default": false}
 			required = []string{"expected_revision", "filename"}
 			for _, k := range []string{"pages", "states", "route", "stage", "scene_id", "named_view"} {
 				props[k] = str

@@ -46,6 +46,8 @@ func parseExport(args []string) (exporter.Options, bool, bool, error) {
 	f.Func("interactions", "JSON array of playback actions", func(s string) error { return json.Unmarshal([]byte(s), &o.Interactions) })
 	f.StringVar(&o.Target, "renderer", "", "auto, mygo or web for headless output")
 	f.StringVar(&o.Language, "language", "", "language for playback labels (en or zh)")
+	f.StringVar(&o.PlayerTheme, "player-theme", "", "HTML controls: flat, glass, scifi, cove or folio")
+	f.BoolVar(&o.PlayerDark, "player-dark", false, "use the dark HTML controls")
 	f.StringVar(&o.SceneID, "scene", "", "scene ID")
 	f.BoolVar(&o.IncludeHidden, "include-hidden", false, "include hidden pages in reading order")
 	f.BoolVar(&o.Supplements, "supplements", false, "append public supplementary scenes")

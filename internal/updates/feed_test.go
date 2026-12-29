@@ -38,7 +38,7 @@ func TestSignedFallback(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	s := Source{m.Target, pub, server.Client(), []string{server.URL + "/offline", server.URL + "/modified", server.URL + "/stripped", server.URL + "/valid"}, ""}
+	s := Source{target: m.Target, key: pub, client: server.Client(), bases: []string{server.URL + "/offline", server.URL + "/modified", server.URL + "/stripped", server.URL + "/valid"}}
 	r, e := s.Manifest(context.Background(), false)
 	if e != nil {
 		t.Fatal(e)
@@ -83,7 +83,7 @@ func TestCandidateChannel(t *testing.T) {
 		json.NewEncoder(w).Encode(m)
 	}))
 	defer server.Close()
-	s := Source{"linux-amd64", pub, server.Client(), []string{server.URL + "/rc", server.URL + "/stable"}, ""}
+	s := Source{target: "linux-amd64", key: pub, client: server.Client(), bases: []string{server.URL + "/rc", server.URL + "/stable"}, preview: []string{server.URL + "/rc"}}
 	for allow, want := range map[bool]string{false: "0.4.22", true: "0.5.0-rc.1"} {
 		reader, err := s.Manifest(t.Context(), allow)
 		if err != nil {

@@ -116,6 +116,8 @@ func (h *host) act(k, v string) error {
 	p := &h.prefs
 	t := p.T
 	switch k {
+	case "updateChannel":
+		return h.setUpdateChannel(v)
 	case "density", "fontUnit", "dark", "language", "material", "private", "keep", "wheelZoom", "reverseWheel", "auto", "autoInstall":
 		switch k {
 		case "density":
@@ -137,7 +139,7 @@ func (h *host) act(k, v string) error {
 			}
 			mygo.App.SetLocale(p.Locale())
 		case "material":
-			p.Material = v
+			p.Material = (desktop.Prefs{Material: v}).ThemeKey()
 			if h.win != nil {
 				h.win.SetVibrancy(p.Vibrancy())
 			}

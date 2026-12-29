@@ -256,6 +256,12 @@ func (e *nativeEditor) newShapeAt(d *editGesture, k string) error {
 		if d.moved {
 			z := e.onPaper(ui.Point{X: b.X + b.W, Y: b.Y + b.H})
 			a.X, a.Y, b.W, b.H = min(a.X, z.X), min(a.Y, z.Y), max(4, abs32(a.X-z.X)), max(4, abs32(a.Y-z.Y))
+			// Reapply the circle constraint in document space. Subtracting
+			// independently unprojected float32 endpoints can round differently.
+			if k == "circle" {
+				diameter := max(b.W, b.H)
+				b.W, b.H = diameter, diameter
+			}
 		}
 		style := O{"fontSize": 22., "color": "#153959", "bg": "#d9ebff", "border": "#3982d3", "borderWidth": 2., "textAlign": "center", "verticalAlign": "middle", "padding": 3.}
 		if pathShape(k) || k == "brace" {

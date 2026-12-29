@@ -261,10 +261,7 @@ func (h *host) speaker() {
 		return
 	}
 	config := mygo.WindowOptions{Title: h.prefs.T("presenter"), TitleBarStyle: mygo.TitleBarHidden, HideWindowButtons: true, Width: 1140, Height: 755, MinWidth: 780, MinHeight: 540, Vibrancy: h.prefs.Vibrancy(), Content: ui.View(s.surface.speakerView)}
-	if testWindowOptions != nil {
-		testWindowOptions(&config)
-	}
-	s.speaker = mygo.NewWindow(config)
+	s.speaker = newThemedWindow(config)
 	s.speaker.SetIcon(icon)
 	s.watchSpeaker()
 	s.surface.maximized.Set(s.speaker.IsMaximized())

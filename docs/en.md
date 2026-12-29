@@ -10,7 +10,11 @@ Ask an agent to break a derivation into steps. Adjust the diagrams, labels and t
 
 [Download a five-slide report](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.22/DeziroSlides-report.html) · [Download an interactive demo](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.22/DeziroSlides-demo.html) · [Browse editable samples](../examples/dzs)
 
-[Try v0.5.0-rc.2](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.5.0-rc.2) · [12 editable lessons](interactive.en.md) · [Download the spring demo as HTML](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0-rc.2/DeziroSlides-spring.html)
+[Try v0.5.0-rc.3](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.5.0-rc.3) · [12 editable lessons](interactive.en.md) · [Download the spring demo as HTML](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0-rc.3/DeziroSlides-spring.html)
+
+**Preview updates** · If you use rc.1 or rc.2, install [rc.3](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.5.0-rc.3) manually once. Choose **Preview** in [Settings](settings-en.png) to receive future candidates and final releases. Checks run at launch by default. Background installation is optional. Switching to **Stable** waits for a newer final release.
+
+**Five UI themes** · FlatWhite, Liquid Glass, Sci-Fi, Cove and Folio each offer light and dark modes. HTML exported from the desktop app uses the current palette for the player controls and preserves the original slide design.
 
 ![Stable partition in the editor. Objects lists the editable numbers and Animation shows when each move begins and how long it lasts.](authoring-en.png)
 

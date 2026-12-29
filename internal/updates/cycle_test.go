@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -90,7 +91,7 @@ func TestNativeUpdateCycle(t *testing.T) {
 			t.Fatal(err)
 		}
 		archive = buf.Bytes()
-		m = Manifest{Target: target, Version: "0.5.0-rc.1", Date: "2026-01-01T00:00:00Z", Size: int64(len(archive)), URL: "https://example.invalid/test.update"}
+		m = Manifest{Target: target, Version: "0.5.0-rc.10", Date: "2026-01-01T00:00:00Z", Size: int64(len(archive)), URL: "https://example.invalid/test.update"}
 		m.Sign(key, sha256.Sum256(archive))
 	}
 	b, err := json.Marshal(m)
@@ -102,8 +103,14 @@ func TestNativeUpdateCycle(t *testing.T) {
 	put(filepath.Join(app, cli), []byte("old"))
 	put(filepath.Join(app, bundledSkill), []byte("old"))
 	keyText := base64.StdEncoding.EncodeToString(pub)
+	current := "0.4.22"
+	if base, n, rc := strings.Cut(m.Version, "-rc."); rc {
+		if i, err := strconv.Atoi(n); err == nil && i > 1 {
+			current = base + "-rc." + strconv.Itoa(i-1)
+		}
+	}
 	flags := "-s -w"
-	for _, v := range []string{"production=1", "packageVersion=0.4.22", "packageName=DeziroSlides", "packageIdentifier=" + AppID, "packageUpdateKey=" + keyText, "packageUpdateFeed=https://example.invalid/"} {
+	for _, v := range []string{"production=1", "packageVersion=" + current, "packageName=DeziroSlides", "packageIdentifier=" + AppID, "packageUpdateKey=" + keyText, "packageUpdateFeed=https://example.invalid/"} {
 		flags += " -X github.com/egoist/mygo." + v
 	}
 	path := filepath.Join(app, exe)
@@ -147,5 +154,5 @@ func TestNativeUpdateCycle(t *testing.T) {
 	if !seen[exe] || !seen[cli] || !seen[bundledSkill] {
 		t.Fatalf("incomplete update for %s", m.Version)
 	}
-	t.Logf("MyGo installed %s %s (%d files)", target, m.Version, len(seen))
+	t.Logf("MyGo installed %s %s -> %s (%d files)", target, current, m.Version, len(seen))
 }

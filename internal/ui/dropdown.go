@@ -14,8 +14,9 @@ import (
 func (p Prefs) fitDropdown(panel, trigger ui.Element, width float32, branch bool) {
 	c := ui.Current()
 	p.appearance().kit.PaintDialog(c, panel)
+	p.GlassRim(panel)
 	panel.Scrollbars(true).ScrollbarStyle(p.Scrollbars()).Style(
-		s.Padding(5), s.Gap(0), s.Radius(10), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Align(s.Stretch),
+		s.Padding(5), s.Gap(0), s.Radius(p.appearance().tokens.Radius), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Align(s.Stretch),
 		s.Overflow(s.Scroll), s.Dynamic(func() s.Attr {
 			win := c.Size().Get()
 			b := trigger.Bounds()

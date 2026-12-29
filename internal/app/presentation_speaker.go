@@ -82,6 +82,7 @@ func (a *audienceSurface) privateKey(e ui.KeyEvent) bool {
 	return a.key(e)
 }
 func (a *audienceSurface) speakerView() {
+	desktop.WindowBase(func() desktop.Prefs { a.appearance.Get(); return a.prefs })
 	ui.Dynamic(func() { a.appearance.Get(); a.speakerContent() })
 }
 func (a *audienceSurface) speakerContent() {

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"math"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/egoist/mygo"
@@ -12,7 +13,14 @@ import (
 )
 
 func TestOfficialAppearances(t *testing.T) {
-	for material, id := range map[string]string{"flat": "macos", "glass": "liquid-glass"} {
+	recipes := map[string]string{"flat": "macos", "glass": "liquid-glass", "scifi": "scifi", "cove": "cove", "folio": "folio"}
+	if len(materials) != len(recipes) || len(appearances) != 2*len(recipes) {
+		t.Fatalf("unexpected catalog: %v", materials)
+	}
+	for material, id := range recipes {
+		if !slices.Contains(materials, material) {
+			t.Fatal("missing theme", material)
+		}
 		data, err := themes.Read(id)
 		if err != nil {
 			t.Fatal(err)
@@ -42,21 +50,29 @@ func TestOfficialAppearances(t *testing.T) {
 					t.Fatalf("missing desktop design %q/%q (got %q/%q)", id, mode, preset, variant)
 				}
 				strength, _ := a.kit.DesktopBlur()
-				if material == "glass" {
+				if material == "glass" || material == "cove" {
 					if p.Vibrancy() != mygo.VibrancyGlass || strength <= 0 || a.kit.DesktopWindow(true).Fill[3] >= 255 {
 						t.Error("missing translucent backdrop")
 					}
 				} else if p.Vibrancy() != mygo.VibrancyNone {
-					t.Error("opaque FlatWhite requested system blur")
+					t.Error("opaque theme requested system blur")
 				}
-				if a.kit.DesktopWindow(false).Fill[3] != 255 {
+				if w := a.kit.DesktopWindow(false); w.Fill[3] != 255 && w.Gradient == nil {
 					t.Error("missing opaque fallback")
 				}
 				skin := theme.Modes[mode]
 				want, got := skin.Tokens, p.CanvasTheme()
-				// In v0.8.1 the original desktop window treatment overrides
-				// the generic radius in both shipped designs.
-				want.Radius = 8
+				// The canvas is opaque, overlay surfaces retain recipe alpha.
+				want.Background = want.Background[:7]
+				if len(want.Surface) == 7 {
+					want.Surface += "ff"
+				}
+				if len(want.Border) == 7 {
+					want.Border += "ff"
+				}
+				if material == "glass" {
+					want.Radius = 8
+				}
 				// Explicit window paint overrides the generic blur token.
 				if blur := skin.Recipes.Window.Default.BackdropBlur; blur != nil {
 					want.Blur = *blur
@@ -65,8 +81,13 @@ func TestOfficialAppearances(t *testing.T) {
 					t.Errorf("wrong recipe or backdrop for %s: %s, %f (want %f)", material, p.appearance().recipe, got.Blur, want.Blur)
 				}
 				got.Blur = want.Blur
-				if got.Tools["--tool-size"] != "32px" || got.Tools["--tool-radius"] != "9px" || got.Tools["--tool-stroke"] != "2px" || got.Tools["--tool-pressed-offset"] != "2px 2px" || got.Tools["--tool-selected-fill"] == got.Tools["--tool-fill"] {
-					t.Errorf("missing toolbar recipe: %+v", got.Tools)
+				size := map[string]string{"flat": "32px", "glass": "32px", "scifi": "30px", "cove": "32px", "folio": "28px"}[material]
+				radius := map[string]string{"flat": "9px", "glass": "9px", "scifi": "3px", "cove": "16px", "folio": "0px"}[material]
+				if got.Tools["--tool-size"] != size || got.Tools["--tool-radius"] != radius || got.Tools["--tool-selected-fill"] == got.Tools["--tool-fill"] && got.Tools["--tool-selected-ink"] == got.Tools["--tool-ink"] {
+					t.Errorf("wrong toolbar for %s: %+v", material, got.Tools)
+				}
+				if (material == "flat" || material == "glass") && (got.Tools["--tool-stroke"] != "2px" || got.Tools["--tool-pressed-offset"] != "2px 2px") {
+					t.Error("original toolbar lost pressed treatment")
 				}
 				if material == "glass" && got.Tools["--tool-shadow"] == "" {
 					t.Error("missing glass highlights")
@@ -80,6 +101,17 @@ func TestOfficialAppearances(t *testing.T) {
 	}
 }
 
+func TestLegacyMaterials(t *testing.T) {
+	for key, want := range map[string]string{"mica": "flat", "acrylic": "cove", "unknown": "flat", "macos": "flat", "liquid-glass": "glass", "": "flat"} {
+		for _, dark := range []bool{true, false} {
+			p := Prefs{Material: key, Dark: dark}
+			if p.ThemeKey() != want || p.appearance() != appearances[variant{want, dark}] {
+				t.Errorf("migration: %s -> %s", key, p.ThemeKey())
+			}
+		}
+	}
+}
+
 func TestLiveAppearancePreservesSettingsAndNote(t *testing.T) {
 	m := Model{Prefs: Prefs{Material: "flat", Language: "zh"}, Scope: "global", Cards: []Card{{}, {ID: "s1", Title: "Step 1", Note: "Original"}}, Index: 1}
 	w := New(&m, func(k, v string) {})
@@ -89,7 +121,7 @@ func TestLiveAppearancePreservesSettingsAndNote(t *testing.T) {
 	w.note.Set("Pending")
 	w.settings.Set(true)
 	a.Frame()
-	for _, key := range []string{"glass", "mica", "acrylic", "flat"} {
+	for _, key := range materials {
 		for _, dark := range []bool{false, true} {
 			next := m
 			next.Material, next.Dark, next.Language = key, dark, "en"
@@ -106,7 +138,7 @@ func TestLiveAppearancePreservesSettingsAndNote(t *testing.T) {
 }
 
 func TestRecipeControlsAtMinimumSize(t *testing.T) {
-	for _, material := range []string{"flat", "glass", "mica", "acrylic"} {
+	for _, material := range materials {
 		for _, lang := range []string{"zh", "en"} {
 			t.Run(material+"/"+lang, func(t *testing.T) {
 				m := Model{Prefs: Prefs{Material: material, Language: lang, Auto: true, Dark: true}, Scope: "from-step", Index: 1, Cards: []Card{{}, {ID: "s1"}}}

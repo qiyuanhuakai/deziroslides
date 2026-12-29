@@ -4,6 +4,7 @@ package updates
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -46,9 +47,17 @@ func TestDisposableClient(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var release Manifest
+	if err := json.Unmarshal(manifest, &release); err != nil {
+		t.Fatal(err)
+	}
+	prefix := ""
+	if Channel("", release.Version) == Preview {
+		prefix = "/preview"
+	}
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case r.URL.Path == "/"+name:
+		case r.URL.Path == prefix+"/"+name:
 			w.Write(manifest)
 		case strings.HasSuffix(r.URL.Path, ".update"):
 			w.Write(payload)
@@ -57,9 +66,14 @@ func TestDisposableClient(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	mygo.Updater.SetSource(&Source{target, pub, srv.Client(), []string{srv.URL}, srv.URL})
-	// Only this disposable child opts into the candidate feed.
-	mygo.Updater.SetPrereleases(true)
+	mygo.Updater.SetSource(&Source{target: target, key: pub, client: srv.Client(), bases: []string{srv.URL}, preview: []string{srv.URL + "/preview"}, mirror: srv.URL})
+	if prefix != "" {
+		mygo.Updater.SetPrereleases(false)
+		if up, _ := mygo.Updater.Check(t.Context()); up != nil {
+			t.Fatal("stable client was offered an RC")
+		}
+	}
+	mygo.Updater.SetPrereleases(prefix != "")
 	up, err := mygo.Updater.Check(t.Context())
 	if err != nil || up == nil {
 		t.Fatalf("check: %v, %v", up, err)

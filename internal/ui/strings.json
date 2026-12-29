@@ -2447,18 +2447,10 @@
     "设置",
     "Settings"
   ],
-  "material": [
-    "材质",
-    "Material"
-  ],
-  "mica": [
-    "云母",
-    "Mica"
-  ],
-  "acrylic": [
-    "亚克力",
-    "Acrylic"
-  ],
+  "material": ["界面主题", "UI theme"],
+  "scifi": ["科幻", "Sci-Fi"],
+  "cove": ["澄湾", "Cove"],
+  "folio": ["折页", "Folio"],
   "glass": [
     "液态玻璃",
     "Liquid Glass"
@@ -7515,5 +7507,14 @@
   "INVALID_CONTROL": ["请选择取值范围合适的局部数值变量。", "Choose a local number variable within the allowed range."],
   "INVALID_SIMULATION_PARAMETER": ["模拟参数超出模型范围。", "A simulation parameter is outside the model range."],
   "actionMove": ["移动", "Move"],
-  "actionTransform": ["变换", "Transform"]
+  "actionTransform": ["变换", "Transform"],
+  "updateChannel": ["更新通道", "Update channel"],
+  "channel.stable": ["稳定版", "Stable"],
+  "channel.preview": ["预览版", "Preview"],
+  "channel.stableHint": ["只接收正式版。切回稳定版后，应用会等待更高版本，不会降级。", "Only final releases. Switching back waits for a newer release and never downgrades your app."],
+  "channel.previewHint": ["接收较新的候选版和正式版。候选版可能存在尚未发现的问题。", "Get new release candidates and final releases. Preview builds may have unresolved issues."],
+  "channel.newVersion": ["发现新版本", "Update available"],
+  "channel.progress": ["正在下载更新", "Downloading update"],
+  "INVALID_PLAYER_THEME": ["请选择平白、液态玻璃、科幻、澄湾或折页作为播放器主题。", "Choose FlatWhite, Liquid Glass, Sci-Fi, Cove or Folio for the player."],
+  "channel.previewUnavailable": ["暂时无法验证预览版更新，请稍后重试。", "Couldn’t verify preview updates. Try again later."]
 }

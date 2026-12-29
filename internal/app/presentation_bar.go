@@ -146,6 +146,7 @@ func (a *audienceSurface) bottom() {
 		}
 		ui.Row().Style(s.Position(s.Absolute), s.Bottom(15), s.Left(0), s.Right(0), s.Justify(s.Center)).Children(func() {
 			row := ui.Row().Style(p.Chrome(), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(14), s.Padding(7, 9), s.MaxWidth(s.Percent(99)), s.Align(s.Center), s.Gap(4))
+			p.GlassRim(row)
 			row.OnHover(func(on bool) { a.hovered = on; a.wake() })
 			p.ContextMenu(row, nil, a.menuItems)
 			row.Children(func() {

@@ -16,6 +16,7 @@ import (
 	"github.com/qiyuanhuakai/deziroslides/internal/fontlist"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 	desktop "github.com/qiyuanhuakai/deziroslides/internal/ui"
+	"github.com/qiyuanhuakai/deziroslides/internal/updates"
 )
 
 type O = store.O
@@ -42,6 +43,7 @@ type host struct {
 	selection, fonts  []string
 	ortho, readonly   bool
 	update, available string
+	updater           updateState
 	actions           map[string]func() error
 }
 type editorServices struct{ h *host }
@@ -93,6 +95,7 @@ func (h *host) model() *desktop.Model {
 	w, ht := store.Viewport(r.Doc)
 	m := &desktop.Model{Prefs: h.prefs, Version: "v" + version, Title: store.Str(store.Obj(r.Doc["meta"])["title"]), Scope: h.scope, Index: h.index, Objects: scene.Objects(), Camera: scene.Camera, Selected: h.selection, Width: w, Height: ht, Dirty: r.Dirty, Undo: r.Undo, Redo: r.Redo, ReadOnly: h.readonly, Ortho: h.ortho, Fonts: h.fonts, Update: h.update}
 	m.Available = h.available
+	m.UpdateLocked = h.updater.locked()
 	if root.Origin != nil && root.Origin.SourceMode {
 		m.SourceKind = root.Origin.Kind()
 	}
@@ -160,6 +163,16 @@ func prefsPath() string {
 	}
 	return filepath.Join(dir, "DeziroSlides", "settings.json")
 }
+func loadPrefs() desktop.Prefs {
+	p := desktop.Prefs{Language: "zh", Material: "flat", Strip: true, Auto: true}
+	if data, err := os.ReadFile(prefsPath()); err == nil {
+		_ = json.Unmarshal(data, &p)
+	}
+	p.Material = p.ThemeKey()
+	p.UpdateChannel = updates.Channel(p.UpdateChannel, version)
+	return p
+}
+
 func (h *host) writePrefs() error {
 	if err := os.MkdirAll(filepath.Dir(prefsPath()), 0700); err != nil {
 		return err
@@ -234,6 +247,23 @@ func handleCommand(args []string) bool {
 
 var testWindowOptions func(*mygo.WindowOptions)
 
+// Windows can change vibrancy live only on a window created with a
+// backdrop. Reserve that capability for both editor and speaker.
+func newThemedWindow(opts mygo.WindowOptions) *mygo.Window {
+	want := opts.Vibrancy
+	if runtime.GOOS == "windows" && want == mygo.VibrancyNone {
+		opts.Vibrancy = mygo.VibrancyGlass
+	}
+	if testWindowOptions != nil {
+		testWindowOptions(&opts)
+	}
+	win := mygo.NewWindow(opts)
+	if opts.Vibrancy != want {
+		win.SetVibrancy(want)
+	}
+	return win
+}
+
 func runEditor(args []string) {
 	stopPolicy := beginResourcePolicy()
 	defer stopPolicy()
@@ -241,12 +271,9 @@ func runEditor(args []string) {
 	if err != nil {
 		log.Fatal(err)
 	}
-	h := &host{doc: doc, workspace: workspace{token: store.Unique("work"), starterRevision: doc.Read().Revision}, scope: "global", prefs: desktop.Prefs{Language: "zh", Material: "flat", Strip: true, Auto: true}, actions: map[string]func() error{}}
+	h := &host{doc: doc, workspace: workspace{token: store.Unique("work"), starterRevision: doc.Read().Revision}, scope: "global", prefs: loadPrefs(), actions: map[string]func() error{}}
 	if len(args) > 0 && args[0] == "--mcp" {
 		h.mcpArgs = args[1:]
-	}
-	if data, e := os.ReadFile(prefsPath()); e == nil {
-		json.Unmarshal(data, &h.prefs)
 	}
 	configureGraphics(h.prefs)
 	mygo.App.SetName("DeziroSlides")
@@ -262,20 +289,8 @@ func runEditor(args []string) {
 		}
 		h.shell.Content = h.editor.content
 		h.shell.Logo, _ = ui.DecodeBitmap(icon)
-		// Windows only supports live changes on a window created with a
-		// backdrop. Reserve compositing even when starting in FlatWhite.
-		backdrop := h.prefs.Vibrancy()
-		if runtime.GOOS == "windows" && backdrop == mygo.VibrancyNone {
-			backdrop = mygo.VibrancyGlass
-		}
-		opts := mygo.WindowOptions{Title: "DeziroSlides", TitleBarStyle: mygo.TitleBarHidden, HideWindowButtons: true, Width: 1380, Height: 874, MinWidth: 1090, MinHeight: 670, Vibrancy: backdrop, Content: ui.View(h.shell.View)}
-		if testWindowOptions != nil {
-			testWindowOptions(&opts)
-		}
-		h.win = mygo.NewWindow(opts)
-		if backdrop != h.prefs.Vibrancy() {
-			h.win.SetVibrancy(h.prefs.Vibrancy())
-		}
+		opts := mygo.WindowOptions{Title: "DeziroSlides", TitleBarStyle: mygo.TitleBarHidden, HideWindowButtons: true, Width: 1380, Height: 874, MinWidth: 1090, MinHeight: 670, Vibrancy: h.prefs.Vibrancy(), Content: ui.View(h.shell.View)}
+		h.win = newThemedWindow(opts)
 		h.shell.Window = h.win
 		h.win.OnMaximize(func() { h.shell.Maximized.Set(true) })
 		h.win.OnUnmaximize(func() { h.shell.Maximized.Set(false) })

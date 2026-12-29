@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
+	desktop "github.com/qiyuanhuakai/deziroslides/internal/ui"
 )
 
 func TestReadingPrivacyAndScope(t *testing.T) {
@@ -101,5 +102,40 @@ func TestAudienceFingerprintTracksAssets(t *testing.T) {
 	a["alt"] = "A second example"
 	if second == read() {
 		t.Fatal("alt text change missed")
+	}
+}
+
+func TestHTMLPlayerSkins(t *testing.T) {
+	doc, err := store.NewExample("flow", "zh", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := store.Compile(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := store.Digest(plan.Doc)
+	for _, key := range []string{"", "flat", "glass", "scifi", "cove", "folio"} {
+		for _, dark := range []bool{true, false} {
+			d, err := PlanDelivery(plan, "html", Options{PlayerTheme: key, PlayerDark: dark, Folder: dark})
+			if err != nil {
+				t.Fatal(err)
+			}
+			pack, err := BuildHTML(d, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			opts := desktop.Prefs{Material: key, Dark: dark}
+			encoded, _ := json.Marshal(opts.CanvasTheme())
+			if !bytes.Contains(pack.Index, encoded) || bytes.Contains(pack.Index, []byte(`"updateChannel"`)) || store.Digest(plan.Doc) != before {
+				t.Fatalf("%s dark=%v: player palette mismatch, settings leaked or document changed", key, dark)
+			}
+		}
+	}
+	if _, err := PlanDelivery(plan, "html", Options{PlayerTheme: "custom.css"}); err == nil {
+		t.Fatal("accepted unknown theme")
+	}
+	if _, err := PlanDelivery(plan, "pdf", Options{PlayerDark: true}); err == nil {
+		t.Fatal("accepted HTML option for PDF")
 	}
 }

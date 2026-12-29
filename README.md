@@ -10,7 +10,11 @@
 
 [下载五页汇报示例](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.22/DeziroSlides-report.html) · [下载交互演示](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.22/DeziroSlides-demo.html) · [打开示例源文件目录](examples/dzs)
 
-[试用 v0.5.0-rc.2](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.5.0-rc.2) · [12 个可编辑示例的操作指南](docs/interactive.md) · [下载阻尼弹簧演示 HTML](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0-rc.2/DeziroSlides-spring.html)
+[试用 v0.5.0-rc.3](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.5.0-rc.3) · [12 个可编辑示例的操作指南](docs/interactive.md) · [下载阻尼弹簧演示 HTML](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0-rc.3/DeziroSlides-spring.html)
+
+**预览版更新**　从 rc.1 或 rc.2 升级，请先手动安装一次 [rc.3](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.5.0-rc.3)。在[设置](docs/settings-zh.png)中选择「预览版」即可接收后续候选版和正式版。默认启动时检查，后台安装可单独开启。切回「稳定版」会等待更新的正式版。
+
+**五套界面主题**　平白、液态玻璃、科幻、澄湾和折页均支持明暗模式。桌面导出的 HTML 沿用当前主题的控件配色，文稿内容保留原样。
 
 ![稳定分组示例。左侧「对象」列出可编辑的数字，右侧「动画」显示每次移动的起点和时长。](docs/authoring-zh.png)
 

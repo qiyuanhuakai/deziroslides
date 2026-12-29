@@ -39,6 +39,9 @@ func (d *editDialog) delivery() {
 			return err
 		}
 		opts.Language = d.Language
+		if kind == "html" {
+			opts.PlayerTheme, opts.PlayerDark = d.ThemeKey(), d.Dark
+		}
 		// Optional expert fields share the CLI schema. Refuse unknown options
 		// rather than ignoring the user's intended range or privacy setting.
 		if raw := strings.TrimSpace(extra.Peek()); raw != "" && raw != "{}" {

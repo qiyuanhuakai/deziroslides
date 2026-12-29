@@ -3,29 +3,30 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { planFeed } from "./feed.mjs";
 
 const [, , directory, expectedHeadOid] = process.argv;
 const { GITHUB_REPOSITORY: repo, GITHUB_REF_NAME: tag } = process.env;
-if (
-  !repo ||
-  !/^v\d+\.\d+\.\d+$/.test(tag) ||
-  !/^[0-9a-f]{40}$/.test(expectedHeadOid)
-)
-  throw Error("expected a release tag and updates branch head");
+if (!repo || !/^[0-9a-f]{40}$/.test(expectedHeadOid))
+  throw Error("expected repository and updates branch head");
 
-const additions = [
-  "linux-amd64",
-  "linux-arm64",
-  "windows-amd64",
-  "windows-arm64",
-].map((target) => {
-  const path = "update-" + target + ".json";
-  const data = readFileSync(join(directory, path));
-  const manifest = JSON.parse(data);
-  if (manifest.target !== target || "v" + manifest.version !== tag)
-    throw Error("manifest does not match release: " + path);
-  return { path, contents: data.toString("base64") };
-});
+const files = new Set(
+  execFileSync("git", ["ls-tree", "-r", "--name-only", expectedHeadOid], {
+    encoding: "utf8",
+  }).split("\n"),
+);
+const { status, additions } = planFeed(
+  tag,
+  (file) => readFileSync(join(directory, file)),
+  (path) =>
+    files.has(path)
+      ? execFileSync("git", ["show", expectedHeadOid + ":" + path])
+      : null,
+);
+if (status !== "publish") {
+  console.log(status);
+  process.exit(0);
+}
 const input = {
   query: `mutation Mirror($input:CreateCommitOnBranchInput!) {
     createCommitOnBranch(input:$input) {

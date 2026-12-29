@@ -141,7 +141,7 @@ func BuildHTML(d *Delivery, keep bool) (*HTMLPackage, error) {
 		meta["x-assets"] = assets
 	}
 	info := store.O{"revision": opts.Revision, "fingerprint": hex.EncodeToString(digest.Sum(nil)), "playerVersion": dzs.Writer, "planVersion": 1, "playerBuild": hash(player)[:16], "notes": opts.Notes, "reading": opts.Reading, "folder": opts.Folder, "requiresHTTP": false}
-	raw, e := json.Marshal(store.O{"plan": &out, "prefs": store.O{"language": opts.Language, "keep": keep, "menuTheme": desktop.Prefs{Material: "flat"}.CanvasTheme()}, "delivery": info})
+	raw, e := json.Marshal(store.O{"plan": &out, "prefs": store.O{"language": opts.Language, "keep": keep, "menuTheme": desktop.Prefs{Material: opts.PlayerTheme, Dark: opts.PlayerDark}.CanvasTheme()}, "delivery": info})
 	if e != nil {
 		return nil, e
 	}

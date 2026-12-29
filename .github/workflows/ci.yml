@@ -40,6 +40,7 @@ jobs:
           git diff --exit-code -- THIRD_PARTY_NOTICES.txt
       - run: go mod verify && go vet -tags mygo_nowebview ./...
       - run: go test -tags mygo_nowebview -count=1 ./...
+      - run: node --test packaging/feed.test.mjs
       - run: npm test --prefix frontend
       - name: Headless CLI, layout gate and stdio MCP without a desktop
         run: |

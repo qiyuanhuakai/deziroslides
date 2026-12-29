@@ -12,6 +12,7 @@ import (
 
 	"github.com/qiyuanhuakai/deziroslides/internal/stage"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
+	desktop "github.com/qiyuanhuakai/deziroslides/internal/ui"
 )
 
 type Options struct {
@@ -42,6 +43,8 @@ type Options struct {
 	PPTXPlay   string   `json:"pptx_play,omitempty"`
 	Detailed   bool     `json:"detailed,omitempty"`
 
+	PlayerTheme   string    `json:"player_theme,omitempty"`
+	PlayerDark    bool      `json:"player_dark,omitempty"`
 	Verify        bool      `json:"verify,omitempty"`
 	Folder        bool      `json:"folder,omitempty"`
 	Reading       bool      `json:"reading,omitempty"`
@@ -190,6 +193,14 @@ func dimensions(doc store.O, o Options) (int, int, error) {
 
 func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error) {
 	format := strings.ToLower(strings.TrimPrefix(extension, "."))
+	if o.PlayerTheme != "" || o.PlayerDark {
+		if format != "html" || o.Sequence {
+			return nil, fail("HTML_ONLY", "format")
+		}
+		if o.PlayerTheme != "" && (desktop.Prefs{Material: o.PlayerTheme}).ThemeKey() != o.PlayerTheme {
+			return nil, fail("INVALID_PLAYER_THEME", "player_theme")
+		}
+	}
 	if format == "mp4" || format == "sequence" || o.Sequence {
 		return planMovie(p, format, o)
 	}

@@ -51,6 +51,7 @@ type Prefs struct {
 	Dark          bool              `json:"dark"`
 	Strip         bool              `json:"strip"`
 	Auto          bool              `json:"auto"`
+	UpdateChannel string            `json:"updateChannel,omitempty"`
 	AutoInstall   bool              `json:"autoInstall"`
 	Keep          bool              `json:"keep"`
 	WheelZoom     bool              `json:"wheelZoom,omitempty"`
@@ -80,12 +81,6 @@ func (p Prefs) T(key string) string {
 	return key
 }
 func (p Prefs) Vibrancy() mygo.Vibrancy {
-	switch p.Material {
-	case "mica":
-		return mygo.VibrancyMica
-	case "acrylic":
-		return mygo.VibrancyAcrylic
-	}
 	// The UI kit draws the in-window material. MyGo independently enables
 	// the system backdrop only for a translucent, blurred window.
 	window := p.appearance().kit.DesktopWindow(true)
@@ -114,6 +109,7 @@ type Model struct {
 	Routes, Unplaced                                                    []string
 	CustomLayouts                                                       []string
 	Labels                                                              map[string]string
+	UpdateLocked                                                        bool
 	Title, Scope, Version, Update, Available                            string
 	Index                                                               int
 	Cards                                                               []Card // 0 is always Base
@@ -145,26 +141,26 @@ type Shell struct {
 	SelectMotion               func(string)
 	MotionName                 func(Object) string
 	// MotionValues is sampled only while the property inspector is visible.
-	MotionValues              func() (map[string]Object, Object)
-	MotionKey                 func(string) (string, string, func())
-	WideDialog                *ui.Signal[bool]
-	Do                        Action
-	tab                       *ui.Signal[string]
-	settings                  *ui.Signal[bool]
-	densityFocus              string
-	optionScroll              *ui.ScrollState
-	spatial, camera           *ui.Signal[bool]
-	compactTimeline           *ui.Signal[bool]
-	timelinePage              string
-	hadSteps                  bool
-	selectedEffects           *ui.Signal[bool]
-	openEffect                *ui.Signal[string]
-	effectContext             string
-	lastObject                string
-	timeline, inspectorScroll *ui.ScrollState
-	note                      *ui.Signal[string]
-	noteID, noteBase          string
-	lastIndex                 int
+	MotionValues                           func() (map[string]Object, Object)
+	MotionKey                              func(string) (string, string, func())
+	WideDialog                             *ui.Signal[bool]
+	Do                                     Action
+	tab                                    *ui.Signal[string]
+	settings                               *ui.Signal[bool]
+	densityFocus, themeFocus, channelFocus string
+	optionScroll                           *ui.ScrollState
+	spatial, camera                        *ui.Signal[bool]
+	compactTimeline                        *ui.Signal[bool]
+	timelinePage                           string
+	hadSteps                               bool
+	selectedEffects                        *ui.Signal[bool]
+	openEffect                             *ui.Signal[string]
+	effectContext                          string
+	lastObject                             string
+	timeline, inspectorScroll              *ui.ScrollState
+	note                                   *ui.Signal[string]
+	noteID, noteBase                       string
+	lastIndex                              int
 }
 
 func New(m *Model, do Action) *Shell {

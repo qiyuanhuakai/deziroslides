@@ -272,7 +272,7 @@ func TestNativeCanvasContextHoverAtEdges(t *testing.T) {
 	for _, lang := range []string{"zh", "en"} {
 		t.Run(lang, func(t *testing.T) {
 			e, w := nativeEditorTest(t, store.NewPresentation(), lang, 1090, 670)
-			for _, skin := range []string{"flat", "glass", "mica", "acrylic"} {
+			for _, skin := range []string{"flat", "glass", "scifi", "cove", "folio"} {
 				e.h.prefs.Material = skin
 				e.h.refresh()
 				w.Frame()

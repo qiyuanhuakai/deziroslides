@@ -1,4 +1,4 @@
-# DeziroSlides v0.5.0-rc.2 快速上手
+# DeziroSlides v0.5.0-rc.3 快速上手
 
 [交互式讲解](../../../docs/interactive.md) · `dzs new sine.dzs --example sine --language zh`
 

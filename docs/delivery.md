@@ -27,9 +27,11 @@
 dzs new talk.dzs --example flow
 dzs validate talk.dzs --visual --min-font-size 12pt --json
 dzs export talk.dzs show.html --verify --json
+dzs export talk.dzs night.html --player-theme scifi --player-dark
 dzs export talk.dzs reader --folder --reading --verify --json
 ```
 
+- 从 v0.5.0-rc.3 起，桌面导出使用当前界面主题的播放器配色和按钮样式。幻灯片内容和颜色保持原样。CLI 默认采用浅色平白，可用 `--player-theme flat|glass|scifi|cove|folio` 和 `--player-dark` 指定。MCP 对应字段为 `player_theme`、`player_dark`。窗口合成效果由桌面系统提供，HTML 使用离线 CSS 样式。
 - 单文件内嵌播放器和所需资源。文件夹版请整体复制，打开 `index.html`。相对路径资源可离线访问。播放器随文件固定，升级后重新导出才能使用新播放器。
 - 通过 `--route` 指定路线。用公开讲解补充说明和来源。核对要公开的图文、数据、可访问分支与媒体本身。`--notes` 会让收件人读取讲者备注，默认关闭。创作源树、音频和备份应分开保存。
 - 用 `--preflight --json` 检查体积构成、字体、资源与隐私提示。导出默认尝试在浏览器打开成品，无浏览器时报告未检查。`--verify` 要求完成该检查。发布前再断网复演实际分支、全屏和返回。冒烟检查不能覆盖每种现场操作。
@@ -93,6 +95,8 @@ dzs inspect talk.dzs --recordings --json
 `--timing` 可选动画时长、固定停留、排练或录制。单独指定 `--hold-ms` 会使用固定停留。已有录制时使用 `--timing recording --recording ID`，用 `--visits 2-4` 选择连续访问。`--narration`、`--laser` 和 `--annotations` 分别加入旁白、激光笔和批注，默认都关闭。PNG 序列不含音轨。用 `--progress-json` 查看进度，按 Ctrl+C 取消。文件夹输出使用新目录。
 
 ## English
+
+From v0.5.0-rc.3, desktop HTML exports inherit the UI palette for playback controls. The CLI defaults to light FlatWhite. Select `--player-theme flat|glass|scifi|cove|folio` and optionally `--player-dark`. The MCP fields are `player_theme` and `player_dark`. These options leave slide artwork unchanged.
 
 Keep the editable DZS original. For an audience, export a single offline HTML file or copy the whole folder and open `index.html`. Public reading passages come from the author’s public explanations. Notes are private unless exported explicitly. Test the selected route offline, including branches, return points and fullscreen. `--verify` requires a browser to open the exported file. The player stays at the exported version until you export again.
 

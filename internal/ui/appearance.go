@@ -29,14 +29,16 @@ type CanvasTheme struct {
 }
 
 type appearance struct {
-	kit     controls.Kit
-	form    *patterns.Form
-	toolbar *patterns.Toolbar
-	inputs  *patterns.Inputs
-	tokens  theme.Tokens
-	canvas  CanvasTheme
-	recipe  string
-	opacity uint8
+	kit              controls.Kit
+	styles           desktop.Styles
+	normal, fallback desktop.Backdrop
+	form             *patterns.Form
+	toolbar          *patterns.Toolbar
+	inputs           *patterns.Inputs
+	tokens           theme.Tokens
+	canvas           CanvasTheme
+	recipe           string
+	dark             bool
 }
 
 type variant struct {
@@ -44,12 +46,37 @@ type variant struct {
 	dark     bool
 }
 
-// Keep user preference keys independent of the upstream recipe names.
+// Only the original ui-native skins are used under the MITNC-1.0 option.
+// Keep preference keys stable even when recipe filenames differ.
+var materials = []string{"flat", "glass", "scifi", "cove", "folio"}
+
+func (p Prefs) ThemeKey() string {
+	switch p.Material {
+	case "macos", "mica":
+		return "flat"
+	case "liquid-glass":
+		return "glass"
+	case "acrylic":
+		return "cove"
+	}
+	if _, ok := appearances[variant{p.Material, p.Dark}]; ok {
+		return p.Material
+	}
+	return "flat"
+}
+
 var appearances = loadAppearances()
 
 func loadAppearances() map[variant]*appearance {
-	result := map[variant]*appearance{}
-	for key, id := range map[string]string{"flat": "macos", "glass": "liquid-glass"} {
+	result := make(map[variant]*appearance, 2*len(materials))
+	for _, key := range materials {
+		id := key
+		switch key {
+		case "flat":
+			id = "macos"
+		case "glass":
+			id = "liquid-glass"
+		}
 		data, err := themes.Read(id)
 		if err != nil {
 			panic(err)
@@ -58,48 +85,59 @@ func loadAppearances() map[variant]*appearance {
 		if err != nil {
 			panic(err)
 		}
-		material := map[string]string{"flat": "opaque", "glass": "liquid-glass"}[key]
-		skin, err := desktop.CompileSkin(compiled, []byte(`{"material":"`+material+`"}`), nil)
+		spec, err := themes.ReadSkin(id)
 		if err != nil {
 			panic(err)
 		}
-		for dark, mode := range map[bool]string{false: "light", true: "dark"} {
-			kit, err := compiled.Kit(mode)
-			if err != nil {
-				panic(err)
-			}
-			t := kit.DesktopTokens(theme.Select(mode))
-			canvas := canvasPalette(t, 255)
-			color := func(role string) string {
-				c, ok := kit.PaletteColor(role)
-				if !ok {
-					panic("missing " + id + " theme role " + role)
-				}
-				return fmt.Sprintf("#%02x%02x%02x%02x", c[0], c[1], c[2], c[3])
-			}
-			canvas.Surface = color("surface")
-			canvas.Border = color("border")
-			canvas.Blur = float64(kit.DesktopWindow(true).BackdropBlur)
-			look, err := skin.Appearance(mode)
-			if err != nil {
-				panic(err)
-			}
-			canvas.Tools = toolbarVars(look.Toolbar())
-			result[variant{key, dark}] = &appearance{kit: kit, tokens: t, canvas: canvas, recipe: id, opacity: 255}
+		skin, err := desktop.CompileSkin(compiled, spec, nil)
+		if err != nil {
+			panic(err)
 		}
-	}
-	for _, key := range []string{"mica", "acrylic"} {
-		for _, dark := range []bool{false, true} {
-			result[variant{key, dark}] = customAppearance(key, dark)
+		for _, mode := range []string{"light", "dark"} {
+			a := bindAppearance(id, mode, skin)
+			result[variant{key, a.dark}] = a
 		}
-	}
-	// Keep pattern paint and window material bound to the very same kit.
-	// The patterns are stateless. Each mounted control owns its signals.
-	for _, a := range result {
-		styles := desktop.FromRecipe(a.kit, a.tokens, desktop.Options{}, nil)
-		a.form, a.inputs, a.toolbar = styles.Form(), styles.Inputs(), styles.Toolbar()
 	}
 	return result
+}
+
+func bindAppearance(id, mode string, skin desktop.Skin) *appearance {
+	kit, err := skin.Kit(mode)
+	if err != nil {
+		panic(err)
+	}
+	// Resolve the window at paint time. The presenter and editor can have
+	// different compositor support even while sharing the immutable recipe.
+	opts := desktop.Options{TransparentCanvas: func() bool { return ui.Current().Vibrancy().Get() }}
+	styles, err := desktop.FromSkin(skin, mode, theme.Select(mode), opts, nil)
+	if err != nil {
+		panic(err)
+	}
+	normal, err := skin.Backdrop(mode, true)
+	if err != nil {
+		panic(err)
+	}
+	fallback, err := skin.Backdrop(mode, false)
+	if err != nil {
+		panic(err)
+	}
+	look, err := skin.Appearance(mode)
+	if err != nil {
+		panic(err)
+	}
+	t := kit.DesktopTokens(theme.Select(mode))
+	color := func(role string) string {
+		c, ok := kit.PaletteColor(role)
+		if !ok {
+			panic("missing " + id + " theme role " + role)
+		}
+		return fmt.Sprintf("#%02x%02x%02x%02x", c[0], c[1], c[2], c[3])
+	}
+	canvas := CanvasTheme{Background: t.Background, Surface: color("surface"), Border: color("border"),
+		Text: t.Text, Muted: t.Muted, Accent: t.Accent, Selected: t.Selected, Radius: t.Radius,
+		Blur: float64(kit.DesktopWindow(true).BackdropBlur), Tools: toolbarVars(look.Toolbar())}
+	return &appearance{kit: kit, styles: styles, form: styles.Form(), inputs: styles.Inputs(), toolbar: styles.Toolbar(),
+		normal: normal, fallback: fallback, tokens: t, canvas: canvas, recipe: id, dark: mode == "dark"}
 }
 
 // Project the desktop recipe into CSS variables for the offline player.
@@ -145,70 +183,53 @@ func toolbarVars(t theme.ToolbarAppearance) map[string]string {
 	css["--menu-duration"] = fmt.Sprintf("%dms", t.Menu.TransitionMs)
 	return css
 }
-func canvasPalette(t theme.Tokens, alpha uint8) CanvasTheme {
-	return CanvasTheme{Background: t.Background, Surface: fmt.Sprintf("%s%02x", t.Panel, alpha), Text: t.Text, Muted: t.Muted, Accent: t.Accent, Selected: t.Selected, Border: t.Border, Radius: t.Radius, Blur: 20}
-}
-
-// Mica and Acrylic keep the app's own window tints and system backdrops.
-func customAppearance(material string, dark bool) *appearance {
-	t := theme.Select("light")
-	t.Background, t.Panel, t.Accent, t.Selected, t.Radius = "#eff3fa", "#fbfcff", "#3b5bd6", "#e4ebff", 8
-	t.Text, t.Muted, t.Border = "#182338", "#5c6a80", "#d9e1ed"
-	opacity := uint8(234)
-	if material == "acrylic" {
-		t.Background, t.Panel, t.Accent, t.Selected, t.Radius = "#e4f1f4", "#f3fcff", "#057978", "#d4f3f1", 12
-		opacity = 201
-	}
-	if dark {
-		base := theme.Select("dark")
-		base.Radius = t.Radius
-		t = base
-		t.Background, t.Panel, t.Border, t.Accent, t.Selected = "#171c28", "#222939", "#384258", "#789afe", "#304264"
-		if material == "acrylic" {
-			t.Accent = "#50ccc3"
-		}
-	}
-	t.FontSize = 13
-	t.FontFamilies = []string{"Segoe UI", "Microsoft YaHei UI", "Noto Sans CJK SC", "sans-serif"}
-	return &appearance{kit: controls.NewKit(t, dark), tokens: t, canvas: canvasPalette(t, opacity), opacity: opacity}
-}
 
 func (p Prefs) appearance() *appearance {
-	if a := appearances[variant{p.Material, p.Dark}]; a != nil {
-		return a
-	}
-	return appearances[variant{"flat", p.Dark}]
+	return appearances[variant{p.ThemeKey(), p.Dark}]
 }
 func (p Prefs) CanvasTheme() CanvasTheme { return p.appearance().canvas }
 
-// DesktopTokens supplies the opaque fallback. Preserve the recipe's alpha
-// on chrome so that it doesn't cover the window material.
+// Preserve the recipe's alpha on chrome without losing the solid accessibility fallback.
 func (a *appearance) chrome(c *ui.Context) s.Attr {
 	return s.Background(func() s.Color {
-		color := a.kit.Theme(c).Surface
 		if prefs := c.Preferences(); !prefs.HighContrast && !prefs.ReduceTransparency {
 			if surface, ok := a.kit.PaletteColor("surface"); ok {
 				return s.Color{R: surface[0], G: surface[1], B: surface[2], A: surface[3]}
 			}
-			color.A = a.opacity
 		}
+		color := a.kit.Theme(c).Surface
+		color.A = 255
 		return color
 	})
 }
 
-func (a *appearance) window(c *ui.Context) ui.Element {
-	if a.recipe != "" {
-		kit := a.kit
-		if a.canvas.Blur > 0 && !c.Vibrancy().Get() {
-			// Fall back only on the window. In-app overlays still have a
-			// backdrop to sample even without system compositing.
-			kit = kit.WithOpaqueOverlays()
+// WindowBase keeps the MyGo root clear behind a composited window. Mount
+// once per native window, outside any content rebuilt on skin changes.
+func WindowBase(prefs func() Prefs) {
+	c := ui.Current()
+	look := ui.NewMemo(func() *appearance { return prefs().appearance() })
+	backdrop := c.Vibrancy()
+	c.Root().Style(s.Dynamic(func() s.Attr {
+		if p := c.Preferences(); backdrop.Get() && !p.ReduceTransparency && !p.HighContrast {
+			return s.Background(s.Transparent)
 		}
-		return kit.WindowSurface(c)
+		return s.Background(look.Get().kit.Theme(c).Background)
+	}))
+}
+
+func (a *appearance) window(c *ui.Context) ui.Element {
+	return a.kit.Scope(c).MaterialFunc(func() ui.Material {
+		if c.Vibrancy().Get() {
+			return a.normal
+		}
+		return a.fallback
+	})
+}
+
+// GlassRim installs pointer listeners once per rounded panel. The native
+// recipe handles reduced motion, high contrast and reduced transparency.
+func (p Prefs) GlassRim(panel ui.Element) {
+	if a := p.appearance(); a.recipe == "liquid-glass" {
+		panel.Style(desktop.GlassRim(ui.Current(), panel, a.dark, nil))
 	}
-	bg := s.Hex(a.tokens.Background)
-	if prefs := c.Preferences(); c.Vibrancy().Get() && !prefs.ReduceTransparency && !prefs.HighContrast {
-		bg.A = a.opacity
-	}
-	return a.kit.Scope(c).Style(s.Background(bg))
 }

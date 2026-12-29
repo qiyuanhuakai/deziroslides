@@ -40,7 +40,7 @@ func TestMediaInspector(t *testing.T) {
 }
 
 func TestEditor(t *testing.T) {
-	for _, material := range []string{"mica", "acrylic", "glass", "flat"} {
+	for _, material := range materials {
 		for _, lang := range []string{"zh", "en"} {
 			t.Run(material+lang, func(t *testing.T) {
 				m := &Model{Prefs: Prefs{Material: material, Language: lang}, Scope: "from-step", Title: "路径与节点", Index: 1, Cards: []Card{{}, {Title: "探索邻接节点", Duration: 800, Note: "先观察选中的顶点，再沿亮起的边向前。"}, {Title: "扩展路径", Duration: 600}, {Title: "到达终点", Duration: 500}}, Objects: []Object{{"id": "vertex_A", "type": "shape", "shape": "ellipse", "x": 215, "y": 148, "w": 128, "h": 128, "style": Object{"color": "#FFFFFF", "bg": "#3057DF", "fontSize": 32}}}, Selected: []string{"vertex_A"}}
@@ -92,7 +92,7 @@ func TestEditor(t *testing.T) {
 }
 
 func TestStaticSlideUsesAuthoringTools(t *testing.T) {
-	for _, material := range []string{"flat", "glass", "mica", "acrylic"} {
+	for _, material := range materials {
 		for _, lang := range []string{"zh", "en"} {
 			for _, dark := range []bool{false, true} {
 				m := &Model{Prefs: Prefs{Material: material, Language: lang, Dark: dark}, PageID: "first", PageNumber: 1, PageCount: 1, Cards: []Card{{ID: "first"}}, Scope: "global", Title: "A static page"}

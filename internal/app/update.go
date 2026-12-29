@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -26,7 +27,16 @@ func init() {
 		case "--version":
 			fmt.Println("DeziroSlides v" + version)
 		case "--check-feed":
-			r, e := updates.New().Manifest(context.Background(), false)
+			channel := loadPrefs().UpdateChannel
+			if len(args) > 2 || len(args) == 2 && args[1] != updates.Stable && args[1] != updates.Preview {
+				log.Fatal("usage: dzs --check-feed [stable|preview]")
+			}
+			if len(args) == 2 {
+				channel = args[1]
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 38*time.Second)
+			defer cancel()
+			r, e := updateSource().Manifest(ctx, channel == updates.Preview)
 			if e != nil {
 				log.Fatal(e)
 			}
@@ -92,133 +102,207 @@ func checkUpdateBin(bin string) error {
 	})
 }
 
-// The app and all update UI state live on the MyGo main thread.
-// Network I/O and signature checks run in the background.
-func setupUpdates(h *host) {
-	mygo.Updater.SetSource(updates.New())
-	var next *mygo.Update
-	busy, installed := false, false
-	notice := func(status string) {
-		h.update = status
-		h.available = ""
-		if next != nil && !busy && !installed {
-			h.available = "v" + next.Version
-		}
-		h.shell.Model.Set(h.model())
+// Only the MyGo main thread owns the current request and pending install.
+// A channel switch retires the old request even if its callback is queued.
+type updateCheck struct {
+	cancel context.CancelFunc
+	manual bool
+}
+
+type updateState struct {
+	check                 *updateCheck
+	next                  *mygo.Update
+	installing, installed bool
+}
+
+func (u *updateState) locked() bool { return u.installing || u.installed }
+
+func (h *host) updateNotice(status string) {
+	h.update = status
+	h.available = ""
+	if u := &h.updater; u.next != nil && u.check == nil && !u.locked() {
+		h.available = "v" + strings.TrimPrefix(u.next.Version, "v")
 	}
-	install := func(manual bool) error {
-		if busy || installed || next == nil {
-			return nil
-		}
-		if manual && h.doc.Read().Dirty {
-			notice("saveFirst")
-			return nil
-		}
-		// The updater installs the original executable name next to the running app.
-		name := "DeziroSlides"
-		if runtime.GOOS == "windows" {
-			name += ".exe"
-		}
-		exe, err := os.Executable()
-		if err != nil || filepath.Base(exe) != name {
-			notice("renamed")
-			return nil
-		}
-		if err := checkUpdateBin(filepath.Join(filepath.Dir(exe), "bin")); err != nil {
-			notice("updateBinConflict")
-			if manual {
-				h.report(fmt.Errorf("%s: %w", h.prefs.T("updateBinConflict"), err))
-			}
-			return nil
-		}
-		busy = true
-		up := next
-		notice("downloading")
-		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
-			defer cancel()
-			last := -1
-			err := up.Install(ctx, func(done, total int64) {
-				if total <= 0 {
-					return
-				}
-				pct := int(done * 100 / total)
-				if pct/5 != last {
-					last = pct / 5
-					mygo.RunOnMain(func() { notice(fmt.Sprintf("%d%%", pct)) })
-				}
-			})
-			mygo.RunOnMain(func() {
-				busy = false
-				if err != nil {
-					notice("error")
-					if manual {
-						h.report(err)
-					}
-					return
-				}
-				installed = true
-				notice("installed")
-				r := h.doc.Read()
-				// A show or a new edit can start while the download is running.
-				if !manual || r.Dirty || h.show != nil || h.mcpArgs != nil {
-					return
-				}
-				if r.Path != "" {
-					mygo.App.Relaunch(r.Path)
-				} else {
-					mygo.App.Relaunch()
-				}
-			})
-		}()
+	h.shell.Model.Set(h.model())
+}
+
+func (h *host) setUpdateChannel(channel string) error {
+	if channel != updates.Stable && channel != updates.Preview {
+		return fmt.Errorf("invalid update channel %q", channel)
+	}
+	u := &h.updater
+	if u.locked() || channel == h.prefs.UpdateChannel {
 		return nil
 	}
-	check := func(manual bool) error {
-		if busy || installed {
-			return nil
-		}
-		if !mygo.Updater.Enabled() {
-			if manual {
-				notice("disabled")
-			}
-			return nil
-		}
-		busy = true
+	old := h.prefs.UpdateChannel
+	h.prefs.UpdateChannel = channel
+	if err := h.writePrefs(); err != nil {
+		h.prefs.UpdateChannel = old
+		return err
+	}
+	manual := u.check != nil && u.check.manual
+	if u.check != nil {
+		u.check.cancel()
+		u.check = nil
+	}
+	u.next = nil
+	mygo.Updater.SetPrereleases(channel == updates.Preview)
+	h.updateNotice("")
+	// A switch is interactive. Show the offer without silently installing it.
+	if manual || h.prefs.Auto && mygo.Updater.Enabled() {
+		return h.checkUpdates(true)
+	}
+	return nil
+}
+
+func (h *host) installUpdate(manual bool) error {
+	u := &h.updater
+	if u.locked() || u.check != nil || u.next == nil {
+		return nil
+	}
+	if h.prefs.UpdateChannel != updates.Preview && strings.Contains(u.next.Version, "-rc.") {
+		u.next = nil
+		h.updateNotice("")
+		return nil
+	}
+	if manual && h.doc.Read().Dirty {
+		h.updateNotice("saveFirst")
+		return nil
+	}
+	// The updater installs the original executable name next to the running app.
+	name := "DeziroSlides"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	exe, err := os.Executable()
+	if err != nil || filepath.Base(exe) != name {
+		h.updateNotice("renamed")
+		return nil
+	}
+	if err := checkUpdateBin(filepath.Join(filepath.Dir(exe), "bin")); err != nil {
+		h.updateNotice("updateBinConflict")
 		if manual {
-			notice("checking")
+			h.report(fmt.Errorf("%s: %w", h.prefs.T("updateBinConflict"), err))
 		}
-		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 38*time.Second)
-			defer cancel()
-			up, err := mygo.Updater.Check(ctx)
-			mygo.RunOnMain(func() {
-				busy = false
-				if err != nil {
-					if manual {
-						notice("error")
-						h.report(err)
-					}
-					return
-				}
-				next = up
-				if up != nil {
-					notice("v" + strings.TrimPrefix(up.Version, "v"))
-					if !manual && h.prefs.Auto && h.prefs.AutoInstall {
-						_ = install(false)
-					}
-				} else if manual {
-					notice("latest")
-				}
-			})
-		}()
 		return nil
 	}
-	h.actions["check"] = func() error { return check(true) }
-	h.actions["install"] = func() error { return install(true) }
+	h.updater.installing = true
+	up := h.updater.next
+	h.updateNotice("downloading")
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
+		defer cancel()
+		last := -1
+		err := up.Install(ctx, func(done, total int64) {
+			if total <= 0 {
+				return
+			}
+			pct := int(done * 100 / total)
+			if pct/5 != last {
+				last = pct / 5
+				mygo.RunOnMain(func() { h.updateNotice(fmt.Sprintf("%d%%", pct)) })
+			}
+		})
+		mygo.RunOnMain(func() {
+			h.updater.installing = false
+			if err != nil {
+				h.updateNotice("error")
+				if manual {
+					h.report(err)
+				}
+				return
+			}
+			h.updater.installed = true
+			h.updater.next = nil
+			h.updateNotice("installed")
+			r := h.doc.Read()
+			// A show or a new edit can start while the download is running.
+			if !manual || r.Dirty || h.show != nil || h.mcpArgs != nil {
+				return
+			}
+			if r.Path != "" {
+				mygo.App.Relaunch(r.Path)
+			} else {
+				mygo.App.Relaunch()
+			}
+		})
+	}()
+	return nil
+}
+
+func (h *host) checkUpdates(manual bool) error {
+	u := &h.updater
+	if u.locked() {
+		return nil
+	}
+	if u.check != nil {
+		if manual {
+			u.check.manual = true
+			h.updateNotice("checking")
+		}
+		return nil
+	}
+	if !mygo.Updater.Enabled() {
+		if manual {
+			h.updateNotice("disabled")
+		}
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 38*time.Second)
+	request := &updateCheck{cancel: cancel, manual: manual}
+	u.check = request
+	if manual {
+		h.updateNotice("checking")
+	}
+	go func() {
+		defer cancel()
+		up, err := mygo.Updater.Check(ctx)
+		mygo.RunOnMain(func() { h.updateChecked(request, up, err) })
+	}()
+	return nil
+}
+
+func (h *host) updateChecked(request *updateCheck, up *mygo.Update, err error) {
+	u := &h.updater
+	if request != u.check {
+		return
+	}
+	u.check = nil
+	if err != nil {
+		if errors.Is(err, updates.ErrPreviewUnavailable) {
+			h.updateNotice("channel.previewUnavailable")
+		} else if request.manual {
+			h.updateNotice("error")
+			h.report(err)
+		}
+		return
+	}
+	u.next = up
+	if up != nil {
+		h.updateNotice("v" + strings.TrimPrefix(up.Version, "v"))
+		if !request.manual && h.prefs.Auto && h.prefs.AutoInstall {
+			_ = h.installUpdate(false)
+		}
+	} else if request.manual {
+		h.updateNotice("latest")
+	}
+}
+
+func updateSource() *updates.Source {
+	source := updates.New()
+	source.RunningVersion = version
+	return source
+}
+
+func setupUpdates(h *host) {
+	mygo.Updater.SetSource(updateSource())
+	mygo.Updater.SetPrereleases(h.prefs.UpdateChannel == updates.Preview)
+	h.actions["check"] = func() error { return h.checkUpdates(true) }
+	h.actions["install"] = func() error { return h.installUpdate(true) }
 	if mygo.Updater.RolledBack() != "" {
-		notice("rollback")
+		h.updateNotice("rollback")
 	}
 	if h.prefs.Auto && h.mcpArgs == nil && testWindowOptions == nil {
-		_ = check(false)
+		_ = h.checkUpdates(false)
 	}
 }

@@ -345,9 +345,7 @@ func (p panel) layers() {
 		active := slices.Contains(p.Selected, id)
 		ui.Row().Style(row, s.Gap(6)).Children(func() {
 			b := ui.ButtonBase().Label(name).Tooltip(name+" · "+id).AccessSelected(active).FocusRing(true).Style(row, flex, s.Height(p.Metrics().Layer), s.Padding(0, 8), s.Radius(7), s.Hover(s.Background(s.Hex(p.palette.Selected)))).OnClick(func() { p.Do("select", id) })
-			if p.appearance().recipe != "" {
-				p.Kit.PaintCard(ui.Current(), b, func() bool { return active }, true)
-			}
+			p.Kit.PaintCard(ui.Current(), b, func() bool { return active }, true)
 			if active {
 				b.Style(s.Background(s.Hex(p.palette.Selected)), s.TextColor(s.Palette.Accent))
 			}

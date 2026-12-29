@@ -333,14 +333,18 @@ jobs:
           if test -f "$RUNNER_TEMP/draft/SHA256SUMS"; then
             cmp "$RUNNER_TEMP/draft/SHA256SUMS" "$RUNNER_TEMP/published/SHA256SUMS"
           fi
-      - name: Mirror the published manifests on the updates branch
-        if: "!contains(github.ref_name, '-')"
+      - name: Mirror signed manifests to the selected update channel
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # A rerun of a historic release must not roll back the fallback feed.
-          latest=$(gh release view --json tagName --jq .tagName)
-          test "$latest" = "$GITHUB_REF_NAME" || exit 0
+          set -euo pipefail
+          prefix=""
+          if [[ "$VERSION" == *-rc.* ]]; then
+            prefix="preview/"
+          else
+            latest=$(gh release view --json tagName --jq .tagName)
+            test "$latest" = "$GITHUB_REF_NAME" || exit 0
+          fi
           if ! git ls-remote --exit-code --heads origin updates; then
             # Bootstrap an empty orphan ref on a new repository only.
             tree=$(git mktree </dev/null)
@@ -350,15 +354,19 @@ jobs:
           git fetch --depth=1 origin refs/heads/updates
           head=$(git rev-parse FETCH_HEAD)
           feed="$RUNNER_TEMP/published"
-          matches() {
-            for file in "$feed"/update-*.json; do
-              git show "$1:${file##*/}" | cmp - "$file" || return 1
-            done
-          }
-          if ! matches "$head"; then
-            signed=$(node packaging/mirror.mjs "$feed" "$head")
-            git fetch --depth=1 origin refs/heads/updates
-            test "$(git rev-parse FETCH_HEAD)" = "$signed"
-            matches "$signed"
-            echo "Verified signed feed commit $signed"
-          fi
+          signed=$(node packaging/mirror.mjs "$feed" "$head")
+          case "$signed" in
+            current|older) echo "Mirror unchanged ($signed)" && exit 0 ;;
+          esac
+          [[ "$signed" =~ ^[0-9a-f]{40}$ ]]
+          git fetch --depth=1 origin refs/heads/updates
+          test "$(git rev-parse FETCH_HEAD)" = "$signed"
+          # No changes outside this channel, even when a release is rerun.
+          git diff --name-only "$head" "$signed" > "$RUNNER_TEMP/changed"
+          test "$(wc -l < "$RUNNER_TEMP/changed")" -eq 4
+          for file in "$feed"/update-*.json; do
+            path="$prefix${file##*/}"
+            grep -Fxq "$path" "$RUNNER_TEMP/changed"
+            git show "$signed:$path" | cmp - "$file"
+          done
+          echo "Verified signed feed commit $signed"

@@ -49,7 +49,7 @@ func (p Prefs) ContextMenu(el ui.Element, open *ui.Signal[bool], items func() []
 	if open == nil {
 		open = ui.NewSignal(false)
 	}
-	p.appearance().kit.AttachContextMenu(ui.Current(), el, open, items)
+	p.appearance().styles.AttachContextMenu(ui.Current(), el, open, items)
 }
 func (p Prefs) Menu(open *ui.Signal[bool], label string, items []Choice, run func(string)) ui.Element {
 	if open == nil {
@@ -89,9 +89,8 @@ func (p Prefs) Select(label, cur string, items []Choice, run func(string)) ui.El
 }
 func (p Prefs) Dialog(open *ui.Signal[bool], body func(ui.Element)) {
 	ui.Dialog(open, func(panel ui.Element) {
-		if a := p.appearance(); a.recipe != "" {
-			a.kit.PaintDialog(ui.Current(), panel)
-		}
+		p.appearance().kit.PaintDialog(ui.Current(), panel)
+		p.GlassRim(panel)
 		body(panel)
 	})
 }

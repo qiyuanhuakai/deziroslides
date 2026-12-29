@@ -6,7 +6,12 @@ import { pathToFileURL } from "node:url";
 const cli =
   process.env.SLIDES_BIN ??
   resolve("../.tmp", process.platform === "win32" ? "dev.exe" : "dev");
-async function start(page: Page, file: string, name: string) {
+async function start(
+  page: Page,
+  file: string,
+  name: string,
+  options: string[] = [],
+) {
   execFileSync(
     cli,
     [
@@ -15,6 +20,7 @@ async function start(page: Page, file: string, name: string) {
       file,
       "--language",
       "zh",
+      ...options,
     ],
     { windowsHide: true },
   );
@@ -314,4 +320,36 @@ test("audience and presenter share themed controls and localize right-click on s
     }
   }
   await speaker.close();
+});
+
+test("offline controls use the requested native palette without changing the slide", async ({
+  page,
+}, info) => {
+  for (const [skin, accent, radius] of [
+    ["scifi", "#44e5ff", "3px"],
+    ["cove", "#64ded2", "16px"],
+    ["folio", "#ffa086", "0px"],
+  ]) {
+    const pick = await start(page, info.outputPath(skin + ".html"), "route", [
+      "--player-theme",
+      skin,
+      "--player-dark",
+    ]);
+    const vars = await page.locator("body").evaluate((el) => {
+      const style = getComputedStyle(el);
+      return ["--accent", "--tool-radius"].map((k) =>
+        style.getPropertyValue(k).trim(),
+      );
+    });
+    expect(vars).toEqual([accent, radius]);
+    await pick("menuNavigate");
+    await expect(
+      page.locator('.playback-menu [data-op="menuJump"]'),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#screen .frame")).toHaveAttribute(
+      "data-step-index",
+      "0",
+    );
+  }
 });

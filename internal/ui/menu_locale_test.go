@@ -9,7 +9,7 @@ import (
 )
 
 func TestPopoverEditMenuInAppLanguage(t *testing.T) {
-	for _, material := range []string{"flat", "glass", "mica", "acrylic"} {
+	for _, material := range materials {
 		for _, dark := range []bool{false, true} {
 			for _, multi := range []bool{false, true} {
 				for _, lang := range []string{"zh", "en"} {
@@ -50,7 +50,7 @@ func TestPopoverEditMenuInAppLanguage(t *testing.T) {
 }
 
 func TestSelectableCopyMenuTracksCurrentLanguage(t *testing.T) {
-	for _, material := range []string{"flat", "glass", "mica", "acrylic"} {
+	for _, material := range materials {
 		for _, dark := range []bool{false, true} {
 			p := Prefs{Material: material, Dark: dark, Language: "zh"}
 			w := ui.NewTester(func() {
@@ -83,7 +83,7 @@ func TestSelectableCopyMenuTracksCurrentLanguage(t *testing.T) {
 // editor can silently switch back to system menus on a different surface.
 func TestDialogSearchAndReadOnlyMenus(t *testing.T) {
 	for _, lang := range []string{"zh", "en"} {
-		for _, m := range []string{"glass", "flat", "mica", "acrylic"} {
+		for _, m := range materials {
 			p := Prefs{Material: m, Language: lang, Dark: lang == "en"}
 			text := ui.NewSignal("Read-only information")
 			family := ui.NewSignal("System UI")

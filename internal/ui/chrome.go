@@ -193,15 +193,7 @@ func (w *Shell) View() {
 	density := ui.NewMemo(func() string { return w.Model.Get().EditorDensity() })
 	language := ui.NewMemo(func() string { return w.Model.Get().Language })
 	look := ui.NewMemo(func() *appearance { return w.Model.Get().appearance() })
-	// The MyGo root paints behind the scoped theme. Leave it clear while
-	// the compositor is active so the window tint can show the backdrop.
-	backdrop := c.Vibrancy()
-	c.Root().Style(s.Dynamic(func() s.Attr {
-		if prefs := c.Preferences(); backdrop.Get() && !prefs.ReduceTransparency && !prefs.HighContrast {
-			return s.Background(s.Transparent)
-		}
-		return s.Background(look.Get().kit.Theme(c).Background)
-	}))
+	WindowBase(func() Prefs { return w.Model.Get().Prefs })
 	ui.Dynamic(func() {
 		// The editor, as well as the chrome, owns menus with localized labels.
 		language.Get()
@@ -210,11 +202,8 @@ func (w *Shell) View() {
 			// settings dialog, keyboard scope and scroll position mounted.
 			ui.Dynamic(func() { density.Get(); w.content() })
 			w.Model.Peek().Prefs.Dialog(w.workspaceDialog, func(dialog ui.Element) { w.panelFor(w.Model.Peek()).workspaceEditor(dialog) })
-			ui.Dialog(w.settings, func(dialog ui.Element) {
-				p := w.Model.Peek().appearance()
-				if p.recipe != "" {
-					p.kit.PaintDialog(ui.Current(), dialog)
-				}
+			w.Model.Peek().Prefs.Dialog(w.settings, func(dialog ui.Element) {
+				dialog.Style(s.Width(840), s.MaxWidth(s.Percent(94)), s.Padding(18), s.MaxHeight(s.Percent(95)), s.Align(s.Stretch))
 				ui.Dynamic(func() { w.panel().options() })
 			})
 		})
@@ -667,13 +656,8 @@ func (p panel) bottom(rail int) {
 					cur := i == p.Index
 					title := p.stepName(i)
 					b := ui.ButtonBase().Style(s.Direction(s.Vertical), s.Align(s.Stretch), s.Justify(s.Center), s.Width(m.CardWidth), s.Height(m.Card), s.NoShrink(true), s.Gap(m.Padding+1), s.Padding(m.Padding, m.PanelInset-3), s.BorderWidth(1), s.Radius(p.palette.Radius), s.BorderColor(s.Palette.Border), s.Hover(s.Background(s.Hex(p.palette.Selected)))).Label(title).Tooltip(title).AccessSelected(cur).FocusRing(true).OnClick(func() { p.Do("seek", strconv.Itoa(i)) })
-					if p.appearance().recipe != "" {
-						p.Kit.PaintCard(ui.Current(), b, func() bool { return cur }, true)
-					}
+					p.Kit.PaintCard(ui.Current(), b, func() bool { return cur }, true)
 					if cur {
-						if p.appearance().recipe == "" {
-							b.Style(s.Background(s.Hex(p.palette.Selected)), s.BorderColor(s.Palette.Accent))
-						}
 						b.Style(s.TextColor(s.Palette.Accent))
 						if p.lastIndex != i {
 							p.lastIndex = i
@@ -742,63 +726,4 @@ func (p panel) stepName(i int) string {
 		return title
 	}
 	return p.T("step") + " " + str(i)
-}
-func (p panel) options() {
-	label := func(key string) {
-		ui.Text(p.T(key)).Style(s.Width(86), s.NoShrink(true), s.FontSize(12), s.TextColor(s.Palette.TextMuted))
-	}
-	ui.Column().Style(s.Width(426), s.Gap(8), s.Padding(6), s.MaxHeight(576)).Children(func() {
-		ui.Row().Style(row).Children(func() { p.heading("settings"); ui.Spacer(); p.caption("DeziroSlides  " + p.Version) })
-		ui.ScrollView().TrackScroll(p.optionScroll).ScrollbarStyle(p.Scrollbars()).Style(s.MaxHeight(452), s.MinHeight(0), s.Padding(2, 14, 2, 2), s.Gap(6)).Children(func() {
-			ui.Row().Style(row).OnKey(func(k ui.KeyEvent) bool {
-				if k.Key != ui.KeyEscape {
-					return false
-				}
-				p.settings.Set(false)
-				return true
-			}).Children(func() {
-				label("editorDensity")
-				p.densityPicker()
-			})
-			ui.Row().Style(row).Children(func() {
-				label("material")
-				p.choice("material", []string{"flat", "glass", "mica", "acrylic"}, p.Material, func(v string) { p.Do("material", v) })
-			})
-			ui.Row().Style(row).Children(func() {
-				label("language")
-				p.choice("language", []string{"简体中文", "English"}, map[bool]string{true: "English", false: "简体中文"}[p.Language == "en"], func(v string) { p.Do("language", v) })
-			})
-			ui.Row().Style(row).Children(func() {
-				label("fontUnit")
-				p.choice("fontUnit", []string{"px", "pt"}, p.SizeUnit(), func(v string) { p.Do("fontUnit", v) })
-			})
-			p.toggle("dark", p.Dark)
-			ui.Divider()
-			p.toggle("private", p.Strip)
-			p.toggle("keep", p.Keep)
-			p.toggle("wheelZoom", p.WheelZoom)
-			if !p.WheelZoom {
-				p.toggle("reverseWheel", p.ReverseWheel)
-			}
-			p.toggle("auto", p.Auto)
-			if p.Auto {
-				p.toggle("autoInstall", p.AutoInstall)
-			}
-			ui.Row().Style(row).Children(func() {
-				p.button("check", false, p.run("check"))
-				p.button("perfView", false, func() { p.settings.Set(false); p.Do("perfView", "") })
-				ui.Spacer()
-				if p.Update != "" {
-					ui.Text(p.T(p.Update)).Style(s.FontSize(12), s.MaxWidth(205))
-				}
-			})
-		})
-		ui.Row().Style(row).Children(func() {
-			if p.Available != "" {
-				p.button("install", true, p.run("install"))
-			}
-			ui.Spacer()
-			p.button("close", false, func() { p.settings.Set(false) })
-		})
-	})
 }

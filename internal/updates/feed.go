@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/netproxy"
+	"golang.org/x/mod/semver"
 )
 
 const AppID = "io.github.qiyuanhuakai.deziroslides"
@@ -113,18 +114,43 @@ func secure(addr string) bool {
 }
 
 type Source struct {
-	target string
-	key    ed25519.PublicKey
-	client *http.Client
-	bases  []string
-	mirror string
+	// RunningVersion lets the app distinguish a useful stable fallback
+	// from an incomplete check that would otherwise say "up to date".
+	RunningVersion string
+	target         string
+	key            ed25519.PublicKey
+	client         *http.Client
+	bases          []string
+	preview        []string
+	mirror         string
+}
+
+var ErrPreviewUnavailable = errors.New("no verified preview manifest available")
+
+const (
+	Stable  = "stable"
+	Preview = "preview"
+)
+
+// Channel keeps an explicit choice across upgrades. A new installation
+// follows the build it came from. Unrecognized preferences fail closed.
+func Channel(saved, build string) string {
+	build = strings.TrimPrefix(build, "v")
+	if saved == Preview || saved == "" && ValidVersion(build) && strings.Contains(build, "-rc.") {
+		return Preview
+	}
+	return Stable
 }
 
 func New() *Source {
-	bases := []string{Releases + "/latest/download", "https://raw.githubusercontent.com/" + Repo + "/updates", "https://cdn.jsdelivr.net/gh/" + Repo + "@updates"}
+	const raw = "https://raw.githubusercontent.com/" + Repo + "/updates"
+	const cdn = "https://cdn.jsdelivr.net/gh/" + Repo + "@updates"
+	bases := []string{Releases + "/latest/download", raw, cdn}
+	preview := []string{raw + "/preview", cdn + "/preview"}
 	mirror := strings.TrimRight(os.Getenv("DEZIROSLIDES_UPDATE_BASE"), "/")
 	if secure(mirror) {
 		bases = append([]string{mirror}, bases...)
+		preview = append([]string{mirror + "/preview"}, preview...)
 	} else {
 		mirror = ""
 	}
@@ -134,7 +160,7 @@ func New() *Source {
 		}
 		return nil
 	}}
-	return &Source{runtime.GOOS + "-" + runtime.GOARCH, PublicKey(), client, bases, mirror}
+	return &Source{target: runtime.GOOS + "-" + runtime.GOARCH, key: PublicKey(), client: client, bases: bases, preview: preview, mirror: mirror}
 }
 func (s *Source) fetch(ctx context.Context, addr string) (io.ReadCloser, error) {
 	if !secure(addr) {
@@ -177,27 +203,104 @@ func (s *Source) read(ctx context.Context, base string) (Manifest, error) {
 	}
 	return m, m.Verify(s.target, s.key)
 }
-func (s *Source) Manifest(ctx context.Context, allowPrereleases bool) (io.ReadCloser, error) {
+
+func (s *Source) readChannel(ctx context.Context, base string, preview bool) (Manifest, error) {
+	m, err := s.read(ctx, base)
+	if err == nil && preview != strings.Contains(m.Version, "-rc.") {
+		err = errors.New("update feed: wrong channel")
+	}
+	return m, err
+}
+
+// Stable clients keep their existing failover order, including the optional
+// local mirror. They never request preview paths or accept a misplaced RC.
+func (s *Source) stable(ctx context.Context) (Manifest, error) {
 	var errs []error
 	for _, base := range s.bases {
-		m, e := s.read(ctx, base)
-		if e == nil && !allowPrereleases && strings.Contains(m.Version, "-rc.") {
-			e = errors.New("update feed: release candidate skipped on the stable channel")
+		m, err := s.readChannel(ctx, base, false)
+		if err == nil {
+			return m, nil
 		}
-		if e == nil {
-			data, _ := json.Marshal(m)
-			return io.NopCloser(bytes.NewReader(data)), nil
-		}
-		errs = append(errs, e)
+		errs = append(errs, err)
 		if ctx.Err() != nil {
-			break
+			return Manifest{}, ctx.Err()
 		}
 	}
-	return nil, errors.Join(errs...)
+	return Manifest{}, errors.Join(errs...)
 }
+
+// The preview directory and the stable release are published independently.
+// Check both concurrently and compare only verified versions. A CDN may still
+// serve rc.2 after rc.10 is available, or after the final release shipped.
+func (s *Source) newest(ctx context.Context) (Manifest, error) {
+	type result struct {
+		m   Manifest
+		err error
+	}
+	n := len(s.bases) + len(s.preview)
+	results := make(chan result, n)
+	check := func(base string, preview bool) {
+		m, err := s.readChannel(ctx, base, preview)
+		results <- result{m, err}
+	}
+	for _, base := range s.bases {
+		go check(base, false)
+	}
+	for _, base := range s.preview {
+		go check(base, true)
+	}
+	var best Manifest
+	var errs []error
+	seenPreview := false
+	for range n {
+		r := <-results
+		if r.err != nil {
+			errs = append(errs, r.err)
+			continue
+		}
+		seenPreview = seenPreview || strings.Contains(r.m.Version, "-rc.")
+		if best.Version == "" || semver.Compare("v"+r.m.Version, "v"+best.Version) > 0 {
+			best = r.m
+		}
+	}
+	if ctx.Err() != nil {
+		return Manifest{}, ctx.Err()
+	}
+	if best.Version == "" {
+		return Manifest{}, errors.Join(errs...)
+	}
+	current := "v" + strings.TrimPrefix(s.RunningVersion, "v")
+	if !seenPreview && semver.IsValid(current) && semver.Compare("v"+best.Version, current) <= 0 {
+		return Manifest{}, ErrPreviewUnavailable
+	}
+	return best, nil
+}
+
+func (s *Source) Manifest(ctx context.Context, allowPrereleases bool) (io.ReadCloser, error) {
+	load := s.stable
+	if allowPrereleases {
+		load = s.newest
+	}
+	m, err := load(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if m.Version == "" {
+		return nil, errors.New("no update sources configured")
+	}
+	data, _ := json.Marshal(m)
+	return io.NopCloser(bytes.NewReader(data)), nil
+}
+
 func (s *Source) Open(ctx context.Context, addr string) (io.ReadCloser, error) {
 	if s.mirror != "" {
-		if b, e := s.fetch(ctx, s.mirror+"/"+addr[strings.LastIndex(addr, "/")+1:]); e == nil {
+		name := addr[strings.LastIndex(addr, "/")+1:]
+		if strings.Contains(name, "-rc.") {
+			if b, err := s.fetch(ctx, s.mirror+"/preview/"+name); err == nil {
+				return b, nil
+			}
+		}
+		if b, e := s.fetch(ctx, s.mirror+"/"+name); e == nil {
 			return b, nil
 		}
 	}

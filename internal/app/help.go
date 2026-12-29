@@ -74,6 +74,8 @@ var commands = []commandInfo{
   --verify                Require an installed browser for the HTML smoke check.
   --notes                 Include speaker notes in HTML or PPTX. Off by default.
   --language en|zh        Playback label language.
+  --player-theme NAME     HTML controls. flat (default), glass, scifi, cove or folio.
+  --player-dark           Use the dark variant for HTML controls.
   --scale NUMBER          PNG or PPTX pixel scale.
   --width PX --height PX  Output pixel dimensions.
   --position-ms NUMBER    Time within a step.
@@ -173,7 +175,9 @@ Options
   --help, -h     Show help. Run dzs COMMAND --help for all command options.
   --version      Print the version.
   --skill-path   Print the path to the bundled SKILL.md.
-  --check-feed   Fetch the update manifest for this platform.
+  --check-feed [stable|preview]
+                 Print the verified manifest for this platform. Defaults to the
+                 configured update channel. An override only affects this check.
 
 Examples
   dzs validate talk.dzs --layout --min-font-size 18px --json
