@@ -34,6 +34,9 @@ func (e *nativeEditor) controlFor(id, key string) (store.FieldDriver, bool) {
 	return store.FieldDriver{}, false
 }
 func driverReason(d store.FieldDriver) string {
+	if d.Kind == "diagram" {
+		return "diagramDirect"
+	}
 	if d.Binding != nil {
 		return "timeBound"
 	}
@@ -44,8 +47,16 @@ func driverReason(d store.FieldDriver) string {
 }
 func (e *nativeEditor) driverName(d store.FieldDriver) string {
 	t := e.h.prefs.T
+	if d.Kind == "diagram" {
+		return t("diagramEditor") + " · " + d.Target
+	}
 	if d.Binding != nil {
 		return t("dataBindings") + " · " + bindingKey(d.Binding)
+	}
+	if d.Kind == "follow" {
+		if rel := e.followRule(d.Target); rel != nil {
+			return e.followLabel(rel) + " · " + d.Relation
+		}
 	}
 	return fmt.Sprintf("%s · %s · %s %d–%d", t("semKinds."+d.Kind), d.Relation, t("step"), d.First, d.Last)
 }
@@ -94,6 +105,10 @@ func (e *nativeEditor) showDriver(d store.FieldDriver) {
 	if e.cv == nil || e.cv.ReadOnly {
 		return
 	}
+	if d.Kind == "diagram" {
+		e.openDiagram(d.Target)
+		return
+	}
 	kind, extra := "relationEditor", O{"relation": d.Relation}
 	if d.Binding != nil {
 		kind = "dataBindings"
@@ -127,6 +142,9 @@ func (e *nativeEditor) controlInspector() {
 			choices = append(choices, desktop.Choice{ID: strconv.Itoa(len(drivers)), Label: label})
 			drivers = append(drivers, d)
 		}
+	}
+	if len(ids) == 1 && ids[0] != "" && e.cv.Navigator.Current != "" {
+		e.followTools(ids[0])
 	}
 	if len(drivers) == 0 {
 		return

@@ -33,6 +33,23 @@ func (e *nativeEditor) shortcutGuide() {
 		ui.Dynamic(func() {
 			q := searchChord(query.Get())
 			anyMatch := false
+			if q != "" && e.cv.Navigator.Current != "" {
+				for _, cmd := range []struct {
+					key, aliases string
+					run          func()
+				}{
+					{"treeNav", "语义 图层 层级 objects layers semantics", func() { e.h.shell.FoldLeft.Set(false); e.h.shell.Navigation.Set("treeNav") }},
+					{"linksNav", "依赖 关联 dependencies references", e.openLinks},
+					{"relationEditor", "关系 跟随 连接 relations follow", func() { e.tool("relationEditor") }},
+					{"motion", "动效 动画窗格 effects animations", e.h.shell.ShowAnimations},
+					{"seqAuto", "自动录入关键帧 auto keyframe record changes", func() { e.h.shell.ShowMotion(); e.seq.run("seqAuto") }},
+				} {
+					if strings.Contains(searchChord(cmd.aliases+" "+d.T(cmd.key)), q) {
+						anyMatch = true
+						d.ToolAction(cmd.key, d.T(cmd.key), false, func() { d.dismiss(); cmd.run() })
+					}
+				}
+			}
 			for _, category := range shortcutGuideGroups {
 				matchGroup := strings.Contains(searchChord(d.T(category.title)), q)
 				heading := false

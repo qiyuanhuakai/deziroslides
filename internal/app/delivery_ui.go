@@ -76,7 +76,7 @@ func (b *editorServices) Delivery(rev uint64, format, raw string, choose bool) (
 		for name := range missing {
 			names = append(names, name)
 		}
-		head := O{"width": delivery.Width, "height": delivery.Height, "pages": len(delivery.States), "states": delivery.States, "warnings": warnings, "fonts": names}
+		head := O{"scope": delivery.Disclosure(), "width": delivery.Width, "height": delivery.Height, "pages": len(delivery.States), "states": delivery.States, "warnings": warnings, "fonts": names}
 		if delivery.Format == "html" {
 			pack, e := exporter.BuildHTML(delivery, false)
 			if e != nil {

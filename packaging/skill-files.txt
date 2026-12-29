@@ -1,5 +1,7 @@
 docs/cli.md
 docs/formulas.md
+docs/interactive.en.md
+docs/interactive.md
 docs/mcp.md
 docs/playhead.md
 examples/dzs/geometry.dzs

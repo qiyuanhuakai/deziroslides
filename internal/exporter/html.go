@@ -165,6 +165,7 @@ func BuildHTML(d *Delivery, keep bool) (*HTMLPackage, error) {
 	if opts.Notes {
 		report["privacy"] = "notes-included"
 	}
+	report["scope"] = d.Disclosure()
 	report["media"] = media
 	report["sizes"] = sizes
 	report["uniqueMedia"] = len(seen)

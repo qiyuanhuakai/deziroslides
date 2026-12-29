@@ -94,6 +94,9 @@ func targetClock(tr store.MotionTrack, i, n int) (float64, float64) {
 }
 func nodeRatios(a O) []float64 {
 	rows := store.List(a["keys"])
+	if a["kind"] == "shapePath" {
+		rows = store.List(a["shapeKeys"])
+	}
 	path := a["kind"] == "path" || a["kind"] == "camera.path"
 	if path {
 		rows = store.List(a["path"])
@@ -104,6 +107,9 @@ func nodeRatios(a O) []float64 {
 	r := make([]float64, len(rows))
 	for i, k := range rows {
 		r[i] = store.Num(store.Obj(k)["t"], float64(i)/float64(len(rows)-1))
+		if a["kind"] == "shapePath" && a["reverse"] == true {
+			r[i] = 1 - r[i]
+		}
 	}
 	if a["ease"] == "linear" {
 		return r

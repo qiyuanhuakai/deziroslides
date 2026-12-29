@@ -185,16 +185,23 @@ func (e *nativeEditor) inTime() bool {
 }
 func (h *host) editorState(r store.Snapshot) store.State {
 	e := h.editor
+	if e != nil && e.seq.isNextPose() && e.cv != nil && e.cv.Revision == r.Revision && h.index == e.cv.Index && h.sceneID == e.cv.Navigator.Scene {
+		return e.stateAt()
+	}
 	if e.inTime() && e.clock.revision == r.Revision && h.index == e.cv.Index && h.sceneID == e.cv.Navigator.Scene && h.slideID == e.cv.Navigator.Current {
 		return e.clock.logical
 	}
 	return r.At(h.index).S
 }
 func (e *nativeEditor) stateAt() store.State {
+	base := e.cv.Plan.At(e.cv.Index).S
 	if e.inTime() {
-		return e.clock.logical
+		base = e.clock.logical
 	}
-	return e.cv.Plan.At(e.cv.Index).S
+	if e.seq.isNextPose() {
+		return e.seq.poseState(base)
+	}
+	return base
 }
 func clockVisible(frame *stage.Frame, s store.State, id string) bool {
 	if frame == nil || s.Elements[id] == nil {
@@ -218,7 +225,8 @@ func (e *nativeEditor) timeSelection(ids []string) []string {
 	if !e.inTime() || e.frame == nil {
 		return ids
 	}
-	return slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return !clockVisible(&e.frame.Frame, e.clock.logical, id) })
+	logical := e.stateAt()
+	return slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return !clockVisible(&e.frame.Frame, logical, id) })
 }
 
 // Publish object values and selection as a pair. No file refresh, thumbnail

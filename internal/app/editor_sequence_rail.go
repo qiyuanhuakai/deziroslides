@@ -92,6 +92,10 @@ func (t *motionTimeline) draw() {
 	ui.Column().Style(p.Chrome(), s.Height(248), s.MaxHeight(s.Percent(43)), s.NoShrink(true), s.Align(s.Stretch), s.Padding(3, 7), s.Gap(3), s.Overflow(s.Clip)).Children(func() {
 		ui.Dynamic(func() {
 			t.change.Get()
+			if t.isNextPose() {
+				t.poseRailTools()
+				return
+			}
 			if t.pose != nil {
 				ui.Row().Style(centeredRow, s.NoShrink(true)).Children(func() {
 					p.ToolKey(t.msg("seqPoseMode"), true, func() { t.warn("seqCaptureHint") })
@@ -149,10 +153,10 @@ func (t *motionTimeline) draw() {
 					t.trialTools()
 					return
 				}
-				p.ToolMenu(t.msg("addMotion"), t.catalog(false), t.run)
+				p.ToolAction("addMotion", t.msg("addMotion"), false, func() { t.openEffectPicker(false) })
 				if l := t.current(); l != nil {
 					if !l.legacy {
-						p.ToolMenu(t.msg("seqReplace"), t.catalog(true), t.run)
+						p.ToolAction("replaceText", t.msg("seqReplace"), t.locked(l), func() { t.openEffectPicker(true) })
 					}
 					label := l.visualName(t)
 					if len(t.selected) > 1 {
@@ -173,9 +177,7 @@ func (t *motionTimeline) draw() {
 					}
 				}
 				p.ToolIcon("seqKey", t.msg("seqKey"), t.auto, false, func() { t.run("seqKey") })
-				if t.auto {
-					p.ToolKey(t.msg("seqAuto"), true, func() { t.run("seqAuto") })
-				}
+				p.ToolKey(t.msg("seqAuto"), t.auto, func() { t.run("seqAuto") })
 				p.ToolMenu(t.msg("more"), t.choices("seqAuto seqOnion seqPaste seqRecord seqEnd seqPrevious motionBrush motionAdvanced timeEditor"), t.run)
 				ui.Dynamic(func() {
 					if text := t.notice.Get(); text != "" {
@@ -184,7 +186,16 @@ func (t *motionTimeline) draw() {
 				})
 			})
 		})
-		t.body = ui.Box().Style(fillRest, s.Width(s.Fill)).Focusable().Label(t.msg("timeline")).Draw(t.paint).OnKey(t.key).OnScroll(t.scrollEvent).OnPointer(t.pointer)
+		// The draft is a proposed new step, apart from the current timeline.
+		// Keep the original pointer owner stable across normal frame changes.
+		drafting := ui.NewMemo(func() bool { t.change.Get(); return t.isNextPose() })
+		ui.Dynamic(func() {
+			if drafting.Get() {
+				t.poseRail()
+				return
+			}
+			t.body = ui.Box().Style(fillRest, s.Width(s.Fill)).Focusable().Label(t.msg("timeline")).Draw(t.paint).OnKey(t.key).OnScroll(t.scrollEvent).OnPointer(t.pointer)
+		})
 	})
 }
 func (t *motionTimeline) scrollEvent(ev ui.ScrollEvent) bool {
@@ -254,6 +265,11 @@ func (t *motionTimeline) paint(p *ui.Painter, b ui.Rect) {
 				if lx >= lead {
 					label(lx, 0, 74, rulerH-3, num, 480, muted)
 				}
+			}
+			if t.auto {
+				x := pos(min(t.recordFrom, t.head+t.offset))
+				stop := pos(t.head + t.offset)
+				p.Fill(ui.Rect{X: x, Y: b.Y, W: max(2, stop-x), H: 3}, s.Hex("#f25551"), 1)
 			}
 			if t.playRange == "seqRegion" && t.loopB > t.loopA {
 				p.Fill(rect(t.pos(t.offset+t.loopA), 0, float32(t.loopB-t.loopA)*t.advance(), b.H), seqTint(accent, 30), 0)

@@ -130,7 +130,10 @@ func (d *editDialog) componentsForm() {
 }
 
 func (d *editDialog) insertExample() editDraft {
-	key := d.enum("paramExample", "flow", strings.Join(store.Examples, " "), "example.")
+	return d.exampleForm("flow", store.Examples)
+}
+func (d *editDialog) exampleForm(initial string, choices []string) editDraft {
+	key := d.enum("paramExample", initial, strings.Join(choices, " "), "example.")
 	d.hint(d.T("example.explain"))
 	var doc O
 	var err error
@@ -168,7 +171,8 @@ func (d *editDialog) insertExample() editDraft {
 
 type paramChoice struct {
 	item                   O
-	on                     *ui.Signal[bool]
+	on, live               *ui.Signal[bool]
+	initial, help          string
 	name, units, low, high *inputValue
 }
 
@@ -192,7 +196,18 @@ func (d *editDialog) componentBuild() editDraft {
 		offer := func(k, t string, value any) {
 			p := O{"id": id + "_" + strings.ReplaceAll(k, ".", "_"), "type": t, "default": value, "bindings": []any{O{"slot": "slot_" + id, "property": k}}}
 			enabled := len(choices[id]) == 0
-			choices[id] = append(choices[id], &paramChoice{item: p, on: ui.NewSignal(enabled), name: ui.NewSignal(label + " · " + d.T(k)), units: ui.NewSignal(""), low: ui.NewSignal(""), high: ui.NewSignal("")})
+			name := label + " · " + d.T(k)
+			ch := &paramChoice{item: p, on: ui.NewSignal(enabled), initial: name, name: ui.NewSignal(name), units: ui.NewSignal(""), low: ui.NewSignal(""), high: ui.NewSignal("")}
+			if k == "visible" || k == "w" || k == "h" {
+				ch.live = ui.NewSignal(false)
+				if t == "number" {
+					ch.low.Set("1")
+					ch.high.Set(numStr(max(2048, 2*store.Num(value, 1))))
+					ch.units.Set("px")
+					ch.item["step"] = 1.
+				}
+			}
+			choices[id] = append(choices[id], ch)
 		}
 		switch o["type"] {
 		case "text":
@@ -221,7 +236,26 @@ func (d *editDialog) componentBuild() editDraft {
 			}
 		}
 		offer("visible", "boolean", o["visible"] != false)
+		if o["type"] == "shape" {
+			if w, ok := store.Obj(o["style"])["borderWidth"]; ok {
+				offer("style.borderWidth", "number", w)
+			}
+		}
 	}
+	for _, it := range store.List(d.local()["steps"]) {
+		st := store.Obj(it)
+		for _, item := range store.List(st["motion"]) {
+			a := store.Obj(item)
+			ids := vals(store.List(a["targets"]))
+			if len(ids) != 1 || members[ids[0]] == nil || a["locked"] == true {
+				continue
+			}
+			id := ids[0]
+			label := componentName(lookup(all, id))
+			choices[id] = append(choices[id], d.motionChoices(st, a, id, label)...)
+		}
+	}
+	d.hint(d.T("componentExposure"))
 	d.header("paramExpose")
 	for _, raw := range all {
 		id := recID(store.Obj(raw))
@@ -230,12 +264,18 @@ func (d *editDialog) componentBuild() editDraft {
 				return
 			}
 			for _, v := range choices[id] {
-				d.Toggle(v.name.Peek(), v.on.Peek(), v.on.Set)
+				d.Toggle(v.initial, v.on.Peek(), v.on.Set)
 				ui.Dynamic(func() {
 					if !v.on.Get() {
 						return
 					}
 					d.Field(d.T("paramName"), v.name)
+					if v.help != "" {
+						d.hint(v.help)
+					}
+					if v.live != nil {
+						d.Toggle(d.T("componentLive"), v.live.Peek(), v.live.Set)
+					}
 					if v.item["type"] == "number" {
 						ui.Row().Style(centeredRow).Children(func() {
 							d.Field(d.T("paramMin"), v.low).Style(fillRest)
@@ -281,6 +321,13 @@ func (d *editDialog) componentBuild() editDraft {
 					}
 				}
 				optString(p, "unit", v.units.Peek())
+				if v.live != nil && v.live.Peek() {
+					p["presenter"] = true
+					if p["type"] == "number" && (p["min"] == nil || p["max"] == nil) {
+						return nil, nil, errors.New(d.T("componentRange"))
+					}
+				}
+				p["animatable"] = false
 				params = append(params, p)
 			}
 		}
@@ -317,7 +364,7 @@ func (d *editDialog) componentBuild() editDraft {
 				relations = append(relations, it)
 			}
 		}
-		def := O{"id": uid, "name": name.Peek(), "family": uid, "version": 1, "slots": keys, "parameters": params, "elements": nodes, "events": published, "steps": steps, "relations": relations, "fallback": O{"kind": "elements", "stepId": recID(d.currentStep())}}
+		def := O{"id": uid, "atomic": true, "name": name.Peek(), "family": uid, "version": 1, "slots": keys, "parameters": params, "elements": nodes, "events": published, "steps": steps, "relations": relations, "fallback": O{"kind": "elements", "stepId": recID(d.currentStep())}}
 		inst := O{"id": iid, "componentId": uid, "slots": slots}
 		return []any{upsert("components", def), sceneRecord(d.scene, "instances", inst)}, nil, nil
 	}

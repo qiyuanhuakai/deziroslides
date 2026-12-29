@@ -7,6 +7,8 @@ import (
 )
 
 const (
+	ShapePath   = "motion.contours.v1"
+	Algorithm   = "science.events.v1"
 	Semantics   = "authoring.semantics.v1"
 	Components  = "authoring.components.v1"
 	Protections = "authoring.protection.v1"
@@ -20,12 +22,14 @@ const (
 	SpaceMap    = "space.map.v1"
 	Layout      = "views.layout.v1"
 	Decoration  = "motion.decoration.v1"
+	Diagrams    = "science.diagrams.v1"
+	Parameters  = "authoring.parameters.v2"
 )
 
 func Supported(features []any) bool {
 	for _, v := range features {
 		switch v {
-		case Semantics, Components, Protections, Controls, Recording, Timeline, Keyframes, Sequence, Direct, Geometry, SpaceMap, Layout, Decoration:
+		case Semantics, Components, Protections, Controls, Recording, Timeline, Keyframes, Sequence, Direct, Geometry, SpaceMap, Layout, Decoration, Diagrams, Parameters, Algorithm, ShapePath:
 		default:
 			return false
 		}
@@ -42,6 +46,26 @@ func Features(d Object) ([]any, []any) {
 	visit = func(value any) {
 		switch o := value.(type) {
 		case Object:
+			if obj(o["algorithm"]) != nil {
+				req[Algorithm] = true
+			}
+			if len(array(o["diagrams"])) > 0 {
+				req[Diagrams] = true
+			}
+			if len(array(o["parameters"])) > 0 {
+				for _, p := range array(o["parameters"]) {
+					item := obj(p)
+					if has(item, "variableId") || item["presenter"] == true {
+						req[Parameters] = true
+					}
+					for _, v := range array(item["bindings"]) {
+						b := obj(v)
+						if has(b, "actionId") || has(b, "motionKind") || has(b, "factor") || has(b, "offset") {
+							req[Parameters] = true
+						}
+					}
+				}
+			}
 			for k, feature := range map[string]string{"entities": Semantics, "relations": Semantics, "occurrences": Semantics, "overrides": Semantics, "beats": Semantics, "components": Components, "instances": Components, "controls": Controls, "protections": Protections, "recordings": Recording} {
 				if len(array(o[k])) > 0 {
 					req[feature] = true
@@ -75,6 +99,12 @@ func Features(d Object) ([]any, []any) {
 			if t := obj(o["transition"]); t != nil && (slices.Contains([]string{"cover", "pushIn", "pullOut"}, str(t["type"])) || len(array(t["matches"])) > 0) {
 				req[Geometry] = true
 			}
+			for _, point := range array(obj(obj(o["appearance"])["geometry"])["points"]) {
+				if obj(point)["move"] == true || obj(point)["close"] == true {
+					req[ShapePath] = true
+					break
+				}
+			}
 			if has(o, "stopBefore") || has(o, "joinNext") {
 				req[Sequence] = true
 			}
@@ -86,6 +116,8 @@ func Features(d Object) ([]any, []any) {
 				switch k {
 				case "glow", "shadow", "particles", "blur", "flow":
 					opt[Decoration] = true
+				case "shapePath":
+					req[Timeline], req[ShapePath] = true, true
 				case "keyframes":
 					for _, u := range array(obj(v)["keys"]) {
 						if mode := str(obj(u)["ease"]); mode == "spring" || mode == "inertia" {

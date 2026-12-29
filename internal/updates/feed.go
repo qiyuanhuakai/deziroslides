@@ -79,7 +79,7 @@ func (m *Manifest) Sign(key ed25519.PrivateKey, digest [sha256.Size]byte) {
 // Only these already-published archives predate the second signature.
 var legacyVersion = regexp.MustCompile(`^0\.(0\.[12]|1\.[01]|2\.[0-8]|3\.[0-6])$`)
 
-var releaseVersion = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
+var releaseVersion = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.[1-9][0-9]{0,3})?$`)
 
 func ValidVersion(ver string) bool { return releaseVersion.MatchString(ver) }
 func (m Manifest) Verify(target string, pub ed25519.PublicKey) error {
@@ -177,10 +177,13 @@ func (s *Source) read(ctx context.Context, base string) (Manifest, error) {
 	}
 	return m, m.Verify(s.target, s.key)
 }
-func (s *Source) Manifest(ctx context.Context, _ bool) (io.ReadCloser, error) {
+func (s *Source) Manifest(ctx context.Context, allowPrereleases bool) (io.ReadCloser, error) {
 	var errs []error
 	for _, base := range s.bases {
 		m, e := s.read(ctx, base)
+		if e == nil && !allowPrereleases && strings.Contains(m.Version, "-rc.") {
+			e = errors.New("update feed: release candidate skipped on the stable channel")
+		}
 		if e == nil {
 			data, _ := json.Marshal(m)
 			return io.NopCloser(bytes.NewReader(data)), nil

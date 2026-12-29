@@ -311,9 +311,14 @@ func thumbnailPlan(r store.Snapshot, slide string, revision uint64) (*store.Plan
 	if r.Book != nil {
 		sid := store.Str(r.Book.Get("slides", slide)["sceneId"])
 		sc := r.Book.Get("scenes", sid)
-		if len(store.List(sc["views"])) > 0 || len(store.List(sc["bindings"])) > 0 {
+		if r.Book.NeedsRuntime(sc) {
 			return r.InspectScene(sid)
 		}
+	}
+	// A future entrance or term mapping hides its destination at entry.
+	// Dropping these tracks would draw every line of a derivation together.
+	if !p.OrdinarySlide() && slices.ContainsFunc(p.Steps, func(st store.Step) bool { return len(st.Motion) > 0 }) {
+		return p, nil
 	}
 	base := p.Base
 	if len(p.Steps) > 0 && p.Steps[0].Enter {

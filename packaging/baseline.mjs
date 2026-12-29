@@ -13,10 +13,11 @@ const current = JSON.parse(
 ).version;
 const [target, ...extra] = process.argv.slice(2);
 const releases = /^\d+\.\d+\.\d+$/;
+const base = current.replace(/-rc\.[1-9]\d{0,3}$/, "");
 if (
   !releases.test(version) ||
-  !releases.test(current) ||
-  version.localeCompare(current, "en", { numeric: true }) >= 0
+  !releases.test(base) ||
+  version.localeCompare(base, "en", { numeric: true }) >= 0
 )
   throw Error("Pin one release older than " + current);
 if (

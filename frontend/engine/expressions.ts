@@ -16,6 +16,12 @@ export type Context = {
   input?: Obj;
   tables?: Obj;
   ref?: (id: string) => Value;
+  clock?: Record<string, number>;
+  memberIndex?: number;
+  field?: (id: string, property: string, read: "base" | "final") => unknown;
+  point?: (id: string, coordinate: string) => number;
+  budget?: { left: number };
+  phases?: number[];
 };
 export function fail(reason: string): never {
   throw new Error(reason);
@@ -76,14 +82,28 @@ function numeric(v: Value): number {
 }
 export function evaluate(expr: any, ctx: Context): Value {
   let budget = 2048;
-  function read(x: any, depth = 0): Value {
-    if (depth > 48 || --budget < 0) fail("EXPRESSION_LIMIT");
+  type Vec = { x: number; y: number };
+  const scalar = (v: Value | Vec): Value =>
+    typeof v === "object" && !Array.isArray(v) ? fail("INVALID_NUMBER") : v;
+  const vector = (v: Value | Vec): Vec =>
+    typeof v === "object" && !Array.isArray(v) ? v : fail("INVALID_VECTOR");
+  const pair = (x: number, y: number): Vec =>
+    finite(x) && finite(y) ? { x, y } : fail("INVALID_VECTOR");
+  function read(x: any, depth = 0): Value | Vec {
+    if (depth > 48 || --budget < 0 || (ctx.budget && --ctx.budget.left < 0))
+      fail("EXPRESSION_LIMIT");
     if (!x || Array.isArray(x) || typeof x !== "object") return checked(x);
     const nested = (v: any) => read(v, depth + 1);
     if (!x.op) {
       if (own(x, "var"))
         return checked(get(ctx.vars, x.var) ?? get(ctx.shared, x.var));
       if (own(x, "ref")) return checked(ctx.ref?.(x.ref));
+      if (own(x, "time")) return checked(get(ctx.clock, x.time));
+      if (own(x, "memberIndex")) return checked(ctx.memberIndex);
+      if (own(x, "field"))
+        return checked(ctx.field?.(x.targetId, x.field, x.read ?? "base"));
+      if (own(x, "pointId"))
+        return checked(ctx.point?.(x.pointId, x.coordinate));
       if (own(x, "input")) return checked(get(ctx.input, x.input));
       if (own(x, "datasetId")) {
         const row = get(ctx.tables, x.datasetId)?.rows?.find(
@@ -96,11 +116,65 @@ export function evaluate(expr: any, ctx: Context): Value {
     }
     const args: any[] =
       x.args ?? (own(x, "var") ? [{ var: x.var }, x.value] : []);
-    const a = () => nested(args[0]),
-      b = () => nested(args[1]);
+    const a = () => scalar(nested(args[0])),
+      b = () => scalar(nested(args[1]));
     const left = () => numeric(a()),
       right = () => numeric(b());
     switch (x.op) {
+      case "vec":
+        return pair(left(), right());
+      case "vadd":
+      case "vsub":
+      case "dot": {
+        const u = vector(nested(args[0])),
+          v = vector(nested(args[1]));
+        if (x.op === "dot") return checked(u.x * v.x + u.y * v.y);
+        const sign = x.op === "vadd" ? 1 : -1;
+        return pair(u.x + sign * v.x, u.y + sign * v.y);
+      }
+      case "vscale": {
+        const u = vector(nested(args[0])),
+          s = right();
+        return pair(u.x * s, u.y * s);
+      }
+      case "vx":
+      case "vy":
+      case "norm": {
+        const u = vector(nested(args[0]));
+        return checked(
+          x.op === "vx" ? u.x : x.op === "vy" ? u.y : Math.hypot(u.x, u.y),
+        );
+      }
+      case "sinRad":
+      case "cosRad":
+      case "tanRad":
+      case "sinDeg":
+      case "cosDeg":
+      case "tanDeg": {
+        const theta = left() * (x.op.endsWith("Deg") ? Math.PI / 180 : 1);
+        ctx.phases?.push(theta);
+        if (x.op.startsWith("tan") && Math.abs(Math.cos(theta)) < 1e-14)
+          fail("UNDEFINED_POINT");
+        return checked(
+          x.op.startsWith("sin")
+            ? Math.sin(theta)
+            : x.op.startsWith("cos")
+              ? Math.cos(theta)
+              : Math.tan(theta),
+        );
+      }
+      case "sqrt":
+        return checked(Math.sqrt(left()));
+      case "abs":
+        return Math.abs(left());
+      case "log":
+        return checked(Math.log(left()));
+      case "exp":
+        return checked(Math.exp(left()));
+      case "pow":
+        return checked(Math.pow(left(), right()));
+      case "atan2Rad":
+        return Math.atan2(left(), right());
       case "eq":
       case "ne": {
         const l = a(),
@@ -126,7 +200,7 @@ export function evaluate(expr: any, ctx: Context): Value {
       case "or":
         return args.some((v) => !!nested(v));
       case "if":
-        return a() ? b() : nested(args[2]);
+        return a() ? nested(args[1]) : nested(args[2]);
       case "add":
         return checked(left() + right());
       case "sub":
@@ -167,7 +241,7 @@ export function evaluate(expr: any, ctx: Context): Value {
         return fail("INVALID_OPERATOR");
     }
   }
-  return read(expr);
+  return scalar(read(expr));
 }
 
 export const bindingKey = (b: Obj) =>
@@ -187,7 +261,15 @@ export function resolveBindings(scene: Obj, ctx: Context, issues: string[]) {
     if (!b) return fail("MISSING_VALUE");
     stack.add(key);
     try {
-      out[key] = evaluate(b.expr, { ...ctx, ref });
+      out[key] = evaluate(b.expr, {
+        ...ctx,
+        ref,
+        memberIndex: b.memberIndex ?? ctx.memberIndex ?? 0,
+        field: (id, prop, read) =>
+          read === "final" && own(rules, id + "." + prop)
+            ? ref(id + "." + prop)
+            : ctx.field?.(id, prop, read),
+      });
     } catch (e) {
       issues.push((e as Error).message + " " + key);
       const k = b.property;

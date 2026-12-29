@@ -93,8 +93,9 @@ func (p *Plan) Playback(notes bool) (*Plan, error) {
 				info[k] = publicInfo(scene[k])
 			}
 		}
+		book.parameterControls(scene, info, true)
 		runtimeLayout(scene, info)
-		for _, k := range []string{"events", "controls", "bindings"} {
+		for _, k := range []string{"events", "controls", "bindings", "diagrams"} {
 			if err := book.fieldAccess(info[k], scene, tables, false); err != nil {
 				return err
 			}

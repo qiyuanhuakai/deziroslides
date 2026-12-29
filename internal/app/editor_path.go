@@ -55,16 +55,42 @@ func splitCurve(left, right O, t float64) (xy, xy, xy, xy, xy) {
 	return q, l, l.mix(h, t), h, u
 }
 
+// A move starts a new contour. Neither smoothing nor insertion may borrow
+// a control point across the gap between the outline and a hole.
+func contourBounds(p O, i int) (int, int, bool) {
+	pts := store.List(p["points"])
+	lo, hi := i, i
+	for lo > 0 && store.Obj(pts[lo])["move"] != true && store.Obj(pts[lo-1])["close"] != true {
+		lo--
+	}
+	for hi+1 < len(pts) && store.Obj(pts[hi])["close"] != true && store.Obj(pts[hi+1])["move"] != true {
+		hi++
+	}
+	return lo, hi, p["closed"] == true || store.Obj(pts[hi])["close"] == true
+}
+
 // De Casteljau subdivision leaves a cubic exactly where it was.
 func insertVertex(p O, i int, t float64) int {
 	pts := store.List(p["points"])
 	if len(pts) >= 4096 {
 		return i
 	}
-	if i >= len(pts)-1 && p["closed"] != true {
-		i = len(pts) - 2
+	lo, hi, closed := contourBounds(p, i)
+	if hi == lo {
+		return i
 	}
-	l, r, v := store.Obj(pts[i]), store.Obj(pts[(i+1)%len(pts)]), O{}
+	if i == hi && !closed {
+		i--
+	}
+	next := i + 1
+	if i == hi {
+		next = lo
+	}
+	l, r, v := store.Obj(pts[i]), store.Obj(pts[next]), O{}
+	if l["close"] == true {
+		delete(l, "close")
+		v["close"] = true
+	}
 	if l["outX"] != nil || r["inX"] != nil {
 		q, a, m, b, u := splitCurve(l, r, t)
 		q.put(l, "out")
@@ -81,13 +107,21 @@ func insertVertex(p O, i int, t float64) int {
 func pathAt(n *stage.Node, v ui.Point) (int, float64, float64) {
 	p := pathData(n)
 	pts := store.List(p["points"])
-	end := len(pts) - 1
-	if p["closed"] == true {
-		end++
-	}
 	i, t, dist := 0, 0., math.Inf(1)
-	for j := 0; j < end; j++ {
-		l, r := store.Obj(pts[j]), store.Obj(pts[(j+1)%len(pts)])
+	lo := 0
+	for j := range pts {
+		l := store.Obj(pts[j])
+		if j > 0 && (l["move"] == true || store.Obj(pts[j-1])["close"] == true) {
+			lo = j
+		}
+		next := j + 1
+		if l["close"] == true || next == len(pts) || store.Obj(pts[next])["move"] == true {
+			if (l["close"] != true && p["closed"] != true) || j == lo {
+				continue
+			}
+			next = lo
+		}
+		r := store.Obj(pts[next])
 		a, b := vertexPt(l, ""), vertexPt(r, "")
 		steps := 1
 		if l["outX"] != nil || r["inX"] != nil {
@@ -140,6 +174,13 @@ func (ps *pathSelection) draw(p *ui.Painter, tr canvasTransform, n *stage.Node, 
 	}
 }
 func (t *contextTarget) beginPathEdit(i int) {
+	if t.generatedPath(t.id) {
+		return
+	}
+	if n := t.frame.ByID(t.id); n != nil && pathData(n)["trimmed"] == true {
+		t.openShapeTrack(t.id)
+		return
+	}
 	ps := &pathSelection{i}
 	child := &canvasPart{kind: "pathPoints", owner: t.id, label: t.T("pathPoints"), state: ps, decorate: ps.draw}
 	child.command = func(t *contextTarget, k, v string) bool {
@@ -164,27 +205,48 @@ func (t *contextTarget) beginPathEdit(i int) {
 }
 func (t *contextTarget) pathCommand(k string, i int, fraction float64) error {
 	n := t.frame.ByID(t.id)
-	if n == nil || !pathShape(n.Shape) {
+	if n == nil || !pathShape(n.Shape) || t.generatedPath(t.id) {
 		return nil
 	}
 	p := store.Copy(pathData(n))
 	pts := store.List(p["points"])
-	i = min(i, len(pts)-1)
+	i = max(0, min(i, len(pts)-1))
+	lo, hi, closed := contourBounds(p, i)
 	v := store.Obj(pts[i])
 	switch k {
 	case "pathAdd":
 		i = insertVertex(p, i, fraction)
 	case "pathDelete":
-		if len(pts) <= 2 || len(pts) <= 3 && p["closed"] == true {
+		if hi-lo < 2 || hi-lo < 3 && closed {
 			return errors.New(t.T("pathMin"))
+		}
+		if v["move"] == true {
+			store.Obj(pts[i+1])["move"] = true
+		}
+		if v["close"] == true {
+			store.Obj(pts[i-1])["close"] = true
 		}
 		p["points"] = slices.Delete(pts, i, i+1)
 		i = min(i, len(pts)-2)
 	case "pathClosed":
-		if len(pts) < 3 {
+		if hi-lo < 2 {
 			return errors.New(t.T("pathMin"))
 		}
-		p["closed"] = p["closed"] != true
+		if p["closed"] == true {
+			for m := 0; m < len(pts); {
+				_, end, _ := contourBounds(p, m)
+				store.Obj(pts[end])["close"] = true
+				m = end + 1
+			}
+			p["closed"] = false
+		}
+		if closed {
+			delete(store.Obj(pts[hi]), "close")
+		} else if lo == 0 && hi == len(pts)-1 {
+			p["closed"] = true
+		} else {
+			store.Obj(pts[hi])["close"] = true
+		}
 	case "pathCorner":
 		for _, name := range []string{"inX", "inY", "outX", "outY"} {
 			delete(v, name)
@@ -192,18 +254,32 @@ func (t *contextTarget) pathCommand(k string, i int, fraction float64) error {
 	case "pathSmooth":
 		at := vertexPt(v, "")
 		left, right := i-1, i+1
-		if p["closed"] == true {
-			left = (left + len(pts)) % len(pts)
-			right %= len(pts)
+		if closed {
+			if left < lo {
+				left = hi
+			}
+			if right > hi {
+				right = lo
+			}
 		}
-		a, b := vertexPt(store.Obj(pts[max(0, left)]), ""), vertexPt(store.Obj(pts[min(len(pts)-1, right)]), "")
+		a, b := vertexPt(store.Obj(pts[max(lo, left)]), ""), vertexPt(store.Obj(pts[min(hi, right)]), "")
 		h := xy{(b.x - a.x) / 6, (b.y - a.y) / 6}
-		if left >= 0 {
+		if left >= lo {
 			xy{at.x - h.x, at.y - h.y}.put(v, "in")
 		}
-		if right < len(pts) {
+		if right <= hi {
 			xy{at.x + h.x, at.y + h.y}.put(v, "out")
 		}
+	}
+	if pathData(n)["motionId"] != nil {
+		if err := t.writeShapeKey(n, p); err != nil {
+			return err
+		}
+		if ps := t.pathEntry(); ps != nil {
+			ps.index = i
+			t.repaint()
+		}
+		return nil
 	}
 	patch := O{t.field("appearance"): store.With(n.Appearance, O{"geometry": p})}
 	changes := map[string]O{t.id: patch}

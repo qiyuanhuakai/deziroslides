@@ -21,7 +21,7 @@
 ## 在时间轴上调整演示节奏
 
 1. 打开「动画编排」，单击对象或轨道。拖动动作条调整起点，拖边缘改时长。按住 Alt 可临时关闭时间吸附。选择移动路径后在画布上拖动折点和控制柄。路径决定经过哪里，缓动曲线决定经过的时刻。
-2. 「自动录入关键帧」默认关闭。修改前区分基础值、轨道偏移和当前时刻的键。新建键后检查相邻两段。用「记录起始状态」和「当前外观设为终态」可把一次画布调整做成过渡，Esc 放弃本次录入。
+2. 「记录变化」默认关闭。打开时的播放头位置作为新属性的录入起点。同一时刻再次修改会更新原键。修改前区分基础值、轨道偏移和当前时刻的键。新建键后检查相邻两段。用「记录起始状态」和「当前外观设为终态」可把一次画布调整做成过渡，Esc 放弃本次录入。
 3. 聚焦时间轴后，空格播放或暂停，左右键逐帧，Enter 输入精确时间。用「区间播放」反复检查一个片段，用「从此处跨步播放」检查衔接。叠加前后状态、预览速度和临时独奏只用于编辑。
 4. 若要在一段动作中间停下来讲，选择「在播放头拆分」。新停顿共用原动作的时钟，弹簧和错峰不会重新开始。要连续讲两步，选「合并到下一步」。两步的内容和备注仍可分别修改。涉及路线、录制或其他引用时先确认改绑目标。
 
@@ -60,7 +60,7 @@ dzs export pace.dzs pace.pptx --headless --pptx-mode motion
 
 In **Animation editing**, select an object or track. Move a bar to change its start and drag an edge to change duration. Hold Alt to suspend time snapping. Edit path handles on the slide. Paths control geometry and easing controls speed.
 
-**Auto-key** starts off. Use the diamond beside a supported property to sample a value at the playhead. Check whether you are editing the base value, an offset or a key. To record a transition, choose **Capture start**, change the scene and choose **Capture end**. Esc cancels the draft.
+**Record changes** starts off. A new field starts from the time you enable recording. Editing again at the same time updates its existing key. Use the diamond beside a supported property to sample a value at the playhead. Check whether you are editing the base value, an offset or a key. To record a transition, choose **Capture start**, change the scene and choose **Capture end**. Esc cancels the draft.
 
 With the timeline focused, Space toggles playback, Left and Right step through frames and Enter opens timing. **Split at playhead** adds a stop on the original clock so springs and staggered actions continue without restarting. **Join with next step** plays two steps together on the main route. Check any references before confirming.
 

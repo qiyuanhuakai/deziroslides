@@ -13,6 +13,7 @@ import (
 )
 
 type editGesture struct {
+	graph                    *graphDrag
 	outline                  *stage.ShapeGeometry
 	ow, oh                   float32
 	renderer                 *stage.Renderer
@@ -40,6 +41,11 @@ func (d *editGesture) marquee() ui.Rect {
 	return ui.Rect{X: min(d.start.X, d.pt.X), Y: min(d.start.Y, d.pt.Y), W: max(d.start.X, d.pt.X) - min(d.start.X, d.pt.X), H: max(d.start.Y, d.pt.Y) - min(d.start.Y, d.pt.Y)}
 }
 func (e *nativeEditor) move(x, y float32) {
+	if e.follow != nil {
+		_, id := e.hit(x, y)
+		e.hoverFollow(id)
+		return
+	}
 	if e.partDrag != nil {
 		return
 	}
@@ -129,6 +135,21 @@ func (e *nativeEditor) move(x, y float32) {
 	}
 }
 func (e *nativeEditor) pointer(ev ui.PointerEvent) {
+	if e.follow != nil {
+		if ev.Kind == ui.PointerPress {
+			if ev.Button != 0 {
+				e.stopFollow()
+				return
+			}
+			_, id := e.hit(ev.X, ev.Y)
+			if id == "" {
+				e.stopFollow()
+				return
+			}
+			e.pickFollow(id)
+		}
+		return
+	}
 	if e.frame == nil {
 		return
 	}
@@ -244,7 +265,14 @@ func (e *nativeEditor) pointer(ev ui.PointerEvent) {
 				}
 				return
 			}
-			if id != "" && ev.Mods&(ui.Ctrl|ui.Cmd) != 0 && !e.cv.ReadOnly && d.state.Elements[id]["x-locked"] != true {
+			if ev.Clicks < 2 && e.diagramPointer(d, id) {
+				return
+			}
+			if id != "" && !d.extend && ev.Mods&(ui.Ctrl|ui.Cmd) == 0 && e.selectComponent(id, ev.Clicks >= 2) {
+				if ev.Clicks >= 2 {
+					return
+				}
+			} else if id != "" && ev.Mods&(ui.Ctrl|ui.Cmd) != 0 && !e.cv.ReadOnly && d.state.Elements[id]["x-locked"] != true {
 				if slices.Contains(e.selection, id) {
 					d.toggle = id
 				} else {
@@ -314,6 +342,9 @@ func (e *nativeEditor) pointer(ev ui.PointerEvent) {
 			return
 		}
 		switch d.mode {
+		case "graphPoint":
+			e.fail(e.finishGraphDrag(d))
+			return
 		case "pan":
 			return
 		case "placeShape":
@@ -435,6 +466,9 @@ func (e *nativeEditor) dragTo(x, y float32, mods ui.Modifiers) {
 	d.moved = true
 	e.snapped = guideSet{}
 	switch d.mode {
+	case "graphPoint":
+		e.dragGraph(d)
+		return
 	case "pan":
 		z := d.pan
 		z.x += dx

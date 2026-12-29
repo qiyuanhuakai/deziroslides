@@ -57,7 +57,7 @@ func main() {
 	}
 	ver := os.Args[1]
 	if !updates.ValidVersion(ver) {
-		log.Fatal("expected stable version")
+		log.Fatal("expected a release or release candidate version")
 	}
 	key, err := base64.StdEncoding.DecodeString(strings.TrimSpace(os.Getenv("SLIDES_UPDATE_KEY")))
 	must(err)

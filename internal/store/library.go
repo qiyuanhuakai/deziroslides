@@ -77,7 +77,7 @@ func collectReview(d O, file dzs.Package) Review {
 	walk(d)
 	for _, v := range List(d["scenes"]) {
 		s := Obj(v)
-		if len(List(s["steps"])) > 0 || len(Obj(Obj(s["base"])["camera"])) > 0 || len(List(s["views"])) > 0 || len(List(s["planes"])) > 0 || len(List(s["layers"])) > 0 || len(List(s["stages"])) > 0 || len(List(s["events"])) > 0 || len(List(s["bindings"])) > 0 || len(List(s["containers"])) > 0 {
+		if len(List(s["steps"])) > 0 || len(Obj(Obj(s["base"])["camera"])) > 0 || len(List(s["views"])) > 0 || len(List(s["planes"])) > 0 || len(List(s["layers"])) > 0 || len(List(s["stages"])) > 0 || len(List(s["events"])) > 0 || len(List(s["bindings"])) > 0 || len(List(s["diagrams"])) > 0 || len(List(s["containers"])) > 0 {
 			r.RequiresTimeline = true
 		}
 	}

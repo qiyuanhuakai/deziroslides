@@ -17,7 +17,7 @@ import {
   type Exploration,
   type Location,
 } from "./journey";
-import { liveFrame } from "./live";
+import { liveFrame, liveBoundary } from "./live";
 import { atStageTime, rows, stages, type Column } from "./stages";
 import { geometry, localDelta, type Point } from "./project";
 import {
@@ -429,13 +429,49 @@ export function bind(raw: string, numbers?: (number[] | ArrayBuffer)[]) {
         step: number,
         time: number,
         local?: Location | Column,
+        paneScale = 1,
       ) => {
+        const resolution = (opts.viewportScale ?? 1) * paneScale;
+        const boundary =
+          x && local && !opts.contentOnly && !opts.timelineDraft
+            ? liveBoundary(
+                root.plan,
+                page,
+                step,
+                time,
+                local,
+                x,
+                issues,
+                resolution,
+              )
+            : undefined;
         let sample =
-          opts.contentOnly && page === deck
+          boundary ??
+          (opts.contentOnly && page === deck
             ? emptyFrame(page.states[step].S)
             : opts.timelineDraft && page === deck
               ? page.draft(step, time, opts.timelineDraft)
-              : page.sample(step, time);
+              : page.sample(step, time));
+        sample.viewportScale = resolution;
+        // New objects in an uncommitted end pose exist only on the editor canvas.
+        if (opts.poseAdds && page === deck) {
+          const { elements, order } = sample.state;
+          const list = (opts.poseAdds as Obj[]).filter(
+            (o) => !Object.hasOwn(elements, o.id),
+          );
+          sample = {
+            ...sample,
+            state: {
+              ...sample.state,
+              order: [...order, ...list.map((o) => o.id)],
+              elements: {
+                ...elements,
+                ...Object.fromEntries(list.map((o) => [o.id, o])),
+              },
+            },
+            constrained: false,
+          };
+        }
         if (opts.edit && page === deck) {
           const start = sample.state;
           const elements = { ...sample.state.elements };
@@ -456,7 +492,7 @@ export function bind(raw: string, numbers?: (number[] | ArrayBuffer)[]) {
           };
           edits = constraintDrag(start, step, opts.edit, sample.state);
         }
-        if (x && local)
+        if (!boundary && x && local)
           sample = liveFrame(
             root.plan,
             sample,
@@ -564,7 +600,7 @@ export function bind(raw: string, numbers?: (number[] | ArrayBuffer)[]) {
             loc.soloClock?.viewId === pane.id ? ms : (c.ms ?? hostMs);
           const frame = scene(
             sub,
-            get(sub, c.step, time, c),
+            get(sub, c.step, time, c, pane.pose[2]),
             c.step,
             [],
             opts,

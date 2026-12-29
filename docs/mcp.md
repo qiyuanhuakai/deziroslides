@@ -13,6 +13,12 @@ dzs mcp geometry.deziro.json --output-dir output
 
 By default the server owns an in-memory document and exits on stdin EOF. Pass `--gui` to share the editor. MyGo handles layout checks and previews offscreen by default. For `TEXT_RENDERER_UNAVAILABLE`, check the host fonts and the Pango and Cairo libraries on Linux. Web rendering and exported HTML smoke tests use an external browser. Use `save_as` in an authorized output directory before disconnecting. Use a trusted client, an existing output directory and a copy of the [report example](../examples/geometry.deziro.json). Start the client with the command above. Without the output grant, the client can edit and preview but cannot export. [A runnable Node client](../scripts/mcp-guide.mjs) exercises the examples below on a temporary copy.
 
+## 交互式讲解 · Interactive lessons
+
+用 `get_document` 读取 `components`、`algorithms` 和 `revision`。调整参数时按 `scene_id`、`instance_id` 和 `parameter_id` 调用 `set_parameter` 命令。用 `preview_algorithm` 和参数 `{"request":{"scene_id":"scene","route":"brief"}}` 检查排序示例的候选停顿。这个工具不会改稿。检查 `candidate.requires_review`，需要作者确认时保留原稿。否则在最新修订上预检 `rebuild_algorithm` 命令后再提交。完整示例见 [CLI](cli.md) 和[交互式讲解](interactive.md)。
+
+Read `components` and `algorithms` with `get_document`. Use `set_parameter` for scoped changes. Call `preview_algorithm` with the proposed `request` before sending a `rebuild_algorithm` command. Keep the original and ask the author to review a candidate marked `requires_review`. Recheck the revision before applying changes. See [Interactive lessons](interactive.en.md).
+
 ## 1. 确认目标和版本 · Read before editing
 
 完成 `initialize`、`notifications/initialized` 后调用 `tools/list`。通过 `tools/call` 传入工具名和 `arguments`。下面的 JSON 给出各次调用的参数。工具结果由 `content[0].text` 中的 JSON 返回。先判断 `isError`。

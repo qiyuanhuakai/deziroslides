@@ -84,3 +84,38 @@ func TestCompareVisualEvidenceAndEndpointPadding(t *testing.T) {
 		t.Fatal(found)
 	}
 }
+
+func TestClockDrivenStop(t *testing.T) {
+	for _, name := range []string{"sine", "linear", "tangent"} {
+		for _, clock := range []bool{true, false} {
+			doc, err := store.NewExample(name, "en", "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !clock {
+				scene := store.Find(doc, "scenes", "scene")
+				delete(scene, "diagrams")
+				delete(scene, "bindings")
+			}
+			plan, err := store.Compile(doc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			d, err := exporter.PlanDelivery(plan, "png", exporter.Options{Visual: true, States: "all"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			out := O{}
+			Report(plan, d, nil, 0, out, len(d.States), false)
+			empty := false
+			for _, v := range store.List(store.Obj(out["layout"])["issues"]) {
+				if store.Obj(v)["code"] == "EMPTY_STOP" {
+					empty = true
+				}
+			}
+			if empty == clock {
+				t.Fatalf("%s clock=%v, empty=%v", name, clock, empty)
+			}
+		}
+	}
+}

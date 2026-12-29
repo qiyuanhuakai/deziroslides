@@ -33,7 +33,7 @@ func TestWorkspacePersistence(t *testing.T) {
 	w.Frame()
 	data, err := os.ReadFile(file)
 	var saved desktop.WorkspaceProfiles
-	if err != nil || json.Unmarshal(data, &saved) != nil || !saved.Equal(shell.LayoutSnapshot()) || saved.Motion.LeftWidth != 284 || saved.Motion.Left != "linksNav" {
+	if err != nil || json.Unmarshal(data, &saved) != nil || !saved.Equal(shell.LayoutSnapshot()) || saved.Motion.LeftWidth != 284 || saved.Motion.Left != "treeNav" {
 		t.Fatal(err, string(data), shell.LayoutSnapshot())
 	}
 	if strings.Contains(string(data), "document") || strings.Contains(string(data), e.h.doc.Read().DocumentID()) && e.h.doc.Read().DocumentID() != "" {

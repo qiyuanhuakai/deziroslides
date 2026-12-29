@@ -24,6 +24,7 @@
     "write": {"zh":"描绘轮廓","en":"Write outlines","group":"geometry","channel":"stroke"},
     "follow": {"zh":"跟随目标","en":"Follow","group":"geometry","channel":"position"},
     "keyframes": {"zh":"属性关键帧","en":"Property keyframes","group":"geometry","channel":"property"},
+    "shapePath": {"zh":"轮廓形变与裁切","en":"Path morph and trim","group":"geometry","channel":"shape"},
     "path": {"zh":"沿路径移动","en":"Move on path","group":"geometry","channel":"position"},
     "indicate": {"zh":"圈注","en":"Indicate","group":"emphasis","channel":"indicate"},
     "surround": {"zh":"包围框","en":"Surround","group":"emphasis","channel":"indicate"},
@@ -160,9 +161,10 @@
       "properties": {
         "version": {"const":1},
         "id": {"type":"string","minLength":1,"maxLength":512},
-        "kind": {"enum":["fade","float","wipe","paragraphs","levels","dim","reveal","magnify","compare","spotlight","rows","columns","rowHighlight","grow","line","count","dataMorph","max","trace","write","follow","keyframes","path","indicate","surround","pulse","color","underline","fadeOut","collapse","transform","match","split","merge","copyTransform","unfold","reflow","mask","camera.focus","camera.move","camera.orbit","camera.track","camera.front","camera.restore","camera.depth","layout","particles","glow","flow","blur","shadow"]},
+        "kind": {"enum":["fade","float","wipe","paragraphs","levels","dim","reveal","magnify","compare","spotlight","rows","columns","rowHighlight","grow","line","count","dataMorph","max","trace","write","follow","keyframes","path","shapePath","indicate","surround","pulse","color","underline","fadeOut","collapse","transform","match","split","merge","copyTransform","unfold","reflow","mask","camera.focus","camera.move","camera.orbit","camera.track","camera.front","camera.restore","camera.depth","layout","particles","glow","flow","blur","shadow"]},
         "targets": {"type":"array","items":{"type":"string","minLength":1,"maxLength":512},"maxItems":1024,"uniqueItems":true},
         "to": {"oneOf":[{"type":"string","minLength":1,"maxLength":512},{"type":"array","items":{"type":"string","minLength":1,"maxLength":512},"maxItems":1024,"uniqueItems":true}]},
+        "shapeKeys":{"type":"array","minItems":2,"maxItems":128,"items":{"$ref":"#/$defs/shapeKey"}},
         "property": {"enum":["position","x","y","z","w","h","scale","rotateZ","rotateX","rotateY","transform","opacity","visible","style.bg","style.color","style.fontSize","style.strokeWidth","edge.control","anchor.offset","camera.focus","camera.zoom","camera.roll","camera.tiltX","camera.tiltY"]},
         "keys": {"type":"array","minItems":2,"maxItems":512,"items":{"$ref":"#/$defs/key"}},
         "blend": {"enum":["replace","add"]},
@@ -256,12 +258,22 @@
       "patternProperties": {"^x-":{}},
       "additionalProperties": false
     },
+    "shapeKey":{
+      "type":"object","required":["t","points"],"additionalProperties":false,
+      "properties":{
+        "t":{"type":"number","minimum":0,"maximum":1},"closed":{"type":"boolean"},"keepStart":{"type":"boolean"},
+        "trim":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number","minimum":0,"maximum":1}},
+        "order":{"type":"array","minItems":1,"maxItems":32,"uniqueItems":true,"items":{"type":"integer","minimum":0,"maximum":31}},
+        "points":{"type":"array","minItems":2,"maxItems":512,"items":{"$ref":"#/$defs/pathVertex"}}
+      }
+    },
     "pathVertex": {
       "type":"object","required":["x","y"],
       "properties":{
         "x":{"type":"number","minimum":0,"maximum":1},"y":{"type":"number","minimum":0,"maximum":1},
         "inX":{"type":"number","minimum":-2,"maximum":3},"inY":{"type":"number","minimum":-2,"maximum":3},
-        "outX":{"type":"number","minimum":-2,"maximum":3},"outY":{"type":"number","minimum":-2,"maximum":3}
+        "outX":{"type":"number","minimum":-2,"maximum":3},"outY":{"type":"number","minimum":-2,"maximum":3},
+        "move":{"type":"boolean"},"close":{"type":"boolean"}
       },
       "dependentRequired":{"inX":["inY"],"inY":["inX"],"outX":["outY"],"outY":["outX"]},
       "additionalProperties":false

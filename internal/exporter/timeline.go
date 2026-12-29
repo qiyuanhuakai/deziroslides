@@ -163,6 +163,11 @@ func planMovie(plan *store.Plan, format string, o Options) (*Delivery, error) {
 	if err != nil {
 		return nil, err
 	}
+	// This is a timeline, not a sequence of independent stills. It samples
+	// motion and replays recorded interactions at their original times.
+	d.Warnings = slices.DeleteFunc(d.Warnings, func(w store.Problem) bool {
+		return w.Code == "STATIC_MOTION" || w.Code == "STATIC_INTERACTION"
+	})
 	o.Language = d.Options.Language
 	d.Options = o
 	d.Format = format

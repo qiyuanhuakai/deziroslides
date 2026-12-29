@@ -67,7 +67,8 @@ function plan(...actions: Obj[]): Plan {
   };
 }
 test("all styles and channels can be scrambled, serialized and reversed on one timeline", () => {
-  assert.equal(Object.keys(actions).length, 51);
+  assert.equal(Object.keys(actions).length, 52);
+  assert.equal(actions.shapePath.channel, "shape");
   for (const [style, s] of Object.entries(styles)) {
     const p = plan(
       { ...s, style, kind: "float" },

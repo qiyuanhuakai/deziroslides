@@ -48,6 +48,10 @@ func stopTime(d *exporter.Delivery, v exporter.Still) float64 {
 }
 func frameOptions(d *exporter.Delivery, s exporter.Still) O {
 	opts := O{}
+	if d.Plan != nil && d.Width > 0 && d.Height > 0 {
+		w, h := store.Viewport(d.Plan.Doc)
+		opts["viewportScale"] = min(float64(d.Width)/w, float64(d.Height)/h)
+	}
 	if s.Build {
 		opts["contentOnly"] = true
 	}

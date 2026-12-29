@@ -14,6 +14,7 @@ import (
 )
 
 type seqPose struct {
+	next          *nextPose
 	start, finish map[string]O
 	rev           uint64
 }
@@ -79,10 +80,13 @@ func (t *motionTimeline) drawScene(p *ui.Painter, tr canvasTransform, ink s.Colo
 		drawSeqArrow(p, a, b, ink)
 		return true
 	}
-	if t.pose != nil || t.onion {
+	if t.pose != nil && !t.isNextPose() || t.onion {
 		for _, id := range t.selection {
 			src := t.cv.Plan.At(max(0, t.source-1)).S.Elements[id]
 			if t.pose != nil {
+				if t.isNextPose() && t.pose.next.pending[id] != nil {
+					continue
+				}
 				src = t.pose.start[id]
 			}
 			if src != nil {
@@ -398,6 +402,10 @@ func (t *motionTimeline) inspector() {
 		t.change.Get()
 		p := t.h.prefs
 		if t.pose != nil {
+			if t.isNextPose() {
+				t.nextPoseOptions()
+				return
+			}
 			ui.Text(t.msg("seqPoseMode")).Style(s.FontWeight(s.Bold))
 			ui.Text(t.notice.Get).Style(s.Width(s.Fill), s.FontSize(12))
 			ui.Row().Style(centeredRow, s.Wrap(true)).Children(func() {
@@ -447,15 +455,9 @@ func (t *motionTimeline) inspector() {
 		}
 		ui.Divider()
 		small(t.msg("seqLegend"))
-		n := 0
 		for _, l := range t.lanes {
 			if t.filter && len(t.selection) > 0 && !t.related(l) {
 				continue
-			}
-			n++
-			if n > 10 {
-				small(fmt.Sprintf(t.msg("seqSeeAll"), len(t.lanes)))
-				break
 			}
 			text := fmt.Sprintf("%s   ·   %s    %d ms", l.visualName(t), t.label(l.owner), l.end-l.start)
 			p.ToolKey(text, slices.Contains(t.selected, l.uid), func() { t.selectLane(l, false, true); t.reveal(l) }).Style(s.Width(s.Fill), s.Overflow(s.Clip)).Tooltip(text)

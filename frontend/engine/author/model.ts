@@ -67,6 +67,8 @@ export const suitable = (o: Obj | undefined, k: Kind) => {
     return ["text", "markdown", "shape", "equation", "code"].includes(type);
   if (["magnify", "compare"].includes(k))
     return ["image", "svg", "figure"].includes(type);
+  if (k === "shapePath")
+    return type === "shape" && ["freeform", "polyline"].includes(o.shape);
   if (k === "flow") return type === "edge";
   if (type === "edge")
     return ["trace", "fade", "fadeOut", "particles", "glow", "color"].includes(
@@ -278,6 +280,41 @@ export function makeRows(
           { t: 0, value: start, ease: "smooth" },
           { t: 0.5, value: peak, ease: "smooth" },
           { t: 1, value: start },
+        ],
+      }),
+    ];
+  }
+  if (kind === "shapePath") {
+    const raw = o?.appearance?.geometry ?? o?.["x-appearance"]?.geometry;
+    const points =
+      raw?.points ??
+      (o?.shape === "polyline"
+        ? [
+            { x: 0, y: 0.85 },
+            { x: 0.26, y: 0.19 },
+            { x: 0.65, y: 0.78 },
+            { x: 1, y: 0.15 },
+          ]
+        : [
+            { x: 0, y: 0.85, outX: 0.07, outY: 0.15 },
+            { x: 0.48, y: 0.5, inX: 0.32, inY: 0, outX: 0.65, outY: 1 },
+            { x: 1, y: 0.15, inX: 0.9, inY: 0.8 },
+          ]);
+    const closed = !!raw?.closed;
+    const next = points.map((p: Obj) => {
+      const q = { ...p };
+      for (const key of ["x", "inX", "outX"])
+        if (typeof q[key] === "number") q[key] = 0.5 + (q[key] - 0.5) * 0.72;
+      return q;
+    });
+    return [
+      create({
+        targets: [targets[0]],
+        ease: "linear",
+        durationMs: 1200,
+        shapeKeys: [
+          { t: 0, points, closed },
+          { t: 1, points: next, closed },
         ],
       }),
     ];

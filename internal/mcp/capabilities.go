@@ -13,6 +13,8 @@ import (
 // The schema exposed through tools/list and get_capabilities is built from
 // the same command set as the transaction executor. Optional fields use ?.
 var arguments = map[string]string{
+	"pair_terms":         "scene_id step_id from to ?pairs ?copy ?emphasis ?duration_ms ?at",
+	"rebuild_algorithm":  "scene_id ?kind ?input ?events ?route ?stops ?language ?alignment",
 	"sync_members":       "scene_id members ?anchor_id ?columns ?gap ?row_gap ?remove_ids ?step_id ?stagger_ms",
 	"duplicate_instance": "scene_id instance_id ?step_id ?copy_data",
 	"derive_route":       "scene_id target_route stops ?source_route ?title ?preserve_source",
@@ -50,6 +52,28 @@ func CommandCatalog() O {
 	return O{"command_names": store.CommandNames(), "command_schema": commandSchema(), "schema_version": store.PresentationVersion}
 }
 
+// Both the non-mutating preview and the command describe the same input.
+// IDs can be omitted in a simple integer list, but are needed to distinguish
+// records when more than one correspondence is possible.
+func algorithmArgs() O {
+	id := O{"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"}
+	value := O{"type": "integer", "minimum": -999, "maximum": 999}
+	return O{
+		"scene_id":  O{"type": "string", "minLength": 1},
+		"kind":      O{"enum": []string{"insertion", "bubble", "trace"}},
+		"route":     O{"enum": []string{"full", "brief"}},
+		"alignment": O{"enum": []string{"move", "compare"}, "description": "For a paired comparison, align by inversions removed or completed comparisons."},
+		"language":  O{"enum": []string{"zh", "en"}},
+		"input": O{"type": "array", "minItems": 1, "maxItems": 16, "items": O{"oneOf": []O{value,
+			{"type": "object", "required": []string{"value"}, "properties": O{"id": id, "value": value}}}}},
+		"events": O{"type": "array", "minItems": 1, "maxItems": 512, "items": O{
+			"type": "object", "required": []string{"id", "kind", "order"}, "properties": O{
+				"id": id, "kind": O{"enum": []string{"compare", "move", "insert", "done"}},
+				"a": id, "b": id, "caption": O{"type": "string", "maxLength": 256},
+				"order": O{"type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true, "items": id}}}},
+		"stops": O{"type": "array", "maxItems": 512, "uniqueItems": true, "items": id, "description": "Event IDs in order, ending with the final done event."},
+	}
+}
 func commandSchema() O {
 	variants := []O{}
 	for _, name := range store.CommandNames() {
@@ -64,6 +88,15 @@ func commandSchema() O {
 			}
 			rule := O{"type": "string", "minLength": 1}
 			switch k {
+			case "duration_ms", "at":
+				rule = O{"type": "integer", "minimum": 0, "maximum": 600000}
+			case "copy":
+				rule = O{"type": "boolean"}
+			case "from", "to", "emphasis":
+				rule = O{"type": "array", "items": O{"type": "string"}, "uniqueItems": true, "maxItems": 128}
+			case "pairs":
+				rule = O{"type": "array", "maxItems": 128, "items": O{"type": "object", "required": []string{"kind", "from", "to"}, "properties": O{
+					"kind": O{"enum": strings.Fields("match copyTransform merge split fadeOut fade")}, "from": O{"type": "array", "items": O{"type": "string"}}, "to": O{"type": "array", "items": O{"type": "string"}}}}}
 			case "replacement":
 				if name == "replace_text" || name == "edit_text_range" {
 					delete(rule, "minLength")
@@ -144,11 +177,16 @@ func commandSchema() O {
 			case "collection":
 				values := "scenes themes masters layouts assets datasets references routes variables links entities components outline"
 				if strings.HasSuffix(name, "scene_item") {
-					values = "events views stages layers planes variables containers namedViews occurrences relations beats overrides instances controls"
+					values = "events views stages layers planes variables containers namedViews occurrences relations beats overrides instances controls diagrams"
 				}
 				rule = O{"enum": strings.Fields(values)}
 			}
 			props[k] = rule
+		}
+		if name == "rebuild_algorithm" {
+			for key, rule := range algorithmArgs() {
+				props[key] = rule
+			}
 		}
 		variant := O{"properties": props, "required": required}
 		if name == "update_content" {
@@ -173,7 +211,7 @@ func commandSchema() O {
 func (s *Service) capabilities() O {
 	return O{"authoring": s.authorCapabilities(), "schema_version": store.PresentationVersion, "command_names": store.CommandNames(), "command_schema": commandSchema(),
 		"document_schema": json.RawMessage(contract.Presentation), "motion_schema": json.RawMessage(contract.Motion), "motion_version": 1, "legacy_schema": json.RawMessage(contract.Document),
-		"layouts": store.Layouts, "content_features": []string{dzs.Direct, dzs.Sequence}, "content_types": strings.Fields("shape group text edge markdown image svg code equation table chart figure citation reference"),
+		"layouts": store.Layouts, "content_features": []string{dzs.Direct, dzs.Sequence, dzs.Parameters, dzs.Diagrams, dzs.Algorithm, dzs.ShapePath}, "content_types": strings.Fields("shape group text edge markdown image svg code equation table chart figure citation reference"),
 		"selectors": strings.Fields("slide_id scene_id view_id step_id step_index stop route"), "export_enabled": s.Export != nil,
 		"export": O{"formats": strings.Fields("html pdf png pptx mp4 sequence"), "movie": O{"timing": strings.Fields("animation fixed rehearsal recording"), "fps": []int{30, 60}, "resolution": strings.Fields("720p 1080p 4k"), "quality": strings.Fields("standard high"), "sequence": true, "opts": strings.Fields("from to hold_ms recording_id visits narration laser annotations background transparent"), "microphone": false}, "preflight": true, "detailed": true, "renderer": strings.Fields("auto mygo web"), "pptx": O{
 			"modes": strings.Fields("image editable motion"), "default": "image", "text": strings.Fields("editable layout"), "morph": strings.Fields("auto off"), "video": true, "play": strings.Fields("click auto"), "clips": "page.step[]", "native": strings.Fields("text shape connector table path image group none"), "raster": "scene/id[]", "motion_default_states": "all", "report": "pptx.pages"}}}

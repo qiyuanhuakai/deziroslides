@@ -94,7 +94,10 @@ func sameInspector(old, next inspectorView) bool {
 func (p panel) inspectorTabs(hasPage bool) {
 	tabs := []string{"properties", "motion", "layers"}
 	if hasPage {
-		tabs = []string{"properties", "motion", "relationsTab", "layers"}
+		tabs = []string{"properties", "motion"}
+		if p.Workspace() == ReviewWorkspace {
+			tabs = append(tabs, "reviewPanel")
+		}
 	}
 	ui.Column().Style(s.Align(s.Stretch), s.Padding(p.Metrics().Padding, 10), s.NoShrink(true)).Children(func() {
 		p.PanelTabs("inspector", tabs, p.tab, func() { p.inspectorScroll.ScrollTo(0, 0) })
@@ -105,7 +108,7 @@ func (p panel) inspector() {
 	tab := p.tab.Get()
 	// PanelTabs displays the first available tab in single-scene files.
 	// Keep the preferred tab so opening a book restores its links view.
-	if tab == "relationsTab" && p.PageID == "" {
+	if tab == "reviewPanel" && p.PageID == "" {
 		tab = "properties"
 	}
 	var part func()
@@ -129,6 +132,10 @@ func (p panel) inspector() {
 			if p.Workspace() == MotionWorkspace {
 				p.workspaceTools()
 			}
+			if p.PageID != "" && p.AnimationPane != nil {
+				p.AnimationPane()
+				return
+			}
 			if p.PageID != "" {
 				ui.Row().Style(row).Children(func() {
 					p.button("eventsEditor", false, func() { p.Do("author", "eventsEditor") }).Disabled(p.ReadOnly)
@@ -136,7 +143,7 @@ func (p panel) inspector() {
 				})
 			}
 			p.effects()
-		case "relationsTab":
+		case "reviewPanel":
 			if p.Workspace() == ReviewWorkspace {
 				p.workspaceTools()
 			}

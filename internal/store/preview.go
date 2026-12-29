@@ -49,11 +49,12 @@ func (p *Plan) InspectScene(id string) (*Plan, error) {
 				info[k] = sc[k]
 			}
 		}
+		b.parameterControls(sc, info, false)
 		runtimeLayout(sc, info)
 		if root := b.Roots[sid]; root != nil && Str(info["title"]) == "" {
 			info["title"] = root["title"]
 		}
-		for _, k := range []string{"events", "bindings"} {
+		for _, k := range []string{"events", "bindings", "diagrams"} {
 			_ = b.fieldAccess(info[k], sc, tables, true)
 		}
 		maps.Copy(assets, Obj(Obj(b.Scenes[sid].Doc["meta"])["x-assets"]))
@@ -97,4 +98,23 @@ func (p *Plan) InspectScene(id string) (*Plan, error) {
 	meta["x-variables"] = p.Doc["variables"]
 	meta["x-links"] = p.Doc["links"]
 	return &out, nil
+}
+
+// NeedsRuntime covers both explicit live bindings and controls derived from
+// a component. Thumbnail, authoring and playback must use the same projection.
+func (b *Book) NeedsRuntime(sc O) bool {
+	for _, field := range []string{"views", "bindings", "events", "controls", "diagrams"} {
+		if len(List(sc[field])) != 0 {
+			return true
+		}
+	}
+	for _, raw := range List(sc["instances"]) {
+		def := b.Get("components", Str(Obj(raw)["componentId"]))
+		for _, p := range List(def["parameters"]) {
+			if Obj(p)["presenter"] == true || Has(Obj(p), "variableId") {
+				return true
+			}
+		}
+	}
+	return false
 }

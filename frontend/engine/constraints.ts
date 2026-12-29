@@ -1,4 +1,5 @@
 import type { Frame, Obj, State } from "./plan";
+import { shapeOf } from "./shapeGeometry";
 import { geometry } from "./project";
 import { Affine } from "./matrix";
 import { fitCamera } from "./spatial";
@@ -96,6 +97,12 @@ function world(s: State, id?: string) {
   return m;
 }
 
+function portOn(source: Obj, port: number) {
+  const pos = shapeOf(source)?.ports;
+  if (!pos?.length) return;
+  return pos[port === -1 ? pos.length - 1 : port];
+}
+
 // Follow offsets live in the target parent's space. Screen labels use
 // projected coordinates instead, including the active camera.
 export function placementOffset(
@@ -110,6 +117,17 @@ export function placementOffset(
   const a = s.elements[source],
     o = s.elements[target];
   if (!a || !o) return {};
+  if (params.port != null) {
+    const anchor = portOn(a, params.port);
+    if (!anchor) return {};
+    params = {
+      ...params,
+      u: anchor[0],
+      v: anchor[1],
+      targetU: params.targetU ?? 0.5,
+      targetV: params.targetV ?? 0.5,
+    };
+  }
   if (screen) {
     const boxes = geometry({ state: s, fx: new Map() }, w, h);
     const from = boxes.get(source)?.point(params.u ?? 0.5, params.v ?? 0.5),
@@ -171,8 +189,9 @@ export function constrain(
     type,
     targetId: id,
     sourceIds: ids,
-    params: p,
+    params: rawParams,
   } of program) {
+    let p = rawParams;
     if (index < first || index > last) continue;
     if (type === "fit") {
       const valid = ids.filter(
@@ -213,6 +232,20 @@ export function constrain(
         o.to = b.id;
       }
       continue;
+    }
+    if (p.port != null) {
+      const anchor = portOn(a, p.port);
+      if (!anchor || a.visible === false) {
+        o.visible = false;
+        continue;
+      }
+      p = {
+        ...p,
+        u: anchor[0],
+        v: anchor[1],
+        targetU: p.targetU ?? 0.5,
+        targetV: p.targetV ?? 0.5,
+      };
     }
     if (type === "anchor") {
       o["x-anchor"] = {

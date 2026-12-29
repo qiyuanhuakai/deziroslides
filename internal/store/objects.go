@@ -97,6 +97,9 @@ func CopyObjects(p *Plan, sid string, index int, ids []string) (O, error) {
 	subsetSemantics(p.Book.Get("scenes", sid), sc, selected, true)
 	copyRules(p.Doc, clip)
 	copyParameters(p, clip)
+	if rows := copyComponentMotion(p.Doc, p.Book.Get("scenes", sid), sc, local); len(rows) > 0 {
+		clip["componentMotion"] = rows
+	}
 	walkFields(sc, func(parent O, key, kind string) {
 		if !slices.Contains([]string{"assets", "references", "datasets", "components", "entities"}, kind) {
 			return
@@ -207,7 +210,13 @@ func pasteObjectsAt(d O, plan *Plan, sid string, index int, scope string, batch 
 		return e
 	})
 	if err == nil {
-		pasteSemantics(d, clip, Find(d, "scenes", sid), sc, names)
+		dest := Find(d, "scenes", sid)
+		pasteSemantics(d, clip, dest, sc, names)
+		first := 0
+		if scope != "global" {
+			first = index
+		}
+		err = pasteComponentMotion(dest, sc, names, List(clip["componentMotion"]), first, same && source == sid)
 	}
 	return selected, err
 }

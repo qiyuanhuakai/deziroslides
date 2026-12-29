@@ -461,7 +461,7 @@ func TestSequenceInteractivePreview(t *testing.T) {
 	s := e.seq
 	before := store.Digest(e.h.doc.Read().Doc)
 	rev := e.cv.Revision
-	s.toggle(1)
+	s.playPane("seqAcross")
 	w.Frame()
 	if !s.interactive() || !e.previewing.Peek() || s.playing || s.active() {
 		t.Fatal("static preview unavailable", s.interactive(), s.notice.Peek(), s.playIndex)

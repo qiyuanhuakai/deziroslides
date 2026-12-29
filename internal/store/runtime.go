@@ -8,7 +8,7 @@ import (
 
 // The standalone player only needs the interaction declarations. Do not
 // transport notes, editing extensions or unused table columns with them.
-var runtimeFields = []string{"events", "controls", "views", "bindings", "variables", "layers", "stages", "title", "planes", "spatial", "description", "mode", "initialViewIds", "linked", "arrangement", "namedViews", "sync", "viewLayout"}
+var runtimeFields = []string{"events", "diagrams", "controls", "views", "bindings", "variables", "layers", "stages", "title", "planes", "spatial", "description", "mode", "initialViewIds", "linked", "arrangement", "namedViews", "sync", "viewLayout"}
 
 func runtimeLayout(scene, info O) {
 	if info["viewLayout"] != nil || len(List(scene["views"])) == 0 {

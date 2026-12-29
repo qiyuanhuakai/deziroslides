@@ -16,6 +16,11 @@ case "${XDG_DATA_HOME:-}" in
 esac
 app="$data/deziroslides/runtime"
 
+# dpkg sorts "~rc.1" before the corresponding final release.
+deb_version() {
+    printf '%s\n' "$1" | sed 's/-rc\./~rc./'
+}
+
 seed() (
     set -e
     umask 077
@@ -29,7 +34,7 @@ seed() (
         current=$("$app/DeziroSlides" --version 2>/dev/null || true)
         case "$current" in
             "DeziroSlides v"*)
-                if dpkg --compare-versions "${current#DeziroSlides v}" gt "$version" ||
+                if dpkg --compare-versions "$(deb_version "${current#DeziroSlides v}")" gt "$(deb_version "$version")" ||
                    { [ -x "$app/bin/dzs" ] && [ "${current#DeziroSlides v}" = "$version" ]; }; then
                     cp "$base/version" "$app/.package-version"
                     exit 0

@@ -163,8 +163,12 @@ func (e *nativeEditor) fieldExplanation(id, key string) (string, string, int) {
 }
 func (e *nativeEditor) timeInspector() {
 	c := &e.clock
+	owner := ui.NewMemo(e.navSource)
 	ui.Dynamic(func() {
+		owner.Get()
+		e.h.shell.Model.Get()
 		c.changed.Get()
+		e.lessonInspector()
 		e.controlInspector()
 		if !e.inTime() || e.cv.Index == 0 {
 			return

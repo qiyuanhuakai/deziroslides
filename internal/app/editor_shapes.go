@@ -113,7 +113,7 @@ func (e *nativeEditor) shapePicker(change bool) error {
 	if e.cv.ReadOnly || e.eval == nil || e.cv.Navigator.Indexing {
 		return errors.New(e.h.prefs.T("readonly"))
 	}
-	if !change && e.cv.Scope == "step-only" {
+	if !change && e.cv.Scope == "step-only" && !e.seq.isNextPose() {
 		return errors.New(e.h.prefs.T("tempCreate"))
 	}
 	t := e.targetTools()
@@ -269,6 +269,15 @@ func (e *nativeEditor) newShapeAt(d *editGesture, k string) error {
 	}
 	id := store.Unique(store.Str(o["type"]))
 	o["id"] = id
+	if e.seq.isNextPose() {
+		if err := e.seq.addPoseObject(o); err != nil {
+			return err
+		}
+		e.rememberShape(k)
+		e.choose([]string{id})
+		e.plane.Focus()
+		return nil
+	}
 	_, err := e.h.changeScene(d.rev, e.h.sceneID, func(doc O, p *store.Plan) error {
 		ed := store.Edit{Doc: doc, Plan: p, Scope: e.h.scope, I: e.cv.Index}
 		ed.Add(o)

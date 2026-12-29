@@ -244,15 +244,41 @@ func (r *report) add(i int, code, id, severity string, confidence float64, evide
 	r.counts[severity]++
 	r.findings = append(r.findings, x)
 }
+
+// Expressions on a diagram or binding can animate a complete step without
+// emitting any imperative operation, keyframe or transition.
+func readsClock(value any) bool {
+	switch x := value.(type) {
+	case O:
+		switch x["time"] {
+		case "stepMs", "localMs", "sceneMs", "stepProgress", "progress":
+			return true
+		}
+		for _, field := range x {
+			if readsClock(field) {
+				return true
+			}
+		}
+	case []any:
+		return slices.ContainsFunc(x, readsClock)
+	}
+	return false
+}
+
 func (r *report) structure() {
 	book := r.plan.Book
 	checked := map[string]bool{}
+	animated := map[string]bool{}
 	for i, s := range r.d.States {
 		if s.Subplan || s.Position != nil || s.Variant != "" {
 			continue
 		}
 		step := r.d.StepAt(s)
-		if s.Step != 0 && len(step.Tracks) == 0 && len(step.Motion) == 0 && len(step.Span) == 0 && step.Transition == nil {
+		if book != nil && !checked[s.Scene] {
+			scene := book.Get("scenes", s.Scene)
+			animated[s.Scene] = readsClock(scene["diagrams"]) || readsClock(scene["bindings"])
+		}
+		if s.Step != 0 && (step.Duration == 0 || !animated[s.Scene]) && len(step.Tracks) == 0 && len(step.Motion) == 0 && len(step.Span) == 0 && step.Transition == nil {
 			r.add(i, "EMPTY_STOP", "", "advice", .66, O{"duration_ms": step.Duration})
 		}
 		if step.Duration > 0 && step.Duration < 90 {

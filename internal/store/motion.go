@@ -285,6 +285,11 @@ func compileMotion(p *Plan) error {
 			if propertyPaths != nil {
 				propertyPaths[id] = path
 			}
+			if kind == "shapePath" || Has(a, "shapeKeys") {
+				if err := checkShapePath(a, st.S, prevState.S, path); err != nil {
+					return err
+				}
+			}
 			if a["muted"] == true || solo && a["solo"] != true {
 				if kind == "keyframes" {
 					if err := validateProperty(a, *st, prevState, path); err != nil {

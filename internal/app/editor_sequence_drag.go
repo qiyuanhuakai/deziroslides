@@ -447,6 +447,9 @@ func (t *motionTimeline) retime(method string, n int, absolute bool) (map[string
 	return changes, cmds, draft, nil
 }
 func (t *motionTimeline) key(ev ui.KeyEvent) bool {
+	if t.pose == nil && t.reorderKey(ev) {
+		return true
+	}
 	if t.trialKey(ev) {
 		return true
 	}

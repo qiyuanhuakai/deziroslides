@@ -75,10 +75,12 @@ func checkVariable(def O, where string) error {
 }
 
 type expressions struct {
-	book  *Book
-	scene O
-	vars  map[string]O
-	keys  map[string]bool
+	book      *Book
+	scene     O
+	vars      map[string]O
+	keys      map[string]bool
+	remaining int
+	diagram   bool
 }
 
 func bindingKey(o O) string {
@@ -112,7 +114,11 @@ func (b *Book) rules(scene O, where string) (*expressions, error) {
 	return rules, nil
 }
 func (r *expressions) expr(value any, path string, depth int) error {
-	if depth > 48 {
+	if depth == 0 {
+		r.remaining = 2048
+	}
+	r.remaining--
+	if depth > 48 || r.remaining < 0 {
 		return issue("EXPRESSION_LIMIT", path)
 	}
 	if scalarValue(value) {
@@ -134,7 +140,8 @@ func (r *expressions) expr(value any, path string, depth int) error {
 		lo, hi := 2, 2
 		switch op {
 		case "eq", "ne", "lt", "gt", "gte", "lte", "add", "sub", "mul", "div", "min", "max", "contains":
-		case "not", "count":
+		case "vec", "dot", "vadd", "vsub", "vscale", "pow", "atan2Rad":
+		case "not", "count", "sinRad", "cosRad", "tanRad", "sinDeg", "cosDeg", "tanDeg", "sqrt", "abs", "log", "exp", "vx", "vy", "norm":
 			lo, hi = 1, 1
 		case "if":
 			lo, hi = 3, 3
@@ -155,7 +162,27 @@ func (r *expressions) expr(value any, path string, depth int) error {
 	}
 	switch {
 	case Has(o, "var"):
+	case Has(o, "time"):
+		if !slices.Contains([]string{"sceneMs", "stepMs", "localMs", "progress", "stepProgress"}, Str(o["time"])) {
+			return issue("INVALID_EXPRESSION", path+"/time")
+		}
+	case Has(o, "memberIndex"):
+		if o["memberIndex"] != true {
+			return issue("INVALID_EXPRESSION", path+"/memberIndex")
+		}
+	case Has(o, "field"):
+		id, k := Str(o["targetId"]), Str(o["field"])
+		if Definition(r.scene, id) == nil || !slices.Contains(strings.Fields("x y w h z scale rotateX rotateY rotateZ visible opacity style.radius style.fontSize style.borderWidth"), k) || Has(o, "read") && o["read"] != "base" && o["read"] != "final" {
+			return issue("DANGLING_BINDING", path+"/field", id, k)
+		}
+	case Has(o, "pointId"):
+		if !r.diagram || !slices.Contains([]string{"x", "y"}, Str(o["coordinate"])) {
+			return issue("INVALID_EXPRESSION", path+"/pointId")
+		}
 	case Has(o, "input"):
+		if r.diagram && o["input"] == "t" {
+			return nil
+		}
 		if !slices.Contains([]string{"elementId", "viewId", "selection", "key", "x", "y", "dx", "dy", "value"}, Str(o["input"])) {
 			return issue("INVALID_EXPRESSION", path+"/input")
 		}

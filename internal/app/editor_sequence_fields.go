@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
+	"math"
 	"slices"
 	"strings"
 )
@@ -101,6 +102,20 @@ func (t *motionTimeline) fieldKey(prop string) (string, string, func()) {
 			if l.raw["property"] != prop || t.locked(l) || t.head+t.offset < l.start || t.head+t.offset > l.end {
 				help = fmt.Sprintf(t.msg("seqDrivenField"), l.visualName(t))
 			}
+		}
+		if t.auto {
+			from := min(t.recordFrom, t.head+t.offset)
+			if lane := t.fieldTrack(id, prop); lane != nil {
+				start, end := targetInterval(lane.spec, lane.start, lane.end, id)
+				from = int(start)
+				for _, v := range store.List(lane.raw["keys"]) {
+					at := int(math.Round(start + store.Num(store.Obj(v)["t"], 0)*(end-start)))
+					if at < t.head+t.offset && at >= from {
+						from = at
+					}
+				}
+			}
+			help = fmt.Sprintf(t.msg("recordSpan"), from, t.head+t.offset) + " · " + help
 		}
 		if glyph == "" {
 			glyph, tip = g, help

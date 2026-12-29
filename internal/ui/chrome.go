@@ -18,6 +18,7 @@ var symbols = map[string]string{
 	"fontUp":        "M3 19L9 5L15 19 M5 15H13 M16 8L19 5L22 8",
 	"fontDown":      "M3 19L9 5L15 19 M5 15H13 M16 5L19 8L22 5",
 	"paintStyle":    "M4 4H17V10H4Z M17 7H21V13H12V16 M10 16H14V21H10Z",
+	"shapeTrack":    "M3 19 C3 2 21 22 21 5 M3 19 L9 3 M15 21 L21 5 M7 3 H11 M13 21 H17",
 	"addMotion":     "M3 4L16 12L3 20Z M18 3V9 M15 6H21",
 	"crop":          "M6 2V18H22 M2 6H18V22 M10 14L21 3",
 	"ratioLock":     "M5 10H19V20H5Z M8 10V7C8 1 16 1 16 7V10 M12 14V16",
@@ -127,6 +128,9 @@ func init() {
 		icons[k] = v
 	}
 	icons["current"] = icons["fromPage"]
+	icons["up"], icons["down"] = icons["expandTimeline"], icons["collapseTimeline"]
+	icons["motionBrush"], icons["replaceText"] = icons["paintStyle"], icons["swap"]
+	icons["overview"], icons["entryView"], icons["stop"] = icons["grid"], icons["show"], icons["seqStop"]
 	icons["expandNotes"], icons["collapseNotes"] = icons["expandTimeline"], icons["collapseTimeline"]
 	icons["removeOp"], icons["delete"] = icons["delStep"], icons["delStep"]
 	icons["picture"], icons["markdown"] = icons["image"], icons["text"]
@@ -340,7 +344,7 @@ func (p panel) header(state toolState, compact, small bool) {
 			p.Do(k, "")
 		})
 		author := func(k string) { p.Do("author", k) }
-		p.toolMenu("insertMenu", []string{"image", "dateTime", "masters", "fileInsert", "table", "chart", "equation", "code", "markdown", "figure", "citation", "reference", "bibliography", "autoAgenda"}, func(k string) {
+		p.toolMenu("insertMenu", []string{"image", "dateTime", "masters", "fileInsert", "table", "chart", "equation", "scienceExamples", "code", "markdown", "figure", "citation", "reference", "bibliography", "autoAgenda"}, func(k string) {
 			if k == "fileInsert" {
 				p.Do(k, "")
 			} else {
@@ -363,7 +367,7 @@ func (p panel) header(state toolState, compact, small bool) {
 			}
 		})
 		p.toolMenu("interactionMenu", []string{"eventsEditor", "dataBindings", "subsceneLibrary", "compareEditor", "semanticLinks", "simulateEvents"}, author)
-		p.toolMenu("motionMenu", []string{"motionEditor", "motionTransition", "motionArrange", "motionStyle", "motionLibrary", "spaceMap", "motionAdvanced", "add", "timeEditor", "spaceMotion", "spacePlanes", "spaceTags", "spaceLayers", "spaceStyle", "pagePreview", "preview", "current"}, func(k string) {
+		p.toolMenu("motionMenu", []string{"motionEditor", "termEditor", "motionTransition", "motionArrange", "motionStyle", "motionLibrary", "spaceMap", "motionAdvanced", "add", "timeEditor", "spaceMotion", "spacePlanes", "spaceTags", "spaceLayers", "spaceStyle", "pagePreview", "preview", "current"}, func(k string) {
 			switch k {
 			case "add", "preview", "current":
 				p.Do(k, "")
@@ -640,7 +644,12 @@ func (p panel) bottom(rail int) {
 						p.iconButton("delStep", false, p.ReadOnly || p.Index == 0, p.run("delStep"))
 					}
 				}
-				if !static && !compact && rail > 0 {
+				if p.PageID != "" {
+					p.ToolMenu("＋ "+p.T("nextPose"), []Choice{
+						{ID: "inheritPose", Label: p.T("inheritPose")},
+						{ID: "add", Label: p.T("blankStop")},
+					}, func(k string) { p.Do(k, "") }).Disabled(p.ReadOnly).Label(p.T("add")).Tooltip(p.T("nextPose"))
+				} else if !static && !compact && rail > 0 {
 					p.iconButton("add", false, p.ReadOnly, p.run("add"))
 				} else {
 					p.action("add", p.ReadOnly)

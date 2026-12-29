@@ -10,7 +10,7 @@ const [
 if (
   !/^(windows|linux)$/.test(os) ||
   !/^(amd64|arm64)$/.test(arch) ||
-  !/^\d+\.\d+\.\d+$/.test(version)
+  !/^\d+\.\d+\.\d+(?:-rc\.[1-9]\d{0,3})?$/.test(version)
 )
   throw Error("Bad build target");
 const key = readFileSync("internal/updates/public.key.txt", "utf8").trim();

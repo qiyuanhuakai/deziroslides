@@ -16,7 +16,7 @@ var assets embed.FS
 // self-contained application update also carries these files.
 //
 //go:embed skills/deziro-assembly-animator
-//go:embed docs/cli.md docs/formulas.md docs/mcp.md docs/playhead.md
+//go:embed docs/cli.md docs/formulas.md docs/interactive.md docs/interactive.en.md docs/mcp.md docs/playhead.md
 //go:embed examples/dzs/geometry.dzs examples/dzs/minimal.dzss examples/dzs/minimal.dzst
 //go:embed examples/explore.deziro.json examples/geometry.deziro.json examples/motion-plan.json examples/route.deziro.json examples/typst.deziro.json
 //go:embed scripts/mcp-client.mjs scripts/mcp-explore.mjs scripts/mcp-guide.mjs scripts/mcp-motion.mjs scripts/mcp-workflows.mjs

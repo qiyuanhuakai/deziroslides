@@ -116,6 +116,13 @@ type nativeEditor struct {
 	lastRevealed                         [2]string
 	treeScroll, linkScroll, reviewScroll *ui.ScrollState
 	navFilter                            *ui.Signal[string]
+	wholeTree                            *ui.Signal[bool]
+	componentScope                       *ui.Signal[string]
+	owners                               map[string]*componentOwner
+	foldedObjects                        map[string]bool
+	linksFrom                            string
+	follow                               *followSelection
+	linksOrigin                          *navOrigin
 	dialog                               *ui.Signal[*editDialog]
 	dialogOpen                           *ui.Signal[bool]
 	reviews                              *ui.Signal[int]
@@ -133,11 +140,15 @@ func newNativeEditor(h *host) *nativeEditor {
 		rulers: ui.NewSignal(h.prefs.Rulers), snap: ui.NewSignal(!h.prefs.NoSnap), guides: map[string]guideSet{}, picked: ui.NewSignal(0),
 		treeScroll: ui.NewScrollState(), linkScroll: ui.NewScrollState(), reviewScroll: ui.NewScrollState(), navFilter: ui.NewSignal(""), pageScroll: ui.NewScrollState(), sorterScroll: ui.NewScrollState(), sort: ui.NewSignal(false), collapsed: h.shell.FoldLeft, thumbSize: ui.NewSignal(float32(202)), thumbWidth: h.shell.LeftWidth,
 		dialog: ui.NewSignal[*editDialog](nil), dialogOpen: ui.NewSignal(false), reviews: ui.NewSignal(0)}
+	e.wholeTree = ui.NewSignal(false)
+	e.componentScope = ui.NewSignal("")
+	e.foldedObjects = map[string]bool{}
 	e.clock.changed = ui.NewSignal(uint64(0))
 	e.returnTo = ui.NewSignal[*replayReturn](nil)
 	e.seq = newMotionTimeline(e)
 	h.shell.MotionDock = e.seq.draw
 	h.shell.MotionInspector = e.seq.inspector
+	h.shell.AnimationPane = e.seq.animationPane
 	h.shell.EntryPreview = e.inspectEntry
 	h.shell.EntryTargets = e.entryTargets
 	h.shell.TimeInspector = e.timeInspector
@@ -162,7 +173,15 @@ func newNativeEditor(h *host) *nativeEditor {
 	h.shell.BeforeWorkspace = e.seq.finishPose
 	h.shell.OnWorkspace = func() {
 		if !h.shell.MotionOpen() {
-			e.seq.leave()
+			e.seq.halt()
+			e.seq.auto = false
+			e.seq.pending = ""
+			e.seq.drag = nil
+			e.seq.overview = false
+			if e.seq.mode == "seqAction" && e.cv != nil && e.seq.idx > 0 {
+				e.seq.sampleAt(e.seq.head, nil)
+			}
+			e.seq.touch()
 		} else if e.cv != nil {
 			e.seq.sync(false, true)
 		}
@@ -229,12 +248,15 @@ func (e *nativeEditor) refresh(v CanvasView) {
 	update := changed || reloaded || e.eval == nil
 	sample := update || prev.Index != v.Index || prev.Ortho != v.Ortho
 	if sample {
+		e.owners = nil
+		e.follow = nil
 		e.keyMove = nil
 		if changed || (e.group.Peek() != "" && e.h.local(e.h.doc.Visible()).At(v.Index).S.Elements[e.group.Peek()]["type"] != "group") {
 			e.group.Set("")
 		}
 	}
 	if changed {
+		e.componentScope.Set("")
 		if workspace {
 			if e.returnTo != nil {
 				e.returnTo.Set(nil)
@@ -593,6 +615,7 @@ func (e *nativeEditor) canvas() {
 	})
 	p.ContextMenu(e.plane, nil, e.canvasMenu)
 	e.groupBar()
+	e.seq.captureBadge()
 	e.inlineView()
 	e.starter()
 	e.contextBar()

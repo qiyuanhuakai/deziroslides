@@ -11,7 +11,40 @@ dzs validate talk.dzs --visual --width 1920 --height 1080 --json
 dzs export talk.dzs show.html --reading --verify --json
 ```
 
-`--example` 可选 `flow`、`comparison`、`curve`、`matrix`、`camera` 或 `summary`。`--language en` 创建英文内容。示例数据仅用于教学。运行 `dzs --skill-path` 找到配套指南与中英文示例。
+`--example` 可选 `flow`、`comparison`、`curve`、`matrix`、`camera`、`summary`，也可使用[交互式讲解示例](interactive.md)中的 `sine`、`waves`、`sort`、`sortCompare`、`linear`、`tangent`、`rearrange`、`contours`。`--language en` 创建英文内容。示例数据仅用于教学。运行 `dzs --skill-path` 找到配套指南与中英文示例。
+
+## 修改组件参数
+
+在空目录执行 `dzs new demo.dzs --example sine --language zh`，再运行 `dzs inspect demo.dzs --parameters --json`。从 `components` 中读取场景、实例、当前值、来源和范围。把下列数组保存为 `set.json`。
+
+```json
+[{"type":"set_parameter","scene_id":"scene","instance_id":"model","parameter_id":"amplitude","value":1.6}]
+```
+
+```sh
+dzs apply demo.dzs changed.dzs --commands set.json --json
+dzs inspect changed.dzs --parameters --json
+dzs export changed.dzs demo.html --preflight --json
+```
+
+这个改动覆盖当前实例的振幅。插入现有文稿的示例可能使用不同的 ID，请用实际查询结果填充命令。
+
+## 预览和重建排序步骤
+
+把下列请求保存为 `insert.json`。当有重复值时，显式的记录 ID 能让颜色和标注跟着原记录移动。
+
+```json
+{"scene_id":"scene","input":[0,3,1,3,2],"route":"brief"}
+```
+
+```sh
+dzs new items.dzs --example sort --language en
+dzs inspect items.dzs --algorithms --json
+dzs algorithm items.dzs --request insert.json --dry-run --json
+dzs algorithm items.dzs next.dzs --request insert.json --json
+```
+
+`brief` 按轮次停顿，`full` 按事件停顿。可以把第二个 3 写成 `{"id":"C","value":3}`，其中 `C` 来自原记录。`algorithm` 只写新文件。若 `requires_review` 为真，保留原稿，请作者在编辑器中比较候选。外部事件序列使用 `kind: "trace"` 和与输入匹配的 `events`。
 
 ## 用 Git 管理可编辑源文件
 

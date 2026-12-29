@@ -26,6 +26,19 @@ func (b *Book) validateInteractions(d O, prior *Book) error {
 		scenes = append(scenes, id)
 		where := fmt.Sprintf("/scenes/%d", idx)
 		local := b.Scenes[id]
+		if Has(s, "algorithmComparison") {
+			if _, err := pairedSources(d, s); err != nil {
+				return err
+			}
+		}
+		if Has(s, "algorithm") {
+			if Obj(s["algorithm"]) == nil {
+				return issue("INVALID_ARGUMENT", where+"/algorithm")
+			}
+			if e := checkTrace(Obj(s["algorithm"])); e != nil {
+				return e
+			}
+		}
 		bindings := List(s["bindings"])
 		// Anchor and semantic zoom checks depend on just this immutable
 		// raw scene and its projection. Always revalidate references to
@@ -37,7 +50,7 @@ func (b *Book) validateInteractions(d O, prior *Book) error {
 				bindings = nil
 			}
 			if len(List(s["events"])) == 0 && len(List(s["views"])) == 0 &&
-				len(List(s["variables"])) == 0 && len(bindings) == 0 {
+				len(List(s["variables"])) == 0 && len(List(s["diagrams"])) == 0 && len(bindings) == 0 {
 				continue
 			}
 		} else if err := validateSpace(s, local, where); err != nil {
@@ -51,6 +64,9 @@ func (b *Book) validateInteractions(d O, prior *Book) error {
 		rules, e := b.rules(s, where)
 		if e != nil {
 			return e
+		}
+		if err := rules.checkDiagrams(where + "/diagrams"); err != nil {
+			return err
 		}
 		if len(List(s["views"])) > 12 {
 			return issue("INVALID_COMPARISON", where+"/views", id)
@@ -143,6 +159,12 @@ func (b *Book) validateInteractions(d O, prior *Book) error {
 			walk = func(x any) {
 				switch t := x.(type) {
 				case O:
+					if t["read"] == "final" && Has(t, "field") {
+						source := Str(t["targetId"]) + "." + Str(t["field"])
+						if rules.keys[source] {
+							deps[key] = append(deps[key], source)
+						}
+					}
 					if ref := Str(t["ref"]); ref != "" {
 						deps[key] = append(deps[key], ref)
 					}

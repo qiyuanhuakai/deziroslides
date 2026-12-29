@@ -6,7 +6,7 @@ arch=$(dpkg --print-architecture)
 version=$(node -p 'require("./frontend/package.json").version')
 deb="./dist/DeziroSlides-$version-linux-$arch.deb"
 [[ "$(dpkg-deb -f "$deb" Architecture)" == "$arch" ]]
-[[ "$(dpkg-deb -f "$deb" Version)" == "$version" ]]
+[[ "$(dpkg-deb -f "$deb" Version)" == "${version/-rc./~rc.}" ]]
 prior=$(node packaging/baseline.mjs "linux-$arch.deb")
 echo "Checking upgrade from v$prior to v$version"
 sudo apt-get update -qq

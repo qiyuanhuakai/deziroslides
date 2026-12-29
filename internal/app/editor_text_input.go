@@ -186,6 +186,17 @@ func (x *inlineEdit) node() *stage.Node {
 	return x.shown
 }
 func (e *nativeEditor) liveFrame() *stage.Delta {
+	if d := e.drag; d != nil && d.graph != nil && d.graph.sample != nil && !d.graph.reject {
+		return d.graph.sample
+	}
+	if e.seq.isNextPose() && e.seq.pose.next.preview != nil {
+		return e.seq.pose.next.preview
+	}
+	if e.seq != nil {
+		if picker := e.seq.browser.picker.Peek(); picker != nil && picker.frame != nil && picker.valid() {
+			return picker.frame
+		}
+	}
 	if d := e.editingSource(); d != nil && d.preview != nil && !d.writing && d.rev == e.cv.Revision {
 		return d.preview
 	}

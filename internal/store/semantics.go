@@ -132,12 +132,15 @@ func (b *Book) indexSemantics(d O) error {
 		}
 		for _, v := range List(def["parameters"]) {
 			p := Obj(v)
+			if err := checkParameterDeclaration(p, path+"/parameters/@"+pointer(Str(p["id"]))); err != nil {
+				return err
+			}
 			if !parameterValue(p, p["default"]) {
 				return issue("PARAMETER_TYPE", path+"/parameters", Str(p["id"]))
 			}
 			for _, item := range List(p["bindings"]) {
 				a := Obj(item)
-				if !semanticField(Str(a["property"])) || len(seen) > 0 && !seen[Str(a["slot"])] {
+				if !parameterProperty(a) || len(seen) > 0 && !seen[Str(a["slot"])] {
 					return issue("DANGLING_SLOT", path+"/parameters", Str(p["id"]), Str(a["slot"]))
 				}
 			}
@@ -222,6 +225,7 @@ func (b *Book) resolveSemantics(flat, scene O, path string) error {
 			return err
 		}
 	}
+	declaredParams := map[string]string{}
 	for _, v := range List(scene["instances"]) {
 		ins := Obj(v)
 		cid := Str(ins["componentId"])
@@ -271,6 +275,20 @@ func (b *Book) resolveSemantics(flat, scene O, path string) error {
 			if p["type"] == "image" && b.Get("assets", Str(val)) == nil {
 				return issue("MISSING_ASSET", where, key)
 			}
+			if name := Str(p["variableId"]); name != "" {
+				variable := Find(scene, "variables", name)
+				if variable == nil || !checkValue(variable, val) {
+					return issue("DANGLING_VARIABLE", where, key, name)
+				}
+				if old := declaredParams["var/"+name]; old != "" {
+					return issue("MOTION_CONFLICT", where, old, key, name)
+				}
+				declaredParams["var/"+name] = key
+			} else if p["presenter"] == true {
+				if Find(scene, "variables", componentVarID(Str(ins["id"]), key)) != nil {
+					return issue("DUPLICATE_ID", where, key)
+				}
+			}
 			for _, pair := range List(p["bindings"]) {
 				a := Obj(pair)
 				id := Str(slots[Str(a["slot"])])
@@ -278,7 +296,41 @@ func (b *Book) resolveSemantics(flat, scene O, path string) error {
 				if defs[id] == nil {
 					return issue("DANGLING_SLOT", where, key, Str(a["slot"]))
 				}
-				x := val
+				x := mapParameter(val, a)
+				if p["type"] == "number" && !finiteParam(Num(x, math.NaN())) {
+					return issue("PARAMETER_TYPE", where, key)
+				}
+				if motionBinding(a) {
+					st, act, _, err := parameterAction(flat, a, id)
+					if err != nil {
+						return err
+					}
+					if p["presenter"] == true && (act["kind"] != "particles" || len(List(act["targets"])) != 1) {
+						return issue("INVALID_PROPERTY", where, key, field)
+					}
+					source := "motion/" + Str(st["id"]) + "/" + Str(act["id"]) + "/" + field
+					if old := declaredParams[source]; old != "" {
+						return issue("MOTION_CONFLICT", where, old, key, source)
+					}
+					declaredParams[source] = key
+					if err := applyMotionParameter(flat, a, id, x); err != nil {
+						return err
+					}
+					continue
+				}
+				fieldSource := "field/" + id + "/" + field
+				if old := declaredParams[fieldSource]; old != "" {
+					return issue("MOTION_CONFLICT", where, old, key, fieldSource)
+				}
+				declaredParams[fieldSource] = key
+				if p["presenter"] == true {
+					for _, v := range List(scene["bindings"]) {
+						r := Obj(v)
+						if r["targetId"] == id && r["property"] == field {
+							return issue("MOTION_CONFLICT", where, key, id, field)
+						}
+					}
+				}
 				if p["type"] == "text" && field == "content" {
 					x = html.EscapeString(Str(val))
 				}
@@ -539,6 +591,13 @@ func (b *Book) compileRelations(flat, scene O, defs map[string]O, path string) e
 				}
 				args[k] = p[k]
 			}
+		}
+		if Has(p, "port") {
+			port := Num(p["port"], -2)
+			if (kind != "anchor" && kind != "follow") || port < -1 || port > 4095 || math.Trunc(port) != port {
+				return issue("INVALID_VALUE", where, "port")
+			}
+			args["port"] = port
 		}
 		if a := Str(p["axis"]); a != "" {
 			if a != "x" && a != "y" && a != "both" {

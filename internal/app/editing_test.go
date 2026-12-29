@@ -90,7 +90,7 @@ func TestTimelineAndEffects(t *testing.T) {
 	if !a.HasText("Speaker notes") {
 		t.Fatal(a.Texts())
 	}
-	click("Motion")
+	click(h.model().T("motion"))
 	click("Add effect")
 	click("Highlight")
 	click("Easing")

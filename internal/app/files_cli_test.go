@@ -208,3 +208,46 @@ func TestFirstSpeakerFrameCover(t *testing.T) {
 		t.Fatal("base is no longer addressable", e, base)
 	}
 }
+
+func TestAlgorithmCLI(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "sort.dzs")
+	dst := filepath.Join(dir, "candidate.dzs")
+	req := filepath.Join(dir, "request.json")
+	run := func(args ...string) {
+		t.Helper()
+		if err := filesCLI(args, false); err != nil {
+			t.Fatal(args, err)
+		}
+	}
+	run("new", "--example", "sort", src)
+	run("inspect", src, "--algorithms")
+	before, err := os.ReadFile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, _ := json.Marshal(O{"route": "brief"})
+	if err := os.WriteFile(req, payload, 0600); err != nil {
+		t.Fatal(err)
+	}
+	run("algorithm", src, "--request", req, "--dry-run")
+	run("algorithm", src, dst, "--request", req)
+	if err := filesCLI([]string{"algorithm", src, src, "--request", req}, false); err == nil || store.FileError(err).Code != "CONFLICT" {
+		t.Fatal("overwrote source", err)
+	}
+	after, err := os.ReadFile(src)
+	if err != nil || !bytes.Equal(after, before) {
+		t.Fatal("changed input", err)
+	}
+	project, err := store.OpenProject(dst, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a := project.Origin.Container.Archive; a != nil {
+		defer a.Close()
+	}
+	scene := store.Obj(store.List(project.Doc["scenes"])[0])
+	if len(store.List(scene["steps"])) != 4 || store.Obj(scene["algorithm"])["route"] != "brief" {
+		t.Fatal("wrong route")
+	}
+}

@@ -9,7 +9,7 @@ const [mode, version, directory, verifier = "build/package"] =
   process.argv.slice(2);
 if (
   !["seal", "verify"].includes(mode) ||
-  !/^\d+\.\d+\.\d+$/.test(version) ||
+  !/^\d+\.\d+\.\d+(?:-rc\.[1-9]\d{0,3})?$/.test(version) ||
   !directory
 )
   throw Error(
@@ -36,6 +36,15 @@ const names = [
   "minimal.dzss",
   "DeziroSlides-demo.html",
   "DeziroSlides-report.html",
+  "sine.dzs",
+  "waves.dzs",
+  "sort.dzs",
+  "sortCompare.dzs",
+  "linear.dzs",
+  "tangent.dzs",
+  "rearrange.dzs",
+  "contours.dzs",
+  "DeziroSlides-sine.html",
 ];
 const payload = (target) => `DeziroSlides-${version}-${target}`;
 for (const target of targets) {
@@ -59,7 +68,9 @@ for (const name of expected) {
     throw Error("expected a regular, nonempty file: " + name);
 }
 for (const target of targets) {
-  const manifest = JSON.parse(readFileSync(path(`update-${target}.json`), "utf8"));
+  const manifest = JSON.parse(
+    readFileSync(path(`update-${target}.json`), "utf8"),
+  );
   if (manifest.target !== target || manifest.version !== version)
     throw Error("update does not match this release: " + target);
   if (mode === "seal" && !manifest.signature2)

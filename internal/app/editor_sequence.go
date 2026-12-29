@@ -87,6 +87,8 @@ type seqRow struct {
 type seqTime struct{ start, end int }
 type seqBounds struct{ lo, hi int }
 type motionTimeline struct {
+	recordFrom int
+	browser    animationBrowser
 	*nativeEditor
 	overview                                     bool
 	pending                                      string
@@ -128,7 +130,7 @@ type motionTimeline struct {
 }
 
 func newMotionTimeline(e *nativeEditor) *motionTimeline {
-	t := &motionTimeline{nativeEditor: e, change: ui.NewSignal(0), readout: ui.NewSignal(""), notice: ui.NewSignal(""), zoom: 1, speed: 1, mode: "seqObject", keyIndex: -1, editPoint: -1, playRange: "seqStep"}
+	t := &motionTimeline{nativeEditor: e, browser: newAnimationBrowser(), change: ui.NewSignal(0), readout: ui.NewSignal(""), notice: ui.NewSignal(""), zoom: 1, speed: 1, mode: "seqObject", keyIndex: -1, editPoint: -1, playRange: "seqStep"}
 	return t
 }
 func (t *motionTimeline) msg(k string) string { return t.h.prefs.T(k) }
@@ -145,7 +147,17 @@ func (t *motionTimeline) sync(sceneChange, sample bool) {
 	if t.internal {
 		return
 	}
+	if sample || !slices.Equal(t.selection, t.owners) {
+		if picker := t.browser.picker.Peek(); picker != nil && !picker.valid() {
+			picker.cancel()
+		}
+		if t.browser.plan != t.cv.Plan {
+			t.browser.plan = nil
+			t.browser.steps = nil
+		}
+	}
 	if sceneChange {
+		t.browser.reset()
 		t.fold = map[string]bool{}
 		t.lock = map[string]bool{}
 		t.muted = map[string]bool{}
@@ -176,7 +188,8 @@ func (t *motionTimeline) sync(sceneChange, sample bool) {
 		}
 		st := plan.At(t.source)
 		t.duration = st.Duration
-		if !t.h.shell.MotionOpen() {
+		needLanes := t.h.shell.MotionOpen() || t.h.shell.AnimationsOpen() || len(t.selected) > 0
+		if !needLanes {
 			t.lanes = nil
 			t.lookup = nil
 			t.rows = nil
@@ -187,7 +200,11 @@ func (t *motionTimeline) sync(sceneChange, sample bool) {
 		}
 		t.step = plan.ID(t.source)
 		t.limit = max(1, t.duration)
-		if sceneChange || old != t.step || t.idx == 0 && t.pose == nil || !t.h.shell.MotionOpen() {
+		if sceneChange || old != t.step {
+			t.auto = false
+			t.recordFrom = 0
+		}
+		if sceneChange || old != t.step || t.idx == 0 && t.pose == nil {
 			t.selected = nil
 			t.pose = nil
 			t.keyIndex = -1
@@ -205,7 +222,7 @@ func (t *motionTimeline) sync(sceneChange, sample bool) {
 			t.head = t.clock.ms
 		}
 		t.notice.Set("")
-		if t.h.shell.MotionOpen() {
+		if needLanes {
 			t.readLanes()
 		}
 		t.selected = slices.DeleteFunc(t.selected, func(s string) bool { return t.lookup[s] == nil })
@@ -223,7 +240,8 @@ func (t *motionTimeline) sync(sceneChange, sample bool) {
 	t.updateTime(t.idx, t.head)
 	t.touch()
 }
-func (t *motionTimeline) readLanes() {
+func (t *motionTimeline) readLanes() { t.loadLanes(true) }
+func (t *motionTimeline) loadLanes(withKeys bool) {
 	t.lanes = nil
 	t.lookup = map[string]*seqLane{}
 	if t.source == 0 {
@@ -269,7 +287,7 @@ func (t *motionTimeline) readLanes() {
 			a.End = a.Start + int(store.Num(o["durationMs"], 280))
 		}
 		l := &seqLane{uid: "m" + id, id: id, raw: o, spec: a.Spec, order: j, start: a.Start, end: a.End, kind: store.Str(o["kind"]), disabled: !ok, targets: vals(store.List(a.Spec["targets"]))}
-		if l.kind == "keyframes" && l.spec["ease"] != "linear" {
+		if withKeys && l.kind == "keyframes" && l.spec["ease"] != "linear" {
 			if got, err := stage.AuthorMotion("keyClock", O{"action": l.spec, "t": 0}); err == nil {
 				l.times = store.List(got["times"])
 			}
@@ -321,6 +339,12 @@ func (t *motionTimeline) objectSelection() {
 	if t.internal {
 		return
 	}
+	if t.isNextPose() {
+		t.rowsForSelection()
+		t.sampleAt(t.head, nil)
+		t.touch()
+		return
+	}
 	if t.mode != "seqObject" {
 		t.leave()
 	}
@@ -334,6 +358,10 @@ func (t *motionTimeline) objectSelection() {
 	t.touch()
 }
 func (t *motionTimeline) leave() {
+	if t.isNextPose() {
+		t.cancelNextPose()
+		return
+	}
 	wasPreview := t.playIndex != 0
 	t.halt()
 	t.pending = ""
@@ -497,7 +525,8 @@ func (t *motionTimeline) frameAt(i, ms int, overrides map[string]O) error {
 		if t.overview {
 			opts["canvasOverview"] = true
 		}
-		if t.pose != nil && len(t.pose.finish) > 0 {
+		t.includePoseObjects(opts)
+		if t.pose != nil && (!t.isNextPose() || !t.pose.next.compare) && len(t.pose.finish) > 0 {
 			opts["edit"] = t.pose.finish
 		}
 	}
@@ -595,6 +624,12 @@ func (t *motionTimeline) stopPlayback() {
 	t.touch()
 }
 func (t *motionTimeline) toggle(dir int) {
+	t.togglePreview(dir, "")
+}
+
+// The animation pane starts a range from its beginning. Keyboard and
+// timeline controls resume from the playhead or the paused preview.
+func (t *motionTimeline) togglePreview(dir int, scope string) {
 	if !t.finishPose() {
 		return
 	}
@@ -620,6 +655,9 @@ func (t *motionTimeline) toggle(dir int) {
 	t.hover = ""
 	t.trial = seqInteraction{}
 	t.notice.Set("")
+	if scope != "" {
+		t.playRange = scope
+	}
 	if len(t.cv.Plan.Steps) == 0 {
 		// A static scene can still contain events and controls. Zero means stopped.
 		t.playIndex = -1
@@ -631,8 +669,11 @@ func (t *motionTimeline) toggle(dir int) {
 	if t.playIndex == 0 {
 		t.playIndex = max(1, t.idx)
 		t.playTime = t.head
+		if scope == "seqAcross" {
+			t.playIndex = 1
+		}
 		b := t.bounds(t.playIndex)
-		if dir > 0 && (t.playTime >= b.hi || t.playTime < b.lo) {
+		if dir > 0 && (scope != "" || t.playTime >= b.hi || t.playTime < b.lo) {
 			t.playTime = b.lo
 		}
 		if dir < 0 && (t.playTime <= b.lo || t.playTime > b.hi) {
@@ -731,6 +772,6 @@ func (t *motionTimeline) label(id string) string {
 	if o == nil && t.source > 0 {
 		o = t.cv.Plan.At(t.source - 1).S.Elements[id]
 	}
-	name := cmp.Or(store.Str(o["x-name"]), store.Str(o["name"]), store.Str(o["content"]), id)
+	name := cmp.Or(t.displayObjectName(o), id)
 	return strings.Join(strings.Fields(name), " ")
 }

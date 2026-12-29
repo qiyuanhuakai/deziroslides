@@ -95,7 +95,7 @@ func encodeMovie(parent context.Context, root *os.Root, name string, d *exporter
 		return nil, err
 	}
 	defer clean()
-	result := O{"files": []string{name}, "renderer": d.Renderer, "fallback": d.Fallback, "pages": len(d.States), "timeline": t, "warnings": d.Warnings}
+	result := O{"scope": d.Disclosure(), "files": []string{name}, "renderer": d.Renderer, "fallback": d.Fallback, "pages": len(d.States), "timeline": t, "warnings": d.Warnings}
 	var size int64
 	if d.Format == "sequence" {
 		err = engine.each(ctx, func(i int, img image.Image) error {

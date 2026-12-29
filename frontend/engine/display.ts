@@ -5,7 +5,7 @@ import { clamp, ease5, mix } from "./motion/types";
 import { LayoutPlayer, resolveLayout, type Layout } from "./motion/layout";
 import { Deck, emptyFrame, type Frame, type Obj, type State } from "./plan";
 import { Scene } from "./scene";
-import { liveFrame, bindState } from "./live";
+import { liveFrame, liveBoundary } from "./live";
 import { get } from "./expressions";
 import { localTimeline, sceneDef, eventsAt, type Exploration } from "./journey";
 import { rows, stages, duration, atStageTime, type Column } from "./stages";
@@ -520,11 +520,28 @@ export class Display {
       if (pane.dynamic?.hide && !options.interactive) continue;
       const time = solo && id === solo.viewId ? ms : (col?.ms ?? hostMs);
       const started = outputScale ? performance.now() : 0;
+      const resolution =
+        pane.scale * (col?.viewport?.zoom ?? 1) * (outputScale ?? 1);
+      const boundary =
+        x && current && !options.contentOnly
+          ? liveBoundary(
+              plan,
+              deck,
+              step,
+              time,
+              current,
+              x,
+              this.issues,
+              resolution,
+            )
+          : undefined;
       let frame: Frame =
-        options.contentOnly && deck === this.deck
+        boundary ??
+        (options.contentOnly && deck === this.deck
           ? emptyFrame(deck.states[step].S)
-          : deck.sample(step, time);
-      if (x && current)
+          : deck.sample(step, time));
+      frame.viewportScale = resolution;
+      if (!boundary && x && current)
         frame = liveFrame(
           plan,
           frame,
@@ -568,15 +585,15 @@ export class Display {
       if (pane.summary && col && x) {
         // Keep the accompanying text at a readable stop while the illustration
         // interpolates. Sampling two simultaneous fades leaves a blank card.
-        const target = bindState(
+        const target = liveFrame(
           plan,
-          deck.states[step].S,
+          deck.sample(step, Infinity),
           col,
-          x.shared,
+          x,
           [],
           deck.width,
           deck.height,
-        );
+        ).state;
         pane.summary.update(scene, target, step, col.layers);
       }
       const def = sceneDef(plan, pane.sid);

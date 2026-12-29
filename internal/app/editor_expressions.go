@@ -74,7 +74,7 @@ func (f formulaFields) expression(label string, initial any, def O, depth int) r
 	mode := "direct"
 	if obj != nil {
 		mode = "raw"
-		for _, pair := range [][2]string{{"op", "calc"}, {"var", "variable"}, {"datasetId", "cell"}, {"ref", "binding"}, {"input", "input"}, {"literal", "literal"}} {
+		for _, pair := range [][2]string{{"op", "calc"}, {"time", "time"}, {"memberIndex", "memberIndex"}, {"var", "variable"}, {"datasetId", "cell"}, {"ref", "binding"}, {"input", "input"}, {"literal", "literal"}} {
 			if store.Has(obj, pair[0]) {
 				mode = pair[1]
 				break
@@ -82,7 +82,7 @@ func (f formulaFields) expression(label string, initial any, def O, depth int) r
 		}
 	}
 	tables := store.List(f.deck()["datasets"])
-	options := []string{"direct"}
+	options := []string{"direct", "time", "memberIndex"}
 	if len(f.vars) > 0 {
 		options = append(options, "variable")
 	}
@@ -114,6 +114,11 @@ func (f formulaFields) expression(label string, initial any, def O, depth int) r
 			data = nil
 		}
 		switch k {
+		case "time":
+			clock := f.enum("takeValue", cmp.Or(store.Str(data["time"]), "sceneMs"), "sceneMs stepMs localMs progress stepProgress", "clock_")
+			read = func() (any, error) { return O{"time": clock.Peek()}, nil }
+		case "memberIndex":
+			read = func() (any, error) { return O{"memberIndex": true}, nil }
 		case "variable", "input", "binding":
 			var value *inputValue
 			key := "var"
@@ -139,7 +144,7 @@ func (f formulaFields) expression(label string, initial any, def O, depth int) r
 			ui.Dynamic(func() { cell = f.cell(lookup(tables, table.Get()), data) })
 			read = func() (any, error) { return cell(), nil }
 		case "calc":
-			keys := strings.Fields("eq ne gt gte lt lte add sub mul div min max and or not if contains count concat")
+			keys := strings.Fields("eq ne gt gte lt lte add sub mul div min max and or not if contains count concat sinRad sinDeg cosRad cosDeg tanRad tanDeg pow sqrt abs log exp atan2Rad vec vadd vsub vscale dot vx vy norm")
 			symbols := strings.Fields("= ≠ > ≥ < ≤ + − × ÷ min max")
 			choices := []desktop.Choice{}
 			for i, op := range keys {
@@ -169,7 +174,7 @@ func (f formulaFields) expression(label string, initial any, def O, depth int) r
 			ui.Dynamic(func() {
 				n := 2
 				switch op.Get() {
-				case "not", "count":
+				case "not", "count", "sinRad", "cosRad", "tanRad", "sinDeg", "cosDeg", "tanDeg", "sqrt", "abs", "log", "exp", "vx", "vy", "norm":
 					n = 1
 				case "if":
 					n = 3

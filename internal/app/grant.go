@@ -203,6 +203,13 @@ func deliverUsing(ctx context.Context, dir, name string, plan *store.Plan, opt e
 		}
 	}
 	result := O{"files": names, "bytes": bytes, "pages": count, "warnings": warnings}
+	if d != nil {
+		for _, issue := range d.Warnings {
+			warnings = append(warnings, issue)
+		}
+		result["warnings"] = warnings
+		result["scope"] = d.Disclosure()
+	}
 	if d != nil && d.OfficeReport != nil {
 		result["pptx"] = d.OfficeReport
 	}

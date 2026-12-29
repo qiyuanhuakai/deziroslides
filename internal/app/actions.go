@@ -75,7 +75,25 @@ func (h *host) act(k, v string) error {
 		h.shell.WideDialog.Set(v == "open")
 		return nil
 	}
+	if k == "inheritPose" && h.editor != nil && !h.readonly {
+		h.editor.seq.requestNextPose()
+		return nil
+	}
 	if k == "author" {
+		if v == "termEditor" && !h.readonly && h.editor != nil && h.editor.cv != nil {
+			if err := h.flushNote(); err != nil {
+				return err
+			}
+			h.editor.openTerms()
+			return nil
+		}
+		if v == "motionEditor" && !h.readonly && h.editor != nil && h.editor.cv != nil && h.editor.cv.Navigator.Current != "" {
+			if err := h.flushNote(); err != nil {
+				return err
+			}
+			h.editor.seq.openEffectPicker(false)
+			return nil
+		}
 		return h.author(v, nil)
 	}
 	if strings.HasPrefix(k, "page.") || k == "pageNote" || k == "pageTitle" || k == "background" || k == "transition" {
@@ -156,10 +174,10 @@ func (h *host) act(k, v string) error {
 			return nil
 		}
 		h.selection = ids
-		h.shell.Model.Set(h.model())
 		if h.editor != nil {
 			h.editor.selectObjects(ids)
 		}
+		h.shell.Model.Set(h.model())
 		return nil
 	case "select":
 		if h.editor.inTime() {

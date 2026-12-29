@@ -1,0 +1,87 @@
+package store
+
+import (
+	"fmt"
+	"math"
+)
+
+// The renderer never has to guess whether a subpath has a start or whether
+// a partial mapping applies to this particular pair of keys.
+func checkShapePath(a O, st, prev State, path string) error {
+	targets, keys := motionIDs(a, "targets"), List(a["shapeKeys"])
+	if a["kind"] != "shapePath" || len(targets) != 1 || len(keys) < 2 || len(keys) > 128 {
+		return issue("MOTION_PATH", path+"/shapeKeys", Str(a["id"]))
+	}
+	node := st.Elements[targets[0]]
+	if node == nil {
+		node = prev.Elements[targets[0]]
+	}
+	if node["type"] != "shape" || node["shape"] != "freeform" && node["shape"] != "polyline" {
+		return issue("MOTION_TARGET", path+"/targets", targets[0])
+	}
+	prior, total, last := 0, 0, -1.
+	for i, raw := range keys {
+		k := Obj(raw)
+		at := fmt.Sprintf("%s/shapeKeys/%d", path, i)
+		t := Num(k["t"], -1)
+		if !finiteParam(t) || t <= last || i == 0 && t != 0 || i == len(keys)-1 && t != 1 {
+			return issue("MOTION_KEY_TIME", at+"/t", Str(a["id"]))
+		}
+		last = t
+		pts := List(k["points"])
+		total += len(pts)
+		if total > 8192 || len(pts) < 2 || len(pts) > 512 {
+			return issue("MOTION_PATH", at+"/points")
+		}
+		count, size := 0, 0
+		for j, point := range pts {
+			v := Obj(point)
+			if v["move"] == true && size > 0 {
+				if size < 2 {
+					return issue("MOTION_PATH", fmt.Sprintf("%s/points/%d", at, j))
+				}
+				count++
+				size = 0
+			}
+			size++
+			if v["close"] == true {
+				if size < 2 {
+					return issue("MOTION_PATH", fmt.Sprintf("%s/points/%d", at, j))
+				}
+				count++
+				size = 0
+			}
+		}
+		if size == 1 {
+			return issue("MOTION_PATH", at+"/points")
+		}
+		if size > 1 {
+			count++
+		}
+		if count > 32 {
+			return issue("MOTION_PATH", at+"/points")
+		}
+		if Has(k, "order") {
+			order := List(k["order"])
+			seen := map[int]bool{}
+			if i == 0 || len(order) != count || prior != count {
+				return issue("MOTION_PAIR", at+"/order")
+			}
+			for _, q := range order {
+				value := Num(q, -1)
+				if math.Trunc(value) != value || value < 0 || value >= float64(count) || seen[int(value)] {
+					return issue("MOTION_PAIR", at+"/order")
+				}
+				seen[int(value)] = true
+			}
+		}
+		if Has(k, "trim") {
+			trim := List(k["trim"])
+			if len(trim) != 2 || Num(trim[0], -1) < 0 || Num(trim[1], 2) > 1 || Num(trim[0], 0) > Num(trim[1], 1) {
+				return issue("INVALID_RANGE", at+"/trim")
+			}
+		}
+		prior = count
+	}
+	return nil
+}

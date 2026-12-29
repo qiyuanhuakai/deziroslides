@@ -23,8 +23,10 @@ func (t *motionTimeline) catalog(replace bool) []desktop.Choice {
 		{"seqEnter", "fade float wipe reveal paragraphs levels rows columns grow line count"},
 		{"seqEmphasis", "pulse indicate surround color glow underline magnify spotlight dim rowHighlight"},
 		{"seqExit", "fadeOut collapse"},
-		{"seqPath", "path follow trace write"},
+		{"seqPath", "path shapePath follow trace write"},
 		{"seqTransform", "keyframes transform match copyTransform split merge unfold reflow dataMorph"},
+		{"seqSpace", "flip tilt3d flip3d elevate orbit rotate3d"},
+		{"seqExtra", "particles compare max flow layout"},
 		{"camera", "camera.focus camera.move camera.track camera.orbit camera.depth camera.front camera.restore"},
 	} {
 		item := desktop.Choice{ID: section.name, Label: t.msg(section.name)}
@@ -42,7 +44,7 @@ func (t *motionTimeline) catalog(replace bool) []desktop.Choice {
 	return items
 }
 func (t *motionTimeline) stopChoices() []desktop.Choice {
-	items := t.choices("seqNew seqDuplicate seqSplit seqJoin seqUnjoin moveBefore moveAfter rename delStep")
+	items := t.choices("inheritPose seqNew seqDuplicate seqSplit seqJoin seqUnjoin moveBefore moveAfter rename delStep")
 	for i, opt := range items {
 		disabled := t.idx == 0 && i != 0
 		switch opt.ID {
@@ -101,34 +103,51 @@ func (t *motionTimeline) specific(l *seqLane) []desktop.Choice {
 	return t.choices(base + " motionAdvanced")
 }
 func (t *motionTimeline) addEffects(kind string, repl bool) {
+	actions, err := t.effectActions(kind, repl)
+	if err != nil {
+		t.report(err)
+		return
+	}
+	t.insert(actions, repl)
+}
+func (t *motionTimeline) effectActions(kind string, repl bool) ([]O, error) {
 	d := t.newDialog("motionEditor", 400)
 	raw := d.local()
 	meta := d.deck()["meta"]
 	doc := O{"scene": raw, "meta": meta, "datasets": d.deck()["datasets"]}
 	objects := d.objectChoices()
-	if len(t.selection) > 0 {
-		obj := lookup(objects, t.selection[0])
-		if obj != nil {
+	targets := t.selection
+	if repl {
+		l := t.current()
+		if l == nil || l.legacy || t.locked(l) {
+			return nil, errors.New("seqLocked")
+		}
+		targets = l.targets
+	}
+	if kind == "shapePath" && (len(targets) != 1 || t.generatedPath(targets[0])) {
+		return nil, errors.New("fx.unavailable")
+	}
+	for _, id := range targets {
+		if obj := lookup(objects, id); obj != nil {
 			valid, err := stage.AuthorMotion("suitable", O{"objects": []any{obj}})
 			if err != nil {
-				t.report(err)
-				return
+				return nil, err
 			}
 			if !slices.Contains(vals(store.List(valid["ids"])), kind) {
-				t.warn("fx.unavailable")
-				return
+				return nil, errors.New("fx.unavailable")
 			}
 		}
 	}
-	result, err := stage.AuthorMotion("new", O{"kind": kind, "ids": append([]string{}, t.selection...), "objects": objects, "lang": d.Language, "auto": true, "list": []any{}, "doc": doc, "namespace": store.Unique("seq")})
-	if err != nil {
-		t.report(err)
-		return
+	for i, raw := range objects {
+		o := store.Obj(raw)
+		if (kind == "paragraphs" || kind == "levels") && slices.Contains(targets, recID(o)) {
+			ids, levels := stage.ParagraphIDs(cmp.Or(store.Str(o["content"]), store.Str(o["text"]), store.Str(o["source"])), store.Str(o["type"]))
+			objects[i] = store.With(o, O{"nativeParagraphs": ids, "nativeLevels": levels})
+		}
 	}
-	l := t.current()
-	if repl && (l == nil || l.legacy || t.locked(l)) {
-		t.warn("seqLocked")
-		return
+	result, err := stage.AuthorMotion("new", O{"kind": kind, "ids": append([]string{}, targets...), "objects": objects, "lang": d.Language, "auto": true, "list": []any{}, "doc": doc, "namespace": store.Unique("seq")})
+	if err != nil {
+		return nil, err
 	}
 	rows := store.List(result["rows"])
 	var actions []O
@@ -149,13 +168,27 @@ func (t *motionTimeline) addEffects(kind string, repl bool) {
 		}
 		actions = append(actions, a)
 	}
-	t.insert(actions, repl)
+	if len(actions) == 0 {
+		return nil, errors.New("fx.empty")
+	}
+	return actions, nil
 }
 func (t *motionTimeline) insert(actions []O, replace bool) {
 	if len(actions) == 0 {
 		t.warn("fx.empty")
 		return
 	}
+	cmds, step, id := t.effectCommands(actions, replace)
+	if err := t.apply(cmds, step, t.cv.Revision); err != nil {
+		t.report(err)
+		return
+	}
+	if t.lookup == nil {
+		t.readLanes()
+	}
+	t.selectLane(t.lookup["m"+id], false, true)
+}
+func (t *motionTimeline) effectCommands(actions []O, replace bool) ([]any, string, string) {
 	var cmds []any
 	step := t.step
 	if t.source == 0 {
@@ -166,7 +199,7 @@ func (t *motionTimeline) insert(actions []O, replace bool) {
 		a = store.Copy(a)
 		if l := t.current(); i == 0 && replace && l != nil {
 			a["id"] = l.id
-			for _, k := range []string{"at", "trigger", "delayMs", "durationMs", "speed", "durationLock"} {
+			for _, k := range []string{"at", "trigger", "delayMs", "durationMs", "speed", "durationLock", "targets", "staggerMs", "ease", "reverse", "muted", "solo"} {
 				if v, ok := l.raw[k]; ok {
 					a[k] = v
 				} else if k != "durationMs" {
@@ -188,11 +221,14 @@ func (t *motionTimeline) insert(actions []O, replace bool) {
 		}
 	}
 	id := recID(store.Obj(store.Obj(cmds[len(cmds)-1])["action"]))
-	if err := t.apply(cmds, step, t.cv.Revision); err != nil {
-		t.report(err)
-		return
+	for _, raw := range cmds {
+		c := store.Obj(raw)
+		c["scene_id"] = t.scene
+		if c["type"] == "edit_timeline" {
+			c["step_id"] = step
+		}
 	}
-	t.selectLane(t.lookup["m"+id], false, true)
+	return cmds, step, id
 }
 func (t *motionTimeline) run(op string) {
 	if t.pose != nil && op != "seqEnd" {
@@ -348,8 +384,11 @@ func (t *motionTimeline) run(op string) {
 		if t.commit(cmds) && skipped > 0 {
 			t.notice.Set(fmt.Sprintf(t.msg("seqSkipped"), skipped))
 		}
-	case "seqAuto":
+	case "inheritPose":
+		t.requestNextPose()
+	case "seqAuto", "autoKeyframe":
 		t.auto = !t.auto
+		t.recordFrom = t.head + t.offset
 		t.touch()
 	case "seqOnion":
 		t.onion = !t.onion
@@ -691,7 +730,7 @@ func (t *motionTimeline) reverse(l *seqLane) O {
 		p["kind"] = "fadeOut"
 	case "fadeOut":
 		p["kind"] = "fade"
-	case "trace", "write", "line":
+	case "shapePath", "trace", "write", "line":
 		p["reverse"] = a["reverse"] != true
 	case "transform", "match":
 		dest := vals(store.List(a["to"]))

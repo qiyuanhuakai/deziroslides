@@ -24,6 +24,7 @@ func (d *editDialog) delivery() {
 	d.ok = d.T("saveAs")
 	seed := cmp.Or(store.Str(d.extra()["format"]), "html")
 	result := ui.NewSignal("")
+	notice := ui.NewSignal("")
 	exported := ui.NewSignal(false)
 	var current *inputValue
 	var fields deliveryFields
@@ -53,6 +54,7 @@ func (d *editDialog) delivery() {
 		payload := jsonText(opts)
 		d.msg.Set("")
 		result.Set("")
+		notice.Set("")
 		exported.Set(false)
 		var report O
 		d.async(func() error {
@@ -73,6 +75,7 @@ func (d *editDialog) delivery() {
 					summary += "    " + fmt.Sprintf(d.T("outputWarnings"), len(warnings))
 				}
 				d.msg.Set(summary)
+				notice.Set(d.deliveryDisclosure(report))
 			}
 			result.Set(indentJSON(report))
 		})
@@ -93,6 +96,7 @@ func (d *editDialog) delivery() {
 		current = d.pick("deliveryFormat", seed, options)
 		watchChange(current.Get, func(_, _ string) {
 			result.Set("")
+			notice.Set("")
 			exported.Set(false)
 			d.msg.Set("")
 			d.err.Set("")
@@ -110,6 +114,7 @@ func (d *editDialog) delivery() {
 		ui.Dynamic(func() {
 			if report := result.Get(); report != "" {
 				d.header("exportResult")
+				d.hint(notice.Get())
 				d.Area(d.T("exportResult"), ui.NewSignal(report), true, true).Style(s.Width(s.Fill), s.Height(190), s.NoShrink(true))
 			}
 		})
@@ -128,6 +133,39 @@ func (d *editDialog) delivery() {
 	}
 	d.apply = func() error { return start(true) }
 }
+
+// Aggregate the preflight in the dialog instead of prompting per page.
+// Keep the underlying report available for programs and detailed inspection.
+func (d *editDialog) deliveryDisclosure(report O) string {
+	scope := store.Obj(report["scope"])
+	if len(scope) == 0 {
+		return ""
+	}
+	var lines []string
+	for _, key := range []string{"limitedPages", "hiddenPages"} {
+		numbers := normalizeData[[]int](scope[key])
+		if len(numbers) == 0 {
+			continue
+		}
+		list := make([]string, 0, min(len(numbers), 9))
+		for _, n := range numbers[:min(len(numbers), 8)] {
+			list = append(list, strconv.Itoa(n))
+		}
+		if len(numbers) > 8 {
+			list = append(list, "…")
+		}
+		lines = append(lines, fmt.Sprintf(d.T("delivery."+key), strings.Join(list, ", ")))
+	}
+	if scope["notes"] == true {
+		lines = append(lines, d.T("deliveryNotes"))
+	}
+	tables, controls, aux := int(store.Num(scope["embeddedDataTables"], 0)), int(store.Num(scope["liveControls"], 0)), int(store.Num(scope["linkedScenes"], 0))
+	if tables+controls+aux > 0 {
+		lines = append(lines, fmt.Sprintf(d.T("delivery.exposure"), tables, controls, aux))
+	}
+	return strings.Join(lines, "\n")
+}
+
 func (d *editDialog) progress(status func() O) {
 	var next func()
 	next = func() {
@@ -153,11 +191,17 @@ func (d *editDialog) stillOptions(kind string) deliveryFields {
 	var route, pages *inputValue
 	d.pair(func() { route = d.routeSelect(d.h.routeID) }, func() { pages = d.field("deliveryPages", "") })
 	hidden := d.flag("exportHidden", false)
+	ui.Dynamic(func() {
+		if hidden.Get() {
+			d.hint(d.T("delivery.hidden"))
+		}
+	})
 	if kind == "html" {
 		folder := d.flag("deliveryFolder", false)
 		reading := d.flag("deliveryReading", false)
 		notes := d.flag("exportNotes", false)
 		ui.Dynamic(func() {
+			d.hint(d.T("delivery.htmlScope"))
 			if notes.Get() {
 				d.hint(d.T("deliveryNotes"))
 			} else {
@@ -173,6 +217,12 @@ func (d *editDialog) stillOptions(kind string) deliveryFields {
 		}
 	}
 	supplements := d.flag("deliverySupplements", false)
+	ui.Dynamic(func() {
+		if supplements.Get() {
+			d.hint(d.T("delivery.supplements"))
+		}
+	})
+	d.hint(d.T("delivery.staticScope"))
 	var stops, custom, scale *inputValue
 	d.pair(func() {
 		stops = d.selectEnum("stateChoice", "auto", "auto=defaultChoice final=finalState base=baseState all=allStates custom=deliveryCustom")
@@ -331,6 +381,7 @@ func (d *editDialog) stillOptions(kind string) deliveryFields {
 	}
 }
 func (d *editDialog) videoOptions(kind string) deliveryFields {
+	d.hint(d.T("delivery.movieScope"))
 	seq := kind == "sequence"
 	initial := store.Obj(d.extra()["movie"])
 	d.hint(d.T(map[bool]string{true: "movieSequenceHint", false: "movieMp4Hint"}[seq]))

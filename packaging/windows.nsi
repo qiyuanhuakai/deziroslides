@@ -1,4 +1,4 @@
-; Build from the repository root with makensis -NOCD -DVERSION=... -DARCH=...
+; Build from the repository root with makensis -NOCD -DVERSION=... -DVERSIONKEY=... -DARCH=...
 Unicode true
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
@@ -18,7 +18,7 @@ Name "DeziroSlides"
 OutFile "dist/DeziroSlides-${VERSION}-windows-${ARCH}-setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\DeziroSlides"
 InstallDirRegKey HKCU "${UNINSTALL}" "InstallLocation"
-VIProductVersion "${VERSION}.0"
+VIProductVersion "${VERSIONKEY}"
 VIAddVersionKey "ProductName" "DeziroSlides"
 VIAddVersionKey "CompanyName" "qiyuanhuakai"
 VIAddVersionKey "FileDescription" "DeziroSlides Setup (${ARCH})"
@@ -106,7 +106,14 @@ Function .onInit
     Abort
   ${EndIf}
   ReadRegStr $0 HKCU "${UNINSTALL}" "DisplayVersion"
-  ${VersionCompare} "$0" "${VERSION}" $1
+  ${If} $0 == ""
+    Return
+  ${EndIf}
+  ${WordReplace} "$0" "-rc." "." "+*" $2
+  ${If} $2 == $0
+    StrCpy $2 "$0.65535"
+  ${EndIf}
+  ${VersionCompare} "$2" "${VERSIONKEY}" $1
   ${If} $1 == 1
     MessageBox MB_OK|MB_ICONSTOP "$(Newer)" /SD IDOK
     Abort

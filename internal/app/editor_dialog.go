@@ -28,6 +28,7 @@ type editDialog struct {
 	*nativeEditor
 	desktop.Prefs
 	kind, title, ok string
+	cancelKey       string
 	rev             uint64
 	scene, page     string
 	request         O
@@ -55,7 +56,7 @@ func (d *editDialog) show() {
 	}
 	d.previewImage = ui.NewSignal[*ui.Bitmap](nil)
 	switch d.kind {
-	case "timeImpact", "timeInstanceField", "seqValues", "seqMoveStep", "seqTiming", "seqOffsetKeys", "seqSpreadKeys", "seqStagger", "seqScale", "seqDuration", "seqRetarget", "seqReanchor", "seqJoin", "seqKeyValue", "seqReviewKey", "spaceMotion", "motionEditor", "motionAdvanced", "motionTransition", "changeTransition", "motionArrange", "motionStyle", "motionLibrary", "timeEditor":
+	case "shapeTrack", "termEditor", "algorithmCompareEdit", "algorithmEditor", "diagramEditor", "timeImpact", "timeInstanceField", "seqValues", "seqMoveStep", "seqTiming", "seqOffsetKeys", "seqSpreadKeys", "seqStagger", "seqScale", "seqDuration", "seqRetarget", "seqReanchor", "seqJoin", "seqKeyValue", "seqReviewKey", "spaceMotion", "motionEditor", "motionAdvanced", "motionTransition", "changeTransition", "motionArrange", "motionStyle", "motionLibrary", "timeEditor":
 		d.player = ui.NewSignal[*draftPlayback](nil)
 		d.width = 1040
 	}
@@ -276,6 +277,9 @@ func (e *nativeEditor) dialogs() {
 					label := "close"
 					if d.apply != nil {
 						label = "cancel"
+						if d.cancelKey != "" {
+							label = d.cancelKey
+						}
 					}
 					d.Button(d.T(label), false, false, d.dismiss)
 					if d.apply != nil {
@@ -436,6 +440,9 @@ func (d *editDialog) configure() bool {
 		return true
 	case "beatEditor":
 		d.beatForm()
+		return true
+	case "scienceExamples":
+		d.build = func() { d.transaction(d.exampleForm("sine", store.Lessons)) }
 		return true
 	case "componentEditor":
 		d.componentsForm()

@@ -90,7 +90,7 @@ func TestNativeUpdateCycle(t *testing.T) {
 			t.Fatal(err)
 		}
 		archive = buf.Bytes()
-		m = Manifest{Target: target, Version: "0.3.7", Date: "2026-01-01T00:00:00Z", Size: int64(len(archive)), URL: "https://example.invalid/test.update"}
+		m = Manifest{Target: target, Version: "0.5.0-rc.1", Date: "2026-01-01T00:00:00Z", Size: int64(len(archive)), URL: "https://example.invalid/test.update"}
 		m.Sign(key, sha256.Sum256(archive))
 	}
 	b, err := json.Marshal(m)
@@ -103,7 +103,7 @@ func TestNativeUpdateCycle(t *testing.T) {
 	put(filepath.Join(app, bundledSkill), []byte("old"))
 	keyText := base64.StdEncoding.EncodeToString(pub)
 	flags := "-s -w"
-	for _, v := range []string{"production=1", "packageVersion=0.3.6", "packageName=DeziroSlides", "packageIdentifier=" + AppID, "packageUpdateKey=" + keyText, "packageUpdateFeed=https://example.invalid/"} {
+	for _, v := range []string{"production=1", "packageVersion=0.4.22", "packageName=DeziroSlides", "packageIdentifier=" + AppID, "packageUpdateKey=" + keyText, "packageUpdateFeed=https://example.invalid/"} {
 		flags += " -X github.com/egoist/mygo." + v
 	}
 	path := filepath.Join(app, exe)

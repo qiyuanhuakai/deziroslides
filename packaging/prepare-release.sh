@@ -17,5 +17,10 @@ for sample in traversal.dzs route.dzs geometry.dzs explore.dzs minimal.dzs minim
   cp "examples/dzs/$sample" dist/
   build/linux-amd64/DeziroSlides validate "dist/$sample" --full
 done
+for lesson in sine waves sort sortCompare linear tangent rearrange contours; do
+  build/linux-amd64/DeziroSlides new "dist/$lesson.dzs" --example "$lesson" --language zh
+  build/linux-amd64/DeziroSlides validate "dist/$lesson.dzs" --full
+done
+build/linux-amd64/DeziroSlides export dist/sine.dzs dist/DeziroSlides-sine.html
 build/linux-amd64/DeziroSlides export dist/explore.dzs dist/DeziroSlides-demo.html
 build/linux-amd64/DeziroSlides export dist/geometry.dzs dist/DeziroSlides-report.html

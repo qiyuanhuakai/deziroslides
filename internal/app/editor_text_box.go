@@ -18,7 +18,7 @@ func (e *nativeEditor) placeText() error {
 	if e.cv.ReadOnly || e.cv.Navigator.Indexing {
 		return errors.New(e.h.prefs.T("readonly"))
 	}
-	if e.cv.Scope == "step-only" {
+	if e.cv.Scope == "step-only" && !e.seq.isNextPose() {
 		return errors.New(e.h.prefs.T("tempCreate"))
 	}
 	if e.placing == "placeText" {
@@ -99,6 +99,17 @@ func (e *nativeEditor) commitNewText(x *inlineEdit) error {
 	if n := x.node(); n != nil {
 		item["w"] = float64(n.Width)
 		item["h"] = float64(n.Height)
+	}
+	if e.seq.isNextPose() {
+		if err := e.seq.addPoseObject(item); err != nil {
+			return err
+		}
+		e.rememberText(x)
+		e.text = nil
+		e.inline.Set(nil)
+		e.choose([]string{x.id})
+		e.plane.Focus()
+		return nil
 	}
 	_, err := e.h.changeScene(x.rev, x.scene, func(doc O, p *store.Plan) error {
 		ed := store.Edit{Doc: doc, Plan: p, Scope: e.h.scope, I: e.cv.Index}

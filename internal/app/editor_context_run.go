@@ -136,7 +136,29 @@ func (t *contextTarget) childTools(k string) []desktop.Choice {
 		return t.numberChoices(k, 1, 1.5, 2, 3, 4, 5, 6, 8, 12)
 	case "bend":
 		return t.numberChoices(k, -160, -80, -30, 0, 30, 80, 160)
+	case "linkTools":
+		if len(t.ids) == 1 {
+			options("followPick", "")
+			if t.kind == "text" || t.kind == "equation" || t.kind == "shape" || len(store.List(t.sourceScene()["diagrams"])) > 0 {
+				options("diagramEditor", "")
+			}
+			if t.followRule(t.ids[0]) != nil {
+				options("followOffset followClear", "")
+			}
+		} else {
+			options("pinAlignX pinAlignY", "")
+			if len(t.ids) >= 3 {
+				options("pinSpaceX pinSpaceY", "")
+			}
+		}
+		options("linksNav dataBindings eventsEditor relationEditor", "")
 	case "alignTools":
+		if len(t.ids) >= 2 {
+			options("pinAlignX pinAlignY", "")
+		}
+		if len(t.ids) >= 3 {
+			options("pinSpaceX pinSpaceY", "")
+		}
 		options(alignmentModes+" alignObjects", "")
 		if len(t.ids) > 1 {
 			var keys []desktop.Choice
@@ -305,6 +327,8 @@ func (t *contextTarget) runTool(id string) {
 		t.enterGroup(t.id)
 	case "preview":
 		e.preview()
+	case "linkTools":
+		e.runLink(v, t.ids)
 	case "addMotion":
 		t.tool("motionEditor")
 	case "codeWrap":
@@ -369,6 +393,8 @@ func (t *contextTarget) runTool(id string) {
 		t.fail(t.editBox(O{k: v}))
 	case "shapeMenu":
 		t.fail(t.shapePicker(true))
+	case "shapeTrack":
+		t.openShapeTrack(t.id)
 	case "pathEdit":
 		t.beginPathEdit(0)
 	case "lineReverse", "lineRoute", "arrowHeads", "lineFromFree", "lineToFree":
@@ -397,6 +423,10 @@ func (t *contextTarget) runTool(id string) {
 		}
 		t.fail(t.applyCanvasEdits(changes))
 	case "alignTools":
+		if strings.HasPrefix(v, "pin") {
+			e.runLink(v, t.ids)
+			return
+		}
 		t.fail(t.arrangeNow(v))
 	case "frameOrder":
 		t.reorder(v)

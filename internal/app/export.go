@@ -190,7 +190,7 @@ func exportCLI(args []string) error {
 }
 
 func previewDeliveryPlan(ctx context.Context, d *exporter.Delivery, name string) (O, error) {
-	info := O{"pages": len(d.States), "width": d.Width, "height": d.Height, "states": d.States, "warnings": d.Warnings, "files": d.Names(name)}
+	info := O{"scope": d.Disclosure(), "pages": len(d.States), "width": d.Width, "height": d.Height, "states": d.States, "warnings": d.Warnings, "files": d.Names(name)}
 	if d.Format == "html" {
 		pack, e := exporter.BuildHTML(d, false)
 		if e != nil {

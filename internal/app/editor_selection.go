@@ -144,6 +144,7 @@ func (e *nativeEditor) paintMembers(p *ui.Painter, tr canvasTransform, ink s.Col
 		return
 	}
 	state := e.stateAt()
+	atomic := len(e.selection) > 1 && e.selectedComponent(e.selection) != nil
 	selected := map[string]bool{}
 	for _, id := range e.selection {
 		selected[id] = true
@@ -155,7 +156,7 @@ func (e *nativeEditor) paintMembers(p *ui.Painter, tr canvasTransform, ink s.Col
 		id := e.member(n.ID, state)
 		chosen := selected[id] || selected[n.ID]
 		hot := !chosen && id != "" && id == e.hover && e.drag == nil
-		if !chosen && !hot {
+		if chosen && atomic || !chosen && !hot {
 			continue
 		}
 		if n.Kind == "edge" {

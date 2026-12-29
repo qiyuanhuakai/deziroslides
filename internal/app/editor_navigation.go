@@ -3,7 +3,9 @@ package app
 import (
 	"cmp"
 	"context"
+	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -22,7 +24,14 @@ func (e *nativeEditor) navigation() {
 			e.pageList(false)
 			return
 		}
-		keys := []string{"slidesNav", "treeNav", "linksNav"}
+		if w.Navigation.Get() == "linksNav" {
+			ui.Row().Style(centeredRow, s.Padding(6, 4)).Children(func() {
+				p.ToolAction("collapse", p.T("navReturn"), false, e.closeLinks)
+			})
+			e.dependencyList()
+			return
+		}
+		keys := []string{"slidesNav", "treeNav"}
 		if w.Workspace() == desktop.ReviewWorkspace {
 			keys = append(keys, "reviewNav")
 		}
@@ -34,8 +43,6 @@ func (e *nativeEditor) navigation() {
 			switch w.Navigation.Get() {
 			case "treeNav":
 				e.objectTree()
-			case "linksNav":
-				e.dependencyList()
 			case "reviewNav":
 				e.proposalList()
 			default:
@@ -46,7 +53,11 @@ func (e *nativeEditor) navigation() {
 }
 
 type navEntry struct {
+	instance                 string
+	owner                    *componentOwner
 	id, parent, name, detail string
+	step                     int
+	hidden, locked           bool
 }
 
 func (e *nativeEditor) navScroll(state *ui.ScrollState, content func()) {
@@ -96,25 +107,55 @@ func objectName(o O) string {
 	return cmp.Or(name, store.Str(o["id"]))
 }
 
+func (e *nativeEditor) displayObjectName(o O) string {
+	name := objectName(o)
+	if name != recID(o) {
+		return name
+	}
+	kind := cmp.Or(store.Str(o["x-kind"]), store.Str(o["type"]))
+	if kind == "shape" {
+		shape := store.Str(o["shape"])
+		if shape == "rect" {
+			shape = "rectangle"
+		}
+		if s := e.h.prefs.T("geo." + shape); s != "" && s != "geo."+shape {
+			return s
+		}
+	}
+	if kind != "" && strings.HasPrefix(name, kind+"_") {
+		return e.h.prefs.T(kind)
+	}
+	return name
+}
+
 // Keep the current step's object order and group hierarchy. Resolve references
 // by scene and ID. Repeated element IDs on other slides are valid.
 func (e *nativeEditor) treeEntries() []navEntry {
 	m := e.h.shell.Model.Peek()
 	root := e.h.doc.Visible()
-	if root.Book == nil {
-		return nil
-	}
 	roles := map[string]O{}
-	scene := root.Book.Get("scenes", e.h.sceneID)
-	for _, a := range store.List(scene["occurrences"]) {
-		use := store.Obj(a)
-		roles[store.Str(use["elementId"])] = root.Book.Get("entities", store.Str(use["entityId"]))
+	if root.Book != nil {
+		scene := root.Book.Get("scenes", e.h.sceneID)
+		for _, a := range store.List(scene["occurrences"]) {
+			use := store.Obj(a)
+			roles[store.Str(use["elementId"])] = root.Book.Get("entities", store.Str(use["entityId"]))
+		}
 	}
-	entries := make([]navEntry, 0, len(m.Objects))
-	for _, o := range m.Objects {
+	objects := m.Objects
+	if e.seq.isNextPose() {
+		st := e.stateAt()
+		objects = make([]O, 0, len(st.Order))
+		for _, id := range st.Order {
+			if o := st.Elements[id]; o != nil {
+				objects = append(objects, o)
+			}
+		}
+	}
+	entries := make([]navEntry, 0, len(objects))
+	for _, o := range objects {
 		id := recID(o)
 		entity := roles[id]
-		name := cmp.Or(store.Str(entity["name"]), objectName(o))
+		name := cmp.Or(store.Str(o["x-name"]), store.Str(o["name"]), store.Str(entity["name"]), e.displayObjectName(o))
 		kind := e.h.prefs.T(cmp.Or(store.Str(o["x-kind"]), store.Str(o["type"])))
 		if role := store.Str(entity["role"]); role != "" {
 			kind = e.h.prefs.T("semRole." + role)
@@ -125,9 +166,10 @@ func (e *nativeEditor) treeEntries() []navEntry {
 		if id != name {
 			kind += " · " + id
 		}
-		entries = append(entries, navEntry{id, store.Str(o["parentId"]), name, kind})
+		entries = append(entries, navEntry{id: id, parent: store.Str(o["parentId"]), name: name, detail: kind, step: m.Index, hidden: o["visible"] == false, locked: o["x-locked"] == true || o["locked"] == true})
 	}
-	return entries
+	slices.Reverse(entries)
+	return e.groupInstances(e.addStepObjects(entries))
 }
 
 type navSource struct {
@@ -135,11 +177,19 @@ type navSource struct {
 	revision        uint64
 	step            int
 	indexing        bool
+	draft           int
 }
 
 func (e *nativeEditor) navSource() navSource {
 	v := e.state.Get()
-	return navSource{v.Navigator.Workspace, v.Navigator.Scene, v.Revision, v.Index, v.Navigator.Indexing}
+	draft := 0
+	if e.seq != nil {
+		gen := e.seq.change.Get()
+		if e.seq.isNextPose() {
+			draft = gen + 1
+		}
+	}
+	return navSource{v.Navigator.Workspace, v.Navigator.Scene, v.Revision, v.Index, v.Navigator.Indexing, draft}
 }
 func (e *nativeEditor) objectTree() {
 	p := e.h.prefs
@@ -147,7 +197,37 @@ func (e *nativeEditor) objectTree() {
 	ui.Column().Style(s.NoShrink(true), s.Padding(6, 8), s.Align(s.Stretch)).Children(func() {
 		p.Field(p.T("navQuery"), q).Placeholder(p.T("navQuery")).Style(s.Height(p.Metrics().Field))
 	})
+	e.objectTreeTools()
 	key := ui.NewMemo(e.navSource)
+	// Share one membership pass across all row icons. Seeking inside a
+	// stationary visibility interval leaves the mounted controls intact.
+	type visibility struct{ ids map[string]bool }
+	var prior *visibility
+	visible := ui.NewMemo(func() *visibility {
+		key.Get()
+		if c := e.clock.changed; c != nil {
+			c.Get()
+		}
+		if !e.inTime() || e.frame == nil || e.seq.isNextPose() {
+			prior = nil
+			return nil
+		}
+		ids := map[string]bool{}
+		for _, n := range e.frame.Nodes {
+			if n.Alpha <= .002 || n.Master || n.ComparisonOnly || n.Box[2] <= 0 || n.Box[3] <= 0 {
+				continue
+			}
+			id := n.ID
+			for depth := 0; id != "" && depth < 64 && !ids[id]; depth++ {
+				ids[id] = true
+				id = store.Str(e.clock.logical.Elements[id]["parentId"])
+			}
+		}
+		if prior == nil || !maps.Equal(prior.ids, ids) {
+			prior = &visibility{ids}
+		}
+		return prior
+	})
 	previous := q.Peek()
 	ui.Watch(q.Get, func(next, _ string) {
 		if next != previous {
@@ -159,6 +239,7 @@ func (e *nativeEditor) objectTree() {
 		ui.Dynamic(func() {
 			key.Get()
 			entries := e.treeEntries()
+			at := e.stateAt()
 			byID, children := map[string]navEntry{}, map[string][]navEntry{}
 			for _, o := range entries {
 				byID[o.id] = o
@@ -172,7 +253,11 @@ func (e *nativeEditor) objectTree() {
 			}
 			ui.Dynamic(func() {
 				query := strings.ToLower(strings.TrimSpace(q.Get()))
-				e.navTitle("navCurrent")
+				if e.wholeTree.Get() {
+					e.navTitle("navAll")
+				} else {
+					e.navTitle("navCurrent")
+				}
 				count := 0
 				var row func(navEntry, int)
 				row = func(o navEntry, depth int) {
@@ -181,7 +266,11 @@ func (e *nativeEditor) objectTree() {
 					}
 					count++
 					branch := len(children[o.id]) > 0 && query == ""
-					folded := ui.NewSignal(false)
+					collapse, ok := e.foldedObjects[e.h.sceneID+"\x00"+o.id]
+					if o.instance != "" && !ok {
+						collapse = e.componentScope.Peek() != o.instance
+					}
+					folded := ui.NewSignal(collapse)
 					ui.Row().Style(centeredRow, s.NoShrink(true), s.Gap(0), s.Padding(0, 0, 0, float32(min(depth, 4)*10))).Children(func() {
 						if branch {
 							ui.Dynamic(func() {
@@ -190,17 +279,66 @@ func (e *nativeEditor) objectTree() {
 								if closed {
 									icon, title = "expandOp", "navOpen"
 								}
-								p.ToolIcon(icon, p.T(title)+" · "+o.name, false, false, func() { folded.Set(!closed) }).Style(s.Width(p.Metrics().Target(26)))
+								p.ToolIcon(icon, p.T(title)+" · "+o.name, false, false, func() { e.foldedObjects[e.h.sceneID+"\x00"+o.id] = !closed; folded.Set(!closed) }).Style(s.Width(p.Metrics().Target(26)))
 							})
 						}
-						selected := func() bool { return slices.Contains(e.h.shell.Model.Get().Selected, o.id) }
-						e.navItem(o.name+" · "+o.id, o.name, o.detail, selected, func() {
+						selected := func() bool {
+							ids := e.h.shell.Model.Get().Selected
+							scope := e.componentScope.Get()
+							if o.instance != "" {
+								return scope == "" && o.owner == e.selectedComponent(ids)
+							}
+							return (o.owner == nil || scope == recID(o.owner.instance)) && slices.Contains(ids, o.id)
+						}
+						e.navItem(o.name+" · "+strings.TrimPrefix(o.id, "\x00"), o.name, o.detail, selected, func() {
+							if o.instance != "" {
+								e.componentScope.Set("")
+								if o.step != e.cv.Index {
+									e.do("seek", strconv.Itoa(o.step))
+								}
+								e.choose(e.componentMembers(o.owner.instance, o.owner.definition, ""))
+								e.plane.Focus()
+								return
+							}
+							if o.owner != nil {
+								e.componentScope.Set(recID(o.owner.instance))
+							} else {
+								e.componentScope.Set("")
+							}
+							if o.step != e.cv.Index || e.stateAt().Elements[o.id] == nil || e.inTime() && !clockVisible(&e.frame.Frame, e.stateAt(), o.id) {
+								if e.seq.isNextPose() {
+									e.notify(p.T("poseConfirm"))
+									return
+								}
+								e.locateObject(o)
+								return
+							}
 							ids := []string{o.id}
 							if e.ctx.Modifiers()&(ui.Shift|ui.Cmd|ui.Ctrl) != 0 {
 								ids = selectedIDs(e.selection, o.id, true)
 							}
 							e.choose(ids)
 						})
+						if o.instance == "" && depth == 0 && e.thumbWidth.Get() >= 184 {
+							action := "hide"
+							if o.hidden {
+								action = "show"
+							}
+							ui.Dynamic(func() {
+								v := visible.Get()
+								if o.step != e.cv.Index || at.Elements[o.id] == nil || v != nil && !v.ids[o.id] {
+									p.ToolIcon("preview", p.T("navVisible")+" · "+o.name, false, false, func() { e.locateObject(o) })
+								} else {
+									p.ToolIcon(action, p.T(action)+" · "+o.name, false, e.cv.ReadOnly || o.locked, func() {
+										if e.seq.isNextPose() {
+											e.seq.togglePoseVisibility(o.id)
+											return
+										}
+										e.do("layerVisibility", o.id)
+									})
+								}
+							})
+						}
 					})
 					if branch {
 						ui.Dynamic(func() {

@@ -10,13 +10,15 @@
 
 [下载五页汇报示例](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.22/DeziroSlides-report.html) · [下载交互演示](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.22/DeziroSlides-demo.html) · [打开示例源文件目录](examples/dzs)
 
-![原生编辑器正显示订单交接的第二步。画布上选中“分拣”，右侧可改属性，下方是分步时间轴。](docs/authoring-zh.png)
+[试用 v0.5.0-rc.1](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.5.0-rc.1) · [八个可编辑示例的操作指南](docs/interactive.md) · [下载正弦曲线演示 HTML](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0-rc.1/DeziroSlides-sine.html)
+
+![在原生编辑器把播放头停在 2.1 秒，可直接检查曲线上的点、坐标和函数值。](docs/authoring-zh.png)
 
 **v0.4.22**　放映时复用[密集动画的绘制数据](docs/memory.md#密集动画)，在后台生成下一步预览，减少双窗口的重复计算。拖动对象、提交修改和撤销时只重新计算受影响的内容。 **v0.3.1 至 v0.3.6 请用下方安装包升级一次**，之后可在应用内更新。
 
 [试用三个示例](skills/deziro-assembly-animator/references/quickstart.zh.md) · [放映和导出能力](docs/delivery.md) · [原生桌面与菜单验证](docs/native.md)
 
-## 安装
+## 安装稳定版
 
 | | x64 | ARM64 |
 | --- | --- | --- |

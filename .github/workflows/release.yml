@@ -299,8 +299,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          candidate=false
+          if [[ "$VERSION" == *-rc.* ]]; then candidate=true; fi
           if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "DeziroSlides $GITHUB_REF_NAME" --notes-file "docs/releases/$GITHUB_REF_NAME.md"
+            gh release create "$GITHUB_REF_NAME" --draft --prerelease="$candidate" --verify-tag --title "DeziroSlides $GITHUB_REF_NAME" --notes-file "docs/releases/$GITHUB_REF_NAME.md"
           fi
           if [[ "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" == true ]]; then
             gh release upload "$GITHUB_REF_NAME" --clobber dist/*
@@ -309,8 +311,13 @@ jobs:
             node packaging/release.mjs verify "$VERSION" "$RUNNER_TEMP/draft"
             cmp dist/SHA256SUMS "$RUNNER_TEMP/draft/SHA256SUMS"
             gh release edit "$GITHUB_REF_NAME" --notes-file "docs/releases/$GITHUB_REF_NAME.md"
-            gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+            if [[ "$candidate" == true ]]; then
+              gh release edit "$GITHUB_REF_NAME" --draft=false --prerelease --latest=false
+            else
+              gh release edit "$GITHUB_REF_NAME" --draft=false --prerelease=false --latest
+            fi
           fi
+          test "$(gh release view "$GITHUB_REF_NAME" --json isPrerelease --jq .isPrerelease)" = "$candidate"
       - name: Download the public release and verify hashes and all four signatures
         env:
           GH_TOKEN: ${{ github.token }}
@@ -327,6 +334,7 @@ jobs:
             cmp "$RUNNER_TEMP/draft/SHA256SUMS" "$RUNNER_TEMP/published/SHA256SUMS"
           fi
       - name: Mirror the published manifests on the updates branch
+        if: "!contains(github.ref_name, '-')"
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

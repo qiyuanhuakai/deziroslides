@@ -178,6 +178,9 @@ func (e *nativeEditor) handles(tr canvasTransform) (ui.Rect, []grip) {
 	state := e.stateAt()
 	uniform := false
 	for _, id := range e.selection {
+		if d, ok := e.controlFor(id, "x"); ok && d.Kind == "diagram" {
+			return box, nil
+		}
 		o := state.Elements[id]
 		if o == nil || o["x-locked"] == true || o["type"] == "edge" || o["x-plane"] == true {
 			return box, nil
@@ -281,6 +284,13 @@ func (e *nativeEditor) paint(p *ui.Painter, r ui.Rect) {
 	}
 	if e.previewing.Peek() {
 		return
+	}
+	if e.follow != nil {
+		e.drawFollow(p, tr, r, accent)
+		return
+	}
+	if e.h.shell.Navigation.Peek() == "linksNav" {
+		e.drawLinks(p, tr, accent)
 	}
 	if g := e.clock.ghost; g != nil && g.hasBox && e.inTime() && len(e.selection) == 0 && slices.Contains(e.clock.focus, g.id) {
 		for i, pt := range g.corners {

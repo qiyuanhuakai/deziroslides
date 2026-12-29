@@ -18,7 +18,7 @@ import (
 
 var fileCommands = map[string]string{
 	"locate":  "scene= element= op= asset= entity= component= instance= relation= recording= visit= occurrence= control= route= beat= dataset= variable=",
-	"inspect": "recordings", "validate": "full " + layoutFlags, "apply": "commands= mode= task= overwrite dry-run " + layoutFlags, "unpack": "git", "pack": "overwrite no-previews",
+	"inspect": "recordings parameters algorithms", "algorithm": "request= dry-run", "validate": "full " + layoutFlags, "apply": "commands= mode= task= overwrite dry-run " + layoutFlags, "unpack": "git", "pack": "overwrite no-previews",
 	"new": "template= example= language= overwrite no-previews", "template": "examples overwrite no-previews language= preflight",
 	"extract": "scene= slide= elements= step= resolve= rebind= overwrite no-previews preflight",
 	"convert": "overwrite no-previews git", "thumbnail": "size=", "salvage": "replace= no-previews preflight",
@@ -168,7 +168,7 @@ func filesCLI(args []string, native bool) error {
 		return thumbnailFile(src, dst, size)
 	}
 	gitSource := flags["git"] != ""
-	if op == "inspect" && flags["recordings"] != "" {
+	if op == "inspect" && (flags["recordings"] != "" || flags["parameters"] != "" || flags["algorithms"] != "") {
 		project, e := store.OpenProject(src, false)
 		if e != nil {
 			return e
@@ -176,7 +176,17 @@ func filesCLI(args []string, native bool) error {
 		if a := project.Origin.Container.Archive; a != nil {
 			defer a.Close()
 		}
-		return emit(O{"recordings": store.RecordingSummaries(project.Doc)})
+		report := O{}
+		if flags["recordings"] != "" {
+			report["recordings"] = store.RecordingSummaries(project.Doc)
+		}
+		if flags["algorithms"] != "" {
+			report["algorithms"] = store.Algorithms(project.Doc)
+		}
+		if flags["parameters"] != "" {
+			report["components"] = store.ComponentParameters(project.Doc, "", "")
+		}
+		return emit(report)
 	}
 	if op == "inspect" || op == "unpack" || (op == "convert" && gitSource && dzs.Kind(src) != "") {
 		a, e := dzs.Open(src)
@@ -220,6 +230,7 @@ func filesCLI(args []string, native bool) error {
 	var file dzs.Package
 	var bundle *store.Bundle
 	var rescue *store.Rescue
+	var candidateInfo O
 	if op == "new" && flags["example"] != "" {
 		t.Protect = nil
 		d, e = store.NewExample(flags["example"], flags["language"], "")
@@ -284,6 +295,34 @@ func filesCLI(args []string, native bool) error {
 		}
 		d = p.Doc
 		switch op {
+		case "algorithm":
+			if flags["request"] == "" || flags["dry-run"] != "" && dst != "" {
+				return outputProblem("INVALID_ARGUMENT")
+			}
+			f, err := os.Open(flags["request"])
+			if err != nil {
+				return err
+			}
+			raw, err := io.ReadAll(io.LimitReader(f, 2<<20+1))
+			f.Close()
+			var cmd O
+			if err != nil || len(raw) > 2<<20 || json.Unmarshal(raw, &cmd) != nil || cmd == nil {
+				return outputProblem("INVALID_ARGUMENT")
+			}
+			candidate, info, err := store.PreviewAlgorithm(p.Plan, cmd)
+			if err != nil {
+				return err
+			}
+			if flags["dry-run"] != "" {
+				return emit(info)
+			}
+			candidateInfo = info
+			d = candidate.Doc
+			file = p.Origin.Container
+			if file.Kind == "" {
+				file = dzs.New(dzs.Presentation)
+			}
+			t.Protect = append(t.Protect, flags["request"])
 		case "locate":
 			info, err := locateSource(p, flags)
 			if err != nil {
@@ -411,6 +450,9 @@ func filesCLI(args []string, native bool) error {
 	}
 	if e = store.WriteProject(ctx, t, d, file); e != nil {
 		return e
+	}
+	if candidateInfo != nil {
+		return emit(candidateInfo)
 	}
 	if rescue != nil {
 		return emit(rescue)

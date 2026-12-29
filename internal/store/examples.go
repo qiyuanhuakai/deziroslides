@@ -7,7 +7,8 @@ import (
 	"strings"
 )
 
-var Examples = strings.Fields("flow comparison curve matrix camera summary")
+var Lessons = strings.Fields("sine waves sort sortCompare linear tangent rearrange contours")
+var Examples = append(strings.Fields("flow comparison curve matrix camera summary"), Lessons...)
 
 // NewExample supplies ordinary editable records. The same factory is used by the
 // application, CLI and public regression fixtures. Prefix is empty for a new
@@ -33,6 +34,9 @@ func NewExample(kind, lang, prefix string) (O, error) {
 	page["id"] = pid
 	page["sceneId"] = sid
 	Obj(List(d["sections"])[0])["slideIds"] = []any{pid}
+	if slices.Contains(Lessons, kind) {
+		return newLesson(kind, d, sc, page, prefix, label)
+	}
 	accent, hot, ink, gray := "#2457D6", "#D04E23", "#152943", "#506785"
 	heading := map[string]string{
 		"flow":       label("一份订单如何进入配送环节", "How an order reaches dispatch"),

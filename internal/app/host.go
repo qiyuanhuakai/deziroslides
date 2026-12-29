@@ -64,7 +64,7 @@ func (h *host) canvas() CanvasView {
 	r := h.local(root)
 	if root.Book != nil {
 		sc := root.Book.Get("scenes", h.sceneID)
-		if len(store.List(sc["views"])) > 0 || len(store.List(sc["bindings"])) > 0 || len(store.List(sc["events"])) > 0 || len(store.List(sc["controls"])) > 0 {
+		if root.Book.NeedsRuntime(sc) {
 			if p, e := root.InspectScene(h.sceneID); e == nil {
 				r.Plan = p
 			}

@@ -40,8 +40,41 @@
     "relation":{"type":"object","required":["id","type","targetId"],"properties":{"id":{"$ref":"#/$defs/id"},"type":{"enum":["follow","anchor","connect","align","distribute","arrange","data","visible","fit"]},"sourceId":{"$ref":"#/$defs/id"},"targetId":{"$ref":"#/$defs/id"},"sourceIds":{"type":"array","items":{"$ref":"#/$defs/id"}},"params":{"type":"object"},"strength":{"enum":["hard","soft"]},"priority":{"type":"number"},"disabled":{"type":"boolean"},"fromStep":{"type":"string"},"toStep":{"type":"string"}}},
     "beat":{"type":"object","required":["id","title","stepIds"],"properties":{"id":{"$ref":"#/$defs/id"},"title":{"type":"string"},"question":{"type":"string"},"stepIds":{"type":"array","items":{"type":"string"}},"entityIds":{"type":"array","items":{"$ref":"#/$defs/id"}},"durationMs":{"$ref":"#/$defs/advance"},"routeId":{"type":"string"},"source":{"type":"string"},"materialId":{"$ref":"#/$defs/id"},"publicText":{"type":"string"}}},
     "override":{"type":"object","required":["id","targetId","property","value"],"properties":{"id":{"$ref":"#/$defs/id"},"targetId":{"$ref":"#/$defs/id"},"property":{"$ref":"#/$defs/id"},"stepId":{"type":"string"},"scope":{"enum":["global","step-only","from-step"]},"origin":{"enum":["human","ai","template","layout","unknown"]},"value":{}}},
-    "parameter":{"type":"object","required":["id","type","default"],"properties":{"id":{"$ref":"#/$defs/id"},"type":{"enum":["text","richText","image","color","number","boolean","enum","list","table","reference"]},"default":{},"label":{"type":"string"},"labelZh":{"type":"string"},"labelEn":{"type":"string"},"unit":{"type":"string"},"min":{"type":"number"},"max":{"type":"number"},"options":{"type":"array","items":{"$ref":"#/$defs/id"}},"bindings":{"type":"array","items":{"type":"object","required":["slot","property"],"properties":{"slot":{"$ref":"#/$defs/id"},"property":{"$ref":"#/$defs/id"}}}}}},
-    "component":{"type":"object","required":["id","name","version","parameters"],"properties":{"id":{"$ref":"#/$defs/id"},"name":{"$ref":"#/$defs/id"},"version":{"type":"integer","minimum":1},"family":{"$ref":"#/$defs/id"},"parameters":{"type":"array","items":{"$ref":"#/$defs/parameter"}},"slots":{"type":"array","items":{"$ref":"#/$defs/id"}},"elements":{"$ref":"#/$defs/collection"},"events":{"$ref":"#/$defs/collection"},"steps":{"$ref":"#/$defs/collection"},"relations":{"type":"array","items":{"$ref":"#/$defs/relation"}},"fallback":{"type":"object"}}},
+    "parameter":{"type":"object","required":["id","type","default"],"properties":{"id":{"$ref":"#/$defs/id"},"type":{"enum":["text","richText","image","color","number","boolean","enum","list","table","reference"]},"default":{},"label":{"type":"string"},"labelZh":{"type":"string"},"labelEn":{"type":"string"},"unit":{"type":"string"},"min":{"type":"number"},"max":{"type":"number"},"options":{"type":"array","items":{"$ref":"#/$defs/id"}},"bindings":{"type":"array","items":{"type":"object","required":["slot","property"],"properties":{"slot":{"$ref":"#/$defs/id"},"property":{"$ref":"#/$defs/id"},"actionId":{"$ref":"#/$defs/id"},"motionKind":{"$ref":"#/$defs/id"},"stepId":{"$ref":"#/$defs/id"},"factor":{"type":"number"},"offset":{"type":"number"}}}},"group":{"type":"string"},"step":{"type":"number","exclusiveMinimum":0},"variableId":{"$ref":"#/$defs/id"},"animatable":{"type":"boolean"},"presenter":{"type":"boolean"}}},
+    "numericArgument":{"oneOf":[{"type":"number"},{"type":"object"}]},
+    "interval":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number"}},
+    "algorithmKey":{"type":"string","pattern":"^[A-Za-z0-9_-]{1,64}$"},
+    "algorithm":{"type":"object","required":["version","language","kind","route","input","inputDigest","events"],"properties":{
+      "version":{"const":1},"language":{"enum":["zh","en"]},"kind":{"enum":["insertion","bubble","trace"]},"route":{"enum":["full","brief"]},
+      "input":{"type":"array","minItems":1,"maxItems":16,"items":{"type":"object","required":["id","value"],"properties":{
+        "id":{"$ref":"#/$defs/algorithmKey"},"value":{"type":"integer","minimum":-999,"maximum":999}
+      }}},"inputDigest":{"type":"string"},
+      "events":{"type":"array","minItems":1,"maxItems":512,"items":{"type":"object","required":["id","kind","order"],"properties":{
+        "id":{"$ref":"#/$defs/algorithmKey"},"kind":{"enum":["compare","move","insert","done"]},"caption":{"type":"string","maxLength":256},
+        "a":{"$ref":"#/$defs/algorithmKey"},"b":{"$ref":"#/$defs/algorithmKey"},
+        "order":{"type":"array","minItems":1,"maxItems":16,"uniqueItems":true,"items":{"$ref":"#/$defs/algorithmKey"}}
+      }}},"stops":{"type":"array","maxItems":512,"uniqueItems":true,"items":{"$ref":"#/$defs/algorithmKey"}}
+    }},
+    "diagram":{"type":"object","required":["id","items"],"properties":{
+      "id":{"$ref":"#/$defs/id"},"frameId":{"$ref":"#/$defs/id"},"warningId":{"$ref":"#/$defs/id"},
+      "xRange":{"$ref":"#/$defs/interval"},"yRange":{"$ref":"#/$defs/interval"},
+      "matrix":{"type":"array","minItems":4,"maxItems":4,"items":{"$ref":"#/$defs/numericArgument"}},
+      "items":{"type":"array","minItems":1,"maxItems":512,"items":{"$ref":"#/$defs/diagramItem"}}
+    }},
+    "diagramItem":{"type":"object","required":["id","kind","targetId"],"properties":{
+      "id":{"$ref":"#/$defs/id"},"targetId":{"$ref":"#/$defs/id"},"kind":{"enum":["axes","grid","curve","parametric","point","intersection","tangent","secant","segment","vector","readout","area"]},
+      "curveId":{"$ref":"#/$defs/id"},"anchorId":{"$ref":"#/$defs/id"},"otherId":{"$ref":"#/$defs/id"},
+      "xStep":{"type":"number","exclusiveMinimum":0},"yStep":{"type":"number","exclusiveMinimum":0},"transform":{"type":"boolean"},
+      "expr":{"$ref":"#/$defs/numericArgument"},"x":{"$ref":"#/$defs/numericArgument"},"y":{"$ref":"#/$defs/numericArgument"},"t":{"$ref":"#/$defs/numericArgument"},
+      "delta":{"$ref":"#/$defs/numericArgument"},"startX":{"$ref":"#/$defs/numericArgument"},"startY":{"$ref":"#/$defs/numericArgument"},
+      "domain":{"$ref":"#/$defs/interval"},"interval":{"$ref":"#/$defs/interval"},"breaks":{"type":"array","maxItems":128,"items":{"type":"number"}},
+      "samples":{"type":"integer","minimum":8,"maximum":4096},"errorPx":{"type":"number","minimum":0.05,"maximum":8},
+      "baseline":{"type":"number"},"offsetX":{"type":"number"},"offsetY":{"type":"number"},"memberIndex":{"type":"integer","minimum":0,"maximum":65535},
+      "template":{"type":"string","maxLength":65536},"slots":{"type":"array","maxItems":32,"items":{"type":"object","required":["name","expr"],"properties":{
+        "name":{"type":"string","pattern":"^[a-zA-Z_][a-zA-Z_0-9]*$","maxLength":80},"expr":{"$ref":"#/$defs/numericArgument"},"digits":{"type":"integer","minimum":0,"maximum":10}
+      }}}
+    }},
+    "component":{"type":"object","required":["id","name","version","parameters"],"properties":{"id":{"$ref":"#/$defs/id"},"name":{"$ref":"#/$defs/id"},"version":{"type":"integer","minimum":1},"atomic":{"type":"boolean"},"family":{"$ref":"#/$defs/id"},"parameters":{"type":"array","items":{"$ref":"#/$defs/parameter"}},"slots":{"type":"array","items":{"$ref":"#/$defs/id"}},"elements":{"$ref":"#/$defs/collection"},"events":{"$ref":"#/$defs/collection"},"steps":{"$ref":"#/$defs/collection"},"relations":{"type":"array","items":{"$ref":"#/$defs/relation"}},"fallback":{"type":"object"}}},
     "instance":{"type":"object","required":["id","componentId","slots"],"properties":{"id":{"$ref":"#/$defs/id"},"componentId":{"$ref":"#/$defs/id"},"slots":{"type":"object","additionalProperties":{"$ref":"#/$defs/id"}},"values":{"type":"object"},"pinned":{"type":"boolean"}}},
     "protection":{"type":"object","required":["id","level"],"properties":{"id":{"$ref":"#/$defs/id"},"level":{"enum":["prefer","locked"]},"sceneId":{"$ref":"#/$defs/id"},"slideId":{"$ref":"#/$defs/id"},"elementId":{"$ref":"#/$defs/id"},"stepId":{"$ref":"#/$defs/id"},"collection":{"$ref":"#/$defs/id"},"recordId":{"$ref":"#/$defs/id"},"property":{"type":"string"},"subtree":{"type":"boolean"}}},
     "control":{"type":"object","required":["id","kind","label"],"properties":{"id":{"$ref":"#/$defs/id"},"kind":{"enum":["button","switch","slider","options","handle"]},"label":{"$ref":"#/$defs/id"},"variableId":{"$ref":"#/$defs/id"},"eventId":{"$ref":"#/$defs/id"},"elementId":{"$ref":"#/$defs/id"},"axis":{"enum":["right","up","left","down"]},"travel":{"type":"number","exclusiveMinimum":0,"maximum":100000},"min":{"type":"number"},"max":{"type":"number"},"step":{"type":"number","exclusiveMinimum":0},"options":{"type":"array","items":{"$ref":"#/$defs/id"}}}},
@@ -132,6 +165,9 @@
       "initialViewIds":{"type":"array","maxItems":2,"uniqueItems":true,"items":{"$ref":"#/$defs/id"}},
       "mode":{"enum":["single","pair","four","overview","focus"]},"linked":{"type":"boolean"},"arrangement":{"enum":["row","grid"]},
       "events":{"type":"array","items":{"$ref":"#/$defs/event"}},
+      "algorithmComparison":{"type":"object","required":["version","alignment"],"properties":{"version":{"const":1},"alignment":{"enum":["compare","move"]}}},
+      "algorithm":{"$ref":"#/$defs/algorithm"},
+      "diagrams":{"type":"array","maxItems":32,"items":{"$ref":"#/$defs/diagram"}},
       "bindings":{"type":"array","items":{"type":"object","required":["targetId","property","expr"]}},
       "variables":{"type":"array","items":{"$ref":"#/$defs/variable"}},"containers":{"$ref":"#/$defs/collection"}
     }}]},

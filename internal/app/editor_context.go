@@ -157,7 +157,7 @@ var contextSets = map[string]contextSet{
 	"run":            {"styleBrush fontFamily fontSize inlineEquation bold italic underline color highlight fontUp fontDown localZoom apply", "strike superscript subscript bullets numbering indentIn indentOut clearFormat runLink pasteKeep pasteMatch pasteBare cancel textOptions paragraphAlign verticalAlign"},
 	"text":           {"styleBrush fontFamily fontSize inlineEquation color bold paragraphAlign verticalAlign textStyles bg border boxMode editContent", "italic underline fontUp fontDown highlight textOptions shadowLevel borderWidth linePattern boxDefault boxClearDefault styleOrigin findText replaceText"},
 	"dateTime":       {"editContent fontFamily fontSize color bold paragraphAlign bg border", "fontUp fontDown verticalAlign textOptions"},
-	"pathPoints":     {"pathAdd pathDelete pathSmooth pathCorner pathClosed", "shapeMenu border"},
+	"pathPoints":     {"shapeTrack pathAdd pathDelete pathSmooth pathCorner pathClosed", "shapeMenu border"},
 	"shape":          {"shapeMenu shapeStyle bg border linePattern editContent fontSize color paragraphAlign verticalAlign", "inlineEquation mirrorObject shadowLevel borderWidth opacityMenu fontFamily bold italic underline fontUp fontDown textOptions"},
 	"edge":           {"stroke lineWeight linePattern lineRoute lineReverse arrowHeads lineLabel bend", "resetBend lineFromFree lineToFree opacityMenu"},
 	"image":          {"relink crop photoFit photoFill ratioLock photoReset mask", "mirrorObject photoFrame photoAspect photoStretch correction captionOptions border borderWidth shadowLevel opacityMenu textOptions trimTransparent styleOrigin editContent"},
@@ -215,7 +215,9 @@ func (t *contextTarget) layout() ([]string, []string) {
 		p = slices.DeleteFunc(p, func(s string) bool { return s == "inlineEquation" })
 	}
 	if t.kind == "shape" && pathShape(store.Str(t.item["shape"])) {
-		p = append([]string{"pathEdit"}, p...)
+		if !t.generatedPath(t.id) {
+			p = append([]string{"pathEdit", "shapeTrack"}, p...)
+		}
 	}
 	if t.part != nil && t.kind != "cropping" && t.kind != "run" && !t.blocked {
 		if !t.cv.Navigator.Indexing && len(t.cv.Plan.Steps) > 0 {
@@ -258,7 +260,10 @@ func (t *contextTarget) layout() ([]string, []string) {
 				more = append(more, "motionBrush")
 			}
 		}
-		p = append(p, "addMotion", "duplicate")
+		if t.cv.Navigator.Scene != "" {
+			p = append([]string{"addMotion", "linkTools"}, p...)
+		}
+		p = append(p, "duplicate")
 		more = append(more, "copy", "copyStyle", "pasteStyle", "lockObject", "visible", "frameOrder", "alignTools", "rotate", "precision", "relationEditor", "eventsEditor", "motionEditor", "preview", "delete")
 	}
 	if t.blocked {
@@ -384,7 +389,7 @@ var contextualIcons = map[string]string{
 	"inlineEquation": "equation",
 	"bold":           "bold", "underline": "underline", "italic": "italic", "strike": "strike", "fontUp": "fontUp", "fontDown": "fontDown",
 	"cropApply": "check", "cropCancel": "closeWindow", "zoomOut": "zoomOut", "zoomIn": "zoomIn", "partBack": "prev", "editContent": "pen", "paragraphAlign": "alignLeft", "verticalAlign": "verticalAlign", "ratioLock": "ratioLock", "crop": "crop", "relink": "relink", "apply": "check", "cancel": "closeWindow", "localZoom": "zoomIn",
-	"addMotion": "addMotion", "preview": "preview", "duplicate": "duplicate", "group": "group", "ungroup": "ungroup", "alignTools": "alignCenter", "exchangeXY": "swap", "copySource": "duplicate", "lockObject": "ratioLock",
+	"linkTools": "relationEditor", "addMotion": "addMotion", "preview": "preview", "duplicate": "duplicate", "group": "group", "ungroup": "ungroup", "alignTools": "alignCenter", "exchangeXY": "swap", "copySource": "duplicate", "lockObject": "ratioLock",
 }
 
 func (t *contextTarget) measure(k string, room float32) float32 {
@@ -429,6 +434,44 @@ func placeContext(view, box ui.Rect, w, h, top, bottom float32, pinned bool) ui.
 		}
 	}
 	return ui.Rect{X: float32(math.Round(float64(x))), Y: min(low, max(top, float32(math.Round(float64(y))))), W: w, H: h}
+}
+
+// Keep the normal anchor unless it covers a text label. Prefer the opposite
+// side of the selection, then a free margin. This uses projected bounds, so
+// playhead samples and the proposed end frame get the same treatment.
+func (e *nativeEditor) clearLabelSpace(tr canvasTransform, bar, selection ui.Rect, top, bottom float32) ui.Rect {
+	if e.frame == nil {
+		return bar
+	}
+	clear := func(candidate ui.Rect) bool {
+		if candidate.Y < top || candidate.Y+candidate.H > bottom {
+			return false
+		}
+		for _, node := range e.frame.Nodes {
+			if node.Alpha <= .002 || (node.Text == "" && node.Caption == "" && node.Equation == nil) {
+				continue
+			}
+			if overlaps(candidate, tr.rect(node.Box)) {
+				return false
+			}
+		}
+		return true
+	}
+	if clear(bar) {
+		return bar
+	}
+	above, below := selection.Y-bar.H-41, selection.Y+selection.H+14
+	for _, y := range []float32{below, above, top, bottom - bar.H} {
+		if y > above && y < below {
+			continue
+		}
+		other := bar
+		other.Y = float32(math.Round(float64(y)))
+		if clear(other) {
+			return other
+		}
+	}
+	return bar
 }
 
 type fittedTool struct {
@@ -503,6 +546,9 @@ func (e *nativeEditor) contextBar() {
 		if e.group.Get() != "" {
 			top += 48
 		}
+		if q := e.seq; q != nil && q.isNextPose() {
+			top += 48
+		}
 		pinned := w.ToolsPinned.Get()
 		position := func() s.Attr {
 			e.display.Get()
@@ -527,6 +573,9 @@ func (e *nativeEditor) contextBar() {
 				}
 			}
 			pt := placeContext(ui.Rect{W: view.Width, H: view.Height}, box, width, height, top, e.barInset()+10, pinned)
+			if !pinned {
+				pt = e.clearLabelSpace(tr, pt, box, top, view.Height-e.barInset()-10)
+			}
 			return s.Of(s.Left(pt.X), s.Top(pt.Y))
 		}
 		shell := ui.Row().Label(target.T("contextBar")).Style(s.Position(s.Absolute), s.Dynamic(position), s.Height(height), s.Width(width), s.Padding(5, 6), s.Gap(3), s.Align(s.Center), s.Radius(11), s.BorderWidth(1), s.BorderColor(s.Palette.Border), target.FloatingBar())

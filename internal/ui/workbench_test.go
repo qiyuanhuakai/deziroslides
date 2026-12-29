@@ -110,8 +110,12 @@ func TestWorkbenchTabsAndColorChip(t *testing.T) {
 				t.Fatal(err)
 			}
 			w.Frame()
-			for _, key := range []string{"relationsTab", "layers"} {
-				w.Key(0, ui.KeyRight)
+			for _, key := range []string{"properties", "motion"} {
+				if key == "properties" {
+					w.Key(0, ui.KeyLeft)
+				} else {
+					w.Key(0, ui.KeyRight)
+				}
 				w.Frame()
 				if shell.tab.Peek() != key {
 					t.Fatal("arrow navigation", shell.tab.Peek(), key)

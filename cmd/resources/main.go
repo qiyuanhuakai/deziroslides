@@ -8,6 +8,7 @@ import (
 	"image/png"
 	"log"
 	"os"
+	"strings"
 
 	"github.com/tc-hib/winres"
 	"github.com/tc-hib/winres/version"
@@ -18,6 +19,20 @@ func must(e error) {
 		log.Fatal(e)
 	}
 }
+
+// Keep the file version in sync with the installer comparison key.
+func versionNumbers(tag string) [4]uint16 {
+	base, rc, candidate := strings.Cut(tag, "-rc.")
+	n := [4]uint16{3: 65535}
+	_, err := fmt.Sscanf(base, "%d.%d.%d", &n[0], &n[1], &n[2])
+	must(err)
+	if candidate {
+		_, err = fmt.Sscanf(rc, "%d", &n[3])
+		must(err)
+	}
+	return n
+}
+
 func main() {
 	art := logo(256)
 	if len(os.Args) == 1 {
@@ -28,9 +43,7 @@ func main() {
 		return
 	}
 	arch, tag := os.Args[1], os.Args[2]
-	var n [4]uint16
-	_, e := fmt.Sscanf(tag, "%d.%d.%d", &n[0], &n[1], &n[2])
-	must(e)
+	n := versionNumbers(tag)
 	rs := winres.ResourceSet{}
 	must(os.MkdirAll("build", 0755))
 	var images []image.Image

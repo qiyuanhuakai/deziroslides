@@ -5,12 +5,16 @@ version=${1:?usage: bash packaging/build.sh VERSION ARCH [windows|linux|both]}
 arch=${2:?missing architecture}
 platform=${3:-both}
 [[ "$platform" =~ ^(windows|linux|both)$ ]]
-[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$arch" =~ ^(amd64|arm64)$ ]]
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[1-9][0-9]{0,3})?$ && "$arch" =~ ^(amd64|arm64)$ ]]
 mkdir -p dist
 if [[ "$platform" != linux ]]; then
   bash packaging/thumbnail.sh "$arch"
   node packaging/skill-install.mjs
-  makensis -WX -V2 -NOCD -DVERSION="$version" -DARCH="$arch" packaging/windows.nsi
+  # Windows orders the four integer fields lexicographically. A final
+  # release sorts after every candidate of the same major.minor.patch.
+  version_key="$version.65535"
+  if [[ "$version" == *-rc.* ]]; then version_key=${version/-rc./.}; fi
+  makensis -WX -V2 -NOCD -DVERSION="$version" -DVERSIONKEY="$version_key" -DARCH="$arch" packaging/windows.nsi
 else
   # A Linux-only job has no Windows build to generate the icon set.
   go run ./cmd/resources "$arch" "$version"
@@ -46,7 +50,7 @@ mkdir -p "$doc" "$root/DEBIAN"
 cat LICENSE THIRD_PARTY_NOTICES.txt > "$doc/copyright"
 cat > "$root/DEBIAN/control" <<EOF
 Package: deziroslides
-Version: $version
+Version: ${version/-rc./~rc.}
 Architecture: $arch
 Maintainer: qiyuanhuakai <qiyuanhuakai@users.noreply.github.com>
 Section: graphics

@@ -1,3 +1,4 @@
+import { shapeAt } from "./shapePath";
 import { applyKeys } from "./keyframes";
 import {
   fork,
@@ -420,6 +421,18 @@ export function applyMotion(
       const n = a.targets.length;
       const r = progress(m, i, n);
       const fx = { ...out.fx.get(id) };
+      if (k === "shapePath") {
+        if (m.future) continue;
+        const geometry = shapeAt(a.shapeKeys, a.reverse ? 1 - r : r, o.w, o.h);
+        geometry.motionId = a.id;
+        geometry.fraction = a.reverse ? 1 - r : r;
+        if (geometry.empty) {
+          patch(s, id, { visible: false });
+          continue;
+        }
+        patch(s, id, { "x-appearance": { ...o["x-appearance"], geometry } });
+        continue;
+      }
       if (k === "keyframes") {
         if (m.future) continue;
         const next = { ...o };

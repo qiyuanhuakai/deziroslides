@@ -70,6 +70,14 @@ func (e *nativeEditor) beforeAction(k, v string) (bool, error) {
 		case "undo":
 			t.leave()
 			return true, nil
+		case "select", "selection":
+			if !t.isNextPose() && !t.finishPose() {
+				return true, errors.New(t.notice.Peek())
+			}
+		case "placeText", "shapeLibrary", "delete":
+			if !t.isNextPose() && !t.finishPose() {
+				return true, errors.New(t.notice.Peek())
+			}
 		case "wideDialog", "fontUnit", "copy", "patch", "visible":
 		default:
 			if !slices.Contains(poseKeys, k) && !slices.Contains(poseKeys, strings.TrimPrefix(k, "prop.")) && !t.finishPose() {

@@ -124,7 +124,14 @@ func TestStaticSlideUsesAuthoringTools(t *testing.T) {
 					if shell.compactTimeline.Peek() || tester.HasText(m.T("base")) {
 						t.Fatal("empty timeline in notes view")
 					}
-					if err := tester.Click(m.T("add")); err != nil || action != "add" {
+					if err := tester.Click(m.T("add")); err != nil {
+						t.Fatal(err)
+					}
+					tester.Frame()
+					if !tester.HasText(m.T("inheritPose")) {
+						t.Fatal("missing next pose")
+					}
+					if err := tester.Click(m.T("blankStop")); err != nil || action != "add" {
 						t.Fatal(err, action)
 					}
 					next := *m

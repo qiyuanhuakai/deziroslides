@@ -154,7 +154,7 @@ func TestWorkspaceReviewAcrossLegacyFile(t *testing.T) {
 	defer view.Close()
 	view.Frame()
 	prefs := shell.LayoutSnapshot()
-	if prefs.Review.Right != "relationsTab" || view.HasText(book.T("proposalEditor")) {
+	if prefs.Review.Right != "reviewPanel" || view.HasText(book.T("proposalEditor")) {
 		t.Fatal("legacy inspector overwrote the review layout", prefs)
 	}
 	for i := 0; i < 2; i++ {
@@ -175,7 +175,7 @@ func TestWorkspaceReviewAcrossLegacyFile(t *testing.T) {
 	view.Frame()
 	shell.Model.Set(book)
 	view.Frame()
-	if shell.LayoutSnapshot().Review.Right != "layers" {
+	if shell.LayoutSnapshot().Review.Right != "properties" || shell.LayoutSnapshot().Review.Left != "treeNav" {
 		t.Fatal("ignored explicit tab change")
 	}
 }

@@ -1,6 +1,6 @@
 # 构建和发布
 
-主分支为 `main`。程序版本遵守稳定版三段式版本号，项目格式版本单独保存在 `schemaVersion`，目前为 `2.0.0`。仍支持读取 [旧格式](migration.md)。
+主分支为 `main`。稳定版本使用三段式版本号，发布候选版本使用 `X.Y.Z-rc.N`（N 为 1 至 9999），项目格式版本单独保存在 `schemaVersion`，目前为 `2.0.0`。仍支持读取 [旧格式](migration.md)。
 
 ## 从源码运行
 
@@ -44,12 +44,14 @@ done
 
 ## 发布流程
 
-1. 进入 `frontend` 目录，用 `npm version 0.4.22 --no-git-tag-version` 更新包版本和锁文件，示例版本请替换成目标版本。在 `docs/releases/v0.4.22.md` 写发布说明，并同步 `internal/dzs/types.go` 中的 `Writer`、MCP 创作能力版本和随附指南。打包时构建脚本统一注入应用版本、MyGo 版本和 Windows 资源版本。
+1. 进入 `frontend` 目录，用 `npm version 0.5.0-rc.1 --no-git-tag-version` 更新包版本和锁文件，示例版本请替换成目标版本。在 `docs/releases/v0.5.0-rc.1.md` 写发布说明，并同步 `internal/dzs/types.go` 中的 `Writer`、MCP 创作能力版本和随附指南。打包时构建脚本统一注入应用版本、MyGo 版本和 Windows 资源版本。
 2. 将[唯一升级基线](../packaging/baseline.json)换成上一正式版的版本号和四个安装包的 SHA-256，可从该版已验证的 `SHA256SUMS` 获取。每个平台只下载并校验自己对应的一个旧包。提交到 `main`，等待 [CI](../.github/workflows/ci.yml) 通过。
-3. 将通过 CI 且带有 GitHub 签名的提交 ID 存入 `COMMIT_SHA`。执行 `git tag v0.4.22 "$COMMIT_SHA"` 和 `git push origin refs/tags/v0.4.22`。轻量标签指向已签名的提交。[发布工作流](../.github/workflows/release.yml) 检查版本、升级、文稿保留、关联、缩略图、迁移、导出、卸载和全新安装。[启动测试](../packaging/test-open.mjs)覆盖中文与特殊字符路径。[更新回退测试](../packaging/test-update-start.mjs)分别核对正常启动和启动中断后的版本、文件摘要与用户文稿。
+3. 将通过 CI 且带有 GitHub 签名的提交 ID 存入 `COMMIT_SHA`。执行 `git tag v0.5.0-rc.1 "$COMMIT_SHA"` 和 `git push origin refs/tags/v0.5.0-rc.1`。轻量标签指向已签名的提交。[发布工作流](../.github/workflows/release.yml) 检查版本、升级、文稿保留、关联、缩略图、迁移、导出、卸载和全新安装。[启动测试](../packaging/test-open.mjs)覆盖中文与特殊字符路径。[更新回退测试](../packaging/test-update-start.mjs)分别核对正常启动和启动中断后的版本、文件摘要与用户文稿。
 4. 签名步骤读取仓库 Actions secret `SLIDES_UPDATE_KEY`。它是 Go Ed25519 私钥的 Base64 编码，须与 [内嵌公钥](../internal/updates/public.key.txt) 匹配。只在签名步骤提供私钥。不要将私钥、日志中的凭据或自定义镜像密钥提交到 Git。
-5. 打包步骤只加入四份公开 JSON、七份 DZS 系列样稿和两份默认移除备注的 HTML。校验脚本检查固定文件列表、四对清单和更新包，并生成 `SHA256SUMS`。额外文件、空文件、缺件和符号链接都会阻止上传。
-6. 将文件上传到草稿，下载后重新校验，并与本次构建的摘要清单逐字节比较。公开后再完整下载并复核。工作流只把通过校验的四份清单通过 [GitHub 签名提交](../packaging/mirror.mjs)写入独立的 `updates` 分支。提交时锁定预期父提交，推送后再拉取核对内容。重跑不会修改已公开的版本，历史版本也不会回退最新清单。
+5. 打包步骤只加入四份公开 JSON、十五份 DZS 系列样稿和三份默认移除备注的 HTML。校验脚本检查固定文件列表、四对清单和更新包，并生成 `SHA256SUMS`。额外文件、空文件、缺件和符号链接都会阻止上传。
+6. 将文件上传到草稿，下载后重新校验，并与本次构建的摘要清单逐字节比较。公开后再完整下载并复核。稳定版工作流只把通过校验的四份清单通过 [GitHub 签名提交](../packaging/mirror.mjs)写入独立的 `updates` 分支。提交时锁定预期父提交，推送后再拉取核对内容。重跑不会修改已公开的版本，历史版本也不会回退最新清单。
+
+发布候选版时使用同名 `vX.Y.Z-rc.N` 标签。工作流照常签名和验证四组安装与更新资产，以 GitHub Pre-release 发布，保留现有 Latest 及 `updates` 分支。Linux 包管理器用 `~rc.N` 表示候选版，Windows 在数字资源版本中使用第四段区分候选版和正式版。用户从预发布页手动下载安装包。
 
 ## 核对构建来源
 
@@ -60,10 +62,10 @@ v0.3.1 至 v0.3.6 重新序列化更新清单时会丢弃 `signature2`。这些�
 标签发布的独立签名任务在日常检查、竞态检测、浏览器回归和四套安装测试全部通过后运行。任务只读取已通过安装测试的两个 `-setup.exe` 和两个 `.deb`，通过 GitHub Actions 签发[构建来源证明](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)。外部拉取请求不运行签名任务。核对时把文件名、完整提交 ID 和来源引用换成本次下载所属的值。
 
 ```sh
-COMMIT_SHA=$(git rev-parse refs/tags/v0.4.22^{commit})
-gh attestation verify DeziroSlides-0.4.22-windows-amd64-setup.exe \
+COMMIT_SHA=$(git rev-parse refs/tags/v0.5.0-rc.1^{commit})
+gh attestation verify DeziroSlides-0.5.0-rc.1-windows-amd64-setup.exe \
   --repo qiyuanhuakai/deziroslides \
-  --source-ref refs/tags/v0.4.22 \
+  --source-ref refs/tags/v0.5.0-rc.1 \
   --source-digest "$COMMIT_SHA"
 gh api "repos/qiyuanhuakai/deziroslides/commits/$COMMIT_SHA" --jq '.commit.verification | {verified,reason}'
 ```
@@ -75,17 +77,17 @@ gh api "repos/qiyuanhuakai/deziroslides/commits/$COMMIT_SHA" --jq '.commit.verif
 在仓库根目录用 [GitHub CLI](https://cli.github.com/) 下载发布资产到新的空目录。以下示例用于 Linux。验证程序应从可信的代码检出构建。脚本对固定列表重新计算摘要，逐个核对签名、文件长度、目标平台和下载地址。
 
 ```sh
-gh release download v0.4.22 --dir .tmp/published-0.4.22
+gh release download v0.5.0-rc.1 --dir .tmp/published-0.5.0-rc.1
 go build -o .tmp/package ./cmd/package
-node packaging/release.mjs verify 0.4.22 .tmp/published-0.4.22 .tmp/package
+node packaging/release.mjs verify 0.5.0-rc.1 .tmp/published-0.5.0-rc.1 .tmp/package
 ```
 
-Windows 可将两处 `.tmp/package` 改为 `.tmp/package.exe`。在隔离目录用旧版 `--check-feed` 确认发现新版，然后用新版打开旧稿，第一份副本另存为 v2。
+Windows 可将两处 `.tmp/package` 改为 `.tmp/package.exe`。发布稳定版后，在隔离目录用旧版 `--check-feed` 确认发现新版。发布候选版后，核对稳定通道未变化。用新版打开旧稿，第一份副本另存为 v2。
 
 对已发布的包可以执行如下离线验证。将版本号和目标平台替换为实际值。
 
 ```sh
-go run ./cmd/package verify .tmp/published-0.4.22/update-linux-amd64.json .tmp/published-0.4.22/DeziroSlides-0.4.22-linux-amd64.update
+go run ./cmd/package verify .tmp/published-0.5.0-rc.1/update-linux-amd64.json .tmp/published-0.5.0-rc.1/DeziroSlides-0.5.0-rc.1-linux-amd64.update
 ```
 
 ## 更新源

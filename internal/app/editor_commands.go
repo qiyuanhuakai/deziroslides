@@ -107,6 +107,10 @@ func (e *nativeEditor) canvasMenu() []desktop.Command {
 			rows = append(rows, desktop.Command{Label: t("arrangeMenu"), Children: arrange})
 			if book {
 				rows = append(rows, tool("motionEditor"))
+				if len(ids) == 1 && !locked {
+					rows = append(rows, cmd("followPick", false, func() { e.beginFollow(ids[0]) }))
+				}
+				rows = append(rows, cmd("linksNav", false, e.openLinks), tool("relationEditor"), tool("semanticObject"))
 			}
 			rows = append(rows, act("delete", locked))
 		}
@@ -135,6 +139,18 @@ func (e *nativeEditor) key(ev ui.KeyEvent) bool {
 		return true
 	}
 	k := ev.Key
+	if k == ui.KeyEscape && e.follow != nil {
+		e.stopFollow()
+		return true
+	}
+	if k == ui.KeyEscape && e.seq != nil && e.seq.browser.picker.Peek() != nil {
+		e.seq.browser.picker.Peek().cancel()
+		return true
+	}
+	if k == ui.KeyEscape && e.h.shell.Navigation.Peek() == "linksNav" {
+		e.closeLinks()
+		return true
+	}
 	if e.crop != nil && e.cropKey(ev) {
 		return true
 	}
@@ -257,6 +273,8 @@ func (e *nativeEditor) key(ev ui.KeyEvent) bool {
 			t.leave()
 		} else if e.group.Peek() != "" {
 			e.leaveGroup()
+		} else if e.componentScope.Peek() != "" {
+			e.leaveComponent()
 		} else if e.h.shell.FocusMode.Peek() {
 			e.h.shell.ToggleFocus()
 		} else {
@@ -267,6 +285,9 @@ func (e *nativeEditor) key(ev ui.KeyEvent) bool {
 			return false
 		}
 	case ui.KeyEnter, ui.KeyF2:
+		if k == ui.KeyEnter && e.openSelectedComponent() {
+			return true
+		}
 		if len(e.selection) == 1 {
 			e.editObject(e.selection[0])
 		}

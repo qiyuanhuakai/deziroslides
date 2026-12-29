@@ -306,6 +306,9 @@ func (e *nativeEditor) geometryDrag(start ui.PointerEvent, n *stage.Node, patch 
 		}
 		if v.Kind == ui.PointerRelease {
 			cancel()
+			if pathShape(n.Shape) && pathData(n)["motionId"] != nil {
+				return t.writeShapeKey(n, store.Obj(store.Obj(p[e.field("appearance")])["geometry"]))
+			}
 			return t.patchAll(map[string]O{n.ID: p})
 		}
 		store.LowerObject(p)
@@ -316,6 +319,9 @@ func (e *nativeEditor) geometryDrag(start ui.PointerEvent, n *stage.Node, patch 
 func (e *nativeEditor) shapePress(ev ui.PointerEvent) bool {
 	n := e.figureNode()
 	if n == nil {
+		return false
+	}
+	if pathShape(n.Shape) && e.generatedPath(n.ID) {
 		return false
 	}
 	g := e.shapeHandle(ev.X, ev.Y)

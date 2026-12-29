@@ -286,17 +286,29 @@ export function buildShape(
                 { x: 0.48, y: 0.5, inX: 0.32, inY: 0, outX: 0.65, outY: 1 },
                 { x: 1, y: 0.15, inX: 0.9, inY: 0.8 },
               ];
-      result.ports = points.map((v) => [v.x, v.y]);
-      M(points[0].x, points[0].y);
-      for (let i = 1; i < points.length + Number(!!p?.closed); i++) {
-        const l = points[i - 1],
-          r = points[i % points.length];
-        if (l.outX != null || r.inX != null)
-          C(l.outX ?? l.x, l.outY ?? l.y, r.inX ?? r.x, r.inY ?? r.y, r.x, r.y);
-        else L(r.x, r.y);
+      result.ports = (p?.generated ? [points[0], points.at(-1)!] : points).map(
+        (v) => [v.x, v.y],
+      );
+      const segment = (a: Obj, b: Obj) => {
+        if (a.outX != null || b.inX != null)
+          C(a.outX ?? a.x, a.outY ?? a.y, b.inX ?? b.x, b.inY ?? b.y, b.x, b.y);
+        else L(b.x, b.y);
+      };
+      let first = 0;
+      for (let i = 0; i < points.length; i++) {
+        const v = points[i];
+        if (!i || v.move || points[i - 1].close) {
+          first = i;
+          M(v.x, v.y);
+        } else segment(points[i - 1], v);
+        if (v.close || i === points.length - 1 || points[i + 1].move) {
+          if (v.close || p?.closed) {
+            if (v.outX != null || points[first].inX != null)
+              segment(v, points[first]);
+            Z();
+          } else result.open = true;
+        }
       }
-      if (p?.closed) Z();
-      else result.open = true;
       break;
     }
     default:

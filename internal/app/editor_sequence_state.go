@@ -32,6 +32,7 @@ func (t *motionTimeline) sampleEdit(patches map[string]O) {
 		m[id] = store.With(m[id], p)
 	}
 	opts := O{"handles": true, "timelineProbe": t.selection, "edit": m, "flat": t.cv.Ortho}
+	t.includePoseObjects(opts)
 	if edits := t.overlays(nil); len(edits) > 0 {
 		opts["timelineDraft"] = edits
 	}
@@ -65,6 +66,11 @@ func (t *motionTimeline) finishPose() bool {
 	if t.pose == nil || t.writing {
 		return true
 	}
+	if t.isNextPose() {
+		t.warn("poseConfirm")
+		t.notify(t.msg("poseConfirm"))
+		return false
+	}
 	if len(t.pose.finish) > 0 {
 		t.poseCommand("seqEnd")
 	}
@@ -79,6 +85,10 @@ func (t *motionTimeline) finishPose() bool {
 }
 
 func (t *motionTimeline) poseCommand(op string) {
+	if t.isNextPose() && op == "seqEnd" {
+		t.commitNextPose()
+		return
+	}
 	if len(t.selection) == 0 {
 		t.warn("needSelection")
 		return
@@ -202,6 +212,11 @@ func (t *motionTimeline) input(k, v string) (bool, error) {
 	}
 	var changes map[string]O
 	switch k {
+	case "delete":
+		if !t.isNextPose() {
+			return false, nil
+		}
+		return true, t.removePoseObjects()
 	case "visible":
 		state := t.stateAt().Elements
 		if t.active() {
@@ -282,6 +297,9 @@ func (t *motionTimeline) input(k, v string) (bool, error) {
 			return true, errors.New(t.msg("unlockFirst"))
 		}
 		for k := range patch {
+			if t.isNextPose() && (k == "content" || k == "text") {
+				continue
+			}
 			if k != "style" && propertyCatalog[k] == nil {
 				if t.pose == nil && !t.auto {
 					return false, nil
@@ -291,6 +309,10 @@ func (t *motionTimeline) input(k, v string) (bool, error) {
 		}
 	}
 	if t.pose != nil {
+		if t.isNextPose() {
+			t.pose.next.stopPreview()
+			t.pose.next.compare = false
+		}
 		if t.pose.rev != t.cv.Revision {
 			now, err := t.sampleObjects(t.idx, t.head)
 			if err != nil || !reflect.DeepEqual(now, t.pose.start) {
@@ -306,7 +328,12 @@ func (t *motionTimeline) input(k, v string) (bool, error) {
 		}
 		t.sampleAt(t.head, nil)
 		t.touch()
-		t.warn("seqCaptureHint")
+		if t.isNextPose() {
+			t.notice.Set("")
+			t.publishTime()
+		} else {
+			t.warn("seqCaptureHint")
+		}
 		return true, nil
 	}
 	cmds, needChoice, err := t.recordChanges(changes, "")
@@ -460,10 +487,13 @@ func (t *motionTimeline) recordChanges(changes map[string]O, mode string) ([]any
 			}
 			ratio := min(1., float64(t.head+t.offset)/float64(span))
 			keys := []any{O{"t": 0, "value": prior}, O{"t": 1, "value": val}}
+			if t.auto && t.recordFrom > 0 && t.recordFrom < t.head+t.offset {
+				keys = slices.Insert(keys, 1, any(O{"t": float64(t.recordFrom) / float64(span), "value": prior}))
+			}
 			if ratio == 0 {
 				store.Obj(keys[0])["value"] = val
 			} else if ratio < 1 {
-				keys = slices.Insert(keys, 1, any(O{"t": ratio, "value": val}))
+				keys = slices.Insert(keys, len(keys)-1, any(O{"t": ratio, "value": val}))
 			}
 			cmds = append(cmds, t.insertTrack(step, id, prop, store.Unique("key"), keys, 0, span))
 		}

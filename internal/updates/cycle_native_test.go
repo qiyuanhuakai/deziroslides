@@ -58,6 +58,8 @@ func TestDisposableClient(t *testing.T) {
 	}))
 	defer srv.Close()
 	mygo.Updater.SetSource(&Source{target, pub, srv.Client(), []string{srv.URL}, srv.URL})
+	// Only this disposable child opts into the candidate feed.
+	mygo.Updater.SetPrereleases(true)
 	up, err := mygo.Updater.Check(t.Context())
 	if err != nil || up == nil {
 		t.Fatalf("check: %v, %v", up, err)

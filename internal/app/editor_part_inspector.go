@@ -22,6 +22,11 @@ func (e *nativeEditor) partInspector() (string, func()) {
 	if e.frame == nil || e.previewing.Get() {
 		return "", nil
 	}
+	if e.componentScope.Get() == "" && e.part == nil && e.crop == nil && e.text == nil && len(e.selection) > 0 && !e.seq.isNextPose() {
+		if t := e.targetTools(); t != nil && t.definition["atomic"] == true && t.instance != nil {
+			return fmt.Sprintf("instance/%s/%d/%s", recID(t.instance), t.revision, t.id), t.parameterPanel
+		}
+	}
 	if e.part == nil && e.crop == nil && (len(e.selection) != 1 || contextKind(e.stateAt().Elements[e.selection[0]]) != "table") {
 		return "", nil
 	}

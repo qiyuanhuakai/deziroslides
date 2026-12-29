@@ -1,6 +1,6 @@
 # Editing workspaces
 
-[简体中文](workspaces.md) · [Back to the overview](en.md)
+[简体中文](workspaces.md) · [Back to the overview](en.md) · [Animations and interactive lessons](interactive.en.md)
 
 Click the workspace name near the right end of the second toolbar. The initial layout is **Slide editing**. In a narrow window the button reads **Workspace**.
 
@@ -21,8 +21,10 @@ Press **F6** to temporarily hide the second toolbar, side panes and timeline. Pr
 
 ## Select and inspect objects
 
-- **Tree** shows the objects and groups at the current step. Search by name, object ID or role. Hold Shift or Ctrl to select several objects. The inspector shows shared fields and marks differing numbers as **Mixed**. Enter a value to change the selection together and undo in one step.
-- **Refs** lists inputs and affected items. Select a linked object to locate its scene and step. Objects that share an ID on different slides are resolved within their own scenes.
+- **Objects** shows objects, groups and components in stacking order. Browse this step or the entire page. Search by name, ID or role. Hold Shift or Ctrl to select several objects. For objects outside their visible interval, choose **Find visible time**. You can edit shared properties with a single undo.
+- **Animation** groups actions by step. Select an object to filter the list, or choose **All on page** to follow multiple targets. Changing stacking order leaves playback order intact. Open Animation in Slide editing or use the Animation editing workspace for a full timeline.
+- Right-click an object and choose **Connections** to inspect its inputs and affected objects. IDs are local to a scene. Return to your earlier step and time when done.
+- Saved layouts keep widths and docking positions. **Objects** takes over from Tree and Layers. The new layout affects only your local preferences.
 - **AI** lists local proposals for the open document. Selecting a group previews its effects while leaving the original untouched. Check required groups before accepting. Refresh and select again if a proposal changes during review.
 
 ## Edit on the canvas

@@ -309,6 +309,8 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 	requested := strings.Split(states, ",")
 	matched := map[string]bool{}
 	warned := map[string]bool{}
+	features := map[string]sceneDelivery{}
+	runtime := store.Obj(store.Obj(d.Plan.Doc["meta"])["x-scenes"])
 	for i, stop := range stops {
 		if o.SceneID != "" && stop.SceneID != o.SceneID {
 			continue
@@ -357,9 +359,14 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 			}
 			include = include || hit
 		}
-		// A timed comparison should keep all of its boards by default.
-		// Explicit snapshots and other scenes retain their own selection.
-		if d.Editable() && o.States == "" && o.Position == nil && o.Stage == "" && o.Mode == "" && !o.PPTXVideo && len(o.Interactions) == 0 && len(d.officeViews(stop.SceneID)) > 0 {
+		feature, seen := features[stop.SceneID]
+		if !seen {
+			feature = sceneFeatures(route.Book, stop.SceneID, store.Obj(runtime[stop.SceneID]))
+			features[stop.SceneID] = feature
+		}
+		// Keep each comparison board and authored teaching stop by default.
+		// Respect explicit snapshots and ordinary one-slide builds.
+		if d.Editable() && o.States == "" && o.Position == nil && o.Stage == "" && o.Mode == "" && !o.PPTXVideo && len(o.Interactions) == 0 && (feature.sequence || len(d.officeViews(stop.SceneID)) > 0) {
 			include = !(stop.Index == 0 && i < len(route.Steps) && route.Steps[i].Enter)
 		}
 		if !include || builds[stop.SceneID] && i+1 < len(stops) && stops[i+1].SlideID == stop.SlideID {
@@ -369,11 +376,19 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 			return nil, fail("INVALID_POSITION", "position_ms", stop.SlideID, stop.StepID)
 		}
 		if format != "html" && route.Book != nil && !warned[stop.SceneID] {
-			def := route.Book.Get("scenes", stop.SceneID)
-			if len(store.List(def["events"])) > 0 || len(store.List(def["views"])) > 0 || hasInteractiveCue(route.Book.Scenes[stop.SceneID]) {
-				d.Warnings = append(d.Warnings, store.Problem{Code: "STATIC_INTERACTION", Path: "/scenes/" + stop.SceneID, IDs: []string{stop.SceneID}})
-				warned[stop.SceneID] = true
+			warn := func(code string) {
+				d.Warnings = append(d.Warnings, store.Problem{Code: code, Path: "/scenes/" + stop.SceneID, IDs: []string{stop.SceneID}})
 			}
+			if feature.live {
+				warn("STATIC_INTERACTION")
+			}
+			if d.Editable() && feature.sequence && !builds[stop.SceneID] && !o.PPTXVideo {
+				warn("PPTX_LESSON_STATES")
+			}
+			if feature.effects && !o.PPTXVideo {
+				warn("STATIC_MOTION")
+			}
+			warned[stop.SceneID] = true
 		}
 		d.States = append(d.States, Still{Build: builds[stop.SceneID], Index: i, Page: stop.Number, Route: stop.Route + 1, Step: stop.Index, Scene: stop.SceneID})
 	}

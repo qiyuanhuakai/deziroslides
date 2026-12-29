@@ -61,6 +61,10 @@ func (e *nativeEditor) groupBar() {
 	p := e.h.prefs
 	ui.Dynamic(func() {
 		id := e.group.Get()
+		if id == "" && e.componentScope.Get() != "" {
+			e.componentBar()
+			return
+		}
 		if id == "" {
 			return
 		}

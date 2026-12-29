@@ -61,6 +61,43 @@ func TestSignedFallback(t *testing.T) {
 	}
 }
 
+func TestCandidateChannel(t *testing.T) {
+	for _, v := range []string{"0.5.0", "0.5.0-rc.1", "12.15.0-rc.9999"} {
+		if !ValidVersion(v) {
+			t.Errorf("valid version rejected: %s", v)
+		}
+	}
+	for _, v := range []string{"0.5.0-rc", "0.5.0-rc.0", "0.5.0-rc.01", "0.5.0-rc.10000", "0.5.0-rc.1+build", "0.5.0-alpha", "00.5.0"} {
+		if ValidVersion(v) {
+			t.Errorf("invalid version: %s", v)
+		}
+	}
+	pub, key, _ := ed25519.GenerateKey(nil)
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ver := "0.4.22"
+		if strings.HasPrefix(r.URL.Path, "/rc/") {
+			ver = "0.5.0-rc.1"
+		}
+		m := Manifest{Target: "linux-amd64", Version: ver, Size: 72, URL: "https://example.com/update"}
+		m.Sign(key, sha256.Sum256([]byte(ver)))
+		json.NewEncoder(w).Encode(m)
+	}))
+	defer server.Close()
+	s := Source{"linux-amd64", pub, server.Client(), []string{server.URL + "/rc", server.URL + "/stable"}, ""}
+	for allow, want := range map[bool]string{false: "0.4.22", true: "0.5.0-rc.1"} {
+		reader, err := s.Manifest(t.Context(), allow)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var m Manifest
+		err = json.NewDecoder(reader).Decode(&m)
+		reader.Close()
+		if err != nil || m.Version != want {
+			t.Fatal(allow, err, m.Version)
+		}
+	}
+}
+
 func TestBoundArchiveSignature(t *testing.T) {
 	pub, key, err := ed25519.GenerateKey(nil)
 	if err != nil {

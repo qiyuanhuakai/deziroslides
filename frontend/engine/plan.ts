@@ -87,6 +87,7 @@ export type Frame = {
   motion?: Map<string, MotionFrame[]>;
   layout?: MotionFrame;
   timeMs?: number;
+  clock?: Record<string, number>;
   state: State;
   fx: Map<string, Effects>;
   mix?: Mix;
@@ -262,16 +263,21 @@ function animate(frame: Frame, t: Track, ms: number) {
 }
 // ID scope ends at a scene boundary. Give outgoing nodes temporary unique
 // keys, even if a slide has been duplicated with identical local IDs.
-function crossPage(
+export function crossPage(
   deck: Deck,
   i: number,
   transition: Transition,
   ms: number,
+  project?: (frame: Frame, index: number) => Frame,
 ): Frame {
-  const { sourceFrame, targetFrame, pairKeys, misses } = deck.boundary(
-    i,
-    transition,
-  );
+  const endpoints = deck.boundary(i, transition);
+  const { pairKeys, misses } = endpoints;
+  const sourceFrame = project
+    ? project(endpoints.sourceFrame, i - 1)
+    : endpoints.sourceFrame;
+  const targetFrame = project
+    ? project(endpoints.targetFrame, i)
+    : endpoints.targetFrame;
   const a = sourceFrame.state,
     b = targetFrame.state,
     stops = deck.plan.stops;
@@ -435,6 +441,13 @@ export class Deck {
     if (cached) return cached;
     const sourceFrame = this.sample(i - 1, Infinity);
     const targetFrame = this.pose(i, 0, emptyFrame(transition.base));
+    targetFrame.clock = {
+      sceneMs: 0,
+      stepMs: 0,
+      localMs: 0,
+      progress: 0,
+      stepProgress: 0,
+    };
     const a = sourceFrame.state,
       b = targetFrame.state;
     const pairKeys = new Map<string, string>();
@@ -703,7 +716,23 @@ export class Deck {
       ms < this.plan.steps[i - 1].durationMs
     )
       return base;
-    return this.pose(i, ms, base);
+    const frame = this.pose(i, ms, base);
+    // Offsets are measured on the unsplit action. A new stop changes only
+    // step time. Seeking to either side of it gives the same motion progress.
+    // Page arrival is the next scene's initial frame, not its first
+    // completed teaching step. A transition must not advance a graph clock.
+    const length = interval?.transition ? 0 : (interval?.durationMs ?? 0),
+      total = w?.total ?? length;
+    const localMs = Math.max(0, Math.min(total, ms)),
+      stepMs = Math.max(0, Math.min(length, localMs - (w?.offset ?? 0)));
+    frame.clock = {
+      sceneMs: frame.timeMs ?? 0,
+      stepMs,
+      localMs,
+      progress: total ? localMs / total : 0,
+      stepProgress: length ? stepMs / length : 0,
+    };
+    return frame;
   }
   private raw(i: number, ms: number, before?: Track): Frame {
     if (

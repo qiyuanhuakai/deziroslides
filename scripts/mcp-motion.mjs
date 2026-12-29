@@ -14,7 +14,21 @@ await session("examples/route.deziro.json", async ({ tool, tools }) => {
     assert(tools.some((t) => t.name === name));
   const cap = await tool("get_motion_catalog");
   assert.equal(cap.version, 1);
-  assert.equal(Object.keys(cap.catalog["x-catalog"]).length, 51);
+  const catalog = cap.catalog["x-catalog"];
+  assert.equal(Object.keys(catalog).length, 52);
+  assert.equal(catalog.shapePath.channel, "shape");
+  assert.ok(cap.features.includes("motion.contours.v1"));
+  const capabilities = await tool("get_capabilities");
+  for (const feature of [
+    "motion.contours.v1",
+    "science.diagrams.v1",
+    "science.events.v1",
+    "authoring.parameters.v2",
+  ])
+    assert.ok(capabilities.content_features.includes(feature));
+  assert.ok(tools.some((t) => t.name === "preview_algorithm"));
+  for (const command of ["rebuild_algorithm", "pair_terms", "set_parameter"])
+    assert.ok(capabilities.command_names.includes(command));
   assert.ok(cap.features.includes("motion.timeline.v1"));
   assert.ok(cap.features.includes("motion.keyframes.v1"));
   assert.ok(cap.features.includes("motion.sequence.v1"));

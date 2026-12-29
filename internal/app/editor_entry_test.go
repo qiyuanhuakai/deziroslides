@@ -67,7 +67,7 @@ func TestEntryLayerAndPreview(t *testing.T) {
 			t.Fatal(choices)
 		}
 		check(e.cv.Plan, false)
-		click(tr("layers"))
+		click(tr("motion"))
 		click(tr("entryView"))
 		d := e.dialog.Peek()
 		if d == nil || !d.active() || d.entry == nil {

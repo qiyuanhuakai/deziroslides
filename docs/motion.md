@@ -1,6 +1,6 @@
 # 从普通页到分步演示
 
-[用户指南](../README.md) · [English](#english) · [Motion API](#motion-api) · [放映和导出](delivery.md)
+[用户指南](../README.md) · [English](#english) · [Motion API](#motion-api) · [放映和导出](delivery.md) · [继承画面与交互讲解](interactive.md) · [Interactive lessons](interactive.en.md)
 
 ## 先做一页
 

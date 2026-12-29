@@ -113,3 +113,25 @@ func TestFileProtocol(t *testing.T) {
 	s.Files = nil
 	denied("save_as", O{"expected_revision": float64(db.Read().Revision), "filename": "another.dzs"})
 }
+
+func TestAlgorithmProtocol(t *testing.T) {
+	doc, err := store.NewExample("sort", "en", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := store.New(doc, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := Service{Store: db}
+	rev := db.Read().Revision
+	out, err := s.Call(t.Context(), "preview_algorithm", O{"request": O{"route": "brief"}})
+	summary := store.Obj(out["candidate"])
+	if err != nil || summary["requires_review"] != false || len(store.List(summary["stops"])) != 4 || db.Read().Revision != rev {
+		t.Fatal("invalid preview", out, err)
+	}
+	out, err = s.Call(t.Context(), "get_document", O{})
+	if err != nil || len(store.List(out["algorithms"])) != 1 || len(store.List(store.Obj(store.List(out["algorithms"])[0])["stops"])) != 12 {
+		t.Fatal("source changed", err)
+	}
+}

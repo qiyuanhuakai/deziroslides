@@ -120,7 +120,7 @@ func htmlDelivery(ctx context.Context, root *os.Root, name string, d *exporter.D
 		}
 		return nil, outputProblem("OUTPUT_FAILED")
 	}
-	return O{"files": files, "bytes": report["bytes"], "pages": len(d.States), "warnings": d.Warnings, "delivery": report}, nil
+	return O{"scope": report["scope"], "files": files, "bytes": report["bytes"], "pages": len(d.States), "warnings": d.Warnings, "delivery": report}, nil
 }
 func checkPublishedHTML(ctx context.Context, path string) (O, error) {
 	child, cancel := context.WithTimeout(ctx, 50*time.Second)

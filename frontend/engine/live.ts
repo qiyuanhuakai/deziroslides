@@ -1,5 +1,14 @@
+import { diagramState } from "./diagrams";
 import { constrain } from "./constraints";
-import { fork, type Frame, type State, type Obj, type Plan } from "./plan";
+import {
+  crossPage,
+  type Deck,
+  fork,
+  type Frame,
+  type State,
+  type Obj,
+  type Plan,
+} from "./plan";
 import {
   bindingKey,
   finite,
@@ -7,7 +16,12 @@ import {
   resolveBindings,
   type Value,
 } from "./expressions";
-import { sceneDef, type Location, type Exploration } from "./journey";
+import {
+  initExplore,
+  sceneDef,
+  type Location,
+  type Exploration,
+} from "./journey";
 import { clamp, type Column } from "./stages";
 import { fitCamera, poseState, poseFor, type SpaceOptions } from "./spatial";
 
@@ -59,6 +73,41 @@ function typed(key: string, val: Value) {
       return clamp(n, -1e7, 1e7);
   }
 }
+// Base fields belong to the addressed scene. IDs may be reused on the
+// next slide, in a comparison pane or in a linked exploration. Index only
+// immutable public states and keep the index no longer than its route.
+const bases = new WeakMap<Plan, Map<string, State>>();
+function sceneBase(plan: Plan, sid: string) {
+  if (!sid) return plan.base;
+  let byID = bases.get(plan);
+  if (!byID) {
+    byID = new Map();
+    const meta = plan.document.meta;
+    for (const [id, child] of Object.entries(
+      (meta["x-subplans"] ?? {}) as Record<string, Plan>,
+    ))
+      byID.set(id, child.base);
+    byID.set(plan.stops?.[0]?.sceneId ?? meta["x-sceneId"] ?? "", plan.base);
+    for (const [j, part] of plan.steps.entries()) {
+      const dest = plan.stops?.[j + 1]?.sceneId;
+      if (dest && part.transition) byID.set(dest, part.transition.base);
+    }
+    bases.set(plan, byID);
+  }
+  return byID.get(sid);
+}
+
+export const fieldReader =
+  (plan: Plan, state: State, sid = "") =>
+  (id: string, key: string, read: "base" | "final") => {
+    const item = get(
+      read === "base" ? sceneBase(plan, sid)?.elements : state.elements,
+      id,
+    );
+    return key.startsWith("style.")
+      ? get(item?.style, key.slice(6))
+      : get(item, key);
+  };
 export function bindState(
   plan: Plan,
   initial: State,
@@ -67,12 +116,19 @@ export function bindState(
   issues: string[],
   w: number,
   h: number,
+  clock?: Record<string, number>,
 ): State {
   const scene = sceneDef(plan, local.sceneId);
   if (!scene.bindings?.length) return initial;
   const values = resolveBindings(
     scene,
-    { vars: local.vars, shared, tables: plan.document.meta["x-tables"] },
+    {
+      vars: local.vars,
+      shared,
+      clock,
+      field: fieldReader(plan, initial, local.sceneId),
+      tables: plan.document.meta["x-tables"],
+    },
     issues,
   );
   const next = fork(initial);
@@ -123,6 +179,46 @@ export function bindState(
   return next;
 }
 
+// Resolve both ends before mixing their geometry. The outgoing frame uses
+// its own variables and final clock and keeps its curves during the fade.
+export function liveBoundary(
+  plan: Plan,
+  deck: Deck,
+  step: number,
+  ms: number,
+  local: Location | Column,
+  x: Exploration,
+  issues: string[],
+  scale: number,
+): Frame | undefined {
+  const part = deck.plan.steps[step - 1];
+  if (!part?.transition || ms >= part.durationMs || !deck.plan.stops) return;
+  const active = (i: number) => {
+    const sid = deck.plan.stops![i].sceneId;
+    const def = sceneDef(plan, sid);
+    return (
+      def.diagrams?.length || def.bindings?.length || def.motionControls?.length
+    );
+  };
+  if (!active(step) && !active(step - 1)) return;
+  return crossPage(deck, step, part.transition, ms, (frame, i) => {
+    if (!active(i)) return frame;
+    const side =
+      deck.plan.stops![i].sceneId === local.sceneId
+        ? local
+        : initExplore(deck.plan, i).local;
+    return liveFrame(
+      plan,
+      { ...frame, viewportScale: scale },
+      side,
+      x,
+      issues,
+      deck.width,
+      deck.height,
+    );
+  });
+}
+
 export function liveFrame(
   plan: Plan,
   frame: Frame,
@@ -132,10 +228,60 @@ export function liveFrame(
   w: number,
   h: number,
 ) {
-  let s = bindState(plan, frame.state, local, x.shared, issues, w, h);
+  let s = bindState(
+    plan,
+    frame.state,
+    local,
+    x.shared,
+    issues,
+    w,
+    h,
+    frame.clock,
+  );
+  const info = sceneDef(plan, local.sceneId);
+  if (info.diagrams?.length) {
+    s = diagramState(
+      s,
+      info.diagrams,
+      {
+        vars: local.vars,
+        shared: x.shared,
+        tables: plan.document.meta["x-tables"],
+        clock: frame.clock,
+        field: fieldReader(plan, s, local.sceneId),
+      },
+      issues,
+      frame.viewportScale ?? 1,
+    );
+  }
   if (s !== frame.state || !frame.constrained)
     s = constrain({ ...frame, state: s }, local.step, w, h).state;
-  const info = sceneDef(plan, local.sceneId);
+  // Project only explicitly shared parameters. Updating an emitter leaves
+  // its action clock, path and seed untouched, even during a paused visit.
+  let motion = frame.motion;
+  for (const rule of info.motionControls ?? []) {
+    const value = local.vars[rule.variableId] ?? x.shared[rule.variableId];
+    if (typeof value !== "number" || !Number.isFinite(value)) continue;
+    const list = motion?.get(rule.targetId);
+    if (!list) continue;
+    if (motion === frame.motion) motion = new Map(motion);
+    const next = value * rule.factor + rule.offset;
+    motion?.set(
+      rule.targetId,
+      list.map((m) =>
+        m.a.id === rule.actionId
+          ? {
+              ...m,
+              a: {
+                ...m.a,
+                [rule.property]:
+                  rule.property === "count" ? Math.round(next) : next,
+              },
+            }
+          : m,
+      ),
+    );
+  }
   const effects: Obj[] = [...(local.effects ?? [])];
   if (local.fan)
     effects.push({
@@ -151,6 +297,7 @@ export function liveFrame(
   return {
     ...frame,
     state: s,
+    motion,
     layers: local.layers,
     spatial: frame.spatial
       ? { ...info.spatial, ...frame.spatial }

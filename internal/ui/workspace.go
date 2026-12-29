@@ -46,7 +46,7 @@ func defaultsFor(key string) PanelLayout {
 	case MotionWorkspace:
 		return PanelLayout{Left: "treeNav", Right: "motion", LeftWidth: 237, RightWidth: 352, NotesExpanded: true}
 	case ReviewWorkspace:
-		return PanelLayout{Left: "reviewNav", Right: "relationsTab", LeftWidth: 268, RightWidth: 328, StepsCollapsed: true}
+		return PanelLayout{Left: "reviewNav", Right: "reviewPanel", LeftWidth: 268, RightWidth: 328, StepsCollapsed: true}
 	default:
 		return PanelLayout{Left: "slidesNav", Right: "properties", LeftWidth: 184, RightWidth: defaultInspector}
 	}
@@ -71,10 +71,22 @@ func normalizeLayout(key string, l PanelLayout) PanelLayout {
 	if l == (PanelLayout{}) {
 		return d
 	}
-	if !slices.Contains([]string{"slidesNav", "treeNav", "linksNav"}, l.Left) && !(key == ReviewWorkspace && l.Left == "reviewNav") {
+	// Old identifiers are translated only in local preferences. The page,
+	// document and per-workspace dock state are intentionally untouched.
+	switch l.Left {
+	case "semantic", "semanticNav", "layers", "objects":
+		l.Left = "treeNav"
+	}
+	switch l.Right {
+	case "layers":
+		l.Left, l.Right = "treeNav", "properties"
+	case "effects", "animation":
+		l.Right = "motion"
+	}
+	if !slices.Contains([]string{"slidesNav", "treeNav"}, l.Left) && !(key == ReviewWorkspace && l.Left == "reviewNav") {
 		l.Left = d.Left
 	}
-	if !slices.Contains([]string{"properties", "motion", "relationsTab", "layers"}, l.Right) {
+	if !slices.Contains([]string{"properties", "motion"}, l.Right) && !(key == ReviewWorkspace && l.Right == "reviewPanel") {
 		l.Right = d.Right
 	}
 	clamp := func(x, lo, hi, fallback float32) float32 {
@@ -305,6 +317,15 @@ func (p panel) workspaceTools() {
 
 func (w *Shell) MotionOpen() bool {
 	return w.profiles.Peek().base() == MotionWorkspace && !w.compactTimeline.Peek() && !w.FocusMode.Peek() && !w.Model.Peek().ReadOnly
+}
+
+// ShowAnimations opens the inspector without changing the canvas workspace.
+func (w *Shell) AnimationsOpen() bool {
+	return w.tab.Peek() == "motion" && !w.inspectorHidden.Peek() && !w.FocusMode.Peek()
+}
+func (w *Shell) ShowAnimations() {
+	w.inspectorHidden.Set(false)
+	w.tab.Set("motion")
 }
 func (w *Shell) ShowMotion() {
 	if w.profiles.Peek().base() != MotionWorkspace {

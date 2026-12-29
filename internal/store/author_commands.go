@@ -166,9 +166,25 @@ func authorCommand(d O, sid string, c O) error {
 			return err
 		}
 		for _, v := range List(def["parameters"]) {
-			for _, a := range List(Obj(v)["bindings"]) {
+			param := Obj(v)
+			current, ok := Obj(ins["values"])[Str(param["id"])]
+			if !ok {
+				current = param["default"]
+			}
+			if name := Str(param["variableId"]); name != "" {
+				if variable := Find(sc, "variables", name); variable != nil {
+					variable["initial"] = current
+				}
+			}
+			for _, a := range List(param["bindings"]) {
 				field := Str(Obj(a)["property"])
 				id := Str(Obj(ins["slots"])[Str(Obj(a)["slot"])])
+				if motionBinding(Obj(a)) {
+					if err := applyMotionParameter(sc, Obj(a), id, mapParameter(current, Obj(a))); err != nil {
+						return err
+					}
+					continue
+				}
 				display := Definition(plan.Book.Scenes[sid].Doc, id)
 				value := fieldValue(display, field)
 				if value == nil {

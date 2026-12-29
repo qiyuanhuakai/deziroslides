@@ -33,7 +33,12 @@ const layoutUsage = `
 type commandInfo struct{ name, usage, summary, details string }
 
 var commands = []commandInfo{
-	{"inspect", "FILE", "Print a container index as JSON.", "  --recordings            List private recording and visit IDs and durations only."},
+	{"inspect", "FILE", "Print a container index as JSON.", "  --recordings            List private recording and visit IDs and durations only.\n  --parameters            Resolve component parameters, sources and instance overrides.\n  --algorithms            List stable item IDs, event facts and narrative stops."},
+	{"algorithm", "INPUT [CANDIDATE.dzs] --request FILE", "Rebuild an algorithm lesson into a new file without modifying INPUT.", `  --request FILE          JSON with scene_id, input, route (full or brief), optional stops.
+                          For kind trace supply a complete events array using stable item IDs.
+  --dry-run               Report review, event and stop information without writing a file.
+  Inspect requires_review before choosing a replacement. Never overwrites files.
+  Example: dzs algorithm original.dzs candidate.dzs --request update.json`},
 	{"validate", "FILE", "Verify a document and optionally enforce layout.", `  --full                  Full structural, reference and media checks (default).
   Structural checks alone do not measure layout.` + layoutUsage + `
   dzs validate talk.dzs --layout --min-font-size 18px --json`},
@@ -130,7 +135,9 @@ var commands = []commandInfo{
   --dataset, --variable. --asset also finds recorded narration clips.`},
 	{"pack", "DIRECTORY OUTPUT", "Build a DZS container from a source tree.", writeFlags},
 	{"unpack", "FILE DIRECTORY", "Unpack a container into an empty directory.", "  --git  Create project.deziro.json and project.files/ with ID-based paths."},
-	{"new", "OUTPUT.dzs (--template FILE.dzst | --example NAME)", "Create a presentation from a template or built-in example.", `  --example NAME          flow, comparison, curve, matrix, camera or summary.
+	{"new", "OUTPUT.dzs (--template FILE.dzst | --example NAME)", "Create a presentation from a template or built-in example.", `  --example NAME          flow, comparison, curve, matrix, camera, summary,
+                          sine, waves, sort, sortCompare, linear, tangent,
+                          rearrange or contours.
   --language zh|en        Language for example text (default zh).
 ` + writeFlags},
 	{"template", "INPUT [OUTPUT.dzst]", "Extract a reusable template.", `  --examples              Include example content.
