@@ -52,7 +52,9 @@ func (l *lesson) sortVisuals(model O) {
 	}
 	l.head(tag, topic)
 	// The same cards can occupy half a screen in a comparison.
-	Obj(Find(O{"elements": l.elements}, "elements", "section")["style"])["fontSize"] = 24.
+	section := Find(O{"elements": l.elements}, "elements", "section")
+	Obj(section["style"])["fontSize"] = 24.
+	section["h"] = 38.
 	left, available := 68., 680.
 	length := float64(len(input))
 	stride := math.Min(154, available/length)
@@ -98,7 +100,7 @@ func (l *lesson) sortVisuals(model O) {
 	}
 	l.shape("traceSeparator", "rect", 774, 215, 2, 389, "#2C455F")
 	l.text("counterLabel", t("比较次数", "COMPARISONS"), 818, 207, 344, 38, 24, "#A4BEDB", 540)
-	l.text("counter", "0", 818, 247, 360, 68, 49, "#FFCB79", 700)
+	l.text("counter", "0", 818, 247, 360, 78, 49, "#FFCB79", 700)
 	rows := []string{t("比较相邻元素", "Compare neighbors"), t("较大的元素右移", "Shift larger items right"), t("插入当前元素", "Insert the item"), t("排序完成", "Finish the sort")}
 	if bubble {
 		rows = []string{t("从右向左比较", "Compare right to left"), t("交换逆序相邻项", "Swap if out of order"), t("本轮最小值就位", "Fix the next minimum"), t("排序完成", "Finish the sort")}

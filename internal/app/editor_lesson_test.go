@@ -453,3 +453,26 @@ func TestLessonExportScope(t *testing.T) {
 		t.Fatal("disclosure changed after export", head["scope"], result["scope"])
 	}
 }
+
+// The comparison uses the same large captions as the full-page lesson.
+// Check actual line metrics, including the fallback font on Linux.
+func TestSortingCaptionLayout(t *testing.T) {
+	for _, name := range []string{"sort", "sortCompare"} {
+		for _, lang := range []string{"zh", "en"} {
+			t.Run(name+"/"+lang, func(t *testing.T) {
+				doc, err := store.NewExample(name, lang, "")
+				if err != nil {
+					t.Fatal(err)
+				}
+				plan, err := store.Compile(doc)
+				if err != nil {
+					t.Fatal(err)
+				}
+				out := O{}
+				if err := checkLayout(t.Context(), plan, fileFlags{"layout": "true", "states": "final"}, out); err != nil {
+					t.Fatal(err, store.Obj(out["layout"])["issues"])
+				}
+			})
+		}
+	}
+}

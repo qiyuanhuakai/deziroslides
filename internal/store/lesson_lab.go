@@ -13,7 +13,7 @@ func (l *lesson) finishLab(name string) {
 }
 
 func (l *lesson) grouping() error {
-	l.head(l.tx("规则生成   /   稳定分组", "RULE GENERATOR   /   STABLE PARTITION"), l.tx("以 10 为界分组，组内保持输入顺序", "Group at 10 and keep the order within each group"))
+	l.head(l.tx("规则生成   /   稳定分组", "RULE GENERATOR   /   STABLE PARTITION AT 10"), l.tx("以 10 为界分组，组内保持输入顺序", "Keep the order within each group"))
 	rows := []any{}
 	for i, v := range []int{3, 14, 8, 10, 5, 19, 1, 13, 17, 4, 2, 16} {
 		rows = append(rows, O{"id": "v" + strconv.Itoa(i+1), "value": float64(v)})
@@ -43,7 +43,7 @@ func (l *lesson) labPath(id, name, ink string, x, y, w, h, width float64) O {
 
 func (l *lesson) spring() {
 	t := l.tx
-	l.head(t("力学    /    阻尼振动", "MECHANICS    /    DAMPED OSCILLATION"), t("阻尼越强，振幅衰减越快", "Damping controls how fast the oscillation decays"))
+	l.head(t("力学    /    阻尼振动", "MECHANICS    /    DAMPED OSCILLATION"), t("阻尼越强，振幅衰减越快", "Damping sets the rate of decay"))
 	l.slider("omega", t("固有角频率", "Natural frequency"), "rad/s", 4, .5, 8, .25)
 	l.slider("damping", t("阻尼比", "Damping ratio"), "", .075, 0, .9, .025)
 	l.text("explain", t("向右为正，位移从平衡位置量起。", "Displacement is measured to the right from equilibrium."), 68, 193, 744, 48, 22, "#AAC1D9", 520)
@@ -73,7 +73,7 @@ func (l *lesson) spring() {
 
 func (l *lesson) vortex() error {
 	t := l.tx
-	l.head(t("向量场    /    旋转", "VECTOR FIELDS    /    ROTATION"), t("角速度相同时，线速度与半径成正比", "Linear speed scales with radius at fixed angular speed"))
+	l.head(t("向量场    /    旋转", "VECTOR FIELDS    /    ROTATION"), t("角速度相同时，线速度与半径成正比", "At fixed ω, speed scales with radius"))
 	l.slider("spin", t("角速度", "Angular speed"), "rad/s", 1, .25, 3, .25)
 	l.shape("fieldPanel", "rect", 130, 195, 480, 480, "#101F35")
 	l.text("formula", "v = (–ωy, ωx)", 706, 216, 522, 66, 41, "#FFFFFF", 690)
@@ -101,7 +101,7 @@ func (l *lesson) vortex() error {
 
 func (l *lesson) layerLesson() {
 	t := l.tx
-	l.head(t("图层合成    /    局部遮罩", "LAYER COMPOSITING    /    LOCAL MASKS"), t("遮罩只限制光晕，保留完整路径", "A mask limits the glow while the path stays intact"))
+	l.head(t("图层合成    /    局部遮罩", "LAYER COMPOSITING    /    LOCAL MASKS"), t("遮罩只限制光晕，保留完整路径", "Mask the glow, keep the path intact"))
 	l.shape("panel", "rect", 68, 211, 724, 390, "#101E35")
 	for i := 0; i < 5; i++ {
 		l.shape("grid"+strconv.Itoa(i), "rect", 107, 260+float64(i)*70, 646, 1, "#223953")
