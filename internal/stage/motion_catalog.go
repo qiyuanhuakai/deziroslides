@@ -4,44 +4,31 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/qiyuanhuakai/deziroslides/internal/jsruntime"
+	"github.com/qiyuanhuakai/deziroslides/internal/engine"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 	"github.com/qiyuanhuakai/deziroslides/internal/trajectory"
 )
 
-// The catalog is local to a bound plan. Indexes never leave the private
-// wire format. Drafts and generated actions can still send complete motion.
-type cueSeries struct {
-	Ordered bool   `json:"ordered,omitempty"`
-	Key     string `json:"key"`
-	Fields  string `json:"fields"`
-	Index   int    `json:"index"`
-}
-type cueAddress struct {
-	Series []cueSeries `json:"series,omitempty"`
-	Scenes []string    `json:"scenes,omitempty"`
-	Steps  []int       `json:"steps"`
-	Action int         `json:"action"`
-}
+// Point paths are shared by source identity. The Go evaluator keeps its
+// original packed trajectories. Only the drawing adapter needs ui.Point.
 type motionCatalog struct {
-	numbers   []jsruntime.NumberList
-	addresses []cueAddress
-	specs     []store.O
-	paths     map[string]*motionPoints
-	geometry  map[uint64][][]ui.Point
+	paths    map[string]*motionPoints
+	geometry map[uint64][][]ui.Point
 }
 
 // Keep the original JSON as well as renderer coordinates. A generic consumer
 // can read all point fields at full precision, without mutating later frames.
 type motionPoints struct {
-	raw    string
-	path   *trajectory.Path
-	coords []ui.Point
-	digest uint64
+	particlePaths [2]*engine.Path
+	raw           string
+	path          *trajectory.Path
+	coords        []ui.Point
+	digest        uint64
 }
 
 func (p *motionPoints) MarshalJSON() ([]byte, error) {
@@ -65,74 +52,58 @@ func pointCount(v any) int {
 	return len(store.List(v))
 }
 
-// The caller owns an isolated wire plan from withoutResources.
-func indexMotion(root *store.Plan) (*motionCatalog, error) {
-	seen := map[*trajectory.Path]int{}
-	catalog := &motionCatalog{paths: make(map[string]*motionPoints), geometry: make(map[uint64][][]ui.Point)}
-	var visit func(*store.Plan, []string) error
-	visit = func(plan *store.Plan, scenes []string) error {
-		var walk func([]store.Step, []int) error
-		walk = func(steps []store.Step, prefix []int) error {
-			for i := range steps {
-				step := &steps[i]
-				if len(step.Motion) == 0 && len(step.Span) == 0 {
+func indexMotion(root *store.Plan) (map[reflect.Value]store.O, error) {
+	c := motionCatalog{paths: map[string]*motionPoints{}, geometry: map[uint64][][]ui.Point{}}
+	out := map[reflect.Value]store.O{}
+	var walk func([]store.Step) error
+	walk = func(steps []store.Step) error {
+		for _, step := range steps {
+			for _, track := range step.Motion {
+				source := track.Spec
+				if source == nil {
+					return errors.New("FRAME_MOTION")
+				}
+				if source["path"] == nil && source["controlPoints"] == nil {
 					continue
 				}
-				at := append(slices.Clone(prefix), i)
-				for j, track := range step.Motion {
-					spec, err := catalog.freeze(track.Spec)
-					if err != nil {
-						return err
-					}
-					addr := cueAddress{Scenes: scenes, Steps: at, Action: j}
-					for _, key := range []string{"path", "controlPoints"} {
-						path, ok := track.Spec[key].(*trajectory.Path)
-						if !ok || path.Len() == 0 {
-							continue
-						}
-						if len(addr.Series) == 0 {
-							step.Motion[j].Spec = maps.Clone(track.Spec)
-						}
-						delete(step.Motion[j].Spec, key)
-						idx, ok := seen[path]
-						if !ok {
-							idx = len(catalog.numbers)
-							seen[path] = idx
-							catalog.numbers = append(catalog.numbers, path)
-						}
-						ordered := key == "path" && track.Spec["kind"] == "path" && (path.Fields() == "txy" || path.Fields() == "txyz") && path.InvalidTimeIndex() < 0
-						addr.Series = append(addr.Series, cueSeries{Key: key, Fields: path.Fields(), Index: idx, Ordered: ordered})
-					}
-					catalog.addresses = append(catalog.addresses, addr)
-					catalog.specs = append(catalog.specs, spec)
+				id := reflect.ValueOf(source)
+				if out[id] != nil {
+					continue
 				}
-				if len(step.Span) > 0 {
-					if err := walk(step.Span, at); err != nil {
-						return err
-					}
+				spec, err := c.freeze(source)
+				if err != nil {
+					return err
 				}
+				out[id] = spec
 			}
-			return nil
-		}
-		if err := walk(plan.Steps, nil); err != nil {
-			return err
-		}
-		nested := store.Obj(store.Obj(plan.Doc["meta"])["x-subplans"])
-		for _, id := range slices.Sorted(maps.Keys(nested)) {
-			if sub, ok := nested[id].(*store.Plan); ok {
-				if err := visit(sub, append(slices.Clone(scenes), id)); err != nil {
+			if len(step.Span) > 0 {
+				if err := walk(step.Span); err != nil {
 					return err
 				}
 			}
 		}
 		return nil
 	}
-	if err := visit(root, nil); err != nil {
-		return nil, err
+	seen := map[*store.Plan]bool{}
+	var visit func(*store.Plan) error
+	visit = func(plan *store.Plan) error {
+		if plan == nil || seen[plan] {
+			return nil
+		}
+		seen[plan] = true
+		if err := walk(plan.Steps); err != nil {
+			return err
+		}
+		for _, v := range store.Obj(store.Obj(plan.Doc["meta"])["x-subplans"]) {
+			if sub, ok := v.(*store.Plan); ok {
+				if err := visit(sub); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
 	}
-	catalog.paths = nil
-	catalog.geometry = nil
-	return catalog, nil
+	return out, visit(root)
 }
 
 // Native geometry is immutable even when the timing or depth of two
@@ -146,6 +117,13 @@ func (c *motionCatalog) coordinates(q []ui.Point) *motionPoints {
 	}
 	c.geometry[digest] = append(c.geometry[digest], q)
 	return &motionPoints{coords: q, digest: digest}
+}
+
+func pathSlot(curve any) int {
+	if curve == nil || curve == "" || curve == "bezier" {
+		return 0
+	}
+	return 1
 }
 
 func (c *motionCatalog) freeze(source store.O) (store.O, error) {
@@ -194,48 +172,15 @@ func (c *motionCatalog) freeze(source store.O) (store.O, error) {
 		paths[key] = v
 		delete(plain, key)
 	}
-	// Use the same numeric types as JSON decoded from the evaluator.
-	data, err := json.Marshal(plain)
-	if err != nil {
-		return nil, err
-	}
-	var snapshot store.O
-	if err = json.Unmarshal(data, &snapshot); err != nil {
-		return nil, err
-	}
+	snapshot := engine.Options(plain)
 	for k, v := range paths {
+		if k == "path" && source["kind"] == "particles" {
+			slot := pathSlot(source["curve"])
+			if v.particlePaths[slot] == nil {
+				v.particlePaths[slot] = engine.NewPath(source[k], store.Str(source["curve"]))
+			}
+		}
 		snapshot[k] = v
 	}
 	return snapshot, nil
-}
-
-func (e *Evaluator) restoreMotion(f *Frame) error {
-	for _, n := range f.Nodes {
-		if n == nil {
-			return errors.New("FRAME_NODE")
-		}
-		if n.MotionCues == nil {
-			continue
-		}
-		n.Motion = make([]store.O, len(n.MotionCues))
-		for i, row := range n.MotionCues {
-			id := int(row[0])
-			if id < 1 || id > len(e.cues) || row[0] != float64(id) || row[5] != -1 && row[5] != 0 && row[5] != 1 {
-				return errors.New("FRAME_MOTION_REFERENCE")
-			}
-			action := store.Copy(e.cues[id-1])
-			action["r"], action["raw"], action["t"], action["duration"] = row[1], row[2], row[3], row[4]
-			action["future"], action["active"], action["past"] = row[5] < 0, row[5] == 0, row[5] > 0
-			n.Motion[i] = action
-		}
-		n.MotionCues = nil
-	}
-	for _, pane := range f.Panes {
-		if pane != nil && pane.Frame != nil {
-			if err := e.restoreMotion(pane.Frame); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
 }

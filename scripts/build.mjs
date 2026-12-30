@@ -66,11 +66,14 @@ for (const cli of [false, true]) {
     .trim()
     .split(/\r?\n/);
   const forbidden = packages.filter((p) =>
-    /(^|\/)(webview2?|goja)(\/|$)/i.test(p),
+    /(^|\/)(webview2?|goja|moejs|moego|jsruntime)(\/|$)/i.test(p),
   );
-  if (forbidden.length || !packages.includes("github.com/MoeForge/moejs"))
+  if (
+    forbidden.length ||
+    !packages.includes("github.com/qiyuanhuakai/deziroslides/internal/engine")
+  )
     throw Error(
-      "Expected native MyGo and moejs for " +
+      "Expected Go playback core without a JS interpreter for " +
         binary +
         ". Unexpected packages " +
         forbidden.join(", "),

@@ -139,7 +139,7 @@ test("offline content, stable chart keys, shared data, sanitized SVG and code hi
     if (/^https?:/.test(r.url())) errors.push(r.url());
   });
   await page.goto(pathToFileURL(html).href);
-  await expect(page.locator(".katex")).toHaveCount(1);
+  await expect(page.locator(".dzs-math math")).toHaveCount(1);
   await page.evaluate(() => document.fonts.ready);
   await expect(page.locator("[data-id=exact]")).toHaveCSS("font-size", "40px");
   const fitted = await page.locator("[data-id=fitted]").evaluate((e) => ({
@@ -414,7 +414,7 @@ test("custom shapes, a free elbow and math annotations remain live offline", asy
     )?.split("L").length,
   ).toBe(4);
   await expect(page.locator(".equation-number")).toHaveText("(3a)");
-  await expect(page.locator(".katex")).toHaveCount(1);
+  await expect(page.locator(".dzs-math math")).toHaveCount(1);
 });
 
 test("Typst math, mixed inline math, retained source and invalid input offline", async ({
@@ -496,12 +496,17 @@ test("Typst math, mixed inline math, retained source and invalid input offline",
   const problems: string[] = [];
   page.on("pageerror", (err) => problems.push(err.message));
   await page.goto(pathToFileURL(html).href);
-  await expect(page.locator("[data-id=sum] .mfrac")).toHaveCount(1);
+  await expect(page.locator("[data-id=sum] mfrac")).toHaveCount(1);
+  const fonts = await page.evaluate(async () => {
+    const loaded = await document.fonts.load('28px "STIX Two Math"', "∑");
+    return loaded.map((f) => f.status);
+  });
+  expect(fonts).toContain("loaded");
   await expect(page.locator(".equation-number")).toHaveText("(7)");
-  await expect(page.locator("[data-id=text] .katex")).toHaveCount(2);
-  await expect(page.locator("[data-id=text] .mfrac")).toHaveCount(1);
-  await expect(page.locator("[data-id=boxdefault] .mfrac")).toHaveCount(1);
-  await expect(page.locator("[data-id=tex] .mfrac")).toHaveCount(0);
+  await expect(page.locator("[data-id=text] .dzs-math math")).toHaveCount(2);
+  await expect(page.locator("[data-id=text] mfrac")).toHaveCount(1);
+  await expect(page.locator("[data-id=boxdefault] mfrac")).toHaveCount(1);
+  await expect(page.locator("[data-id=tex] mfrac")).toHaveCount(0);
   await expect(page.locator("[data-id=bad]")).toContainText("#read");
   await expect(page.locator("[data-id=bad]")).toContainText("sqrt(");
   expect(problems).toEqual([]);

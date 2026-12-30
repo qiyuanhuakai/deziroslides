@@ -1,4 +1,5 @@
-import { Deck, type Obj, type Plan } from "./plan";
+import { Deck } from "./browser";
+import type { Obj, Plan } from "./plan";
 import { Display, subdeck } from "./display";
 import { Scene } from "./scene";
 import { ensureFonts, clipTime } from "./media";

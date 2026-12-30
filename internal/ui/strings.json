@@ -1,4 +1,13 @@
 {
+  "localPlayerTitle": ["拖入文稿开始放映", "Drop a presentation here"],
+  "localPlayerOpen": ["选择文稿", "Choose a presentation"],
+  "localPlayerPrivacy": ["文件只在本机打开，放映时隐藏私人内容和演讲备注。", "Files stay on this device. Private content and speaker notes are excluded."],
+  "localPlayerFormats": ["支持 .dzs、.dzss、.dzst 和自包含的 .deziro.json", "Supports .dzs, .dzss, .dzst and self-contained .deziro.json files"],
+  "localPlayerLoading": ["正在检查文稿…", "Checking the presentation…"],
+  "localPlayerFailed": ["无法打开，请检查文件后重试。", "Unable to open the presentation. Check the file and try again."],
+  "localPlayerTooLarge": ["超过本地播放器的资源限制。请选择不超过 128 MiB 的文稿，或用桌面应用打开。", "Player resource limit exceeded. Choose a file up to 128 MiB or use the desktop app."],
+  "localPlayerInitFailed": ["无法启动播放器。请使用支持 WebAssembly 的现代浏览器，并检查文件是否完整。", "Cannot start the player. Use a browser with WebAssembly enabled and check that this file is complete."],
+  "localPlayerAnother": ["打开其他文稿", "Open another file"],
   "shortcutGuide": ["快捷键帮助", "Keyboard shortcuts"],
   "kbPlaceholder": ["输入操作名称或快捷键", "Search by action or shortcut"],
   "kbEmpty": ["没有匹配的快捷键", "No matching shortcuts"],

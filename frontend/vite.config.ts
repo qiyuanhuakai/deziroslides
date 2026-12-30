@@ -30,11 +30,63 @@ function playerLicenses(): Plugin {
     },
   };
 }
-export default defineConfig(({ mode }) => {
+// Inject inert data after Vite finishes inlining. The desktop verifier
+// borrows these same bytes from the exported template at serve time.
+function moduleData(name: string): Plugin {
+  return {
+    name: "deziroslides-wasm",
+    transformIndexHtml: {
+      order: "post",
+      handler(html) {
+        const code = readFileSync(
+          new URL("./generated/" + name + ".gz.txt", import.meta.url),
+          "ascii",
+        );
+        if (!code.startsWith("H4sI")) throw Error("Invalid compressed player");
+        return html.replace(
+          "<body>",
+          '<body><script type="application/octet-stream" id="dzs-wasm">' +
+            code +
+            "</script>",
+        );
+      },
+    },
+  };
+}
+
+// Keep the retired evaluator as a conformance reference only. A type-only
+// dependency is fine, but code from it must never ship in either target.
+function guardRuntime(): Plugin {
+  return {
+    name: "deziroslides-compiled-player",
+    apply: "build",
+    renderChunk(_, chunk) {
+      for (const [file, v] of Object.entries(chunk.modules)) {
+        if (!v.renderedLength) continue;
+        const id = file.replaceAll("\\", "/");
+        if (
+          /\/(?:tests\/|engine\/(?:native\w+|plan|frameIR|journey|live|dynamics|expressions?|chart|layout|constraints?|project|matrix|formula|motion\/(?:evaluate|data))\.ts$|node_modules\/(?:@dagrejs|d3-force|animejs|katex|perfect-arrows|tex2typst)\/)/.test(
+            id,
+          )
+        )
+          this.error("Unexpected legacy playback dependency: " + id);
+      }
+    },
+  };
+}
+
+export default defineConfig(({ mode, command }) => {
   const player = mode === "player";
   return {
     base: "./",
-    plugins: player ? [viteSingleFile(), playerLicenses()] : [],
+    plugins: [
+      guardRuntime(),
+      ...(player
+        ? [viteSingleFile(), playerLicenses(), moduleData("dzs-compiled")]
+        : command === "serve"
+          ? [moduleData("dzs-player")]
+          : []),
+    ],
     build: {
       target: "es2022",
       outDir: player ? "../internal/exporter" : "dist",

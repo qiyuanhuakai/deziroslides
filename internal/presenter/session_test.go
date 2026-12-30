@@ -27,7 +27,7 @@ func explorationLeader(t testing.TB) *Leader {
 		t.Fatal(e)
 	}
 	l := New(store.Snapshot{Plan: public}, 0, false)
-	if l.journey == nil || l.journey.err != nil || store.Obj(l.Explore["local"])["sceneId"] != "root" {
+	if l.journey == nil || l.Explore["problem"] != nil || store.Obj(l.Explore["local"])["sceneId"] != "root" {
 		t.Fatal(l.Explore, l.journey)
 	}
 	return l

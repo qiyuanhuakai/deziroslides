@@ -2,33 +2,20 @@ package stage
 
 import (
 	"cmp"
-	_ "embed"
-	"encoding/json"
 	"encoding/xml"
 	"errors"
-	"fmt"
 	"math"
 	"strconv"
 	"strings"
 	"sync"
 	"unicode/utf8"
 
-	"github.com/MoeForge/moejs"
-	"github.com/MoeForge/moejs/engine"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/qiyuanhuakai/deziroslides/internal/jsruntime"
+	"github.com/qiyuanhuakai/deziroslides/internal/formula"
 	"github.com/qiyuanhuakai/deziroslides/internal/resource"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
-
-//go:embed math.js
-var mathProgram string
-var mathModule = jsruntime.Bundle("math.js", mathProgram)
-
-// Only the compiled program is permanent. The idle-sweep policy reclaims
-// the parser after the last formula, as it does other inactive scenes.
-var mathVM = resource.Table[bool, *jsruntime.Instance]{Owner: resource.NewScope(), Kind: resource.Scenes}
 
 type mathSource struct {
 	source         string
@@ -58,16 +45,8 @@ type mathNode struct {
 	Color       string      `xml:"mathcolor,attr"`
 }
 
-type MathError struct {
-	Syntax string `json:"-"`
-	Offset int    `json:"offset"`
-	Token  string `json:"token"`
-	Reason string `json:"reason"`
-}
+type MathError = formula.Error
 
-func (e *MathError) Error() string {
-	return fmt.Sprintf("%s [%d] %s", cmp.Or(e.Syntax, "LaTeX"), 1+e.Offset, e.Reason)
-}
 func (m *mathNode) prepare(display bool, depth int) (int, error) {
 	if depth > 96 {
 		return 0, errors.New("MATH_LIMIT")
@@ -109,32 +88,9 @@ func parseSyntax(source string, display, retain, typst bool) (*mathNode, error) 
 	if cached, ok := parsed.Get(id); ok {
 		return cached, nil
 	}
-	vm, ok := mathVM.Get(true)
-	if !ok {
-		var err error
-		vm, err = mathModule.Bind(nil)
-		if err != nil {
-			return nil, err
-		}
-		// Approximate mutable interpreter storage separately from the shared
-		// program. Call data is released by jsruntime.Instance.Call.
-		mathVM.Put(true, vm, int64(len(mathProgram))*4+(2<<20))
-	}
-	markup, err := vm.Call(moejs.String(source), engine.Bool(display), engine.Bool(typst))
+	markup, err := formula.MathML(source, display, typst)
 	if err != nil {
 		return nil, err
-	}
-	if len(markup) > 4<<20 {
-		return nil, errors.New("MATH_LIMIT")
-	}
-	if len(markup) > 0 && markup[0] == '{' {
-		var problem MathError
-		if json.Unmarshal(markup, &problem) == nil {
-			if typst {
-				problem.Syntax = "Typst"
-			}
-			return nil, &problem
-		}
 	}
 	var root mathNode
 	if err = xml.Unmarshal(markup, &root); err != nil {
@@ -454,7 +410,7 @@ func equationKey(n *Node) formulaKey {
 }
 func equationCost(k formulaKey) int64 { return int64(640 + len(k.text)*168) }
 
-// ParseEquation handles the interpreter and XML work without accessing fonts.
+// ParseEquation handles the math parser and XML decoding without accessing fonts.
 // Only DraftEquation on the rendering thread measures glyphs.
 func ParseEquation(text string, display bool) (*Equation, error) {
 	return ParseMathSource(text, display, "latex")

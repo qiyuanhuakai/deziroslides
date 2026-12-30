@@ -1,3 +1,5 @@
+//go:build !wasm
+
 // Package fontlist discovers installed font families for the editor.
 package fontlist
 

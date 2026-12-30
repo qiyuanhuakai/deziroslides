@@ -1,7 +1,8 @@
 import { noteAt } from "./notes";
 import { AtlasView } from "../engine/atlasView";
 import { playbackMap } from "../engine/atlas";
-import type { Deck, Obj } from "../engine/plan";
+import { Deck } from "../engine/browser";
+import type { Obj } from "../engine/plan";
 import { Display } from "../engine/display";
 import { Scene } from "../engine/scene";
 import { sampleTime, type State } from "./protocol";

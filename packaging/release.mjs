@@ -51,6 +51,10 @@ const names = [
   "DeziroSlides-sine.html",
   "DeziroSlides-spring.html",
 ];
+// The first three 0.5 candidates shipped the demo exports only.
+const standalone = "DeziroSlides.html";
+if (mode === "seal" || !/^0\.5\.0-rc\.[123]$/.test(version))
+  names.push(standalone);
 const payload = (target) => `DeziroSlides-${version}-${target}`;
 for (const target of targets) {
   names.push(
@@ -71,6 +75,14 @@ for (const name of expected) {
   const entry = lstatSync(path(name));
   if (!entry.isFile() || !entry.size)
     throw Error("expected a regular, nonempty file: " + name);
+}
+if (names.includes(standalone)) {
+  const html = readFileSync(path(standalone), "utf8");
+  if (
+    !/<script type="application\/json" id="deziro-data">\s*null\s*<\/script>/.test(html) ||
+    !html.includes('<script type="application/octet-stream" id="dzs-wasm">H4sI')
+  )
+    throw Error("expected a standalone WASM player with no document");
 }
 for (const target of targets) {
   const manifest = JSON.parse(

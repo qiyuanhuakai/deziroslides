@@ -42,6 +42,15 @@ jobs:
       - run: go test -tags mygo_nowebview -count=1 ./...
       - run: node --test packaging/feed.test.mjs
       - run: npm test --prefix frontend
+      - name: Check the public player, timeline and SVG geometry on WebAssembly
+        if: runner.os == 'Linux'
+        run: |
+          runner="$(go env GOROOT)/lib/wasm/wasm_exec_node.js"
+          for pkg in player internal/engine internal/engine/vector; do
+            testbin="$RUNNER_TEMP/$(basename "$pkg").test.wasm"
+            GOOS=js GOARCH=wasm go test -c -o "$testbin" "./$pkg"
+            (cd "$pkg" && env -i HOME="$HOME" PATH="$PATH" node "$runner" "$testbin" -test.v)
+          done
       - name: Headless CLI, layout gate and stdio MCP without a desktop
         run: |
           cli=".tmp/dzs$(go env GOEXE)"
@@ -132,7 +141,7 @@ jobs:
         working-directory: frontend
         run: |
           npx playwright install --with-deps chromium
-          npx playwright test --project=chromium tests/offline.spec.ts tests/timing.spec.ts tests/dense.spec.ts tests/lessons.spec.ts
+          npx playwright test --project=chromium tests/offline.spec.ts tests/timing.spec.ts tests/dense.spec.ts tests/lessons.spec.ts tests/wasm.spec.ts
       - uses: actions/upload-artifact@v6
         if: always()
         with:

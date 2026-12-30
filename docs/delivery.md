@@ -6,6 +6,8 @@
 
 先运行 `dzs export sine.dzs output.pptx --pptx-mode editable --preflight --json`。查看 `scope.hiddenPages` 和 `scope.notes` 确认公开范围，`linkedScenes`、`embeddedDataTables` 和 `liveControls` 给出随文件交付的数量。`limitedPages` 与 `warnings` 说明哪些页面发生简化。数学图解、排序、公式项和轮廓形变默认按关键停驻画面拆页，`--states final` 可只导出末态。普通页继续优先保留一页和兼容的动画。详见[交互式讲解](interactive.md)。
 
+当前源码也能构建[通用离线播放器](player.md)。直接打开 `build/player/DeziroSlides.html` 后拖入一份本地文稿即可试放。要把文稿发给听众，仍建议导出单文件 HTML，听众打开即可播放。
+
 ## 同一份讲解在不同环境中的表现
 
 | 能力 | 桌面应用 | 离线 HTML |

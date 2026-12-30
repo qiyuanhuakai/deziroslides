@@ -7,6 +7,7 @@ for arch in amd64 arm64; do
   test -s "dist/DeziroSlides-$VERSION-windows-$arch-setup.exe"
   test -s "dist/DeziroSlides-$VERSION-linux-$arch.deb"
 done
+test -s dist/DeziroSlides.html
 chmod +x build/linux-amd64/DeziroSlides
 go build -o build/package ./cmd/package
 for sample in traversal route geometry explore; do

@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { Deck, type Snapshot } from "../engine/plan";
+import { Deck, type Snapshot } from "./reference/plan";
 
 type Case = {
   id: string;

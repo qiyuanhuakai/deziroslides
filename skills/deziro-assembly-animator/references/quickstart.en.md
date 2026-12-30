@@ -1,4 +1,4 @@
-# DeziroSlides v0.5.0-rc.3 quick start
+# DeziroSlides v0.5.0-rc.4 quick start
 
 [Interactive lessons](../../../docs/interactive.en.md) · `dzs new sine.dzs --example sine --language en`
 

@@ -6,16 +6,16 @@ import {
   emptyFrame,
   type Plan,
   type Timeline,
-} from "../engine/plan";
-import { comparison, modes, stagePosition } from "../engine/stages";
-import { places, resolveLayout } from "../engine/motion/layout";
-import { geometry } from "../engine/project";
+} from "./reference/plan";
+import { comparison, modes, stagePosition } from "./reference/stages";
+import { places, resolveLayout } from "./reference/motion/layout";
+import { geometry } from "./reference/project";
 import {
   constrain,
   constraintDrag,
   freezeLabel,
   placementOffset,
-} from "../engine/constraints";
+} from "./reference/constraints";
 function plan(): Plan {
   const order = ["src", "label", "halo"];
   return {

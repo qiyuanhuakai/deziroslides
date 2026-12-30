@@ -2,6 +2,7 @@ package store
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"reflect"
@@ -184,5 +185,54 @@ func TestPackedMotionDoesNotCreateEdits(t *testing.T) {
 	compactPaths(packed, "")
 	if len(Differences(packed, d)) != 0 || len(Differences(d, packed)) != 0 {
 		t.Fatal("different origins for same coordinates")
+	}
+}
+
+func TestPlaybackUsesImmutablePathsAndChecksOriginalInput(t *testing.T) {
+	for _, bad := range []bool{false, true} {
+		d, a := denseDoc(128)
+		if bad {
+			Obj(List(a["path"])[45])["t"] = 0.1
+		}
+		public, err := json.Marshal(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var archive bytes.Buffer
+		if err := dzs.New(dzs.Presentation).Write(context.Background(), &archive, d); err != nil {
+			t.Fatal(err)
+		}
+		var first []byte
+		for _, input := range [][]byte{archive.Bytes(), public} {
+			p, err := LoadPlayback(input, dzs.Desktop(), "")
+			if bad {
+				if err == nil {
+					t.Fatal("non-monotone trajectory accepted")
+				}
+				continue
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			ok := false
+			for _, step := range p.Steps {
+				if step.P.Elements != nil || step.S.Elements != nil {
+					t.Fatal("player retained private editor history")
+				}
+				for _, m := range step.Motion {
+					if v, packed := m.Spec["path"].(*trajectory.Path); packed && v.Equal(trajectory.Pack(List(a["path"]))) {
+						ok = true
+					}
+				}
+			}
+			if !ok {
+				t.Fatal("lost packed trajectory")
+			}
+			b, err := json.Marshal(p)
+			if err != nil || bytes.Contains(b, []byte("PRIVATE")) || first != nil && !bytes.Equal(b, first) {
+				t.Fatal("public plan changed between archive and JSON", err)
+			}
+			first = b
+		}
 	}
 }

@@ -57,6 +57,10 @@ func (a *audienceSurface) dialogs() {
 }
 func (a *audienceSurface) widgets() {
 	spec, l, p := a.def(), a.local(), a.prefs
+	active := store.Obj(l["vars"])
+	if a.current != nil && a.current.Scene == store.Str(l["sceneId"]) && a.current.Variables != nil {
+		active = a.current.Variables
+	}
 	vars := append([]any{}, store.List(store.Obj(a.show.public.Doc["meta"])["x-variables"])...)
 	vars = append(vars, store.List(spec["variables"])...)
 	for _, raw := range store.List(spec["controls"]) {
@@ -65,7 +69,7 @@ func (a *audienceSurface) widgets() {
 		if label == "" {
 			label = id
 		}
-		value := store.Obj(l["vars"])[key]
+		value := active[key]
 		if value == nil {
 			value = store.Obj(a.ink.Explore["shared"])[key]
 		}

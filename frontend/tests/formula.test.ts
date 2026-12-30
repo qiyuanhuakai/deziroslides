@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { typstMath, inlineMath, formulaProblem } from "../engine/formula";
+import { typstMath, inlineMath, formulaProblem } from "./reference/formula";
 import katex from "katex";
 
 test("Typst math source is explicit and remains separate from TeX", () => {

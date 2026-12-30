@@ -1,7 +1,10 @@
 package app
 
 import (
+	"github.com/qiyuanhuakai/deziroslides/internal/stage"
 	"math"
+	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
@@ -168,5 +171,60 @@ func TestSimulationVariableFollowsSeek(t *testing.T) {
 		if got := store.Num(store.Obj(frame.Preview["variables"])["damping"], -1); math.Abs(got-x.want) > 1e-6 {
 			t.Fatalf("seek %d expected %f got %f", x.ms, x.want, got)
 		}
+	}
+}
+
+// Exercise the same slider, seek and native paint path as the editor, including
+// a second visit after the checkpoint cache has seen the changed future.
+func TestParticleEditorCausalSeek(t *testing.T) {
+	p, err := store.OpenProject("../engine/testdata/particle.deziro.json", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, _ := nativeEditorTest(t, p.Doc, "en", 1450, 910)
+	original := store.Digest(e.h.doc.Read().Doc)
+	sample := func(ms int, accel float64) *stage.Frame {
+		t.Helper()
+		var actions []any
+		if accel >= 0 {
+			actions = append(actions, O{"type": "widget", "controlId": "acceleration", "value": accel})
+		}
+		actions = append(actions, O{"type": "seekMs", "value": ms})
+		f, err := e.eval.Sample(1, 1000, O{"preview": true, "simulate": true, "interactions": actions})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(f.Issues) != 0 {
+			t.Fatal(f.Issues)
+		}
+		return f
+	}
+	originalFrame := sample(400, -1)
+	if m := originalFrame.ByID("mass"); m == nil || m.Box[0] != 80 {
+		t.Fatalf("400ms: %+v", m)
+	}
+	if text := originalFrame.ByID("meter").Text; !strings.Contains(text, "80.0 px") {
+		t.Fatal(text)
+	}
+	for _, a := range []float64{2000, 1000} {
+		want := float32(1060)
+		if a == 1000 {
+			want = 980
+		}
+		if x := sample(1400, a).ByID("mass").Box[0]; x != want {
+			t.Fatalf("acceleration %g at 1400ms: %g", a, x)
+		}
+		rewind := sample(400, a)
+		for _, id := range []string{"mass", "trail", "plot", "meter"} {
+			if originalFrame.ByID(id) == nil || !reflect.DeepEqual(originalFrame.ByID(id), rewind.ByID(id)) {
+				t.Fatalf("input %g changed earlier %s", a, id)
+			}
+		}
+		if v := store.Obj(rewind.Preview["variables"])["accel"]; v != 1000. {
+			t.Fatal(v)
+		}
+	}
+	if original != store.Digest(e.h.doc.Read().Doc) {
+		t.Fatal("preview edited the document")
 	}
 }

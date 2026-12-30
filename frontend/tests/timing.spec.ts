@@ -29,6 +29,8 @@ test("offline waits for Start, holds after animation, exports a rehearsal and re
   await page.clock.pauseAt(new Date("2026-05-01T09:00:01Z"));
   await page.goto(pathToFileURL(html).href);
   const frame = page.locator("#screen .frame");
+  // Run the simulated clock only after the offline module has painted.
+  await expect(frame).toHaveAttribute("data-step-index", "0");
   await page.clock.runFor(2500);
   await expect(frame).toHaveAttribute("data-step-index", "0");
   await page
@@ -111,6 +113,8 @@ test("visible slides keep time when the browser suspends animation frames", asyn
   await page.clock.pauseAt(new Date("2026-05-01T09:00:01Z"));
   await page.goto(pathToFileURL(html).href);
   const frame = page.locator("#screen .frame");
+  // Run the simulated clock only after the offline module has painted.
+  await expect(frame).toHaveAttribute("data-step-index", "0");
   const position = async () =>
     Number(await frame.getAttribute("data-position-ms"));
   await page.clock.runFor(64);

@@ -4,6 +4,7 @@ import (
 	"errors"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/qiyuanhuakai/deziroslides/internal/engine"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 	"html"
 	"image/color"
@@ -12,7 +13,7 @@ import (
 )
 
 // ChartScene is produced only for a user selection, never all presentation
-// frames. Parts follow the plot in chart.ts, including filtered row keys.
+// frames. Parts follow the shared Go plot, including filtered row keys.
 type ChartScene struct {
 	Parts    []ChartPart `json:"parts"`
 	Warnings []string    `json:"warnings"`
@@ -20,13 +21,7 @@ type ChartScene struct {
 	raster   *ui.Bitmap
 	src      ui.Rect
 }
-type ChartPart struct {
-	Key, Kind, Series, Row, Column, Auto, Text, Shape string
-	Box                                               [4]float32
-	Path                                              []float32
-	Style                                             store.O
-	Angle                                             float32
-}
+type ChartPart engine.ChartPart
 
 func (e *Evaluator) ChartScene(n *Node, image, parts bool, hide string) (*ChartScene, error) {
 	if n == nil || n.Kind != "chart" || n.Dataset == nil {

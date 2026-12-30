@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { chartDraft, chartKey, chartSVG } from "../engine/chart";
+import { chartDraft, chartKey, chartSVG } from "./reference/chart";
 import { datasetFrom } from "../engine/data";
 const dataset = datasetFrom(
   [

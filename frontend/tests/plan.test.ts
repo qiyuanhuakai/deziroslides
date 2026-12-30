@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { Deck, Obj } from "../engine/plan";
+import { Deck, Obj } from "./reference/plan";
 const cases = JSON.parse(
   execFileSync("go", ["run", "../cmd/conformance"], {
     input: readFileSync("../schema/conformance-tests/steps.json"),

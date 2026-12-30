@@ -1,7 +1,8 @@
+import "./boot";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Leader } from "../overlay/protocol";
-import type { Plan } from "../engine/plan";
+import type { Plan } from "./reference/plan";
 import {
   proposedHold,
   readTimings,

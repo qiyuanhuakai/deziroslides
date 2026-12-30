@@ -8,6 +8,7 @@ import (
 	"golang.org/x/image/draw"
 	"image"
 	"image/png"
+	"io"
 	"io/fs"
 	"net"
 	"net/http"
@@ -28,14 +29,28 @@ func staticOrigin() (string, func(), error) {
 	if err != nil {
 		return "", nil, err
 	}
+	index, err := fs.ReadFile(dist, "index.html")
+	if err != nil {
+		return "", nil, err
+	}
 	ln, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		return "", nil, err
 	}
 	files := http.FileServerFS(dist)
 	server := &http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; media-src data: blob:; frame-ancestors 'none'; base-uri 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; media-src data: blob:; frame-ancestors 'none'; base-uri 'none'")
 		w.Header().Set("Cache-Control", "no-store")
+		if r.URL.Path == "/" || r.URL.Path == "/index.html" {
+			stream, err := exporter.VerifierPage(index)
+			if err != nil {
+				http.Error(w, "missing player", http.StatusInternalServerError)
+				return
+			}
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = io.Copy(w, stream)
+			return
+		}
 		files.ServeHTTP(w, r)
 	})}
 	go server.Serve(ln)

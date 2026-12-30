@@ -509,7 +509,11 @@ func (a *audienceSurface) pointer(d *livePointer, b ui.Rect, e ui.PointerEvent, 
 		d.fan = store.Num(pose["fan"], 0)
 		if d.handle != nil {
 			id := store.Str(d.handle["variableId"])
-			d.value = store.Num(store.Obj(pose["vars"])[id], store.Num(store.Obj(a.ink.Explore["shared"])[id], store.Num(d.handle["min"], 0)))
+			vars := store.Obj(pose["vars"])
+			if hit.Frame.Variables != nil {
+				vars = hit.Frame.Variables
+			}
+			d.value = store.Num(vars[id], store.Num(store.Obj(a.ink.Explore["shared"])[id], store.Num(d.handle["min"], 0)))
 		}
 		switch tool {
 		case "pen", "highlighter":

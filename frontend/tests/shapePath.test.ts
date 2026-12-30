@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { shapeAt, type ShapeKey } from "../engine/motion/shapePath";
+import { shapeAt, type ShapeKey } from "./reference/motion/shapePath";
 import { buildShape } from "../engine/shapeGeometry";
 
 function ring(g: number) {

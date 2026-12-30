@@ -3,14 +3,13 @@ package stage
 import (
 	"cmp"
 	"encoding/hex"
-	"encoding/json"
+
 	"maps"
 	"math"
 	"slices"
-	"strconv"
+
 	"time"
 
-	"github.com/MoeForge/moejs"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
@@ -94,7 +93,7 @@ func (c *transitionColor) at(r float64) string {
 	return string(buf[:])
 }
 
-// Use only the playback copy of the plan and the worker-owned VM. Failure
+// Use only the playback copy of the plan and the worker-owned deck. Failure
 // to prepare is non-fatal. The regular evaluator owns error reporting.
 func (e *Evaluator) PrepareTransition(index int) {
 	l := e.live
@@ -130,20 +129,16 @@ func (e *Evaluator) PrepareTransition(index int) {
 		return
 	}
 	duration := float64(step.Duration)
-	raw, err := e.eval.Call(moejs.Int(int64(index)), moejs.Number(duration/2), moejs.String(""), moejs.Int(0), moejs.Int(0), moejs.Int(0), moejs.Int(1))
+	surface, err := e.eval.Render(index, duration/2, nil)
 	if err != nil {
 		return
 	}
-	var middle struct {
-		Frame
-		Recipe *transitionRecipe `json:"transitionRecipe"`
-	}
-	if json.Unmarshal(raw, &middle) != nil || middle.Recipe == nil || middle.Version != Version || middle.Step != index || middle.Scene != p.Stops[index].SceneID ||
-		len(middle.Panes) != 0 || len(middle.Controls) != 0 || len(middle.Issues) != 0 || len(middle.Highlights) != 0 || middle.Time != 0 {
+	middle := e.adapt(surface, nil, 0, nil, &SampleStats{})
+	if middle.Step != index || middle.Scene != p.Stops[index].SceneID || len(middle.Panes) != 0 || len(middle.Controls) != 0 || len(middle.Issues) != 0 || len(middle.Highlights) != 0 || middle.Time != 0 {
 		return
 	}
-	q := middle.Recipe
-	if len(q.Rows) == 0 || len(q.Rows) != len(middle.Nodes) || len(q.Rows) > 4096 || e.restoreMotion(&middle.Frame) != nil {
+	q := transitionFrom(p, index, surface, &middle.Frame)
+	if q == nil || len(q.Rows) == 0 || len(q.Rows) != len(middle.Nodes) || len(q.Rows) > 4096 {
 		return
 	}
 	q.background = transitionColor{From: q.From, To: q.To}
@@ -207,18 +202,6 @@ func (q *transitionPair) project(n *Node, r, ms float64) {
 	}
 }
 
-// The wire evaluator prints the shortest decimal and the decoder reads
-// float32 directly. Only an exact halfway value can round differently from
-// a direct cast, notably just before an object has faded out.
-func transitionAlpha(x float64) float32 {
-	if math.Float64bits(x)&((1<<29)-1) == 1<<28 {
-		var buf [32]byte
-		v, _ := strconv.ParseFloat(string(strconv.AppendFloat(buf[:0], x, 'g', -1, 64)), 32)
-		return float32(v)
-	}
-	return float32(x)
-}
-
 func (e *Evaluator) tryTransition(index int, ms float64, options store.O, seq uint64, last *Delta, b *PlaybackBuffer) *Delta {
 	l := e.live
 	if index <= 0 || l.author || index > len(l.source.Steps) || ms <= 0 || !localPlayback(index, options) {
@@ -262,15 +245,15 @@ func (e *Evaluator) tryTransition(index int, ms float64, options store.O, seq ui
 		}
 		*node = *q.frame.Nodes[i]
 		if row.Pair != nil {
-			node.Alpha = transitionAlpha(blendPose(row.Alphas[0], row.Alphas[1], r))
+			node.Alpha = float32(blendPose(row.Alphas[0], row.Alphas[1], r))
 			row.Pair.project(node, r, ms)
 			if node.Back {
 				return nil
 			}
 		} else if row.Alphas[0] > 0 {
-			node.Alpha = transitionAlpha(row.Alphas[0] * (1 - r))
+			node.Alpha = float32(row.Alphas[0] * (1 - r))
 		} else {
-			node.Alpha = transitionAlpha(row.Alphas[1] * r)
+			node.Alpha = float32(row.Alphas[1] * r)
 		}
 		if i > 0 && d.Nodes[i-1].Z > node.Z {
 			ordered = false

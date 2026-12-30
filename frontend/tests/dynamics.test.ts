@@ -1,14 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { integrate } from "../engine/dynamics";
+import { integrate } from "./reference/dynamics";
 import {
   recordSimulationInput,
   resetSimulationInputs,
   scenePosition,
   simulationVars,
   type SimulationTrack,
-} from "../engine/simulationInput";
-import type { Obj, Plan } from "../engine/plan";
+} from "./reference/simulationInput";
+import type { Obj, Plan } from "./reference/plan";
 const spring = (): Obj => ({
   id: "mass",
   kind: "spring",

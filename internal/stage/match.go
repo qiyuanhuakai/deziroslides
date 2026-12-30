@@ -3,7 +3,6 @@ package stage
 import (
 	"cmp"
 	"math"
-	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -11,6 +10,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/go-text/typesetting/segmenter"
+	"github.com/qiyuanhuakai/deziroslides/internal/engine/vector"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
@@ -79,26 +79,8 @@ func splitText(text, mode string) []textPart {
 	}
 	return parts
 }
-func explicitPairs(m store.O) map[int]int {
-	out := map[int]int{}
-	for _, v := range store.List(m["pairs"]) {
-		pair := store.Obj(v)
-		i, err := strconv.Atoi(store.Str(pair["from"]))
-		if err != nil || i < 0 {
-			continue
-		}
-		if _, ok := out[i]; ok {
-			continue
-		}
-		j, err := strconv.Atoi(store.Str(pair["to"]))
-		if err == nil {
-			out[i] = j
-		}
-	}
-	return out
-}
 func matchParts(a, b []textPart, m store.O) ([]int, []bool) {
-	requested := explicitPairs(m)
+	requested := vector.Pairs(m)
 	ids := map[string][]int{}
 	for j, v := range b {
 		ids[v.text] = append(ids[v.text], j)

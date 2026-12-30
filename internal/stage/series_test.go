@@ -11,8 +11,8 @@ import (
 	"github.com/qiyuanhuakai/deziroslides/internal/trajectory"
 )
 
-// Exercise the same plan once through the conventional JSON VM and once
-// through the native numbers bank. The source plan must remain exportable.
+// Compare ordinary point arrays with the frozen native coordinate library.
+// Sampling must leave the editable source exportable.
 func TestNativeSeriesParity(t *testing.T) {
 	for _, variant := range []string{"txy", "txyz", "untimed", "dimensions", "unsorted"} {
 		t.Run(variant, func(t *testing.T) {

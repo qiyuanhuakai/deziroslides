@@ -1,24 +1,15 @@
 package stage
 
 import (
+	"github.com/qiyuanhuakai/deziroslides/internal/engine"
 	"math"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
-type ShapeGrip struct {
-	Key string  `json:"key"`
-	X   float32 `json:"x"`
-	Y   float32 `json:"y"`
-}
-type ShapeGeometry struct {
-	Ops    [][]float32  `json:"ops"`
-	Insets [4]float32   `json:"insets"`
-	Ports  [][2]float32 `json:"ports"`
-	Grips  []ShapeGrip  `json:"grips,omitempty"`
-	Open   bool         `json:"open,omitempty"`
-}
+type ShapeGrip = engine.ShapeGrip
+type ShapeGeometry engine.ShapeGeometry
 
 func (g *ShapeGeometry) Path() *ui.Path {
 	path := new(ui.Path)

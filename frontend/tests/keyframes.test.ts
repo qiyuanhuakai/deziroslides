@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Deck, type Obj, type Plan } from "../engine/plan";
-import { applyKeys, sampleKeys } from "../engine/motion/keyframes";
+import { Deck, type Obj, type Plan } from "./reference/plan";
+import { applyKeys, sampleKeys } from "./reference/motion/keyframes";
 import {
   properties,
   type MotionAction,
   type Property,
 } from "../engine/motion/types";
-import { expandPath } from "../engine/author/keyframes";
-import { foldedClock, splitKey } from "../engine/author/splitKey";
-import { makeRows } from "../engine/author/model";
+import { expandPath } from "./reference/author/keyframes";
+import { foldedClock, splitKey } from "./reference/author/splitKey";
+import { makeRows } from "./reference/author/model";
 
 const camera = {
   x: 500,

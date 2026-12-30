@@ -1,4 +1,3 @@
-import type { Obj, State } from "./plan";
 import { rich } from "./content";
 import type { Scene } from "./scene";
 
@@ -52,8 +51,7 @@ export class ColumnText {
   private readonly caption: HTMLElement;
   private readonly root: HTMLElement;
   private token = "";
-  private last?: State;
-  private layers = "";
+  private source = "";
   constructor(cell: HTMLElement, head: number, top: number, bottom: number) {
     this.root = textBox(cell, "column-text");
     const intro = textBox(this.root, "column-intro");
@@ -65,60 +63,24 @@ export class ColumnText {
     this.body = textBox(end, "column-body");
     this.caption = textBox(end, "column-caption");
   }
-  update(
-    scene: Scene,
-    state: State,
-    step: number,
-    layers?: Record<string, boolean>,
-  ) {
-    const visible = JSON.stringify(layers ?? {});
-    if (state === this.last && this.layers === visible) return;
-    this.last = state;
-    this.layers = visible;
+  update(scene: Scene, roles: [string, string][], step: number) {
+    const src = JSON.stringify([roles, step]);
+    if (src === this.source) return;
+    this.source = src;
     const fragment = document.createElement("span");
-    const parts = new Map<string, { y: number; a: number; text: string }[]>();
-    for (const key of state.order) {
-      const o = state.elements[key];
-      const role = o["x-role"];
-      if (!role || !["Title", "Heading", "Body", "Caption"].includes(role))
-        continue;
-      let opacity = 1;
-      for (
-        let item: Obj | undefined = o;
-        item;
-        item =
-          item.parentId && Object.hasOwn(state.elements, item.parentId)
-            ? state.elements[item.parentId]
-            : undefined
-      ) {
-        if (item.visible === false || layers?.[item["x-layerId"]] === false) {
-          opacity = 0;
-          break;
-        }
-        opacity *= item.opacity ?? 1;
-      }
-      if (opacity <= 0) continue;
-      const markdown = o["x-kind"] === "markdown";
-      const raw = markdown ? o["x-source"] : (o.content ?? o.text);
-      if (!raw || typeof raw !== "string") continue;
-      fragment.innerHTML = rich(raw, markdown, o.style?.mathSyntax === "typst");
-      const content = words(fragment);
-      if (!content) continue;
-      const a = parts.get(role) ?? [];
-      a.push({ y: o.y, a: opacity, text: content });
-      parts.set(role, a);
-    }
-    const strongest = (role: string) =>
-      parts.get(role)?.sort((a, b) => b.a - a.a)[0]?.text ?? "";
+    const lines = roles.map(([kind, raw]) => {
+      fragment.innerHTML = rich(raw);
+      return { kind, content: words(fragment) };
+    });
+    const pick = (role: string) =>
+      lines.find((item) => item.kind === role)?.content ?? "";
     const title =
-      strongest("Title") ||
-      scene.deck.plan.document.steps[step - 1]?.title ||
-      "";
-    const topic = strongest("Heading");
-    const caption = strongest("Caption");
-    const body = (parts.get("Body") ?? [])
-      .sort((a, b) => a.y - b.y)
-      .map((p) => p.text);
+      pick("Title") || scene.deck.plan.document.steps[step - 1]?.title || "";
+    const topic = pick("Heading"),
+      caption = pick("Caption"),
+      body = lines
+        .filter((item) => item.kind === "Body")
+        .map((item) => item.content);
     const token = JSON.stringify([title, topic, body, caption]);
     if (token === this.token) return;
     this.token = token;

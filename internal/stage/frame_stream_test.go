@@ -4,41 +4,29 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"github.com/MoeForge/moejs"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 	"math"
+	"reflect"
 	"slices"
 	"testing"
 )
 
-// Run the same plan with no address table, no transport state, and no
-// projection cache. This includes all point fields at their original precision.
+// Evaluate each request independently of playback buffers or any previous
+// sampling. Keep uncompressed point values as the reference representation.
 func fullSamples(t *testing.T, p *store.Plan) func(int, float64, store.O) []byte {
 	t.Helper()
-	b, err := json.Marshal(store.O{"version": Version, "plan": withoutResources(p)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	vm, err := program.Bind(b)
-	if err != nil {
-		t.Fatal(err)
-	}
 	return func(i int, ms float64, opts store.O) []byte {
 		t.Helper()
-		opt := ""
-		if len(opts) > 0 {
-			b, _ := json.Marshal(opts)
-			opt = string(b)
-		}
-		raw, err := vm.Call(moejs.Int(int64(i)), moejs.Number(ms), moejs.String(opt))
+		e, err := NewEvaluator(p)
 		if err != nil {
 			t.Fatal(err)
 		}
-		var f Frame
-		if err = json.Unmarshal(raw, &f); err != nil {
+		e.cues = nil
+		f, err := e.Sample(i, ms, opts)
+		if err != nil {
 			t.Fatal(err)
 		}
-		return streamJSON(t, &f)
+		return streamJSON(t, f)
 	}
 }
 
@@ -124,11 +112,11 @@ func TestStreamExactRandomAccess(t *testing.T) {
 		}
 		expectFullSample(t, &d.Frame, want)
 		s := e.LastSample()
-		if s.Sequence != d.Sequence || s.Detailed != e.Profile || s.Bytes == 0 {
+		if s.Sequence != d.Sequence || s.Detailed != e.Profile || s.Bytes != 0 || s.Decode != 0 || s.Encode != 0 {
 			t.Fatal(j, s)
 		}
 		if j == 2 {
-			if s.Base != base.Sequence || s.Changes < 2 || s.Reused < 38 || s.Bytes*4 > len(want) {
+			if s.Base != base.Sequence || s.Changes < 2 || s.Reused < 38 {
 				t.Fatal(s, len(want))
 			}
 			if d.ByID("layer22") != base.ByID("layer22") {
@@ -284,22 +272,21 @@ func TestMotionRegistryIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(c.addresses) != 3 || !slices.Equal(c.addresses[0].Steps, []int{0, 0}) || !slices.Equal(c.addresses[2].Scenes, []string{"second"}) {
-		t.Fatal(c.addresses)
+	if len(c) != 2 {
+		t.Fatal("expected two unique path sources", len(c))
 	}
-	a, b := c.specs[0]["controlPoints"].(*motionPoints), c.specs[1]["path"].(*motionPoints)
-	if a == b || &a.coords[0] != &b.coords[0] || b != c.specs[2]["path"] {
+	a, b := c[reflect.ValueOf(draw.Spec)]["controlPoints"].(*motionPoints), c[reflect.ValueOf(move.Spec)]["path"].(*motionPoints)
+	if c[reflect.ValueOf(sub.Steps[0].Motion[0].Spec)]["path"] != b {
+		t.Fatal("duplicate packed geometry")
+	}
+	if a == b || &a.coords[0] != &b.coords[0] {
 		t.Fatal("geometry deduplication or loss of source metadata")
 	}
 	store.Obj(path[1])["x"] = 99
 	if x := store.Obj(b.JSONList()[1]); x["x"] != float64(9) || x["t"] != float64(1) {
 		t.Fatal(x)
 	}
-	e := &Evaluator{cues: c.specs}
-	for _, invalid := range [][6]float64{{0}, {4}, {.5}, {1, 0, 0, 0, 0, 3}} {
-		f := Frame{Nodes: []*Node{{MotionCues: [][6]float64{invalid}}}}
-		if e.restoreMotion(&f) == nil {
-			t.Fatal(invalid)
-		}
+	if _, err := indexMotion(&store.Plan{Steps: []store.Step{{Motion: []store.MotionTrack{{}}}}}); err == nil {
+		t.Fatal("missing source accepted")
 	}
 }

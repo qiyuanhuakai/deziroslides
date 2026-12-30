@@ -25,7 +25,7 @@ func matchDensePlayback(t *testing.T, p *store.Plan) {
 			t.Fatal(ms, err)
 		}
 		if e.eval != nil {
-			t.Fatalf("unexpected script evaluation at %v", ms)
+			t.Fatalf("unexpected general evaluation at %v", ms)
 		}
 		expectFullSample(t, &got.Frame, full(1, ms, nil))
 		base = got
@@ -113,10 +113,10 @@ func TestPreparedTurnReleasesOutgoingPage(t *testing.T) {
 			t.Fatal(err)
 		}
 		if v.i == 3 && (e.eval != nil || len(e.cues) > 0) {
-			t.Fatal("script retained after turn")
+			t.Fatal("general evaluator retained after turn")
 		}
 		if v.i == 2 && v.ms == 1720 && e.eval != nil {
-			t.Fatal("reverse turn needed the script")
+			t.Fatal("reverse turn invoked the general evaluator")
 		}
 		expectFullSample(t, &d.Frame, full(v.i, v.ms, nil))
 	}

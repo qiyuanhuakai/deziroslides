@@ -14,10 +14,15 @@ var dynamicRanges = map[string][2]float64{
 	"spin": {-10, 10}, "radial": {0, 4}, "jitter": {0, 1000},
 }
 
-func dynamicParam(kind, key string, v any) bool {
+// ValidSimulationParameter is shared by document validation and live controls.
+func ValidSimulationParameter(key string, v any) bool {
 	x := Num(v, math.NaN())
 	limits, ok := dynamicRanges[key]
-	if !ok || !(x >= limits[0] && x <= limits[1]) {
+	return ok && x >= limits[0] && x <= limits[1]
+}
+
+func dynamicParam(kind, key string, v any) bool {
+	if !ValidSimulationParameter(key, v) {
 		return false
 	}
 	switch key {

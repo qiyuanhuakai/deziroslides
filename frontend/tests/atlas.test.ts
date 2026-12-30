@@ -11,8 +11,8 @@ import {
   bounds,
   zoomAt,
 } from "../engine/atlas";
-import { Journey, localTimeline } from "../engine/journey";
-import type { Plan } from "../engine/plan";
+import { Journey, localTimeline } from "./reference/journey";
+import type { Plan } from "./reference/plan";
 
 test("sparse frame tiles retain a local origin at very large coordinates", () => {
   const pages = Array.from({ length: 100 }, (_, i) => ({

@@ -20,6 +20,10 @@ else
   go run ./cmd/resources "$arch" "$version"
 fi
 if [[ "$platform" == windows ]]; then exit 0; fi
+# Collect the standalone player from just one of the four builds.
+if [[ "$arch" == amd64 ]]; then
+  install -m644 build/player/DeziroSlides.html dist/DeziroSlides.html
+fi
 
 root=$(mktemp -d)
 trap 'rm -rf -- "$root"' EXIT

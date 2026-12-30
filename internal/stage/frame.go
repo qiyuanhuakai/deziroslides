@@ -3,12 +3,11 @@
 package stage
 
 import (
-	_ "embed"
-	"encoding/json"
 	"errors"
+	"reflect"
 	"slices"
 
-	"github.com/qiyuanhuakai/deziroslides/internal/jsruntime"
+	"github.com/qiyuanhuakai/deziroslides/internal/engine"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
@@ -37,11 +36,7 @@ type Pane struct {
 	Frame       *Frame      `json:"frame,omitempty"`
 }
 
-type Comparison struct {
-	ID        string  `json:"id"`
-	Reference string  `json:"reference"`
-	Fraction  float32 `json:"fraction"`
-}
+type Comparison = engine.Comparison
 type Node struct {
 	Equation      *Equation      `json:"-"`
 	EditingSource bool           `json:"-"`
@@ -55,30 +50,30 @@ type Node struct {
 	EditText       *Node  `json:"-"`
 	EditKey        string `json:"-"`
 	draftLayout    *draftLayout
-	Comparison     *Comparison   `json:"comparison,omitempty"`
-	ComparisonOnly bool          `json:"comparisonOnly,omitempty"`
-	Plane          string        `json:"plane,omitempty"`
-	ScreenFixed    bool          `json:"screenFixed,omitempty"`
-	ContinuityID   string        `json:"continuityId,omitempty"`
-	Master         bool          `json:"master,omitempty"`
-	AutoFit        bool          `json:"autoFit,omitempty"`
-	Type           string        `json:"type,omitempty"`
-	Role           string        `json:"role,omitempty"`
-	Data           store.O       `json:"data,omitempty"`
-	Dataset        store.O       `json:"dataset,omitempty"`
-	ChartColors    []string      `json:"chartColors,omitempty"`
-	Plot           *DataPlot     `json:"plot,omitempty"`
-	Chart          string        `json:"chart,omitempty"`
-	TimeFields     bool          `json:"timeFields,omitempty"`
-	SourceText     string        `json:"sourceText,omitempty"`
-	Caption        string        `json:"caption,omitempty"`
-	Language       string        `json:"language,omitempty"`
-	CodeLines      any           `json:"codeLines,omitempty"`
-	CropRect       store.O       `json:"cropRect,omitempty"`
-	Appearance     store.O       `json:"appearance,omitempty"`
-	Motion         []store.O     `json:"motion,omitempty"`
-	MotionCues     [][6]float64  `json:"motionCues,omitempty"`
-	Spawn          store.O       `json:"spawn,omitempty"`
+	Comparison     *Comparison `json:"comparison,omitempty"`
+	ComparisonOnly bool        `json:"comparisonOnly,omitempty"`
+	Plane          string      `json:"plane,omitempty"`
+	ScreenFixed    bool        `json:"screenFixed,omitempty"`
+	ContinuityID   string      `json:"continuityId,omitempty"`
+	Master         bool        `json:"master,omitempty"`
+	AutoFit        bool        `json:"autoFit,omitempty"`
+	Type           string      `json:"type,omitempty"`
+	Role           string      `json:"role,omitempty"`
+	Data           store.O     `json:"data,omitempty"`
+	Dataset        store.O     `json:"dataset,omitempty"`
+	ChartColors    []string    `json:"chartColors,omitempty"`
+	Plot           *DataPlot   `json:"plot,omitempty"`
+	Chart          string      `json:"chart,omitempty"`
+	TimeFields     bool        `json:"timeFields,omitempty"`
+	SourceText     string      `json:"sourceText,omitempty"`
+	Caption        string      `json:"caption,omitempty"`
+	Language       string      `json:"language,omitempty"`
+	CodeLines      any         `json:"codeLines,omitempty"`
+	CropRect       store.O     `json:"cropRect,omitempty"`
+	Appearance     store.O     `json:"appearance,omitempty"`
+	Motion         []store.O   `json:"motion,omitempty"`
+	Spawn          store.O     `json:"spawn,omitempty"`
+	origin         *Node
 	Blur           float32       `json:"blur,omitempty"`
 	Parents        []string      `json:"parents,omitempty"`
 	Name           string        `json:"name,omitempty"`
@@ -124,6 +119,7 @@ type Frame struct {
 	Mode          string                `json:"frameMode,omitempty"`
 	Events        []store.O             `json:"events,omitempty"`
 	Controls      []store.O             `json:"controls,omitempty"`
+	Variables     store.O               `json:"variables,omitempty"`
 	Highlights    []store.O             `json:"highlights,omitempty"`
 	CameraState   store.O               `json:"cameraState,omitempty"`
 	Misses        [][2]string           `json:"misses,omitempty"`
@@ -193,10 +189,6 @@ func (d *Delta) Resolve(last *Delta) error {
 	return nil
 }
 
-//go:embed frame.js
-var bundle string
-var program = jsruntime.Bundle("frame.js", bundle)
-
 type Evaluator struct {
 	// Profile enables the stage-by-stage clock inside the evaluator.
 	Profile      bool
@@ -204,48 +196,29 @@ type Evaluator struct {
 	sequence     uint64
 	acknowledged uint64
 	latest       SampleStats
-	eval         *jsruntime.Instance
-	cues         []store.O
+	eval         *engine.Deck
+	cues         map[reflect.Value]store.O
 	count        int
 	live         *playbackPlan
 }
 
-// NewEvaluator binds the same scene data Deck consumes on the Web. Asset
-// bytes reside only in the target's resource table. No timers or host APIs.
+// NewEvaluator works on the same immutable compiled plan used by the WASM
+// player. The native renderer separately owns decoded images and glyphs.
 func NewEvaluator(p *store.Plan) (*Evaluator, error) {
+	if p == nil {
+		return nil, errors.New("INVALID_PLAN")
+	}
 	plan := withoutResources(p)
-	catalog, err := indexMotion(plan)
+	cues, err := indexMotion(plan)
 	if err != nil {
 		return nil, err
 	}
-	spec, err := json.Marshal(store.O{"version": Version, "plan": plan, "cueIndex": catalog.addresses})
-	if err != nil {
-		return nil, err
-	}
-	run, err := program.BindNumbers(spec, catalog.numbers)
-	if err != nil {
-		return nil, err
-	}
-	return &Evaluator{revision: new(streamRevision), eval: run, count: len(p.Steps), cues: catalog.specs}, nil
-}
-
-// The wire catalog replaces packed paths in this private copy. Share all
-// non-motion data and copy a spec only when a field actually moves out.
-func wireSteps(source []store.Step) []store.Step {
-	steps := slices.Clone(source)
-	for i := range steps {
-		s := &steps[i]
-		s.Motion = slices.Clone(s.Motion)
-		if len(s.Span) > 0 {
-			s.Span = wireSteps(s.Span)
-		}
-	}
-	return steps
+	return &Evaluator{revision: new(streamRevision), eval: engine.NewDeck(plan), count: len(p.Steps), cues: cues}, nil
 }
 
 func withoutResources(p *store.Plan) *store.Plan {
 	clone := *p
-	clone.Steps = wireSteps(p.Steps)
+	clone.Book = nil
 	m := store.O{}
 	for k, v := range store.Obj(p.Doc["meta"]) {
 		if k == "x-assets" {
@@ -262,9 +235,7 @@ func withoutResources(p *store.Plan) *store.Plan {
 		}
 		m[k] = v
 	}
-	// Compiled tracks and motion specs already live in Plan.Steps. Sending
-	// the editor's source operations as well doubles dense trajectory data
-	// in the VM. The evaluator reads only the step descriptors here.
+	// Retain step metadata, without pinning source operations or resources.
 	steps := store.List(p.Doc["steps"])
 	defs := make([]any, len(steps))
 	for i, v := range steps {

@@ -140,10 +140,10 @@
 .hljs-title {
   color: #1257b3;
 }
-.katex-error {
+.equation-error {
   color: #b63333;
 }
-.face .katex-display {
+.face .dzs-math-display {
   margin: 0;
 }
 .face[data-kind="markdown"] {
@@ -196,4 +196,16 @@
 }
 .source-block[data-theme] :is(.hljs-title, .hljs-type) {
   color: var(--code-type, inherit);
+}
+
+.dzs-math math {
+  font-family: "STIX Two Math", "Cambria Math", "Latin Modern Math", math;
+  font-size: 1.08em;
+  color: inherit;
+}
+.dzs-math math[display="inline"] {
+  display: inline math;
+}
+.dzs-math math[display="block"] {
+  display: block math;
 }

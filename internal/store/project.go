@@ -239,9 +239,16 @@ func compileArchive(a *dzs.Archive, full bool) (*Plan, error) {
 // checks as a reopen. Only previously compiled records that compare equal
 // after decoding can reuse validation, even when the file was just written.
 func compileReadback(a *dzs.Archive, full bool, prior *Plan) (*Plan, error) {
+	return compileRecords(a, full, prior, prior != nil && prior.Book != nil)
+}
+
+// Playback and editor snapshots own immutable paths. Conversion and general
+// archive callers still receive ordinary JSON arrays. Both paths perform the
+// same archive, media, schema and reference checks.
+func compileRecords(a *dzs.Archive, full bool, prior *Plan, compact bool) (*Plan, error) {
 	var d O
 	var e error
-	if prior != nil && prior.Book != nil {
+	if compact {
 		d, e = a.MaterializeEditor(context.Background())
 	} else {
 		d, e = a.Materialize()
@@ -257,8 +264,10 @@ func compileReadback(a *dzs.Archive, full bool, prior *Plan) (*Plan, error) {
 			return nil, e
 		}
 	}
-	if prior != nil && prior.Book != nil && d["schemaVersion"] == PresentationVersion {
+	if compact {
 		compactPaths(d, "")
+	}
+	if prior != nil && prior.Book != nil && d["schemaVersion"] == PresentationVersion {
 		if records, ok := d["scenes"].([]any); ok {
 			d["scenes"], _ = shareTree(prior.Doc["scenes"], records)
 		}

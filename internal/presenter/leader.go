@@ -1,8 +1,9 @@
-// Package presenter advances a read-only deck on the single MyGo UI thread.
+// Package presenter advances a read-only deck on the calling thread.
 package presenter
 
 import (
 	"github.com/google/uuid"
+	"github.com/qiyuanhuakai/deziroslides/internal/engine"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 	"math"
 	"slices"
@@ -70,7 +71,7 @@ type Leader struct {
 	seen      map[string]bool
 	keep      bool
 	countdown float64
-	journey   *session
+	journey   *engine.Journey
 	pace      pace
 }
 
@@ -81,7 +82,7 @@ func New(r store.Snapshot, start int, keep bool) *Leader {
 	l.State = State{Session: uuid.NewString(), Revision: r.Revision, Direction: "forward", Blackout: "none", Timer: Timer{"up", true, 0}, Tool: "pointer", Strokes: []Stroke{}, View: normal}
 	l.seek(start)
 	if store.Obj(store.Obj(l.Plan.Doc["meta"])["x-scenes"]) != nil {
-		l.journey = newSession(l.Plan, keep)
+		l.journey = engine.NewJourney(l.Plan, keep)
 		l.apply(Input{Type: "start", Value: float64(l.index)})
 	}
 	return l

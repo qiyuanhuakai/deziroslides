@@ -41,7 +41,7 @@ function mapObject(n: PaintNode, scene: Scene, layout: boolean) {
   const face = atom.firstElementChild;
   if (
     (atom.style.filter && atom.style.filter !== "none") ||
-    face.querySelector(".media-caption,.katex,.hljs") ||
+    face.querySelector(".media-caption,.dzs-math,.hljs") ||
     (st.overflow === "hidden" &&
       (atom.scrollWidth > atom.clientWidth + 1 ||
         atom.scrollHeight > atom.clientHeight + 1))

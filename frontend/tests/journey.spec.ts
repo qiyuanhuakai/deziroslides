@@ -32,6 +32,7 @@ test("interactive controls freeze two levels, reverse the restored animation, an
   await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
   await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
   await page.goto(exportHTML(info));
+  await page.locator("#screen .frame[data-step-index]").waitFor();
   const frame = page.locator("#screen .frame");
   const at = (id: string) => frame.locator('[data-id="' + id + '"]:visible');
   const click = async (id: string) => {
@@ -183,6 +184,7 @@ test("a timed comparison uses one clock for the clicker, scrubber and focused vi
   await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
   await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
   await page.goto(exportHTML(info));
+  await page.locator("#screen .frame[data-step-index]").waitFor();
   const frame = page.locator("#screen .frame");
   const sample = () =>
     frame
@@ -345,6 +347,7 @@ test("focus inherits a running stage across column stops and respects a manual p
   await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
   await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
   await page.goto(exportHTML(info));
+  await page.locator("#screen .frame[data-step-index]").waitFor();
   const key = (k: string) => page.keyboard.press(k);
   const frame = page.locator("#screen .frame");
   const track = page.locator("[data-live=phaseTrack]");
@@ -398,6 +401,7 @@ test("focused playback interpolates in both directions and restores the board", 
   await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
   await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
   await page.goto(exportHTML(info));
+  await page.locator("#screen .frame[data-step-index]").waitFor();
   const key = (k: string) => page.keyboard.press(k);
   await key("2");
   await key("Enter");

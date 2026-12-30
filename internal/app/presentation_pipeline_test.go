@@ -108,7 +108,7 @@ func TestLivePipelineCancellation(t *testing.T) {
 		t.Fatal("out-of-order frame accepted")
 	}
 	rows := tr.recent()
-	if !rows[0].Detailed || rows[0].Bytes <= 0 || rows[1].InputUS < 3000 || rows[2].Direction != -1 || rows[2].Physical[0] == 0 {
+	if !rows[0].Detailed || rows[0].Bytes != 0 || rows[1].InputUS < 3000 || rows[2].Direction != -1 || rows[2].Physical[0] == 0 {
 		t.Fatal(rows)
 	}
 }

@@ -1,8 +1,6 @@
 import DOMPurify from "dompurify";
 import MarkdownIt from "markdown-it";
-import katex from "katex";
-import { inlineMath } from "./formula";
-import "katex/dist/katex.min.css";
+import { math } from "./mathML";
 const md = new MarkdownIt("commonmark", { html: false, linkify: false });
 const tags = [
   "b",
@@ -104,14 +102,13 @@ export function rich(text: string, markdown = false, typst = false) {
           dbl = x.startsWith("$$");
         const body = x.slice(dbl ? 2 : 1, dbl ? -2 : -1);
         try {
-          katex.render(inlineMath(body, dbl, typst), el, {
-            throwOnError: typst || /^\s*typst\s*:/i.test(body),
-            trust: false,
-            displayMode: dbl,
-            maxExpand: 300,
-            maxSize: 10,
-            output: "html",
-          });
+          const prefix = /^\s*(typst|latex)\s*:/i.exec(body);
+          math(
+            el,
+            prefix ? body.slice(prefix[0].length) : body,
+            dbl,
+            prefix ? prefix[1].toLowerCase() === "typst" : typst,
+          );
         } catch {
           return document.createTextNode(x);
         }

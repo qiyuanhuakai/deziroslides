@@ -66,10 +66,10 @@ func (e *Evaluator) tryPoses(index int, ms float64, options store.O, sequence ui
 	d := e.samplePoses(q, index, ms, sequence, last, edit, b)
 	if d != nil && sequence != 0 && e.eval != nil && len(e.live.pages) != 0 {
 		// A fallback on a previous page can hold large motion arrays in
-		// the VM. Its last delta is self-contained, including frozen cues.
+		// a compiled page. Its last delta is self-contained, including frozen cues.
 		page, bound := e.live.pages[index], e.live.bound
 		// A prepared page turn binds both sides. Once the last motion of
-		// the destination is self-contained, the old two-page VM cannot
+		// the destination is self-contained, the old two-page binding cannot
 		// serve the next page. Keep the small recipe for a reverse turn.
 		done := index == page.last && page.first > bound.first && bound.last == page.last &&
 			e.live.transition != nil && e.live.transitionAt == page.first

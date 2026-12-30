@@ -11,7 +11,7 @@ import (
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
-// The measured native pose is sampled in an isolated VM. Neither the editor
+// The measured native pose is sampled by an isolated evaluator. Neither the editor
 // nor a live audience surface participates in a candidate preview.
 func (c *captures) nativePreview(ctx context.Context, p *store.Plan, index, width, height int, opts O) (O, error) {
 	if err := ctx.Err(); err != nil {

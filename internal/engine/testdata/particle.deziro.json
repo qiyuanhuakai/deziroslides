@@ -1,0 +1,24 @@
+{
+  "schemaVersion": "2.0.0",
+  "meta": { "title": "Causal replay", "viewport": { "width": 1280, "height": 720 } },
+  "sections": [{ "id": "test", "title": "Motion", "slideIds": ["demo"] }],
+  "slides": [{ "id": "demo", "title": "Acceleration", "sceneId": "lab", "note": "private-replay-note" }],
+  "scenes": [{
+    "id": "lab",
+    "base": { "elements": [
+      { "id": "trail", "type": "shape", "shape": "polyline", "x": 0, "y": 0, "w": 1280, "h": 320, "style": { "border": "#4183C4", "borderWidth": 3 } },
+      { "id": "plot", "type": "shape", "shape": "polyline", "x": 32, "y": 260, "w": 960, "h": 350, "style": { "border": "#9340A8", "borderWidth": 3 } },
+      { "id": "mass", "type": "shape", "shape": "ellipse", "x": 0, "y": 160, "w": 24, "h": 24, "style": { "bg": "#F07938" } },
+      { "id": "meter", "type": "text", "x": 32, "y": 32, "w": 960, "h": 80, "content": "x(t)", "style": { "fontSize": 32 } }
+    ] },
+    "variables": [{ "id": "accel", "type": "number", "initial": 1000 }],
+    "controls": [{ "kind": "slider", "id": "acceleration", "variableId": "accel", "label": "Acceleration", "min": 0, "max": 3000, "step": 10 }],
+    "simulations": [{
+      "id": "testParticle", "kind": "particle", "version": 1, "integrator": "euler", "rate": 120, "durationMs": 2000, "seed": 1,
+      "targetId": "mass", "trailId": "trail", "plotId": "plot", "plotRange": 3000, "readoutId": "meter",
+      "initial": { "x": 0, "y": 0 },
+      "controls": [{ "variableId": "accel", "property": "ax" }]
+    }],
+    "steps": [{ "id": "run", "title": "Run", "minDurationMs": 2000, "ops": [] }]
+  }]
+}

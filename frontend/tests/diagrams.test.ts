@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sampleGraph, type Vertex } from "../engine/graphSampler";
-import { diagramState } from "../engine/diagrams";
-import { type Obj, type State, Deck } from "../engine/plan";
-import { evaluate } from "../engine/expressions";
-import { initExplore } from "../engine/journey";
-import { fieldReader, liveBoundary, liveFrame } from "../engine/live";
+import { sampleGraph, type Vertex } from "./reference/graphSampler";
+import { diagramState } from "./reference/diagrams";
+import { type Obj, type State, Deck } from "./reference/plan";
+import { evaluate } from "./reference/expressions";
+import { initExplore } from "./reference/journey";
+import { fieldReader, liveBoundary, liveFrame } from "./reference/live";
 
 const box = { x: 0, y: 0, w: 600, h: 400 };
 function checkGap(points: Vertex[], x: number) {

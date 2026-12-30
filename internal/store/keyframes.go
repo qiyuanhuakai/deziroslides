@@ -9,7 +9,7 @@ import (
 
 // The same property descriptors are embedded in the player, the editor and
 // the MCP catalog. A path is a catalog key, never an arbitrary document path.
-func keyframeSpec(property string) O {
+func KeyframeSpec(property string) O {
 	return Obj(Obj(motionContract()["x-properties"])[property])
 }
 
@@ -30,7 +30,7 @@ func propertyTarget(target, kind string) bool {
 
 // PropertyAvailable takes an authoring object or its compiled counterpart.
 func PropertyAvailable(property string, object O) bool {
-	spec := keyframeSpec(property)
+	spec := KeyframeSpec(property)
 	if spec == nil {
 		return false
 	}
@@ -73,7 +73,7 @@ func keyValueOK(spec O, value any, add bool) bool {
 		}
 		for _, k := range components {
 			name := Str(k)
-			if !keyNumber(keyframeSpec(name), o[name], add) {
+			if !keyNumber(KeyframeSpec(name), o[name], add) {
 				return false
 			}
 		}
@@ -84,7 +84,7 @@ func keyValueOK(spec O, value any, add bool) bool {
 
 func validateProperty(a O, st, prev Step, path string) error {
 	id, property := Str(a["id"]), Str(a["property"])
-	spec := keyframeSpec(property)
+	spec := KeyframeSpec(property)
 	if spec == nil {
 		return issue("KEYFRAME_PROPERTY", path+"/property", id, property)
 	}

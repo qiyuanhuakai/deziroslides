@@ -6,8 +6,8 @@ import {
   spatialOps,
   rootSelection,
   type SpaceOptions,
-} from "../engine/spatial";
-import type { State } from "../engine/plan";
+} from "./reference/spatial";
+import type { State } from "./reference/plan";
 const source: State = {
   camera: {
     x: 200,

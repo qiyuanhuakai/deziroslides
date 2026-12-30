@@ -1,112 +1,51 @@
 package presenter
 
 import (
-	_ "embed"
-	"encoding/json"
-	"fmt"
+	"slices"
 
-	"github.com/MoeForge/moejs"
-	"github.com/qiyuanhuakai/deziroslides/internal/jsruntime"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
-//go:embed session.js
-var source string
-
-// Compile a fixed, trusted build artifact once. A new interpreter with no
-// host APIs, timers or I/O belongs to each presenter session. Only the Go
-// leader may advance the clock or commit a completed transaction.
-var program = jsruntime.Bundle("session.js", source)
-
-type session struct {
-	run *jsruntime.Instance
-	err error
+// Journey and the browser adapter share the same event transaction.
+// Strokes have append-only points. Copy their headers before publishing a
+// cursor or saving a return frame so an eraser cannot edit an old snapshot.
+func clockData(s State) store.O {
+	var id any
+	if s.Step != nil {
+		id = *s.Step
+	}
+	return store.O{
+		"stepId": id, "positionMs": s.Position, "durationMs": s.Duration, "status": s.Status, "direction": s.Direction,
+		"strokes": slices.Clone(s.Strokes), "explore": s.Explore,
+		"view":   store.O{"zoom": s.View.Zoom, "center": []any{s.View.Center[0], s.View.Center[1]}},
+		"clipId": s.ClipID, "clipMs": s.ClipMS, "clipPlaying": s.ClipPlaying,
+	}
 }
 
-// Copy the schedule only. Neither media nor geometry, speaker notes, source
-// operations or styling are needed to decide the next navigation target.
-func schedule(p *store.Plan, main bool) store.O {
-	meta := store.Obj(p.Doc["meta"])
-	runtime := store.O{}
-	if main {
-		for _, k := range []string{"x-scenes", "x-sceneId", "x-tables", "x-variables", "x-links"} {
-			if v := meta[k]; v != nil {
-				runtime[k] = v
-			}
-		}
-		sub := store.O{}
-		for id, v := range store.Obj(meta["x-subplans"]) {
-			if scene, ok := v.(*store.Plan); ok {
-				sub[id] = schedule(scene, false)
-			}
-		}
-		runtime["x-subplans"] = sub
-	}
-	definitions := make([]store.O, len(p.Steps))
-	timeline := make([]store.O, len(p.Steps))
-	for i, s := range p.Steps {
-		definitions[i] = store.O{"id": p.ID(i + 1)}
-		timeline[i] = store.O{"durationMs": s.Duration, "enter": s.Enter}
-	}
-	return store.O{"steps": timeline, "document": store.O{"steps": definitions, "meta": runtime}, "stops": p.Stops}
-}
-func newSession(p *store.Plan, keep bool) *session {
-	s := &session{}
-	spec, err := json.Marshal(store.O{"plan": schedule(p, true), "keep": keep})
-	if err != nil {
-		s.err = err
-		return s
-	}
-	s.run, s.err = program.Bind(spec)
-	return s
-}
-func (s *session) step(prev State, input Input) (State, bool, error) {
-	if s.err != nil {
-		return prev, false, s.err
-	}
-	a, err := json.Marshal(prev)
-	if err != nil {
-		return prev, false, err
-	}
-	b, err := json.Marshal(input)
-	if err != nil {
-		return prev, false, err
-	}
-	value, err := s.run.Call(moejs.String(string(a)), moejs.String(string(b)))
-	if err != nil {
-		return prev, false, err
-	}
-	next := prev
-	// Never let unmarshalling mutate a previously broadcast snapshot.
-	next.Step, next.Strokes, next.Explore = nil, nil, nil
-	var result struct {
-		Data json.RawMessage `json:"data"`
-		Exit bool            `json:"exit"`
-	}
-	if err = json.Unmarshal(value, &result); err != nil {
-		return prev, false, err
-	}
-	if err = json.Unmarshal(result.Data, &next); err != nil {
-		return prev, false, err
-	}
-	if next.Explore == nil {
-		return prev, false, fmt.Errorf("empty exploration")
-	}
-	switch input.Type {
-	case "next", "prev", "jump", "reset":
-		next.Laser.Active = false
-	}
-	return next, result.Exit, nil
-}
 func (l *Leader) apply(in Input) bool {
-	next, exit, err := l.journey.step(l.State, in)
-	if err != nil {
-		l.Status = "paused"
-		l.Explore = store.Copy(l.Explore)
-		l.Explore["problem"] = "SESSION_ERROR"
-		return false
+	data, exit := l.journey.Run(clockData(l.State), store.O{"type": in.Type, "value": in.Value, "event": in.Event})
+	l.Step = nil
+	if id, ok := data["stepId"].(string); ok {
+		l.Step = &id
 	}
-	l.State = next
+	l.Duration, l.Position = store.Num(data["durationMs"], 0), store.Num(data["positionMs"], 0)
+	l.Status, l.Direction = store.Str(data["status"]), store.Str(data["direction"])
+	l.ClipID, l.ClipMS = store.Str(data["clipId"]), store.Num(data["clipMs"], 0)
+	l.ClipPlaying = data["clipPlaying"] == true
+	l.Strokes = []Stroke{}
+	if rows, ok := data["strokes"].([]Stroke); ok {
+		l.Strokes = slices.Clone(rows)
+	}
+	l.View = normal
+	view := store.Obj(data["view"])
+	if pt := store.List(view["center"]); len(pt) == 2 {
+		l.View = View{store.Num(view["zoom"], 1), Point{store.Num(pt[0], .5), store.Num(pt[1], .5)}}
+	}
+	l.Explore = store.Obj(data["explore"])
 	l.index = int(store.Num(l.Explore["index"], 0))
+	switch in.Type {
+	case "next", "prev", "jump", "reset":
+		l.Laser.Active = false
+	}
 	return exit
 }

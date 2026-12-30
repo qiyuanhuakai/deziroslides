@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Deck, type Plan, type State, type Obj } from "../engine/plan";
+import { Deck, type Plan, type State, type Obj } from "./reference/plan";
 import { styles, actions, type MotionAction } from "../engine/motion/types";
 import {
   colorMix,
@@ -8,11 +8,9 @@ import {
   pathAt,
   staggered,
   dataStagger,
-} from "../engine/motion/math";
-import { ParticleBatch } from "../engine/motion/effects";
-import { align } from "../engine/motion/shape";
-import { chartDomain, dataPose, seriesFor } from "../engine/motion/data";
-import { moment } from "../engine/motion/evaluate";
+} from "./reference/motion/math";
+import { chartDomain, dataPose, seriesFor } from "./reference/motion/data";
+import { moment } from "./reference/motion/evaluate";
 function plan(...actions: Obj[]): Plan {
   const camera = {
     x: 640,
@@ -213,36 +211,6 @@ test("keyed data, signed bars and missing values are independent of the projecte
   rows.push(rows[2]);
   assert.equal(seriesFor(o).at(-1)?.duplicate, true);
 });
-test("closed subpaths normalize seam and winding, and open contours never match rings", () => {
-  const points = [
-    { x: 0, y: 0 },
-    { x: 10, y: 0 },
-    { x: 10, y: 10 },
-    { x: 0, y: 10 },
-  ];
-  const left = { points, closed: true },
-    right = { points: points.slice().reverse(), closed: true };
-  const result = align(left, right, 16);
-  assert.ok(result);
-  assert.deepEqual(result.left, result.right);
-  assert.equal(align(left, { ...right, closed: false }), undefined);
-});
-test("seeded particle trails preserve geometry through changes in sampling rate", () => {
-  const p = plan({ kind: "particles", seed: 99, count: 2000, trail: 0.1 });
-  const sample = (t: number) => {
-    const batch = new ParticleBatch();
-    batch.emit(moment({ ...p.steps[0].motion![0], index: 1 }, 1, t), (u) => ({
-      x: 1000 * u,
-      y: Math.sin(u) * 40,
-    }));
-    assert.ok(batch.count > 2000);
-    return batch.data;
-  };
-  const before = sample(300);
-  assert.notDeepEqual(before, sample(420));
-  assert.deepEqual(before, sample(300));
-});
-
 test("delay reads the target's keyed pose and catches up at the stop", () => {
   const p = plan({
     kind: "path",

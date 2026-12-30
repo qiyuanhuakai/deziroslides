@@ -8,6 +8,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/qiyuanhuakai/deziroslides/internal/engine"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
@@ -20,15 +21,6 @@ func amount(m store.O) float32 {
 	return max(0, t*value(m, "intensity", 1))
 }
 
-func stagger(m store.O, i, n int) float32 {
-	if m["index"] != nil || m["partKey"] != nil || m["rowId"] != nil || m["columnId"] != nil || n < 2 {
-		return clamp(value(m, "r", 1))
-	}
-	d := max(1, value(m, "duration", 1))
-	gap := min(d/float32(n), value(m, "staggerMs", d*.68/float32(n)))
-	t := clamp((value(m, "raw", 0)*d - gap*float32(i)) / max(1, d-gap*float32(n-1)))
-	return t * t * (3 - 2*t)
-}
 func paragraphKey(text string) string {
 	var n uint32 = 2166136261
 	for _, ch := range strings.TrimSpace(text) {
@@ -36,36 +28,9 @@ func paragraphKey(text string) string {
 	}
 	return strconv.FormatUint(uint64(n), 36)
 }
-func matchPart(m store.O, i int, id string) bool {
-	if m["index"] != nil && int(value(m, "index", -1)) != i {
-		return false
-	}
-	for _, k := range []string{"rowId", "columnId", "partKey"} {
-		if m[k] != nil && store.Str(m[k]) != id {
-			return false
-		}
-	}
-	return true
-}
+func matchPart(m store.O, i int, id string) bool { return engine.MatchesPart(m, i, id) }
 func orderedAlpha(m store.O, i, n int, key string) float32 {
-	order := store.List(m["dataOrder"])
-	if len(order) == 0 {
-		return stagger(m, i, n)
-	}
-	idx := -1
-	for j, v := range order {
-		if v == key {
-			idx = j
-			break
-		}
-	}
-	if idx < 0 {
-		return 1
-	}
-	d := max(1, value(m, "duration", 1))
-	gap := min(.88*d/float32(max(1, len(order)-1)), value(m, "staggerMs", 0))
-	q := clamp((value(m, "raw", 0)*d - gap*float32(idx)) / (d - gap*float32(len(order)-1)))
-	return q * q * (3 - 2*q)
+	return float32(engine.PartProgress(m, i, n, key))
 }
 func itemAlpha(n *Node, i, total int, id string) float32 {
 	t := float32(1)
@@ -76,15 +41,49 @@ func itemAlpha(n *Node, i, total int, id string) float32 {
 	}
 	return t
 }
+
+// DZS source ranges use DOM UTF-16 offsets, while native line boxes
+// are indexed by rune. Expand a partial surrogate pair to the whole glyph.
+func sourceRunes(s string, start, end int) (int, int) {
+	if start < 0 {
+		start = 0
+	}
+	if end <= start {
+		return 0, 0
+	}
+	offset, i, left := 0, 0, -1
+	for _, c := range s {
+		size := 1
+		if c > 0xffff {
+			size = 2
+		}
+		if left < 0 && start < offset+size {
+			left = i
+		}
+		i++
+		offset += size
+		if end <= offset {
+			return left, i
+		}
+	}
+	return 0, 0
+}
 func (r *Renderer) anchor(f *Frame, n *Node) {
-	origin := f.ByID(store.Str(n.Spawn["elementId"]))
+	origin := n.origin
+	if origin == nil {
+		origin = f.ByID(store.Str(n.Spawn["elementId"]))
+	}
 	interval := store.List(n.Spawn["range"])
 	if origin == nil || len(interval) != 2 {
 		return
 	}
 	b := content(origin)
 	l := r.layout(origin, b)
-	boxes := l.bounds(max(0, int(store.Num(interval[0], 0))), min(utf8.RuneCountInString(l.text), int(store.Num(interval[1], 0))))
+	start, end := sourceRunes(l.text, int(store.Num(interval[0], 0)), int(store.Num(interval[1], 0)))
+	if end <= start {
+		return
+	}
+	boxes := l.bounds(start, end)
 	if len(boxes) == 0 {
 		return
 	}
@@ -97,7 +96,7 @@ func (r *Renderer) anchor(f *Frame, n *Node) {
 	}
 	sx, sy := origin.Point(b.X+(x+x1)/2, b.Y+(y+y1)/2)
 	mx, my := origin.Point(origin.Width/2, origin.Height/2)
-	t := 1 - clamp(value(n.Spawn, "progress", 1))
+	t := 1 - value(n.Spawn, "progress", 1)
 	n.Transform[4] += (sx - mx) * t
 	n.Transform[5] += (sy - my) * t
 }
@@ -151,7 +150,7 @@ func (r *Renderer) textEffects(p *ui.Painter, n *Node, b ui.Rect, l *textLayout,
 			if !matchPart(m, i, code) {
 				continue
 			}
-			v := stagger(m, i, len(l.parts))
+			v := orderedAlpha(m, i, len(l.parts), code)
 			if m["kind"] == "dim" {
 				v = 1 - v*(1-value(m, "intensity", .4))
 			}
@@ -417,25 +416,24 @@ func paintEffects(p *ui.Painter, f *Frame, alpha float32, batch *discBatch) {
 	batch.flush(p)
 }
 
-func seedAt(seed, index uint32) float32 {
-	x := seed ^ (index+1)*0x9e3779b1
-	x = (x ^ (x >> 16)) * 0x7feb352d
-	x = (x ^ (x >> 15)) * 0x846ca68b
-	x ^= x >> 16
-	return float32(x) / 4294967296
-}
+func seedAt(seed, index uint32) float32 { return float32(engine.SeedAt(seed, int(index))) }
 
-const particleBudget = 80000
+const particleBudget = engine.ParticleBudget
 
-// Hit testing reuses the exact seeded positions and the global trail
-// budget. Normal playback stores no particle positions for the editor.
+// Hit testing and painting consume the same seeded commands as the
+// browser. The UI only owns the final rasterization and picking tolerance.
 func particles(p *ui.Painter, n *Node, m store.O, alpha float32, budget int, pick *effectProbe, batch *discBatch) int {
+	var path *engine.Path
 	points, _ := m["path"].(*motionPoints)
-	var path []any
-	if points == nil {
-		path = store.List(m["path"])
+	if points != nil {
+		path = points.particlePaths[pathSlot(m["curve"])]
+	} else if m["path"] != nil {
+		path = engine.NewPath(m["path"], store.Str(m["curve"]))
 	}
 	pos := func(t float32) (float32, float32) {
+		if path != nil {
+			return path.XY(t)
+		}
 		if points != nil && len(points.coords) > 1 {
 			v := clamp(t) * float32(len(points.coords)-1)
 			i := min(len(points.coords)-2, int(v))
@@ -443,84 +441,37 @@ func particles(p *ui.Painter, n *Node, m store.O, alpha float32, budget int, pic
 			f := v - float32(i)
 			return a.X + (b.X-a.X)*f, a.Y + (b.Y-a.Y)*f
 		}
-		if len(path) > 1 {
-			v := clamp(t) * float32(len(path)-1)
-			i := min(len(path)-2, int(v))
-			a, b := store.Obj(path[i]), store.Obj(path[i+1])
-			x, y := value(a, "x", 0), value(a, "y", 0)
-			f := v - float32(i)
-			return x + (value(b, "x", 0)-x)*f, y + (value(b, "y", 0)-y)*f
-		}
 		if n.Kind == "edge" {
 			return n.EdgePoint(t)
 		}
-		theta := float64(t) * 2 * math.Pi
-		return n.Box[0] + n.Box[2]*(.5+.5*float32(math.Cos(theta))), n.Box[1] + n.Box[3]*(.5+.5*float32(math.Sin(theta)))
+		return engine.Orbit(n.Box, t)
 	}
-	seed := uint32(store.Num(m["seed"], 1))
-	raw := value(m, "raw", 0)
-	gain := alpha * clamp(value(m, "intensity", 1)*min(1, raw*18, (1-raw)*18))
-	if gain <= 0 {
-		return 0
-	}
-	first := colorOf(m["color"], "#5acbef", 1)
-	last := first
-	if m["endColor"] != nil {
-		last = colorOf(m["endColor"], "#5acbef", 1)
-	}
-	rate := value(m, "rate", 1)
-	if m["reverse"] == true {
-		rate = -rate
-	}
-	trail := value(m, "trail", .038)
-	ticks := min(10, int(math.Ceil(float64(trail*60))))
-	used := 0
-	if ticks > 0 {
+	emitter := engine.NewEmitter(m, store.Num(m["raw"], 0), 0)
+	if emitter.HasTrail() {
 		batch.flush(p)
 		batch = nil
 	}
-	baseSize := value(m, "amount", 5)
-	for i := range min(budget, int(value(m, "count", 42))) {
-		a, q := seedAt(seed, uint32(i)*2), seedAt(seed, uint32(i)*2+1)
-		t := a + raw*rate
-		t -= float32(math.Floor(float64(t)))
-		blend := func(c, d uint8) uint8 { return uint8(float32(c)*(1-t) + float32(d)*t + .5) }
-		color := tint(s.Color{R: blend(first.R, last.R), G: blend(first.G, last.G), B: blend(first.B, last.B), A: blend(first.A, last.A)}, gain*(.5+.5*q))
-		size := min(80, max(.5, baseSize*(.5+q*.7)))
-		x, y := pos(t)
-		if pick == nil {
-			dot := ui.Rect{X: x - size*.5, Y: y - size*.5, W: size, H: size}
-			if batch != nil {
-				if len(batch.rects) == 8192 {
-					batch.flush(p)
-				}
-				batch.rects = append(batch.rects, dot)
-				batch.colors = append(batch.colors, color)
-			} else {
-				p.Fill(dot, color, size/2)
-			}
-		} else if color.A != 0 && pick.near(x, y, x, y, size/2) {
-			pick.found = true
-		}
-		used++
-		for j := 1; j <= ticks && used < budget; j++ {
-			tail := t - float32(math.Copysign(float64(trail), float64(rate)))*float32(j)/float32(ticks)
-			u, v := pos(clamp(tail))
-			ink := tint(color, 1-(float32(j)-.5)/float32(ticks))
-			if pick == nil {
-				p.StrokePath(new(ui.Path).MoveTo(x, y).LineTo(u, v), .6*size, ink)
-			} else if ink.A != 0 && pick.near(x, y, u, v, .3*size) {
+	return emitter.Emit(budget, pos, func(v engine.Spark) {
+		ink := s.Color{R: uint8(v.R*255 + .5), G: uint8(v.G*255 + .5), B: uint8(v.B*255 + .5), A: uint8(clamp(v.A*alpha)*255 + .5)}
+		if pick != nil {
+			if ink.A != 0 && pick.near(v.X, v.Y, v.U, v.V, v.Diameter/2) {
 				pick.found = true
 			}
-			used++
-			x, y = u, v
-			if tail <= 0 || tail >= 1 {
-				break
+			return
+		}
+		if v.Trail {
+			p.StrokePath(new(ui.Path).MoveTo(v.X, v.Y).LineTo(v.U, v.V), v.Diameter, ink)
+			return
+		}
+		dot := ui.Rect{X: v.X - v.Diameter*.5, Y: v.Y - v.Diameter*.5, W: v.Diameter, H: v.Diameter}
+		if batch != nil {
+			if len(batch.rects) == 8192 {
+				batch.flush(p)
 			}
+			batch.rects = append(batch.rects, dot)
+			batch.colors = append(batch.colors, ink)
+		} else {
+			p.Fill(dot, ink, v.Diameter/2)
 		}
-		if used >= budget {
-			break
-		}
-	}
-	return used
+	})
 }

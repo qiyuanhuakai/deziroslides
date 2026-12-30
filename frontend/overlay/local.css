@@ -1,0 +1,117 @@
+.local-open,
+.local-error {
+  --accent: #4056d3;
+  --hint: #5a6378;
+  color: #172036;
+  background: #f7f8fc;
+  font:
+    16px/1.5 system-ui,
+    "Microsoft YaHei UI",
+    sans-serif;
+  margin: 0;
+  min-height: 100%;
+  display: grid;
+  justify-items: center;
+  padding: clamp(16px, 4vw, 56px);
+}
+.local-open {
+  grid-template-rows: auto 1fr auto;
+  gap: 1rem;
+  overflow: auto;
+  height: 100%;
+}
+.local-open header {
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  font-size: 21px;
+}
+.local-open section {
+  position: relative;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  border: 2px dashed #bcc4dd;
+  border-radius: 24px;
+  background: #fff;
+  padding: clamp(24px, 8vh, 82px) 16px;
+  width: min(100%, 680px);
+}
+.local-open .over {
+  border-color: var(--accent);
+  background: #eef1ff;
+}
+.local-open svg {
+  width: 64px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.local-open .play {
+  fill: var(--accent);
+  stroke-width: 2;
+}
+.local-open h1 {
+  font-size: clamp(23px, 3vw, 34px);
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+  margin: 24px 0 0;
+}
+.local-open footer,
+.local-open p {
+  color: var(--hint);
+  text-align: center;
+  font-size: 15px;
+}
+.local-open p {
+  margin: 12px 0 26px;
+}
+.local-open button {
+  font: inherit;
+  font-weight: 600;
+  border: 0;
+  border-radius: 11px;
+  color: white;
+  background: #4056d3;
+  padding: 11px 24px;
+  cursor: pointer;
+}
+.local-open button:hover {
+  background: #3246bc;
+}
+.local-open button:focus-visible {
+  outline: solid 3px var(--accent);
+  outline-offset: 4px;
+}
+.local-open button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.local-open output {
+  font-size: 14px;
+  margin-top: 12px;
+  min-height: 1.5em;
+  color: var(--hint);
+}
+@media (prefers-color-scheme: dark) {
+  .local-open,
+  .local-error {
+    --accent: #9bafff;
+    --hint: #bac5dc;
+    background: #10141f;
+    color: #edf1ff;
+  }
+  .local-open section {
+    background: #191f30;
+    border-color: #465470;
+  }
+  .local-open .over {
+    background: #273152;
+  }
+}

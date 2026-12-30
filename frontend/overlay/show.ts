@@ -1,6 +1,7 @@
 import { preferBackend, modes } from "../engine/motion/effects";
 import { WheelGate, ownsWheel, zoomAt } from "../engine/wheel";
-import { Deck, Obj } from "../engine/plan";
+import { Deck } from "../engine/browser";
+import type { Obj } from "../engine/plan";
 import { Scene } from "../engine/scene";
 import { rich } from "../engine/content";
 import { translate, theme } from "../i18n";
@@ -21,7 +22,7 @@ import {
   sceneDef,
   initExplore,
   localTimeline,
-} from "../engine/journey";
+} from "../engine/browser";
 import { schedule } from "../engine/timing";
 import { PaintBudget } from "../engine/semantics";
 import { Controls, exploration } from "./controls";
@@ -331,7 +332,7 @@ export class Show {
           .querySelector(".on")
           ?.scrollIntoView({ block: "nearest", inline: "nearest" });
       }).observe(steps);
-      for (let i = 0; i < deck.states.length; i++) {
+      for (let i = 0; i < deck.plan.steps.length + 1; i++) {
         const b = make("button", $("steps"));
         b.dataset.step = String(i);
         b.textContent = this.multi
@@ -551,7 +552,7 @@ export class Show {
         for (const a of rule.actions)
           if (a.type === "openScene" && !choices.has(a.sceneId)) {
             if (rule.when !== undefined) {
-              const simulated = new Journey(this.deck.plan).run(s, {
+              const simulated = this.predictor.run(s, {
                 type: "event",
                 event,
               }).data.explore;
@@ -644,6 +645,7 @@ export class Show {
         outputScale,
       });
       this.controls.issues();
+      this.controls.sampleVariables(this.current.display.variables);
       if (x?.local.followMs || x?.local.soloClock)
         this.controls.timeline(sample);
       if (this.presenter) this.branches(s);
@@ -694,7 +696,7 @@ export class Show {
       return;
     }
     let section = "";
-    for (let i = 0; i < this.deck.states.length; i++) {
+    for (let i = 0; i < this.deck.plan.steps.length + 1; i++) {
       const p = this.deck.plan.stops?.[i];
       if (p && this.multi) {
         if (p.stepIndex) continue;
@@ -807,7 +809,11 @@ export class Show {
           (p) => p.number === page && p.stepIndex === step,
         )
       : page;
-    if (idx < 0 || idx >= this.deck.states.length || !Number.isInteger(idx)) {
+    if (
+      idx < 0 ||
+      idx >= this.deck.plan.steps.length + 1 ||
+      !Number.isInteger(idx)
+    ) {
       this.tip(this.t("offRoute"));
       return false;
     }

@@ -2,7 +2,8 @@ import { prepareMovie } from "../engine/movie";
 import { officeSheet } from "../engine/office";
 import type { FrameIR } from "../engine/frameIR";
 import { observeFrame } from "../engine/measure";
-import { Deck, type Plan, type Obj } from "../engine/plan";
+import { Deck } from "../engine/browser";
+import type { Plan, Obj } from "../engine/plan";
 import { Scene } from "../engine/scene";
 import { Display, subdeck } from "../engine/display";
 import {

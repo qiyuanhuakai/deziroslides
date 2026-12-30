@@ -24,7 +24,7 @@
 - 选中文本框，在 Σ 菜单的「本框默认语法」中选 Typst，就能直接写 `$a / b$`。如需混排，用 `$latex: \frac{a}{b}$` 指定单个公式。
 - 旧稿默认按 LaTeX 解释。双美元符号可以使用较大的公式排版。请把每条行内公式放在同一行、同一段格式内。代码块不参与公式排版。
 
-本机与离线 HTML 用同一套转换规则，均可离线使用。支持常见的 [Typst 数学表达式](https://typst.app/docs/reference/math/)，不执行 Typst 脚本、文档命令、导入或包。不同渲染器的字体与间距可能有差异。传统文档导出沿用现有的公式外观保留策略。
+本机与离线 HTML 使用 [Untie](https://github.com/caelyreth/untie) 在本地把公式解析为 MathML。桌面端交给 MyGo 排版，浏览器使用内置的 STIX Two Math 字体。支持常见的 [Typst 数学表达式](https://typst.app/docs/reference/math/)，不执行 Typst 脚本、文档命令、导入或包。不同渲染器的字体与间距可能有差异。传统文档导出沿用现有的公式外观保留策略。
 
 ## English
 
@@ -48,7 +48,7 @@ Standalone equations store the original expression in `source` and the syntax in
 }
 ```
 
-The native app and the offline player convert common Typst math expressions locally using [tex2typst](https://github.com/qwinsi/tex2typst) and [KaTeX](https://katex.org/). Scripts, imports, packages and document markup are unsupported. Keep Typst input within 8,192 UTF-16 code units and 48 nested delimiters. Layout can differ from Typst's own typesetter.
+The desktop and offline players use the same Go parser, [Untie](https://github.com/caelyreth/untie), to produce MathML. Both support common TeX and Typst math expressions. Scripts, imports, packages and document markup are unsupported. Each formula is limited to 32,768 UTF-8 bytes. Typst input is also limited to 8,192 Unicode code points and 48 nested delimiters. Spacing can vary between MyGo and the browser's MathML renderer.
 
 ## 动画中的公式
 

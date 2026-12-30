@@ -8,8 +8,7 @@ type SourceCrop = {
   width: number;
   height: number;
 };
-import katex from "katex";
-import { typstMath } from "./formula";
+import { math } from "./mathML";
 import hljs from "highlight.js/lib/core";
 import python from "highlight.js/lib/languages/python";
 import javascript from "highlight.js/lib/languages/javascript";
@@ -24,7 +23,6 @@ import rust from "highlight.js/lib/languages/rust";
 import java from "highlight.js/lib/languages/java";
 import { rich } from "./content";
 import type { Obj } from "./plan";
-import { chart } from "./chart";
 import { type Dataset, renderTable } from "./data";
 import "./media.css";
 
@@ -51,24 +49,16 @@ export function renderFormula(
   typst = false,
 ) {
   try {
-    katex.render(typst ? typstMath(source, displayMode) : source, el, {
-      displayMode,
-      trust: false,
-      throwOnError: true,
-      strict: "ignore",
-      maxExpand: 400,
-      maxSize: 12,
-      output: "html",
-    });
+    math(el, source, displayMode, typst);
     return null;
   } catch (error) {
-    const e = error as { message: string; position?: number };
+    const e = error as { message: string; offset?: number };
     const code = document.createElement("code");
-    code.className = "katex-error";
+    code.className = "equation-error";
     code.textContent = source;
     code.title = e.message;
     el.replaceChildren(code);
-    return { message: e.message, position: e.position };
+    return { message: e.message, position: e.offset };
   }
 }
 export function lineSet(
@@ -355,6 +345,7 @@ export function renderMedia(
   content: string,
   meta: Obj,
   back = false,
+  chart?: string,
 ) {
   const kind = back ? "" : (o["x-kind"] ?? ""),
     source = o["x-source"] ?? content,
@@ -398,7 +389,25 @@ export function renderMedia(
       if (dataset) el.append(renderTable(dataset, config, rich));
       break;
     case "chart":
-      if (dataset) el.append(chart(o, dataset, config));
+      // This SVG is serialized by the Go chart painter, never taken from
+      // authored element content. Keep the text and point labels selectable.
+      if (chart) {
+        const svg = new DOMParser().parseFromString(
+          chart,
+          "image/svg+xml",
+        ).documentElement;
+        if (
+          svg.localName !== "svg" ||
+          svg.namespaceURI !== "http://www.w3.org/2000/svg"
+        )
+          throw Error("INVALID_CHART");
+        svg.setAttribute("role", "img");
+        svg.setAttribute(
+          "aria-label",
+          o["x-alt"] ?? o["x-dataset"]?.title ?? "Chart",
+        );
+        el.append(document.importNode(svg, true));
+      }
       break;
     case "markdown":
       el.innerHTML = rich(source, true, o.style?.mathSyntax === "typst");

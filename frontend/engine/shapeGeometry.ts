@@ -1,5 +1,5 @@
 import type { Obj } from "./plan";
-import type { Point } from "./project";
+import type { Point } from "./plan";
 
 // Paths are in local slide units. Ports are fractions, in clockwise order
 // from the top. The same commands feed native drawing, HTML and Office export.

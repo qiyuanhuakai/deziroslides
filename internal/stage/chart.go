@@ -1,6 +1,7 @@
 package stage
 
 import (
+	"github.com/qiyuanhuakai/deziroslides/internal/engine"
 	"html"
 	"math"
 	"strconv"
@@ -11,23 +12,9 @@ import (
 
 // Each row carries exactly the chart pose sampled by the shared motion
 // engine. The native table supplies measured cell centers during a morph.
-type DataPlot struct {
-	Ink, Title, Metric, KeyID, ValueID, MaxLabel string
-	Highlight                                    float32
-	Domain                                       struct{ Min, Max, Unit, Span float64 }
-	Pos                                          plotPose
-	Items                                        []plotRow
-}
-type plotPose struct {
-	X, Y, BW, Height, Angle, TX, TY, KX, KY                    float32
-	Wheel, P, Base, Scale, Inner, CX, CY, Step, Table, Summary float32
-}
-type plotRow struct {
-	ID, Label, Content, Color string
-	Present, Focus            bool
-	Q                         plotPose
-	Size                      float32
-}
+type DataPlot = engine.DataPlot
+type plotPose = engine.PlotPose
+type plotRow = engine.PlotRow
 type plotCells struct{ key, value ui.Rect }
 
 func (r *Renderer) morphChart(p *ui.Painter, n *Node, b ui.Rect) {

@@ -1,6 +1,6 @@
 import type { Scene } from "./scene";
 import type { Obj, State } from "./plan";
-import { hasCamera, type FrameIR } from "./frameIR";
+import type { FrameIR } from "./frameIR";
 
 // Return measurements only: never publish content, resource URLs or notes.
 const rgb = (color: string) => {
@@ -79,9 +79,7 @@ export function observeFrame(
         if (
           !owner ||
           !t.textContent?.trim() ||
-          owner.closest(
-            "style,script,title,svg,[aria-hidden=true],.katex-mathml",
-          )
+          owner.closest("style,script,title,svg,[aria-hidden=true],math")
         )
           continue;
         const css = getComputedStyle(owner);
@@ -135,7 +133,7 @@ export function observeFrame(
     misses: frame?.misses,
     scene: sid,
     view,
-    camera: hasCamera(state.camera, width, height),
+    camera: !!frame?.camera,
     width,
     height,
     items,

@@ -1,9 +1,8 @@
-import { frameMatches, checkCamera } from "../engine/preview";
-import { Deck, Plan, Obj } from "../engine/plan";
+import { Deck } from "../engine/browser";
+import type { Plan, Obj } from "../engine/plan";
 import { settle } from "../engine/content";
 import { diagnostics, visibleTextOverlaps } from "../engine/diagnostics";
 import { Surface } from "./show";
-import { replay, cameraOverride } from "../engine/display";
 
 type PreviewJob = { plan: Plan; index: number; options?: Obj };
 
@@ -13,20 +12,16 @@ export async function previewFrame({ plan, index, options = {} }: PreviewJob) {
     const deck = new Deck(plan);
     const surface = new Surface(app, deck, options.language);
     const ms = options.position_ms ?? plan.steps[index - 1]?.durationMs ?? 0;
-    const snapshot = replay(deck, index, ms, options);
+    const snapshot = deck.replay(index, ms, options);
     const draw = () => {
-      checkCamera(deck, options);
       return surface.display.draw(
         snapshot?.explore.index ?? index,
         snapshot?.positionMs ?? ms,
         snapshot?.explore,
         {
-          camera: cameraOverride(
-            deck,
-            index,
-            options,
-            snapshot?.explore.local.sceneId,
-          ),
+          camera: options.camera,
+          named_view: options.named_view,
+          preview: true,
         },
       );
     };
@@ -63,6 +58,7 @@ export async function previewFrame({ plan, index, options = {} }: PreviewJob) {
       scale,
       step,
       clip,
+      matches: pairs,
     } of painted) {
       const g = diagnostics(scene, state);
       for (const [k, v] of Object.entries(g.bounds)) {
@@ -107,7 +103,7 @@ export async function previewFrame({ plan, index, options = {} }: PreviewJob) {
           }),
         );
       }
-      matches.push(...frameMatches(scene.deck, step).map(tag));
+      matches.push(...pairs.map(tag));
       report.fonts.push(...g.fonts.map(tag));
       if (viewId)
         report.views[viewId] = {
@@ -128,7 +124,7 @@ export async function previewFrame({ plan, index, options = {} }: PreviewJob) {
       })),
       issues: surface.display.issues,
       state: {
-        camera: painted[0]?.state.camera ?? deck.states[index].S.camera,
+        camera: painted[0]?.state.camera ?? deck.plan.base.camera,
         step_index: local?.step ?? index,
         position_ms: snapshot?.positionMs ?? ms,
         scene_id: local?.sceneId,

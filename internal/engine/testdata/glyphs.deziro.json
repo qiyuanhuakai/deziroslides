@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "2.0.0",
+  "meta": { "title": "Glyph origins", "viewport": { "width": 1280, "height": 720 } },
+  "sections": [{ "id": "test", "title": "Range", "slideIds": ["demo"] }],
+  "slides": [{ "id": "demo", "title": "Glyphs", "sceneId": "lab" }],
+  "scenes": [{
+    "id": "lab",
+    "base": { "elements": [
+      { "id": "label", "type": "text", "x": 50, "y": 70, "w": 820, "h": 80, "content": "<span>🌍AT</span><b>G</b> is a label", "style": { "fontSize": 32, "align": "left" } }
+    ] },
+    "steps": [{ "id": "create", "title": "Extract", "ops": [
+      { "op_id": "seed", "action": "create", "at": 0, "element": { "id": "token", "type": "shape", "shape": "pill", "x": 650, "y": 420, "w": 100, "h": 60, "text": "ATG" },
+        "anim": { "type": "spawnFrom", "source": { "elementId": "label", "range": [2, 5] }, "duration": 800, "ease": "linear" } },
+      { "op_id": "shift", "action": "update", "at": 0, "targetId": "label", "set": { "x": 350 }, "anim": { "type": "morph", "duration": 800, "ease": "linear" } }
+    ] }]
+  }]
+}

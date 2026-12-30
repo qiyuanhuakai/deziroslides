@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { Deck, type Plan } from "../engine/plan";
+import { Deck, type Plan } from "./reference/plan";
 
 const cli =
   process.env.SLIDES_BIN ??

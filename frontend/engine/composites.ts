@@ -1,5 +1,5 @@
 import type { Obj } from "./plan";
-import type { Projection } from "./project";
+import type { Projection } from "./paintPacket";
 
 // Keep interactive DOM nodes. SVG receives only built-in primitives and
 // numeric inputs. Motion sampling and procedural texture stay native.

@@ -67,11 +67,11 @@ export function diagnostics(scene: Scene, state: State) {
           fallback: fontStack().split(",")[0],
         });
       }
-    if (face.querySelector(".katex-error"))
+    if (face.querySelector(".equation-error"))
       layout.push({
         id,
         code: "INVALID_EQUATION",
-        message: face.querySelector(".katex-error")?.getAttribute("title"),
+        message: face.querySelector(".equation-error")?.getAttribute("title"),
       });
     if (
       face.querySelector("img:not([src])") ||
@@ -99,7 +99,7 @@ export function smallText(scene: Scene, threshold: number) {
       if (
         !parent ||
         !text.textContent?.trim() ||
-        parent.closest("style,script,title,desc,.katex-mathml")
+        parent.closest("style,script,title,desc,math")
       )
         continue;
       const css = getComputedStyle(parent);
@@ -163,9 +163,7 @@ export function visibleTextOverlaps(scene: Scene, state: State, limit = 64) {
     ) {
       if (
         !t.textContent?.trim() ||
-        t.parentElement?.closest(
-          'style,script,svg,[aria-hidden="true"],.katex-mathml',
-        )
+        t.parentElement?.closest('style,script,svg,[aria-hidden="true"],math')
       )
         continue;
       const style = getComputedStyle(t.parentElement!);

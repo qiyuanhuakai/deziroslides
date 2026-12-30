@@ -1,8 +1,6 @@
 import { layer, Plane, surfaceSize } from "../frameBuffers";
 import { AcceleratedEffects } from "./gl";
-import { pathAt, seedAt, distances, sampleLine } from "./math";
-import { clamp, mix, type MotionPoint, type MotionFrame } from "./types";
-import type { Frame } from "../plan";
+import type { BrowserFrame } from "../browser";
 import type { Scene } from "../scene";
 
 export const modes = ["autoGPU", "compatGPU", "forceGPU"] as const;
@@ -11,109 +9,7 @@ let preference: Backend = "autoGPU";
 export function preferBackend(value?: string) {
   preference = modes.find((v) => v === value) ?? "autoGPU";
 }
-const maxInstances = 80000;
-function rgb(text: string) {
-  let s = text.slice(1);
-  if (s.length === 3)
-    s = s
-      .split("")
-      .map((c) => c + c)
-      .join("");
-  if (s.length === 6) s += "ff";
-  return [0, 2, 4, 6].map((i) => parseInt(s.slice(i, i + 2), 16) / 255);
-}
-
-// Build the very same quantized list for software and WebGL. No random state
-// survives a frame. Trails sample earlier points of the curve, never a bitmap.
-export class ParticleBatch {
-  data = new Float32Array(9 * 256);
-  count = 0;
-  blur = 0;
-  clear() {
-    this.count = 0;
-    this.blur = 0;
-  }
-  private add(
-    x: number,
-    y: number,
-    u: number,
-    v: number,
-    d: number,
-    r: number,
-    g: number,
-    b: number,
-    a: number,
-  ) {
-    if (this.count >= maxInstances || a <= 0) return;
-    const i = 9 * this.count++;
-    if (i === this.data.length) {
-      const data = new Float32Array(Math.min(i * 2, 9 * maxInstances));
-      data.set(this.data);
-      this.data = data;
-    }
-    const out = this.data;
-    out[i] = x;
-    out[i + 1] = y;
-    out[i + 2] = u;
-    out[i + 3] = v;
-    out[i + 4] = d;
-    out[i + 5] = r;
-    out[i + 6] = g;
-    out[i + 7] = b;
-    out[i + 8] = clamp(a);
-  }
-  emit(m: MotionFrame, point: (u: number) => MotionPoint, quality = 0) {
-    const { a, raw } = m;
-    const first = rgb(a.color ?? "#5acbef"),
-      last = a.endColor ? rgb(a.endColor) : first;
-    const seed = a.seed ?? 1;
-    const count = Math.min(
-      maxInstances,
-      Math.ceil((a.count ?? 42) / 2 ** Math.max(0, quality - 1)),
-    );
-    const rate = (a.rate ?? 1) * (a.reverse ? -1 : 1);
-    const trail = a.trail ?? 0.038,
-      n =
-        trail > 0
-          ? Math.max(1, Math.ceil(Math.min(10, trail * 60) / (quality + 1)))
-          : 0;
-    const gain = clamp(
-      (a.intensity ?? 1) * Math.min(1, raw * 18, (1 - raw) * 18),
-    );
-    if (!quality && a.effect !== "trail")
-      this.blur = Math.max(this.blur, clamp(a.feather ?? 3, 0, 16));
-    for (let i = 0; i < count && this.count < maxInstances; i++) {
-      const p = seedAt(seed, 2 * i),
-        q = seedAt(seed, 2 * i + 1);
-      const t = p + raw * rate;
-      const f = t - Math.floor(t);
-      const r = mix(first[0], last[0], f),
-        g = mix(first[1], last[1], f),
-        b = mix(first[2], last[2], f);
-      const alpha = mix(first[3], last[3], f) * gain * (0.5 + q * 0.5);
-      const size = clamp((a.amount ?? 5) * (0.5 + q * 0.7), 0.5, 80);
-      let u = point(f);
-      this.add(u.x, u.y, u.x, u.y, size, r, g, b, alpha);
-      for (let j = 1; j <= n; j++) {
-        const tail = f - trail * (j / n) * Math.sign(rate);
-        const v = point(clamp(tail));
-        this.add(
-          u.x,
-          u.y,
-          v.x,
-          v.y,
-          size * 0.6,
-          r,
-          g,
-          b,
-          alpha * (1 - (j - 0.5) / n),
-        );
-        if (tail <= 0 || tail >= 1) break;
-        u = v;
-      }
-    }
-  }
-}
+type ParticleBatch = NonNullable<BrowserFrame["packet"]["particles"]>;
 function software(
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -348,46 +244,11 @@ export class Effects {
     this.report();
     return commit;
   }
-  draw(frame: Frame, scale = 1, pixels = 16 * 1024 ** 2) {
+  draw(frame: BrowserFrame, scale = 1, pixels = 16 * 1024 ** 2) {
     this.scale = scale;
     this.pixels = pixels;
-    this.batch?.clear();
+    this.batch = frame.packet.particles;
     this.quality = frame.quality ?? 0;
-    const scene = this.scene;
-    if (frame.motion)
-      for (const [id, items] of frame.motion) {
-        for (const m of items) {
-          if (m.a.kind !== "particles" || !m.active) continue;
-          const box = scene.geo.get(id);
-          const edge = scene.lines.get(id);
-          if (!box?.alpha && (!edge || edge.style.display === "none")) continue;
-          if (this.batch?.count === maxInstances) break;
-          const batch = (this.batch ??= new ParticleBatch());
-          if (m.a.path?.length)
-            batch.emit(m, (t) => pathAt(m.a.path!, t, m.a.curve), this.quality);
-          else if (edge) {
-            const path = edge.firstElementChild as SVGPathElement;
-            // Sample the projected edge once per batch, even for 20,000 sparks.
-            const length = path.getTotalLength();
-            const n = this.quality ? 24 : 56;
-            const samples = Array.from({ length: n + 1 }, (_, i) =>
-              path.getPointAtLength((length * i) / n),
-            );
-            const dist = distances(samples);
-            batch.emit(m, (t) => sampleLine(samples, dist, t), this.quality);
-          } else if (box) {
-            const [x, y, w, h] = box.box;
-            batch.emit(
-              m,
-              (t) => ({
-                x: x + w * (0.5 + 0.5 * Math.cos(2 * Math.PI * t)),
-                y: y + h * (0.5 + 0.5 * Math.sin(2 * Math.PI * t)),
-              }),
-              this.quality,
-            );
-          }
-        }
-      }
     return this.render();
   }
   destroy() {

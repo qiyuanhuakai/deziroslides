@@ -83,11 +83,3 @@ func validateRevision(d O, old *Plan) error {
 	}
 	return Validate(d)
 }
-
-func validateProjection(d O, old *Plan) error {
-	spec := projectedContract()
-	if old != nil && validateAgainst(sceneValidationView(d, old.Doc, true), spec) == nil {
-		return nil
-	}
-	return validateAgainst(d, spec)
-}

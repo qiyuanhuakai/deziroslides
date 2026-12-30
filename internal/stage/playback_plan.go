@@ -166,7 +166,7 @@ func (p *playbackPlan) locate(index int, ms float64, preview bool) *poseProgram 
 	}
 	if preview && at != p.attempted {
 		// A preview is sampled only once per stop. Borrow the immutable
-		// plan but do not bind a second script VM or replace the active
+		// plan but do not build a second evaluator or replace the active
 		// pose scratch if the next stop is another numeric animation.
 		scratch := *p
 		return scratch.program(at)

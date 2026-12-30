@@ -144,7 +144,7 @@ func TestPlaybackPagesRandomAccess(t *testing.T) {
 	// The next page has only two moving elements but many projections.
 	p.Steps[8].Tracks = p.Steps[8].Tracks[:2]
 	p.Steps[8].Motion = nil
-	// Exercise a script-only page between accelerated pages.
+	// Exercise a page requiring general evaluation between accelerated pages.
 	p.Steps[6].Tracks[0].Patch["style"] = store.O{"bg": "#da1651", "radius": 7}
 	e, err := NewPlaybackEvaluator(p)
 	if err != nil {
@@ -307,7 +307,7 @@ func TestPlaybackBorrowedFramesStayIndependent(t *testing.T) {
 	opts := store.O{"handles": true}
 	fallback, err := e.SamplePlayback(1, 440, opts, base, &slots[1])
 	if err != nil || fallback.Base != 0 || slots[1].Uses(fallback) {
-		t.Fatal("borrowed frame escaped to script", err)
+		t.Fatal("general evaluation reused a borrowed frame", err)
 	}
 	expectFullSample(t, &fallback.Frame, full(1, 440, opts))
 	resumed, err := e.SamplePlayback(1, 1300, nil, fallback, &slots[2])

@@ -9,6 +9,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/qiyuanhuakai/deziroslides/internal/engine/vector"
 	"github.com/qiyuanhuakai/deziroslides/internal/resource"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
@@ -27,8 +28,8 @@ type Renderer struct {
 	// editor previews should not start speculative work.
 	PrewarmTraces bool
 	Trace         *PaintTiming
-	contours      map[string][]vectorShape
-	blends        map[vectorPair][]vectorBlend
+	contours      map[string]vector.Artwork
+	blends        map[vectorKey]vector.Program
 	rasterized    resource.Table[svgKey, *ui.Bitmap]
 	formulas      resource.Table[formulaKey, formulaBox]
 	scope         resource.Scope

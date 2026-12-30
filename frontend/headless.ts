@@ -3,4 +3,15 @@
 import { previewFrame } from "./overlay/preview";
 import { headless } from "./overlay/static";
 
-Object.assign(window, { dzsHeadless: headless, dzsPreview: previewFrame });
+import { boot } from "./bootstrap";
+const ready = boot();
+Object.assign(window, {
+  dzsHeadless: async (...args: Parameters<typeof headless>) => {
+    await ready;
+    return headless(...args);
+  },
+  dzsPreview: async (...args: Parameters<typeof previewFrame>) => {
+    await ready;
+    return previewFrame(...args);
+  },
+});

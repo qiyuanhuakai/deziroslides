@@ -1,6 +1,6 @@
 import type { PresenterState, Input } from "../engine/protocol";
 import type { Plan, Obj } from "../engine/plan";
-import { Journey } from "../engine/journey";
+import { Journey } from "../engine/browser";
 import { Pacing, canAdvance } from "../engine/timing";
 export type Action = Partial<Input> & { type: string };
 export type State = PresenterState;
@@ -144,7 +144,7 @@ export class Leader {
   index = 0;
   private seen = new Set<string>();
   private countdown = 600000;
-  private journey?: Journey;
+  private journey: Journey;
   constructor(
     readonly plan: Plan,
     readonly keep: boolean,
@@ -168,10 +168,8 @@ export class Leader {
       timer: { mode: "up", running: false, valueMs: 0 },
       tool: "pointer",
     };
-    if (plan.document.meta["x-scenes"]) {
-      this.journey = new Journey(plan, keep);
-      this.seek(0, true);
-    }
+    this.journey = new Journey(plan, keep);
+    this.seek(0, true);
   }
   beginTiming(rehearse = false, now = performance.now()) {
     if (
@@ -183,7 +181,7 @@ export class Leader {
     this.pacing.start(this.state, this.index, rehearse, now);
   }
   private run(input: Obj) {
-    const { data, exit } = this.journey!.run(this.state, input);
+    const { data, exit } = this.journey.run(this.state, input);
     Object.assign(this.state, data);
     this.index = data.explore.index;
     this.pacing.sync(this.state, this.index);
@@ -192,17 +190,7 @@ export class Leader {
     if (exit) return "exit";
   }
   seek(n: number, still = false) {
-    if (this.journey) {
-      this.run({ type: "start", value: n, static: still });
-      return;
-    }
-    this.index = Math.min(this.plan.steps.length, Math.max(0, Math.trunc(n)));
-    const s = this.state;
-    s.stepId = this.plan.document.steps[this.index - 1]?.id ?? null;
-    s.status = "idle";
-    s.durationMs = this.plan.steps[this.index - 1]?.durationMs ?? 0;
-    s.positionMs = s.durationMs;
-    this.pacing.sync(s, this.index);
+    this.run({ type: "start", value: n, static: still });
   }
   advance(now: number) {
     const s = this.state,
@@ -216,35 +204,22 @@ export class Leader {
     s.timer.valueMs = valueMs;
     if (s.timer.mode === "down" && valueMs === 0) s.timer.running = false;
     if (s.status === "playing") {
-      if (this.journey) {
-        if (
-          s.direction === "forward"
-            ? positionMs >= s.durationMs
-            : positionMs <= 0
-        ) {
-          const forward = s.direction === "forward";
-          this.run({ type: "settle" });
-          if (forward && canAdvance(this.state) && this.state.remainingMs) {
-            this.pacing.charge(
-              this.state,
-              Math.min(100, Math.max(0, dt - left)),
-            );
-          }
+      if (
+        s.direction === "forward" ? positionMs >= s.durationMs : positionMs <= 0
+      ) {
+        const forward = s.direction === "forward";
+        this.run({ type: "settle" });
+        if (forward && canAdvance(this.state) && this.state.remainingMs) {
+          this.pacing.charge(this.state, Math.min(100, Math.max(0, dt - left)));
         }
-        return;
       }
-      if (s.direction === "forward" && positionMs >= s.durationMs)
-        this.seek(this.index);
-      if (s.direction === "reverse" && positionMs <= 0)
-        this.seek(this.index - 1);
     }
   }
   snapshot(now = performance.now()) {
     this.advance(now);
     if (this.pacing.due(this.state, now)) {
       const prev = this.index;
-      if (this.journey) this.run({ type: "next" });
-      else this.dispatch({ type: "next", inputId: uid() }, now, true);
+      this.run({ type: "next" });
       if (this.state.status === "playing")
         this.state.positionMs = Math.min(
           this.state.durationMs,
@@ -269,52 +244,13 @@ export class Leader {
       this.state.remainingMs !== undefined
     )
       this.state.remainingMs = this.pacing.holds[this.index];
-    if (
-      this.journey &&
-      ["next", "prev", "jump", "event", "reset"].includes(a.type)
-    )
+    if (["next", "prev", "jump", "event", "reset"].includes(a.type))
       return this.run(a);
     const s = this.state;
     switch (a.type) {
       case "auto":
         if (!s.rehearsing && this.pacing.enabled) s.automatic = !s.automatic;
         break;
-      case "next":
-      case "prev":
-      case "jump": {
-        delete s.clipId;
-        delete s.clipPlaying;
-        delete s.clipMs;
-        if (!this.keep) s.strokes = [];
-        s.view = normal();
-        s.laser.active = false;
-        if (a.type === "jump") {
-          this.seek(a.value!);
-          break;
-        }
-        const forward = a.type === "next",
-          dir = forward ? "forward" : "reverse";
-        if (s.status === "playing") {
-          if (s.direction !== dir) {
-            s.direction = dir;
-            break;
-          }
-          this.seek(this.index - (forward ? 0 : 1));
-        }
-        if (forward) {
-          if (s.status === "ended") return "exit";
-          if (this.index === this.plan.steps.length) {
-            s.status = "ended";
-            break;
-          }
-          this.seek(this.index + 1);
-          s.positionMs = 0;
-        } else if (!this.index) break;
-        s.direction = dir;
-        s.status = "playing";
-        this.advance(now);
-        break;
-      }
       case "clip":
         if (
           a.clipId &&

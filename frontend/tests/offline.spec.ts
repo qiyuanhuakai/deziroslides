@@ -326,11 +326,12 @@ test("stripped notes, inert markup, blocked speaker fallback", async ({
     p = resolve(tmp, "strip.html");
   writeFileSync(json, JSON.stringify(data));
   execFileSync(cli, ["export", json, p, "--overwrite"]);
-  expect(readFileSync(p, "utf8")).not.toContain("NEVER_EXPORT_123");
-  expect(readFileSync(p, "utf8")).toContain("KaTeX_Caligraphic");
-  expect(readFileSync(p, "utf8")).toContain(
-    "SIL OPEN FONT LICENSE Version 1.1",
-  );
+  const html = readFileSync(p, "utf8");
+  expect(html.includes("NEVER_EXPORT_123")).toBe(false);
+  expect(html.includes("STIX Two Math")).toBe(true);
+  expect(html.includes("data:font/woff2;base64,")).toBe(true);
+  expect(html.includes("SIL OPEN FONT LICENSE Version 1.1")).toBe(true);
+  expect(html.includes("KaTeX_Caligraphic")).toBe(false);
   await page.addInitScript(() => {
     window.open = () => null;
   });

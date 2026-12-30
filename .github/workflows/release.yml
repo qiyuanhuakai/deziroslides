@@ -135,6 +135,7 @@ jobs:
           path: |
             dist/*-setup.exe
             dist/*.deb
+            dist/DeziroSlides.html
             build/windows-*/DeziroSlides.exe
             build/windows-*/bin/dzs.exe
             build/windows-*/check-thumbnail.exe

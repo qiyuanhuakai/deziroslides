@@ -8,18 +8,6 @@ import (
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
-func TestSVGShapeParsing(t *testing.T) {
-	valid := `<svg viewBox="20 20 100 100"><defs><path d="M0 2 0 5"/></defs><g transform="translate(20,20) rotate(90,50,50)" style="fill:#70b;fill-rule:evenodd"><polygon points="0 0 100 0 100 100 0 100"/></g></svg>`
-	a := vectorShapes([]byte(valid))
-	if len(a) != 1 || math.Abs(float64(a[0].weight)*480-4.8) > 0.001 || a[0].fill.R != 0x77 || a[0].loops[0].pts[0].sub(vec{1, 0}).length() > .0001 {
-		t.Fatal(a)
-	}
-	for _, input := range []string{`<svg><text x="1">ABC</text></svg>`, `<svg><rect width="20" height="30" fill="url(#ink)"/></svg>`, `<svg><path d="M0 0L3 4" transform="translate(1e999)"/></svg>`, `<svg><rect width="20%" height="100%"/></svg>`} {
-		if v := vectorShapes([]byte(input)); len(v) > 0 {
-			t.Fatal("expected complete artwork", input)
-		}
-	}
-}
 func TestNativeVectorTransition(t *testing.T) {
 	asset := func(svg string) store.O {
 		a, err := store.Resource("vector.svg", "image/svg+xml", "vector", []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">`+svg+"</svg>"))

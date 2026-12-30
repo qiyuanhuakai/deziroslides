@@ -1,12 +1,16 @@
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
-const read = (p) => readFileSync(p, "utf8").trim().replaceAll("\r\n", "\n");
+const read = (p) =>
+  readFileSync(p, "utf8")
+    .trim()
+    .replaceAll("\r\n", "\n")
+    .replace(/[ \t]+$/gm, "");
 const notices = [];
 const go = (...a) => execFileSync("go", a, { encoding: "utf8" }).trim();
 function add(name, dir) {
   const file = readdirSync(dir).find((p) =>
-    /^licen[sc]e(\.md|\.txt|-MIT\.txt)?$/i.test(p),
+    /^licen[sc]e(\.md|\.txt|-MIT(?:\.txt)?)?$/i.test(p),
   );
   const text = file ? read(join(dir, file)) : "";
   if (!text) throw Error("Missing license: " + name);
@@ -31,10 +35,6 @@ for (const entry of JSON.parse(
       "Missing source directory for " + entry.Path + " " + entry.Version,
     );
   add(entry.Path + " " + entry.Version, dir);
-  if (entry.Path === "github.com/MoeForge/moejs")
-    notices.push(
-      read(join(dir, "THIRD_PARTY_NOTICES")).replace(/[ \t]+$/gm, ""),
-    );
 }
 for (const [key, p] of Object.entries(
   JSON.parse(read("frontend/package-lock.json")).packages,
@@ -42,29 +42,10 @@ for (const [key, p] of Object.entries(
   if (!key || p.dev) continue;
   const name = key.split("node_modules/").at(-1);
   add(name + " " + p.version, join("frontend", key));
-  if (name === "katex") {
-    // The formula renderer is MIT. Its typefaces carry separate OFL
-    // notices (OpenType name ID 13). Keep these in the offline HTML too.
-    const fonts = readdirSync(join("frontend", key, "dist/fonts"))
-      .filter((file) => file.endsWith(".ttf"))
-      .map((file) => file.split("-")[0]);
-    const reserved = [...new Set(fonts)].sort();
-    if (!reserved.length || reserved.some((face) => !/^KaTeX_\w+$/.test(face)))
-      throw Error("Review the bundled KaTeX font names");
-    notices.push(
-      [
-        "KaTeX fonts",
-        "===========",
-        "Copyright (c) 2009-2010, Design Science, Inc. (<www.mathjax.org>)",
-        "Copyright (c) 2014-2018 Khan Academy (<www.khanacademy.org>)",
-        "Reserved Font Names: " + reserved.join(", "),
-        "",
-        "This Font Software is licensed under the SIL Open Font License, Version 1.1.",
-        "https://openfontlicense.org/open-font-license-official-text/",
-        "",
-        read("scripts/ofl.txt"),
-      ].join("\n"),
-    );
-  }
 }
+// Credit the Go port even though the original module is test-only now.
+notices.push(
+  "perfect-arrows (Go port)\n========================\n" +
+    read("internal/engine/perfect-arrows.LICENSE"),
+);
 writeFileSync("THIRD_PARTY_NOTICES.txt", notices.join("\n\n") + "\n");

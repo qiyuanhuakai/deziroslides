@@ -1,7 +1,7 @@
 import { Plane, surfaceSize } from "./frameBuffers";
 import type { Frame, Obj } from "./plan";
 import type { Scene } from "./scene";
-import type { Projection } from "./project";
+import type { Projection } from "./paintPacket";
 import type { MotionFrame, MotionPoint } from "./motion/types";
 
 type Stroke = {
@@ -221,29 +221,23 @@ export class DenseLayers {
       stroke,
     };
   }
-  private anticipate(step: number) {
+  private anticipate(step: number, frame: Frame) {
     if (this.step === step) return this.expected;
-    const { deck } = this.scene;
     this.step = step;
-    this.expected = 0;
-    for (let i = step - 1; i <= step + 1; i++) {
-      const state = deck.states[i]?.S;
-      if (!state) continue;
-      let score = 0;
-      for (const id of state.order) {
-        const o = state.elements[id];
-        if (o?.type === "shape" && !o.content) score++;
-      }
-      for (const cue of deck.cues[i] ?? [])
-        score += cue.spec.kind === "trace" ? 5 : 1;
-      this.expected = Math.max(this.expected, score);
-    }
-    return this.expected;
+    const state = frame.state;
+    let score = state.order.filter(
+      (id) =>
+        state.elements[id].type === "shape" && !state.elements[id].content,
+    ).length;
+    for (const cue of this.scene.deck.plan.steps[step - 1]?.motion ?? [])
+      score += cue.spec.kind === "trace" ? 5 : 1;
+    this.expected = score;
+    return score;
   }
   private runs(frame: Frame, step: number) {
     const { nodes, geo, deck } = this.scene;
     if (nodes.size < 2 && !frame.motion?.size) return [];
-    const ahead = this.anticipate(step);
+    const ahead = this.anticipate(step, frame);
     // Map order equals insertion order of .atom children; stable sort therefore
     // preserves CSS paint order even at z-index ties or the signed-32-bit cap.
     const entries: {

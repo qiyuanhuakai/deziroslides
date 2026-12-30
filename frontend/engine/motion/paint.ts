@@ -1,9 +1,11 @@
-import type { Frame, Obj } from "../plan";
+import type { Obj } from "../plan";
+import type { BrowserFrame as Frame } from "../browser";
 import type { Scene } from "../scene";
 import { clamp, mix, type MotionFrame } from "./types";
-import { paintParts, type StyleWrite } from "./parts";
-import { DataShape, type CellPair } from "./data";
-import { morphSVG, vector, vectorShapes, traceSVG, linePath } from "./shape";
+import { PartPainter, type StyleWrite } from "./parts";
+import { DataShape, type CellPair } from "./plot";
+import { drawSVG, vector, vectorProgram, linePath } from "./shape";
+import { mediaKey, renderMedia } from "../media";
 import { rich } from "../content";
 
 const px = (x: number) => x + "px";
@@ -86,7 +88,7 @@ function composeText(
   const groups = (el: HTMLElement) => {
     if (m.a.match === "paragraph" || m.a.match === "group")
       return [...el.querySelectorAll<HTMLElement>("p,li")];
-    if (el.querySelector(".katex,img")) return [];
+    if (el.querySelector(".dzs-math,img")) return [];
     const segmenter = new Intl.Segmenter(undefined, {
       granularity: m.a.match === "glyph" ? "grapheme" : "word",
     });
@@ -185,10 +187,16 @@ function composeText(
 export class MotionPainter {
   private cleanups: (() => void)[] = [];
   private charts = new WeakMap<HTMLElement, DataShape>();
+  private alternatives = new WeakMap<
+    HTMLElement,
+    { key: string; asset: Obj; face: HTMLElement }
+  >();
   private selected = new WeakMap<HTMLElement, string>();
   private uid = 0;
   constructor(readonly scene: Scene) {}
+  private parts = new PartPainter();
   clear() {
+    this.parts.clear();
     for (let j = this.cleanups.length - 1; j >= 0; j--) this.cleanups[j]();
     this.cleanups.length = 0;
   }
@@ -335,19 +343,16 @@ export class MotionPainter {
     const assets = this.scene.deck.plan.document.meta["x-assets"] ?? {};
     if (o["x-appearance"])
       this.appearance(node, o, o["x-appearance"], frame.quality ?? 0);
-    paintParts(face, items, style);
-    const shape = items.findLast((m) => m.a.kind === "dataMorph");
-    if (shape) {
+    this.parts.collect(face, items);
+    const plot = frame.paint.get(id)?.plot;
+    if (plot) {
       let chart = this.charts.get(node);
       if (!chart) {
         chart = new DataShape();
         this.charts.set(node, chart);
       }
       const actual = face.querySelector<HTMLTableElement>(".data-table");
-      const tableWeight = actual
-        ? (shape.a.fromForm === "table" ? 1 - clamp(shape.r) : 0) +
-          (shape.a.form === "table" ? clamp(shape.r) : 0)
-        : 0;
+      const tableWeight = actual ? plot.pos.table : 0;
       // Leave the original table intact at its stable pose, including merged
       // cells and the columns that were not bound to this numeric series.
       if (tableWeight < 1) {
@@ -355,10 +360,8 @@ export class MotionPainter {
         if (tableWeight > 0 && actual) {
           cells = new Map();
           style(face, "opacity", String(tableWeight));
-          const cols = o["x-dataset"]?.columns ?? [];
-          const key = o["x-data"]?.x ?? cols[0]?.id;
-          const value =
-            shape.a.columnId ?? o["x-data"]?.series?.[0] ?? cols[1]?.id;
+          const key = plot.keyId,
+            value = plot.valueId;
           const centre = (cell: HTMLTableCellElement): [number, number] => {
             let x = cell.offsetWidth / 2,
               y = cell.offsetHeight / 2;
@@ -381,7 +384,7 @@ export class MotionPainter {
             for (const c of [k, v]) style(c, "color", "transparent");
           }
         } else style(face, "visibility", "hidden");
-        chart.draw(o, items, cells);
+        chart.draw(o, plot, cells);
         this.add(node, chart.svg);
       }
     }
@@ -528,30 +531,44 @@ export class MotionPainter {
         k === "write" ||
         a.controlPoints?.length
       ) {
-        const source = vectorShapes(assets[o["x-assetId"]]),
-          target = vectorShapes(assets[a.destination?.["x-assetId"]]);
         if (a.destination && o["x-kind"] !== "svg") {
           const el = composeText(face, a.destination, m, style);
           this.cleanups.push(() => el.remove());
           continue;
         }
-        if (source.length && (target.length || !a.destination)) {
-          if (r === 1 && !a.reverse && !a.destination) continue;
-          const drawing = a.destination
-            ? morphSVG(source, target, m, o.w, o.h)
-            : traceSVG(source, m, o.w, o.h);
+        if (!a.destination && r === 1 && !a.reverse && o["x-kind"] === "svg")
+          continue;
+        const target = assets[a.destination?.["x-assetId"]];
+        const plan =
+          a.destination && !target
+            ? null
+            : vectorProgram(assets[o["x-assetId"]], target, a.pairs);
+        if (plan) {
+          const drawing = drawSVG(plan, m, o.w, o.h);
           style(face, "visibility", "hidden");
           Object.assign(drawing.style, full);
           this.add(node, drawing);
-        } else if (a.destination) {
-          const alt = this.scene.nodes
-            .get(a.destination.id)
-            ?.firstElementChild?.cloneNode(true) as HTMLElement;
-          if (alt) {
-            Object.assign(alt.style, full, { opacity: r });
-            style(face, "opacity", String(1 - r));
-            this.add(node, alt);
+        } else if (a.destination && target) {
+          // An invisible target may have an empty DOM face. Keep both
+          // full images when a gradient, text or mask prevents morphing.
+          const key = mediaKey(a.destination, "", false);
+          let alt = this.alternatives.get(node);
+          if (!alt || alt.key !== key || alt.asset !== target) {
+            const layer = document.createElement("div");
+            layer.className = "face";
+            Object.assign(layer.style, full);
+            renderMedia(
+              layer,
+              a.destination,
+              "",
+              this.scene.deck.plan.document.meta,
+            );
+            alt = { key, asset: target, face: layer };
+            this.alternatives.set(node, alt);
           }
+          alt.face.style.opacity = String(r);
+          style(face, "opacity", String(1 - r));
+          this.add(node, alt.face);
         } else if (o.type === "shape" || a.controlPoints?.length) {
           const root = vector("svg", { viewBox: "0 0 " + o.w + " " + o.h });
           Object.assign(root.style, full);
@@ -659,5 +676,6 @@ export class MotionPainter {
           );
       }
     }
+    this.parts.commit(this.style);
   }
 }

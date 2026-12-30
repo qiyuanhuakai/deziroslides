@@ -16,19 +16,23 @@ func pointCount(v any) int {
 	return len(List(v))
 }
 
-// Convert only a private, newly decoded or edited record. Callers editing a
-// snapshot receive ordinary mutable JSON via Copy, including the full path.
+// CompactMotionPaths packs only a private, newly decoded or edited record.
+// Callers editing a snapshot receive mutable JSON via Copy. Browser sessions
+// mounting an exported plan use the same representation as archive playback.
+func CompactMotionPaths(action O) {
+	for _, k := range coordinateFields {
+		if rows, ok := action[k].([]any); ok {
+			if packed := trajectory.Pack(rows); packed != nil {
+				action[k] = packed
+			}
+		}
+	}
+}
+
 func compactScene(scene O) {
 	for _, v := range List(scene["steps"]) {
 		for _, raw := range List(Obj(v)["motion"]) {
-			action := Obj(raw)
-			for _, k := range coordinateFields {
-				if rows, ok := action[k].([]any); ok {
-					if packed := trajectory.Pack(rows); packed != nil {
-						action[k] = packed
-					}
-				}
-			}
+			CompactMotionPaths(Obj(raw))
 		}
 	}
 }

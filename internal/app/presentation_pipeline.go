@@ -175,7 +175,7 @@ func (a *audienceSurface) request(job sampleJob) {
 
 // The same worker can use otherwise idle time for a preview. A new live
 // request evicts a queued preview. Never evaluate the next page before
-// committing the current one or create another full VM for the speaker.
+// committing the current one or create another evaluator for the speaker.
 func (a *audienceSurface) offerPreview() {
 	s := &a.play
 	if a.show.speaker == nil || a.nextAt == a.last.index || a.scheduledNext || a.current == nil || s.committed == 0 || s.committed != s.request || s.ready != nil {
@@ -241,7 +241,7 @@ func (a *audienceSurface) run() {
 				warm = nil
 				glyphs = nil
 				// Keep preparation on the serial sampler. A new live request cancels
-				// the quiet period. Never run a second VM in parallel with playback.
+				// the quiet period. Never run a second evaluator in parallel with playback.
 				if v.err == nil && job.key.status == "idle" && job.key.index >= 0 && sh.public != nil && job.key.index < len(sh.public.Steps) && sh.public.Steps[job.key.index].Transition != nil {
 					boundary = job.key.index + 1
 					warm = time.After(35 * time.Millisecond)

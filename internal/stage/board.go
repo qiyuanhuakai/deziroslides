@@ -7,6 +7,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/qiyuanhuakai/deziroslides/internal/engine"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
@@ -93,17 +94,7 @@ func (n *Node) On(x, y, pad float32) bool {
 	return true
 }
 func (n *Node) EdgePoint(t float32) (float32, float32) {
-	a := n.Path
-	if len(n.Route) == 2 {
-		pts := [4][2]float32{{a[0], a[1]}, n.Route[0], n.Route[1], {a[4], a[5]}}
-		t = max(0, min(1, t)) * 3
-		i := min(2, int(t))
-		q := t - float32(i)
-		x, y := pts[i], pts[i+1]
-		return x[0] + q*(y[0]-x[0]), x[1] + q*(y[1]-x[1])
-	}
-	u := 1 - t
-	return u*u*a[0] + 2*t*u*a[2] + t*t*a[4], u*u*a[1] + 2*t*u*a[3] + t*t*a[5]
+	return engine.EdgePoint(n.Path, n.Route, t)
 }
 
 type Hit struct {
@@ -340,7 +331,7 @@ func (r *Renderer) paintNodes(p *ui.Painter, f *Frame, alpha float32, marks []st
 		// Plain faces at full parent opacity are read-only. Other nodes
 		// can acquire local alpha, an anchor, equation state or blur.
 		q := n
-		if alpha != 1 || len(n.Motion) != 0 || !plainShapeFace(n) {
+		if alpha != 1 || n.Spawn != nil || len(n.Motion) != 0 || !plainShapeFace(n) {
 			local := *n
 			local.Alpha *= alpha
 			q = &local

@@ -1,22 +1,14 @@
 import { BrowserLayers } from "./composites";
 import { shapeD } from "./shapeGeometry";
-import { constrain } from "./constraints";
 import { DenseLayers } from "./denseLayers";
 import { Effects } from "./motion/effects";
 import { MotionPainter } from "./motion/paint";
-import { countText } from "./motion/parts";
-import {
-  makeFrame,
-  wire,
-  stageFrame,
-  orderKey,
-  background,
-  type FrameIR,
-} from "./frameIR";
-import { Deck, Frame, Obj, Track, emptyFrame } from "./plan";
-import { geometry, Point, Projection } from "./project";
-import { detailLevel, type Detail } from "./semantics";
+import type { FrameIR } from "./frameIR";
+import type { Obj } from "./plan";
+import { Deck, type BrowserFrame, type Packet, type Paint } from "./browser";
+import type { Point } from "./plan";
 import { textRange } from "./content";
+import { matrix, capture, projection, type Projection } from "./paintPacket";
 import { localFields } from "./timeFields";
 import { ensureFonts, mediaKey, renderMedia } from "./media";
 import "./scene.css";
@@ -97,7 +89,6 @@ export function fontStack(family?: unknown) {
       : JSON.stringify(name);
   return head + ', "Microsoft YaHei UI", system-ui, sans-serif';
 }
-const cache = new WeakMap<Track, Point>();
 const color = (v: unknown, def: string) =>
   typeof v === "string" && CSS.supports("color", v) && !v.includes("(" + "--")
     ? v
@@ -122,7 +113,12 @@ export class Scene {
   readonly lines = new Map<string, SVGGElement>();
   private paintKeys = new WeakMap<HTMLElement, string>();
   private contents = new WeakMap<HTMLElement, string>();
-  private detail = new Map<string, Detail>();
+  // Fast path for immutable plain shapes in acknowledged frame deltas.
+  // Effects restore the previous base style before this map is consulted.
+  private shapes = new WeakMap<
+    HTMLElement,
+    { element: Obj; paint: Paint; shadows: boolean }
+  >();
   private sceneKey = "";
   private clock?: ReturnType<typeof setTimeout>;
   private clockMS = 0;
@@ -173,74 +169,28 @@ export class Scene {
     this.stage.remove();
   }
   show(i: number, ms?: number) {
-    this.draw(
-      ms === undefined
-        ? this.deck.sample(i, Infinity)
-        : this.deck.sample(i, ms),
+    const packet = renderWithText(
+      this.deck,
       i,
+      ms ?? this.deck.plan.steps[i - 1]?.durationMs ?? 0,
+      { flat: this.flat },
     );
+    this.draw(this.deck.unpack(packet), i);
   }
-  private origin(t: Track, i: number): Point {
-    const hit = cache.get(t);
-    if (hit) return hit;
-    const { source } = t.anim!;
-    const scratch = document.createElement("div");
-    Object.assign(scratch.style, {
-      visibility: "hidden",
-      position: "fixed",
-      left: "0",
-      top: "0",
-      pointerEvents: "none",
-    });
-    document.body.append(scratch);
-    const scene = new Scene(this.deck, scratch);
-    try {
-      scene.draw(this.deck.sample(i, t.start, t), i);
-      const n = scene.nodes.get(source.elementId);
-      const range =
-        n && source.range
-          ? textRange(n, source.range)?.getBoundingClientRect()
-          : null;
-      const box = range?.width ? range : n?.getBoundingClientRect();
-      const point: Point = box
-        ? [box.x + box.width / 2, box.y + box.height / 2]
-        : [
-            scene.geo.get(source.elementId)?.box[0] ?? 0,
-            scene.geo.get(source.elementId)?.box[1] ?? 0,
-          ];
-      if (document.fonts.status === "loaded") cache.set(t, point);
-      return point;
-    } finally {
-      scene.destroy();
-      scratch.remove();
-    }
-  }
-  draw(frame: Frame, i: number, playback?: { scale: number; pixels: number }) {
-    if (!frame.constrained)
-      frame = constrain(
-        frame,
-        this.deck.plan.stops?.[i]?.stepIndex ?? i,
-        this.deck.width,
-        this.deck.height,
-      );
+  draw(
+    frame: BrowserFrame,
+    i: number,
+    playback?: { scale: number; pixels: number },
+  ) {
     this.painter.clear();
     this.fields.length = 0;
     let resolution = 0;
     const { elements, order } = frame.state;
-    const {
-      sid,
-      settings,
-      quality,
-      frame: staged,
-    } = stageFrame(this.deck.plan, frame, i, this.flat);
-    frame = staged;
-    if (!frame.continuous || sid !== this.sceneKey) this.detail.clear();
+    const { scene: sid, background, quality = 0, settings = {} } = frame.packet;
+    const shadows = quality < 2 && settings.shadows !== false;
     if (sid !== this.sceneKey) this.dense.resetPaths();
     this.sceneKey = sid;
-    this.stage.style.backgroundColor = color(
-      background(this.deck.plan, i, frame),
-      "#fff",
-    );
+    this.stage.style.backgroundColor = color(background, "#fff");
     for (const [id, node] of this.nodes)
       if (
         !Object.hasOwn(elements, id) ||
@@ -254,41 +204,16 @@ export class Scene {
         node.ownerSVGElement?.remove();
         this.lines.delete(id);
       }
-    const geo = (this.geo = geometry(
-      frame,
-      this.deck.width,
-      this.deck.height,
-      this.flat,
-      (id) => this.origin(frame.fx.get(id)!.spawn!, i),
-    ));
-    let orderNo = 0;
-    for (const [id, p] of geo) {
-      const z = elements[id]["x-semanticZoom"];
-      if (!z || this.flat) continue;
-      const level = detailLevel(
-        Math.max(p.box[2], p.box[3]) * (frame.viewportScale ?? 1),
-        z,
-        this.detail.get(id),
-      );
-      this.detail.set(id, level);
-      if (z[level] === false) p.alpha = 0;
-    }
+    const geo = this.geo;
+    geo.clear();
+    for (const n of frame.packet.nodes)
+      if (n.corners) geo.set(n.id, projection(n));
     const evaluated = playback ? performance.now() : 0;
-    if (this.capture) {
-      const packet = makeFrame(
-        this.deck.plan,
-        i,
-        frame,
-        this.deck.width,
-        this.deck.height,
-        geo,
-      );
-      this.capture(packet);
-    }
+    this.capture?.(capture(frame, this.deck.width, this.deck.height));
     for (const id of order) {
       const o = elements[id],
         style = o.style ?? {},
-        f = frame.fx.get(id);
+        paint = frame.paint.get(id);
       if (o.type === "group") continue;
       if (o.type === "edge") {
         let g = this.lines.get(id);
@@ -304,21 +229,12 @@ export class Scene {
           this.stage.append(layer);
           this.lines.set(id, g);
         }
-        const a = geo.get(o.from),
-          b = geo.get(o.to);
-        const link = wire(
-          frame,
-          o,
-          a,
-          b,
-          this.deck.width,
-          this.deck.height,
-          geo.page,
-        );
+        const link = paint?.wire;
         g.style.display = link ? "" : "none";
         if (!link) continue;
-        g.ownerSVGElement!.style.zIndex = String(orderKey(o, 0, orderNo++));
-        const { alpha, x, y, c, d, u, v, r, width: sw } = link;
+        g.ownerSVGElement!.style.zIndex = String(paint.z);
+        const { alpha, width: sw } = link,
+          [x, y, c, d, u, v, r] = link.path;
         g.style.opacity = String(alpha);
         const [path, tip, label, tail] = g.children;
         const route = link.route;
@@ -335,7 +251,7 @@ export class Scene {
         attr(path, "stroke-linecap", "round");
         attr(path, "fill", "none");
         attr(path, "pathLength", 1);
-        attr(path, "stroke-dasharray", (f?.draw ?? 1) + " 1");
+        attr(path, "stroke-dasharray", link.draw + " 1");
         attr(tip, "d", "M6 0L-8 -6L-6 0L-8 6Z");
         attr(
           tip,
@@ -344,7 +260,7 @@ export class Scene {
         );
         attr(tip, "fill", stroke);
         attr(tip, "display", !link.arrow ? "none" : "inline");
-        attr(tip, "opacity", Math.max(0, 10 * (f?.draw ?? 1) - 9));
+        attr(tip, "opacity", Math.max(0, 10 * link.draw - 9));
         attr(tail, "display", link.arrowStart == null ? "none" : "inline");
         if (link.arrowStart != null) {
           attr(tail, "d", "M6 0L-8 -6L-6 0L-8 6Z");
@@ -360,7 +276,7 @@ export class Scene {
               ")",
           );
           attr(tail, "fill", stroke);
-          attr(tail, "opacity", Math.min(1, 10 * (f?.draw ?? 1)));
+          attr(tail, "opacity", Math.min(1, 10 * link.draw));
         }
         if (label.textContent !== (o.label || ""))
           label.textContent = o.label || "";
@@ -384,51 +300,67 @@ export class Scene {
         this.nodes.set(id, node);
         this.stage.append(node);
       }
+      const p = geo.get(id);
+      if (!p || p.alpha <= 0 || !paint) {
+        this.shapes.delete(node);
+        if (node.style.display !== "none") node.style.display = "none";
+        continue;
+      }
+      const plain =
+        frame.continuous &&
+        o.type === "shape" &&
+        !o["x-kind"] &&
+        !o["x-timeFields"] &&
+        !o["x-assetId"] &&
+        !o["x-appearance"] &&
+        !o.content &&
+        !o.text &&
+        !o.backContent &&
+        !paint.text &&
+        !paint.chart &&
+        !paint.outline;
+      const prior = this.shapes.get(node);
+      if (plain && prior && shadows === prior.shadows) {
+        const prev = prior.paint,
+          el = prior.element;
+        // Numeric updates preserve the style reference. Position, scale and
+        // rotation are already represented by the projected CSS matrix.
+        if (
+          (el === o ||
+            (el.style === o.style &&
+              el.w === o.w &&
+              el.h === o.h &&
+              el.shape === o.shape &&
+              el["x-master"] === o["x-master"])) &&
+          prev.back === paint.back &&
+          prev.flipY === paint.flipY &&
+          prev.detail === paint.detail &&
+          prev.blur === paint.blur
+        ) {
+          if (prev.transform !== paint.transform)
+            node.style.transform = matrix(p.transform!);
+          if (prev.alpha !== paint.alpha) node.style.opacity = String(p.alpha);
+          if (prev.z !== paint.z) node.style.zIndex = String(paint.z);
+          prior.paint = paint;
+          prior.element = o;
+          continue;
+        }
+      }
+      if (plain) this.shapes.set(node, { element: o, paint, shadows });
+      else if (prior) this.shapes.delete(node);
       const face = node.firstElementChild as HTMLElement;
       node.style.pointerEvents = o["x-master"] ? "none" : "";
-      const p = geo.get(id)!;
-      node.style.display = p.alpha > 0 ? "" : "none";
-      if (p.alpha <= 0) continue;
-      const m = playback && p.transform;
-      node.style.transform =
-        m && Math.abs(m[6] * o.w) + Math.abs(m[7] * o.h) < 1e-10
-          ? "matrix(" + m.slice(0, 6).join(",") + ")"
-          : p.css;
-      node.style.opacity = String(
-        o["x-slice"]
-          ? settings.transparency === false
-            ? p.alpha / (o.opacity || 1)
-            : p.alpha * (o.opacity === undefined ? 0.56 : 1)
-          : p.alpha,
-      );
-      const blur =
-        quality === 0 &&
-        settings.depthOfField &&
-        !settings.focusIds?.includes(id) &&
-        !(
-          o.type === "text" &&
-          (!o["x-kind"] ||
-            ["markdown", "equation", "code"].includes(o["x-kind"]))
-        ) &&
-        !this.flat &&
-        !o["x-screenFixed"]
-          ? Math.min(7, Math.abs(p.depth - (settings.focusZ ?? 0)) / 120)
-          : 0;
+      node.style.display = "";
+      node.style.transform = matrix(p.transform!);
+      node.style.opacity = String(p.alpha);
+      const blur = paint.blur ?? 0;
       node.style.filter = blur > 0.15 ? "blur(" + blur.toFixed(2) + "px)" : "";
-      node.style.zIndex = String(orderKey(o, p.depth, orderNo++));
-      const level = this.detail.get(id);
-      if (level) node.dataset.detail = level;
+      node.style.zIndex = String(paint.z);
+      if (paint.detail) node.dataset.detail = paint.detail;
       else if (node.dataset.detail) delete node.dataset.detail;
-      const override = level && o["x-semanticZoom"]?.[level];
-      let content = p.back
-        ? o.backContent || ""
-        : typeof override === "string"
-          ? override
-          : (o.content ?? o.text ?? "");
-      const number = frame.motion
-        ?.get(id)
-        ?.findLast((m) => m.a.kind === "count");
-      if (number && !p.back) content = countText(content, number.r, number);
+      let content =
+        paint.text ??
+        (p.back ? o.backContent || "" : (o.content ?? o.text ?? ""));
       if (
         o["x-timeFields"] === true &&
         !p.back &&
@@ -454,9 +386,16 @@ export class Scene {
       const shrink =
         style.boxMode === "shrink" ||
         (!style.boxMode && o["x-autoFit"] === true);
-      const token = mediaKey(o, content, p.back);
+      const token = paint.chart ?? mediaKey(o, content, p.back);
       if (this.contents.get(node) !== token) {
-        renderMedia(face, o, content, this.deck.plan.document.meta, p.back);
+        renderMedia(
+          face,
+          o,
+          content,
+          this.deck.plan.document.meta,
+          p.back,
+          paint.chart,
+        );
         this.contents.set(node, token);
       }
       const key = [
@@ -465,14 +404,25 @@ export class Scene {
         o.w,
         o.h,
         o.shape,
+        paint.outline?.open,
+        paint.outline?.insets.join(","),
         p.back,
-        p.mat.m22 < 0,
+        paint.flipY,
         shrink ? token : "",
         shrink,
         JSON.stringify(style),
         JSON.stringify(o["x-appearance"]),
       ].join("|");
-      if (this.paintKeys.get(node) === key) continue;
+      // A path can change each tick without changing the box or style.
+      if (this.paintKeys.get(node) === key) {
+        if (p.outline) {
+          const path = node.querySelector<SVGPathElement>(
+            ":scope > .shape-outline > path",
+          );
+          if (path) attr(path, "d", shapeD(p.outline));
+        }
+        continue;
+      }
       this.paintKeys.set(node, key);
       face.style.lineHeight = String(style.lineHeight ?? 1.2);
       face.style.whiteSpace =
@@ -480,7 +430,7 @@ export class Scene {
       face.style.setProperty("--paragraph-gap", px(style.paragraphGap ?? 0));
       face.style.tabSize = String(style.tabSize ?? 4);
       face.style.transform = p.back
-        ? p.mat.m22 < 0
+        ? paint.flipY
           ? "scaleY(-1)"
           : "scaleX(-1)"
         : "";
@@ -629,18 +579,14 @@ export class Scene {
     }
     this.layers.draw(
       this.stage,
-      this.deck.plan.document.meta["x-scenes"]?.[sid]?.composites,
+      frame.packet.composites,
       geo,
       elements,
       this.nodes,
       this.lines,
     );
     this.syncClock(resolution);
-    const hasEffects =
-      frame.motion &&
-      [...frame.motion.values()].some((items) =>
-        items.some((m) => m.a.kind === "particles" && m.active),
-      );
+    const hasEffects = !!frame.packet.particles?.count;
     const scale = playback?.scale ?? 1;
     const pixels = playback?.pixels ?? 0;
     const effectPixels = hasEffects ? pixels * 0.4 : 0;
@@ -653,4 +599,107 @@ export class Scene {
     );
     return { evaluated, commit: commit + effectsCommit };
   }
+}
+
+// Glyph geometry belongs to the host. Ask the core for the source at the
+// track's start, including its camera, even when seeking in reverse. Once
+// measured, the core projects the complete scene again with that point.
+let fontEpoch = 0;
+if (typeof document !== "undefined") {
+  document.fonts?.addEventListener("loadingdone", () => fontEpoch++);
+  document.fonts?.addEventListener("loadingerror", () => fontEpoch++);
+}
+type Metrics = {
+  epoch: number;
+  index: number;
+  points: Record<string, Point>;
+  count: number;
+};
+const metrics = new WeakMap<Deck, Metrics>();
+
+function measure(deck: Deck, packet: Packet, origin: Obj): Point {
+  const node = origin.node,
+    id = node.id;
+  const host = document.createElement("div");
+  Object.assign(host.style, {
+    visibility: "hidden",
+    position: "fixed",
+    left: "0",
+    top: "0",
+    pointerEvents: "none",
+  });
+  document.body.append(host);
+  const scene = new Scene(deck, host);
+  try {
+    scene.draw(
+      deck.unpack({
+        scene: packet.scene,
+        step: packet.step,
+        time: 0,
+        background: packet.background,
+        state: { elements: { [id]: origin.element }, order: [id], camera: {} },
+        nodes: [node],
+      }),
+      packet.step,
+    );
+    const el = scene.nodes.get(id);
+    if (el) {
+      const box = textRange(el, origin.range)?.getBoundingClientRect();
+      const rect = box?.width ? box : el.getBoundingClientRect();
+      const base = scene.stage.getBoundingClientRect();
+      if (rect.width)
+        return [
+          rect.x + rect.width / 2 - base.x,
+          rect.y + rect.height / 2 - base.y,
+        ];
+    }
+    const [x, y, w, h] = node.box;
+    return [x + w / 2, y + h / 2];
+  } finally {
+    scene.destroy();
+    host.remove();
+  }
+}
+
+export function renderWithText(
+  deck: Deck,
+  index: number,
+  ms: number,
+  options: Obj,
+  previous?: Packet | null,
+) {
+  let saved = metrics.get(deck);
+  if (
+    !saved ||
+    saved.epoch !== fontEpoch ||
+    saved.index !== index ||
+    saved.count > 512
+  ) {
+    saved = { epoch: fontEpoch, index, points: Object.create(null), count: 0 };
+    metrics.set(deck, saved);
+  }
+  const cache = saved;
+  const request = (prior?: Packet | null) =>
+    deck.render(
+      index,
+      ms,
+      cache.count ? { ...options, textPoints: cache.points } : options,
+      prior,
+    );
+  const packet = request(previous);
+  const before = cache.count;
+  function collect(d: Deck, p: Packet) {
+    for (const n of p.nodes) {
+      const src = n.spawn;
+      if (!src?.node || cache.points[src.key]) continue;
+      cache.points[src.key] = measure(d, p, src);
+      cache.count++;
+    }
+    for (const v of p.panes ?? [])
+      if (v.packet) collect(d.child(v.sceneId), v.packet);
+  }
+  collect(deck, packet);
+  return before === cache.count
+    ? packet
+    : request(previous === undefined ? undefined : packet);
 }

@@ -1,10 +1,11 @@
+import "./boot";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { evaluate, resolveBindings } from "../engine/expressions";
-import { Journey } from "../engine/journey";
+import { evaluate, resolveBindings } from "./reference/expressions";
+import { Journey } from "./reference/journey";
 import { Leader, validInput, validState } from "../overlay/protocol";
-import type { Plan, Obj } from "../engine/plan";
-import { stagePosition } from "../engine/stages";
+import type { Plan, Obj } from "./reference/plan";
+import { stagePosition } from "./reference/stages";
 
 function build(events: Obj[] = [], other: Obj = {}): Plan {
   const plan = {

@@ -1,16 +1,16 @@
 import { openMenu, type Item } from "./menu";
-import { sceneDef, type Exploration } from "../engine/journey";
+import { sceneDef, type Exploration } from "../engine/browser";
 import { type Obj, type Plan } from "../engine/plan";
 import { type Display, type Painted } from "../engine/display";
 import {
   atStageTime,
-  clamp,
   duration,
   localPlan,
   rows,
   stages,
-  type Mode,
-} from "../engine/stages";
+} from "../engine/browser";
+import type { Mode } from "../engine/plan";
+import { clamp } from "../engine/motion/types";
 import { type State, uid } from "./protocol";
 type Hit = { viewId?: string; elementId?: string };
 type Handle = { spec: Obj; start: number; distance: number };
@@ -694,6 +694,20 @@ export class Controls {
         : l.stageId,
     );
     this.timeline(s.positionMs);
+  }
+  // A seek updates the journey cursor immediately. During uninterrupted
+  // play the solver may cross recorded inputs before the next command.
+  sampleVariables(variables?: Obj) {
+    const x = this.current;
+    if (!variables || !x || !this.widgets.length) return;
+    if (
+      !Object.keys(variables).some(
+        (key) => variables[key] !== x.local.vars[key],
+      )
+    )
+      return;
+    this.current = { ...x, local: { ...x.local, vars: variables } };
+    for (const update of this.widgets) update(this.current);
   }
   timeline(ms: number) {
     let l = this.current?.local;

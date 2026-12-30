@@ -1,3 +1,5 @@
+//go:build !js || !wasm || !dzs_compiled
+
 package store
 
 import (
@@ -21,7 +23,7 @@ func TestEmbeddedSchemasIgnoreWorkingDirectory(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			for _, name := range []string{"deziro.schema.json", "projected", "deziro-v2.schema.json"} {
+			for _, name := range []string{"deziro.schema.json", "projected", "projected-fast", "deziro-v2.schema.json"} {
 				doc := Blank()
 				if name == "deziro-v2.schema.json" {
 					doc = NewPresentation()
@@ -35,5 +37,57 @@ func TestEmbeddedSchemasIgnoreWorkingDirectory(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestProjectionRequiresDisjointTags(t *testing.T) {
+	branch := func(tag O) O {
+		return O{"type": "object", "required": []any{"type"}, "properties": O{"type": tag}}
+	}
+	refs := func() O {
+		return O{"oneOf": []any{O{"$ref": "#/$defs/text"}, O{"$ref": "#/$defs/shape"}}}
+	}
+	defs := O{"element": refs(), "text": branch(O{"const": "text"}), "shape": branch(O{"enum": []any{"shape", "edge"}})}
+	optimize := func() O {
+		preferTaggedUnion(defs, "element", "type", "shape")
+		return Obj(defs["element"])
+	}
+	optimized := optimize()
+	if Has(optimized, "oneOf") || len(List(optimized["anyOf"])) != 2 || Obj(List(optimized["anyOf"])[0])["$ref"] != "#/$defs/shape" {
+		t.Fatal("did not specialize distinct tags")
+	}
+	optional := branch(O{"const": "shape"})
+	delete(optional, "required")
+	noType := branch(O{"const": "shape"})
+	delete(noType, "type")
+	for _, test := range []O{
+		branch(O{"const": "text"}), branch(O{"enum": []any{"shape", "text"}}),
+		branch(O{"type": "string"}), optional, noType, nil,
+	} {
+		defs["element"] = refs()
+		defs["shape"] = test
+		if v := optimize(); !Has(v, "oneOf") || Has(v, "anyOf") {
+			t.Fatal("ambiguous variants:", test)
+		}
+	}
+}
+
+func TestProjectionKeepsSchemaErrors(t *testing.T) {
+	d := Blank()
+	steps := []any{}
+	for _, id := range []string{"s1", "s2"} {
+		steps = append(steps, O{"id": id, "ops": []any{O{"op_id": id, "action": "update", "targetId": "a", "set": O{"x": 5.}, "anim": O{"type": "morph", "duration": 100.}}}})
+	}
+	d["steps"] = steps
+	old := &Plan{Doc: Copy(d)}
+	if err := validateProjection(d, nil); err != nil {
+		t.Fatal(err)
+	}
+	Obj(Obj(List(Obj(steps[1])["ops"])[0])["anim"])["type"] = "bad-motion"
+	for _, err := range []error{validateAgainst(d, projectedContract()), validateProjection(d, nil), validateProjection(d, old)} {
+		p, ok := err.(*Problem)
+		if !ok || p.Path != "/steps/1/ops/0/anim/type" || p.Code != "INVALID_SCHEMA" {
+			t.Fatal("schema diagnostics changed", err)
+		}
 	}
 }
