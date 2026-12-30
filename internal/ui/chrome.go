@@ -11,7 +11,6 @@ import (
 
 var symbols = map[string]string{
 	"pointer":       "M5 3L20 13L13 14L10 21Z",
-	"pen":           "M4 21L5 16L17 4Q19 2 21 5L9 19Z M14 7L18 11",
 	"italic":        "M10 4H19 M5 20H14 M14.5 4L9.5 20",
 	"underline":     "M6 4V10.5C6 18 18 18 18 10.5V4 M4 20H20",
 	"strike":        "M17 7C17 2 6 2 6 7C6 9 8 10 12 12C16 14 18 15 18 17C18 22 6 22 6 17 M3 12H21",
@@ -31,29 +30,14 @@ var symbols = map[string]string{
 	"verticalAlign": "M4 4H20 M4 20H20 M7 10H17 M7 14H17",
 	"shapeMenu":     "M3 3H13V13H3Z M16 10A6 6 0 1 0 16.1 10",
 	"swap":          "M3 7H20L16 3 M21 17H4L8 21",
-	"highlighter":   "M6 15L15 4L21 9L11 20Z M6 16L3 20H10 M12 8L17 13",
-	"eraser":        "M3 14L14 3L21 10L10 21H8Z M8 9L15 16 M10 21H21",
-	"laser":         "M4 17L11 10L14 13L7 20Z M14 4V7 M18 7L21 4 M18 11H22 M10 7L8 5 M17 15L19 17",
-	"clear":         "M5 7H19 M10 4H14 M7 7L8 20H16L17 7 M10 10V16 M14 10V16",
 	"black":         "M3 4H21V20H3Z M7 8H17V16H7Z M8 10H16 M8 12H16 M8 14H16",
 	"white":         "M3 4H21V20H3Z",
 	"pause":         "M8 5V19 M16 5V19",
 	"more":          "M5 11V13 M12 11V13 M19 11V13",
-	"map":           "M3 5L9 3L15 5L21 3V19L15 21L9 19L3 21Z M9 3V19 M15 5V21",
-	"grid":          "M3 4H10V11H3Z M14 4H21V11H14Z M3 14H10V21H3Z M14 14H21V21H14Z",
-	"fit":           "M4 10V4H10 M14 4H20V10 M20 14V20H14 M10 20H4V14 M8 9H16V15H8Z",
-	"zoomOut":       "M5 12H19", "zoomIn": "M5 12H19 M12 5V19",
-	"sidebar":    "M3 4H21V20H3Z M9 4V20 M5 8H7 M5 12H7 M5 16H7",
-	"book":       "M2 5Q7 3 12 6Q17 3 22 5V19Q17 17 12 20Q7 17 2 19Z M12 6V20",
-	"exit":       "M11 4H4V20H11 M10 12H21 M16 7L21 12L16 17",
-	"popout":     "M13 4H20V11 M20 4L11 13 M9 5H4V20H19V15",
-	"fullscreen": "M3 9V4H9 M15 4H21V9 M21 15V20H15 M9 20H3V15",
-	"chevron":    "M6 9L12 15L18 9",
-	"pin":        "M8 3H16L15 11L19 15H5L9 11Z M12 15V22",
-	"collapse":   "M15 4L7 12L15 20",
-	"expand":     "M9 4L17 12L9 20",
-	"play":       "M6 3L20 12L6 21Z",
-	"rotate":     "M20 10A8 8 0 1 0 20 16 M20 4V10H14",
+	"sidebar":       "M3 4H21V20H3Z M9 4V20 M5 8H7 M5 12H7 M5 16H7",
+	"collapse":      "M15 4L7 12L15 20",
+	"expand":        "M9 4L17 12L9 20",
+	"rotate":        "M20 10A8 8 0 1 0 20 16 M20 4V10H14",
 
 	"hideInspector":     "M3 4H21V20H3Z M15 4V20 M7 9L10 12L7 15",
 	"hideInspectorLeft": "M3 4H21V20H3Z M9 4V20 M17 9L14 12L17 15",
@@ -61,7 +45,6 @@ var symbols = map[string]string{
 	"showInspector":     "M3 4H21V20H3Z M15 4V20 M10 9L7 12L10 15",
 	"minWindow":         "M4 12H20",
 	"maxWindow":         "M5 5H19V19H5Z",
-	"exitFocus":         "M3 9H9V3 M15 3V9H21 M21 15H15V21 M9 21V15H3",
 	"restoreWindow":     "M5 8H16V19H5Z M8 8V5H19V16H16",
 	"closeWindow":       "M5 5L19 19 M19 5L5 19",
 	"fromPage":          "M3 5H21V17H3Z M12 17V21 M8 21H16 M10 8L15 11L10 14Z",
@@ -92,12 +75,8 @@ var symbols = map[string]string{
 	"ungroup":           "M3 3H10V10H3Z M14 14H21V21H14Z M15 4H20V9 M4 15V20H9",
 	"preview":           "M6 3L20 12L6 21Z",
 	"export":            "M4 14V20H20V14 M12 15V3 M6 9L12 3L18 9",
-	"settings":          "M3 6H7 M12 6H21 M3 17H12 M17 17H21 M7 4H12V9H7Z M12 15H17V20H12Z",
 	"add":               "M4 12H20 M12 4V20",
-	"prev":              "M15 5L8 12L15 19",
-	"next":              "M9 5L16 12L9 19",
 	"delStep":           "M3 6H21 M9 6V3H15V6 M5 6L6 21H18L19 6 M10 10V17 M14 10V17",
-	"notes":             "M4 3H20V16L15 21H4Z M14 21V15H20 M8 8H16 M8 12H13",
 	"timeline":          "M3 6H21 M3 12H13 M3 18H18 M7 3V21",
 	"motionEditor":      "M1 17L4 14L7 17L4 20Z M7 17C15 17 9 6 17 6 M17 6L20 3L23 6L20 9Z",
 	"semanticObject":    "M3 3H9V9H3Z M6 9V18H13 M6 12H13 M13 10H21V14H13Z M13 17H21V21H13Z",
@@ -120,6 +99,9 @@ var symbols = map[string]string{
 var icons = map[string]*ui.SVG{}
 
 func init() {
+	for k, d := range PlaybackBar.Icons {
+		symbols[k] = d
+	}
 	for k, d := range symbols {
 		v, err := ui.ParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="` + d + `" stroke="#111111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/></svg>`))
 		if err != nil {

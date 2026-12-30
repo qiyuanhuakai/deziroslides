@@ -2,6 +2,7 @@ import icon from "../../docs/icon.png?inline";
 import { translate } from "../i18n";
 import type { Plan, Obj } from "../engine/plan";
 import { openDocument } from "../engine/wasm";
+import themes from "./player-themes.json" with { type: "json" };
 import "./local.css";
 
 export type Presentation = { plan: Plan; prefs: Obj; delivery?: Obj };
@@ -44,7 +45,13 @@ export async function pickLocal(): Promise<Presentation> {
         const plan = openDocument(new Uint8Array(await source.arrayBuffer()));
         events.abort();
         panel.remove();
-        resolve({ plan, prefs: { language: preferred, keep: false } });
+        const menuTheme = matchMedia("(prefers-color-scheme: dark)").matches
+          ? themes.dark
+          : themes.light;
+        resolve({
+          plan,
+          prefs: { language: preferred, keep: false, menuTheme },
+        });
       } catch (err) {
         const reason = String((err as Error).message);
         const code = reason.match(/^[A-Z][A-Z_]{2,60}/)?.[0];

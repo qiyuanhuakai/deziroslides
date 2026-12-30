@@ -16,6 +16,7 @@ body.playback {
   --selected: #40517a;
   --radius: 10px;
   --chrome: color-mix(in srgb, var(--panel) 94%, var(--bg));
+  --floating: var(--tool-surface, var(--bg));
   background: var(--bg);
   color: var(--ink);
   font:
@@ -49,7 +50,12 @@ body.playback {
   color: var(--tool-hover-ink, var(--ink));
   box-shadow: var(--tool-hover-shadow, none);
 }
-:where(.playback) button:is(.on, .primary, .live-picker[aria-expanded="true"]) {
+:where(.playback)
+  button:is(
+    .on,
+    .primary,
+    :is(.live-picker, .stage-more)[aria-expanded="true"]
+  ) {
   background: var(--tool-selected-fill, var(--selected));
   color: var(--tool-selected-ink, var(--ink));
   border-color: var(--tool-selected-border, var(--accent));
@@ -412,22 +418,34 @@ body:has(> .bar:not([hidden])) #app {
   min-height: 0;
   position: relative;
 }
-body:has(> .bar:not([hidden])) #app > :is(.live-controls, .stage-nav) {
+body:has(> .bar:not([hidden])) #app > .stage-nav {
+  display: none;
+}
+body:has(> .bar:not([hidden])) #app > .live-controls {
   position: absolute;
+  bottom: 10px;
 }
 .bar {
   flex: none;
   align-self: center;
   padding: 10px 12px;
   margin: 8px auto;
-  background: var(--chrome);
-  border-radius: 12px;
+  background: var(--floating);
+  border: 1px solid var(--border);
+  border-radius: 14px;
   width: max-content;
   max-width: 95%;
   max-height: 44vh;
   overflow: auto;
   justify-content: center;
   flex-wrap: wrap;
+}
+.bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  white-space: nowrap;
 }
 .bar kbd {
   margin-inline-start: 0.55em;
@@ -504,13 +522,16 @@ body:has(> .bar:not([hidden])) #app > :is(.live-controls, .stage-nav) {
 }
 #floating {
   right: 3%;
-  bottom: 11%;
+  bottom: min(32vh, calc(80px + env(safe-area-inset-bottom)));
   width: min(480px, max(310px, 38%), 94vw);
   max-height: 54%;
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding: 14px 18px;
+}
+#app.has-controls #floating {
+  bottom: min(38vh, calc(134px + env(safe-area-inset-bottom)));
 }
 #floating .line {
   justify-content: space-between;
@@ -651,7 +672,7 @@ body:has(> .bar:not([hidden])) #app > :is(.live-controls, .stage-nav) {
 }
 #app > .live-controls {
   position: fixed;
-  bottom: calc(10px + env(safe-area-inset-bottom));
+  bottom: calc(71px + env(safe-area-inset-bottom));
   inset-inline: 8px;
   width: max-content;
   max-width: calc(100% - 16px);
@@ -736,54 +757,85 @@ body:has(> .bar:not([hidden])) #app > :is(.live-controls, .stage-nav) {
 }
 .stage-nav {
   display: flex;
-  gap: 3px;
   align-items: center;
+  gap: 4px;
 }
 #app > .stage-nav {
   position: fixed;
-  bottom: calc(12px + env(safe-area-inset-bottom));
-  left: max(10px, env(safe-area-inset-left));
+  bottom: calc(15px + env(safe-area-inset-bottom));
+  inset-inline: max(5px, env(safe-area-inset-left))
+    max(5px, env(safe-area-inset-right));
   z-index: 32;
-  padding: 4px;
-  border-radius: 12px;
-  background: var(--chrome);
-  border: 1px solid var(--border);
-  max-width: calc(100% - 20px);
+  margin: auto;
+  padding: 7px 9px;
+  width: max-content;
+  max-width: calc(
+    100% - 10px - env(safe-area-inset-left) - env(safe-area-inset-right)
+  );
   overflow-x: auto;
+  scrollbar-width: thin;
+  border: 1px solid var(--border);
+  border-radius: 14px;
 }
-#app.has-controls > .stage-nav {
-  bottom: calc(64px + env(safe-area-inset-bottom));
-}
-/* Audience tools never participate in slide sizing. Leave hidden buttons in
-   tab order, but pass all pointer hits through to the slide. */
+/* Audience tools overlay any slide color. The opaque backing is independent
+   of the window's glass surface and the buttons' translucent hover paint. */
 #app > :is(.live-controls, .stage-nav) {
-  backdrop-filter: blur(var(--blur, 0px));
-  box-shadow: var(--tool-shadow, 0 3px 16px #0002);
+  background: var(--floating);
+  box-shadow: 0 3px 14px #0002;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.16s;
 }
 #app.tools-awake > :is(.live-controls, .stage-nav),
-#app > :is(.live-controls, .stage-nav):has(:focus-visible, :active),
-#app
-  > .live-controls:has(
-    [aria-expanded="true"],
-    [data-live="secondOfPair"]:not(.sr-hint)
-  ) {
+#app:has(
+    > :is(.live-controls, .stage-nav)
+      :is(
+        :focus-visible,
+        :active,
+        [aria-expanded="true"],
+        [data-live="secondOfPair"]
+      )
+  )
+  > :is(.live-controls, .stage-nav) {
   opacity: 1;
   pointer-events: auto;
 }
 .stage-nav button {
-  font-size: 20px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--tool-size, 32px);
+  min-width: var(--tool-size, 32px);
+  padding: 0;
+  font-size: 13px;
   line-height: 1;
-  min-width: 32px;
-  padding: 5px;
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
+  white-space: nowrap;
 }
 .stage-nav button svg {
   display: block;
+  pointer-events: none;
+}
+.stage-nav .stage-count,
+.stage-nav .stage-more {
+  gap: 6px;
+  padding-inline: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.stage-nav .stage-count {
+  min-width: 67px;
+}
+@media (max-width: 370px) {
+  #app > .stage-nav {
+    padding-inline: 5px;
+    gap: 3px;
+  }
+  .stage-nav .stage-more {
+    padding-inline: 0;
+  }
+  .stage-more span {
+    display: none;
+  }
 }
 .wheel-settings {
   max-width: min(400px, 90vw);

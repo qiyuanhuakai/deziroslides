@@ -102,9 +102,10 @@ test("wheel uses keyboard stops and stops at controls; ctrl zoom fixes the point
   expect(await wheel(page.locator("#floating"))).toBe(false);
   await at(1);
   await page.keyboard.press("n");
-  await page
-    .locator("[data-playback-command=wheelSettings]")
-    .evaluate((b: HTMLElement) => b.click());
+  await page.mouse.move(630, 718);
+  await page.locator("[data-playback-command=more]").click();
+  await page.locator(".playback-menu [data-op=menuDisplay]").click();
+  await page.locator(".playback-menu [data-op=wheelSettings]").click();
   await page.locator("[data-setting=wheelZoom]").check();
   await page.keyboard.press("Escape");
   await wheel(frame, -100);

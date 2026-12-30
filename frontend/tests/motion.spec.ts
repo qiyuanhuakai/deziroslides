@@ -135,9 +135,10 @@ test("renderer fallback keeps the clock, live geometry and hit targets, includin
       await expect(stage).toHaveAttribute("data-backend", "WebGL2");
     }
   } else await expect(stage).toHaveAttribute("data-fallback", "GL_UNAVAILABLE");
-  await page
-    .locator("[data-playback-command=wheelSettings]")
-    .evaluate((el) => (el as HTMLButtonElement).click());
+  await page.mouse.move(630, 718);
+  await page.locator("[data-playback-command=more]").click();
+  await page.locator(".playback-menu [data-op=menuDisplay]").click();
+  await page.locator(".playback-menu [data-op=wheelSettings]").click();
   const mode = page.locator("[data-setting=backend]");
   await mode.click({ button: "right" });
   await page

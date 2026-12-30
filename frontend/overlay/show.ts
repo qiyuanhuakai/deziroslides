@@ -26,6 +26,7 @@ import {
 import { schedule } from "../engine/timing";
 import { PaintBudget } from "../engine/semantics";
 import { Controls, exploration } from "./controls";
+import { PlaybackBar, toolButton } from "./playbackBar";
 import "./show.css";
 export const $ = (id: string) => document.getElementById(id)!;
 function make(tag: string, parent: HTMLElement, cls = "") {
@@ -211,7 +212,8 @@ export class Show {
   private last = "";
   private font = 19;
   private tipTimer = 0;
-  private toolsTimer = 0;
+  playbackBar?: PlaybackBar;
+  private openSettings!: () => void;
   private views: Surface[] = [];
   private jump = "";
   private t;
@@ -401,12 +403,16 @@ export class Show {
     const hidden = this.controls.bar.hidden;
     this.controls.update(s);
     if (!this.presenter && hidden && !this.controls.bar.hidden)
-      this.wakeTools();
+      this.playbackBar?.wake();
     const x = exploration(s),
       nested = localTimeline(this.deck.plan, x);
     const deck = nested ? subdeck(this.deck, x!.local.sceneId) : this.deck;
     this.index = s.stepId === null ? 0 : this.stepMap.get(s.stepId)!;
     if (!nested) this.visited.add(this.index);
+    if (this.playbackBar) {
+      this.playbackBar.update(s.tool, this.controls.hasViews);
+      this.showPosition();
+    }
     this.map?.update(this.index);
     const i = nested ? x!.local.step : this.index;
     const dest =
@@ -866,10 +872,10 @@ export class Show {
     dlg.showModal();
     input.focus();
   }
-  private context(e: MouseEvent) {
+  private context(e: MouseEvent, anchor?: HTMLButtonElement) {
     const s = this.snapshot,
       t = this.t;
-    if (editMenu(e, t, (text) => this.tip(text)) || !s) return;
+    if (!s || (!anchor && editMenu(e, t, (text) => this.tip(text)))) return;
     this.jump = "";
     $("tip").hidden = true;
     const item = (
@@ -884,8 +890,21 @@ export class Show {
         this.toggleFullscreen,
       );
     const root: Item[] =
-      s.blackout === "none" ? selectionItems(e, t, (msg) => this.tip(msg)) : [];
-    const showMenu = () => openMenu(e, root, t("playbackMenu"));
+      !anchor && s.blackout === "none"
+        ? selectionItems(e, t, (msg) => this.tip(msg))
+        : [];
+    const showMenu = () => {
+      const title = t("playbackMenu");
+      if (anchor && this.playbackBar) {
+        this.playbackBar.toggleMore((onClose) =>
+          openMenu(e, root, title, document.body, {
+            anchor,
+            kind: "menu",
+            onClose,
+          }),
+        );
+      } else openMenu(e, root, title);
+    };
     if (
       this.toggleFullscreen &&
       document.querySelector("body > .bar:not([hidden])")
@@ -926,7 +945,7 @@ export class Show {
       (e.clientX - bounds.left) / bounds.width,
       (e.clientY - bounds.top) / bounds.height,
     ];
-    const inside = point.every((x) => x >= 0 && x <= 1);
+    const inside = !anchor && point.every((x) => x >= 0 && x <= 1);
     const zoom = (delta: number) =>
       this.changeView(
         "zoom",
@@ -999,15 +1018,14 @@ export class Show {
           checked: !$("floating").hidden,
         },
       );
-    screen.push(
-      item("wheelSettings", "", () =>
-        document
-          .querySelector<HTMLButtonElement>(
-            '[data-playback-command="wheelSettings"]',
-          )
-          ?.click(),
-      ),
-    );
+    if (this.playbackBar) {
+      const bar = this.playbackBar;
+      screen.push({
+        ...item("showPin", "", () => bar.togglePin()),
+        checked: bar.pinned,
+      });
+    }
+    screen.push(item("wheelSettings", "", this.openSettings));
     root.push(
       { id: "menuTools", label: t("menuTools"), children: tools, group: true },
       { id: "menuDisplay", label: t("menuDisplay"), children: screen },
@@ -1150,77 +1168,24 @@ export class Show {
       this.go("zoom", to.zoom, to.center);
     }
   }
-  private wakeTools() {
-    const app = $("app");
-    app.classList.add("tools-awake");
-    clearTimeout(this.toolsTimer);
-    this.toolsTimer = window.setTimeout(() => {
-      if (document.querySelector(".playback-menu")) {
-        this.wakeTools();
-        return;
-      }
-      app.classList.remove("tools-awake");
-    }, 2200);
+  private showPosition() {
+    const focused = this.controls.focusedStep;
+    const { stops, steps } = this.deck.plan;
+    const p = stops?.[this.index];
+    const count = focused
+      ? focused.step + " / " + focused.total
+      : !steps.length
+        ? "1 / 1"
+        : p && this.multi
+          ? p.number +
+            (p.stepCount ? "." + p.stepIndex : "") +
+            " / " +
+            stops!.at(-1)!.number
+          : this.index + " / " + steps.length;
+    this.playbackBar?.position(count, focused?.title || this.title(this.index));
   }
   private navigation() {
-    const t = this.t,
-      bar = make("nav", this.presenter ? $("tools") : $("app"), "stage-nav");
-    bar.setAttribute("aria-label", t("wheelSettings"));
-    const btn = (key: string, icon: string, fn: () => void) => {
-      const b = make("button", bar) as HTMLButtonElement;
-      b.type = "button";
-      b.dataset.playbackCommand = key;
-      b.title = t(key);
-      b.setAttribute("aria-label", t(key));
-      b.textContent = icon;
-      b.onclick = () => {
-        fn();
-        b.blur();
-      };
-      return b;
-    };
-    if (!this.presenter) btn("prev", "‹", () => this.command("prev"));
-    btn("zoomOut", "−", () => this.changeView("zoom", 92, [0.5, 0.5]));
-    btn("zoomIn", "+", () => this.changeView("zoom", -92, [0.5, 0.5]));
-    if (!this.presenter) btn("reset", "↺", () => this.command("reset"));
-    if (this.toggleFullscreen) {
-      const button = btn("fullscreen", "", this.toggleFullscreen);
-      button.setAttribute("aria-keyshortcuts", "F");
-      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      svg.setAttribute("viewBox", "0 0 24 24");
-      svg.setAttribute("width", "20");
-      svg.setAttribute("height", "20");
-      svg.setAttribute("aria-hidden", "true");
-      const path = document.createElementNS(svg.namespaceURI, "path");
-      path.setAttribute("stroke", "currentColor");
-      path.setAttribute("fill", "none");
-      path.setAttribute("stroke-width", "2");
-      path.setAttribute("stroke-linecap", "round");
-      path.setAttribute("stroke-linejoin", "round");
-      svg.append(path);
-      button.append(svg);
-      const update = () => {
-        const full = !!document.fullscreenElement;
-        const label = t(full ? "exitFullscreen" : "enterFullscreen");
-        button.title = label + " (F)";
-        button.setAttribute("aria-label", label);
-        path.setAttribute(
-          "d",
-          full
-            ? "M8 3v5H3m13-5v5h5M3 16h5v5m13-5h-5v5"
-            : "M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5",
-        );
-      };
-      update();
-      document.addEventListener("fullscreenchange", update);
-    }
-    if (this.deck.plan.stops?.length)
-      btn("spaceMap", this.presenter ? t("spaceMap") + "  M" : "⌖", () =>
-        this.command("spaceMap"),
-      );
-    const more = btn("wheelSettings", "⋯", () => dlg.showModal());
-    more.title = t("wheelHint");
-    if (!this.presenter) btn("next", "›", () => this.command("next"));
+    const t = this.t;
     const dlg = make("dialog", $("app"), "wheel-settings") as HTMLDialogElement;
     dlg.setAttribute("aria-label", t("wheelSettings"));
     make("strong", dlg).textContent = t("wheelSettings");
@@ -1266,53 +1231,73 @@ export class Show {
       this.prefs.backend || "autoGPU",
       modes.map((id) => ({ id, label: t(id) })),
     );
-    more.onclick = () => {
+    this.openSettings = () => {
       status();
       dlg.showModal();
     };
     const close = make("button", dlg) as HTMLButtonElement;
     close.textContent = t("close");
     close.onclick = () => dlg.close();
-    if (!this.presenter) {
-      const live = this.controls.bar;
-      for (const tools of [live, bar]) {
-        // Keep the hit targets stable while hovering, dragging or using a picker.
-        tools.addEventListener("pointerenter", (e) => {
-          if (e.pointerType !== "touch") clearTimeout(this.toolsTimer);
-        });
-        tools.addEventListener("pointerleave", () => this.wakeTools());
-        tools.addEventListener("lostpointercapture", () => this.wakeTools());
-      }
-      window.addEventListener("pointermove", (e) => {
-        if (e.buttons || e.pointerType === "touch" || this.stroke) return;
-        if (
-          e.target instanceof Element &&
-          e.target.closest(".live-controls,.stage-nav,.playback-menu")
-        )
-          return;
-        if (e.clientY >= window.innerHeight - 64) this.wakeTools();
-      });
-      // The first tap on the lower edge reveals the tools without also
-      // advancing the slide. Leave ink gestures and existing controls alone.
-      $("screen").addEventListener(
-        "pointerdown",
-        (e) => {
-          if (
-            this.reading ||
-            e.pointerType !== "touch" ||
-            !e.isPrimary ||
-            this.snapshot?.tool !== "pointer" ||
-            e.clientY < window.innerHeight - 48 ||
-            $("app").classList.contains("tools-awake")
-          )
-            return;
-          e.stopPropagation();
-          e.preventDefault();
-          this.wakeTools();
-        },
-        true,
+    const map = !!this.deck.plan.stops?.length;
+    if (this.presenter) {
+      const nav = make("nav", $("tools"), "stage-nav");
+      nav.setAttribute("aria-label", t("wheelSettings"));
+      toolButton(nav, "zoomOut", t("zoomOut"), "zoomOut", () =>
+        this.changeView("zoom", 92, [0.5, 0.5]),
       );
+      toolButton(nav, "zoomIn", t("zoomIn"), "zoomIn", () =>
+        this.changeView("zoom", -92, [0.5, 0.5]),
+      );
+      if (map)
+        toolButton(nav, "spaceMap", t("spaceMap") + "  M", "map", () =>
+          this.command("spaceMap"),
+        );
+      toolButton(
+        nav,
+        "wheelSettings",
+        t("wheelSettings"),
+        "settings",
+        this.openSettings,
+      ).title = t("wheelHint");
+      return;
     }
+    this.playbackBar = new PlaybackBar(
+      $("app"),
+      this.controls.bar,
+      t,
+      { map, fullscreen: !!this.toggleFullscreen },
+      (id, event, button) => {
+        switch (id) {
+          case "next":
+          case "prev":
+            if (!this.controls.columnStep(id === "next" ? 1 : -1))
+              this.command(id);
+            break;
+          case "find":
+            this.locateDialog();
+            break;
+          case "map":
+            this.command("spaceMap");
+            break;
+          case "fullscreen":
+            this.toggleFullscreen?.();
+            break;
+          case "pin":
+            this.playbackBar?.togglePin();
+            break;
+          case "more":
+            this.context(event, button);
+            break;
+          default:
+            this.command(id);
+        }
+      },
+      (touch) =>
+        !this.reading &&
+        !this.stroke &&
+        (!touch || this.snapshot?.tool === "pointer"),
+    );
+    this.controls.onFocusedStep = () => this.showPosition();
   }
   private pointing() {
     const f = this.current.frame;

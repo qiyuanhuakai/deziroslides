@@ -136,6 +136,9 @@ func bindAppearance(id, mode string, skin desktop.Skin) *appearance {
 	canvas := CanvasTheme{Background: t.Background, Surface: color("surface"), Border: color("border"),
 		Text: t.Text, Muted: t.Muted, Accent: t.Accent, Selected: t.Selected, Radius: t.Radius,
 		Blur: float64(kit.DesktopWindow(true).BackdropBlur), Tools: toolbarVars(look.Toolbar())}
+	// A toolbar floats over arbitrary slide colors. Match FloatingBar's
+	// opaque backing, even when the window palette itself is translucent.
+	canvas.Tools["--tool-surface"] = t.Panel
 	return &appearance{kit: kit, styles: styles, form: styles.Form(), inputs: styles.Inputs(), toolbar: styles.Toolbar(),
 		normal: normal, fallback: fallback, tokens: t, canvas: canvas, recipe: id, dark: mode == "dark"}
 }
@@ -194,7 +197,8 @@ func (a *appearance) chrome(c *ui.Context) s.Attr {
 	return s.Background(func() s.Color {
 		if prefs := c.Preferences(); !prefs.HighContrast && !prefs.ReduceTransparency {
 			if surface, ok := a.kit.PaletteColor("surface"); ok {
-				return s.Color{R: surface[0], G: surface[1], B: surface[2], A: surface[3]}
+				// MyGo distinguishes an unset color from an explicit RGBA value.
+				return s.RGBA(surface[0], surface[1], surface[2], float32(surface[3])/255)
 			}
 		}
 		color := a.kit.Theme(c).Surface

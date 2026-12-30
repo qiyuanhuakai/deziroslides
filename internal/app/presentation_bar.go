@@ -8,6 +8,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
+	desktop "github.com/qiyuanhuakai/deziroslides/internal/ui"
 )
 
 var centeredRow = s.Of(s.Align(s.Center), s.Gap(6))
@@ -140,23 +141,32 @@ func (a *audienceSurface) bottom() {
 		if a.show.review != nil && width < 855 {
 			ui.Row().Style(s.Position(s.Absolute), s.Bottom(78), s.Left(0), s.Right(0), s.Justify(s.Center)).Children(func() {
 				ui.Dynamic(func() {
-					ui.Text(a.clock.Get()).Style(p.Chrome(), s.Padding(5, 10), s.SingleLine(true), s.Radius(8), s.FontSize(13))
+					ui.Text(a.clock.Get()).Style(p.FloatingBar(), s.Padding(5, 10), s.SingleLine(true), s.Radius(8), s.FontSize(13))
 				})
 			})
 		}
 		ui.Row().Style(s.Position(s.Absolute), s.Bottom(15), s.Left(0), s.Right(0), s.Justify(s.Center)).Children(func() {
-			row := ui.Row().Style(p.Chrome(), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(14), s.Padding(7, 9), s.MaxWidth(s.Percent(99)), s.Align(s.Center), s.Gap(4))
+			row := ui.Row().Style(p.FloatingBar(), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Radius(14), s.Padding(7, 9), s.MaxWidth(s.Percent(99)), s.Align(s.Center), s.Gap(4))
 			p.GlassRim(row)
 			row.OnHover(func(on bool) { a.hovered = on; a.wake() })
-			p.ContextMenu(row, nil, a.menuItems)
+			p.ContextMenu(row, a.barMenu, a.menuItems)
 			row.Children(func() {
-				a.icon("prev")
-				ui.Dynamic(func() {
-					a.bar.Get()
-					p.Button(a.count(), false, false, func() { a.choose("find") }).Style(s.MinWidth(67)).Tooltip(a.title(a.index()))
-				})
-				a.icon("next")
-				if a.show.review != nil {
+				layout := &desktop.PlaybackBar
+				review := a.show.review != nil
+				for _, id := range layout.Navigation {
+					if width < layout.MinWidth[id] || review && (id == "grid" || id == "map") {
+						continue
+					}
+					if id == "find" {
+						ui.Dynamic(func() {
+							a.bar.Get()
+							p.Button(a.count(), false, false, func() { a.choose("find") }).Style(s.MinWidth(67)).Tooltip(a.title(a.index()))
+						})
+					} else {
+						a.icon(id)
+					}
+				}
+				if review {
 					ui.Dynamic(func() { a.bar.Get(); a.icon("hold") })
 					if width >= 855 {
 						ui.Dynamic(func() { ui.Text(a.clock.Get()).Style(smallLabel, s.SingleLine(true)) })
@@ -165,42 +175,39 @@ func (a *audienceSurface) bottom() {
 						p.Button(p.T("recEditSource"), false, false, a.editReplaySource)
 					}
 				} else {
-					if width > 530 {
-						a.icon("grid")
-					}
-					if width > 670 {
-						a.icon("map")
-					}
 					ui.Dynamic(func() {
 						a.marks.Get()
 						a.boardTools(width)
 					})
 					ui.Dynamic(func() {
 						a.bar.Get()
-						if width >= 1140 || len(store.List(a.def()["views"])) == 0 && width >= 770 {
-							for _, id := range []string{"laser", "pen", "highlighter", "eraser", "clear"} {
+						limit := layout.MinWidth["ink"]
+						if len(store.List(a.def()["views"])) > 0 {
+							limit = layout.MinWidth["inkWithViews"]
+						}
+						if width >= limit {
+							for _, id := range layout.Ink {
 								a.icon(id)
 							}
 						}
-						if width >= 1270 {
-							a.icon("speaker")
-						}
 					})
 				}
-				if width > 605 {
-					a.icon("fullscreen")
-				}
-				ui.Dynamic(func() {
-					a.pinned.Get()
-					if width >= 470 {
-						a.icon("pin")
+				for _, id := range layout.Window {
+					if width < layout.MinWidth[id] || review && id == "speaker" {
+						continue
 					}
-				})
-				ui.Dynamic(func() {
-					a.marks.Get()
-					p.DropMenu(a.more, p.T("showMenuShort"), a.options(), a.choose).Style(s.NoShrink(true)).Label(p.T("showMore"))
-				})
-				a.icon("exit")
+					switch id {
+					case "pin":
+						ui.Dynamic(func() { a.pinned.Get(); a.icon(id) })
+					case "more":
+						ui.Dynamic(func() {
+							a.marks.Get()
+							p.DropMenu(a.more, p.T("showMenuShort"), a.options(), a.choose).Style(s.NoShrink(true)).Label(p.T("showMore"))
+						})
+					default:
+						a.icon(id)
+					}
+				}
 			})
 		})
 	})

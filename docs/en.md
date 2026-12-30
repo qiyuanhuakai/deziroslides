@@ -10,9 +10,9 @@ Ask an agent to break a derivation into steps. Adjust the diagrams, labels and t
 
 [Download a five-slide report](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.22/DeziroSlides-report.html) · [Download an interactive demo](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.22/DeziroSlides-demo.html) · [Browse editable samples](../examples/dzs)
 
-[Try v0.5.0-rc.4](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.5.0-rc.4) · [Download the offline player](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0-rc.4/DeziroSlides.html) · [12 editable lessons](interactive.en.md) · [Download the spring demo as HTML](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0-rc.4/DeziroSlides-spring.html)
+[Try v0.5.0-rc.5](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.5.0-rc.5) · [Download the offline player](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0-rc.5/DeziroSlides.html) · [12 editable lessons](interactive.en.md) · [Download the spring demo as HTML](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0-rc.5/DeziroSlides-spring.html)
 
-**Preview updates** · In rc.3, select **Preview** in [Settings](settings-en.png) and check for updates. If you use rc.1 or rc.2, install rc.4 manually once. Switching to **Stable** waits for a newer final release.
+**Preview updates** · In rc.3 or rc.4, select **Preview** in [Settings](settings-en.png) and check for updates. If you use rc.1 or rc.2, install rc.5 manually once. Switching to **Stable** waits for a newer final release.
 
 **Five UI themes** · FlatWhite, Liquid Glass, Sci-Fi, Cove and Folio each offer light and dark modes. HTML exported from the desktop app uses the current palette for the player controls and preserves the original slide design.
 

@@ -4,7 +4,7 @@
 
 ## 离线试放
 
-可直接下载 [DeziroSlides.html](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0-rc.4/DeziroSlides.html)，也可以用 go.mod 指定的 Go 工具链和 Node.js 22 在仓库根目录构建。
+可直接下载 [DeziroSlides.html](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0-rc.5/DeziroSlides.html)，也可以用 go.mod 指定的 Go 工具链和 Node.js 22 在仓库根目录构建。
 
 ```sh
 npm ci --prefix frontend
@@ -15,7 +15,9 @@ npm run build --prefix frontend
 
 分发给听众时，可用 `dzs export talk.dzs talk.html`。单文件包含文稿、播放器、数学字体和播放所需的 WASM。导出时已经生成播放计划，因此文件里省去了通用播放器使用的归档读取和文稿编译代码。按 F 进入全屏，方向键切换步骤，按 S 打开演讲者窗口。演讲者窗口需要浏览器允许弹窗。普通导出默认剔除备注，通用播放器也只传递公开播放计划。
 
-请使用支持 WebAssembly、DecompressionStream 和 MathML 的现代浏览器。两个 HTML 入口都能从 `file://` 打开。禁用 WASM 时会显示启动错误。打开旧版已导出的 HTML 仍会运行当时随文件分发的播放器，要使用新版求值逻辑请从原稿重新导出。
+放映时将鼠标移到底边，或在触屏上轻点底边，唤出与桌面版布局一致的控制栏。点页码可定位，图钉可固定或恢复自动隐藏。点击「更多」或右键打开放映菜单，窄屏上收起的工具也能在这里找到。单独打开的播放器按系统深浅色选择平白主题，导出的 HTML 使用导出时选定的界面主题。已导出的 HTML 要重新导出才能用上新控件。
+
+请使用支持 WebAssembly、DecompressionStream 和 MathML 的现代浏览器。两个 HTML 入口都能从 `file://` 打开。禁用 WASM 时会显示启动错误。
 
 ## 嵌入 Go 应用
 

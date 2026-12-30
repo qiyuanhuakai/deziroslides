@@ -175,13 +175,10 @@ export class Controls {
           if (el.value !== id) change(id);
         },
       }));
-      this.closePicker = openMenu(
-        event,
-        items,
-        title,
-        document.body,
-        el,
-        () => {
+      this.closePicker = openMenu(event, items, title, document.body, {
+        anchor: el,
+        kind: "picker",
+        onClose: () => {
           el.setAttribute("aria-expanded", "false");
           this.closePicker = undefined;
           const pending = this.pending;
@@ -195,7 +192,7 @@ export class Controls {
                 ?.focus({ preventScroll: true });
           }
         },
-      );
+      });
     };
     el.onkeydown = (e) => {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -257,6 +254,22 @@ export class Controls {
     if (this.firstOfPair) this.markFirst();
     this.send({ type: "compare", mode, ids, linked });
   }
+  get hasViews() {
+    return !!this.current && rows(this.scene).length > 0;
+  }
+  get focusedStep() {
+    const l = this.current?.local;
+    const column = l?.mode === "single" ? l.columns[l.active[0]] : undefined;
+    if (!column) return;
+    const plan = localPlan(this.plan, column.sceneId);
+    if (plan.steps.length)
+      return {
+        step: column.step,
+        total: plan.steps.length,
+        title: plan.document.steps[column.step - 1]?.title,
+      };
+  }
+  onFocusedStep?: () => void;
   columnStep(delta: number) {
     const l = this.current?.local;
     if (l?.mode !== "single" || !l.active.length) return false;
@@ -726,6 +739,7 @@ export class Controls {
       if (col && col.step !== prev) {
         this.current = { ...this.current, local: l };
         this.phase?.(String(col.step));
+        this.onFocusedStep?.();
         const count = localPlan(this.plan, col.sceneId).steps.length;
         if (this.stepLabel)
           this.stepLabel.textContent =

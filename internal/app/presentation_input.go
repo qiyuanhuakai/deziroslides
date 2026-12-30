@@ -12,6 +12,7 @@ import (
 	"github.com/qiyuanhuakai/deziroslides/internal/presenter"
 	"github.com/qiyuanhuakai/deziroslides/internal/stage"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
+	desktop "github.com/qiyuanhuakai/deziroslides/internal/ui"
 )
 
 func (a *audienceSurface) send(in presenter.Input) {
@@ -614,7 +615,7 @@ func (a *audienceSurface) drag(d *livePointer, b ui.Rect, pt presenter.Point, hi
 	}
 }
 func (a *audienceSurface) move(d *livePointer, b ui.Rect, x, y float32, speaker bool) {
-	if !speaker && (y > b.H-72 || a.awake.Peek()) {
+	if !speaker && !d.down && y >= b.H-desktop.PlaybackBar.EdgeHeight {
 		a.wake()
 	}
 	if d.down || a.current == nil {

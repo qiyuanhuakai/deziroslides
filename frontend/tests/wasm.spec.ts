@@ -63,6 +63,153 @@ test("standalone WASM player recovers from a malformed file and shares a local D
   expect(errors).toEqual([]);
 });
 
+for (const source of ["standalone", "export"] as const) {
+  test(
+    source +
+      " uses the floating playback toolbar, including idle, menus and compact controls",
+    async ({ page }, info) => {
+      const errors = guard(page);
+      await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
+      await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+      await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
+      const file = resolve("../examples/dzs/explore.dzs");
+      if (source === "standalone") {
+        await page.goto(standalone);
+        await page.locator(".local-open input").setInputFiles(file);
+      } else {
+        const html = info.outputPath("playback.html");
+        execFileSync(
+          cli,
+          ["export", file, html, "--language", "zh", "--player-theme", "flat"],
+          { windowsHide: true },
+        );
+        await page.goto(pathToFileURL(html).href);
+      }
+      await ready(page);
+      const nav = page.locator("#app > .stage-nav");
+      const btn = (id: string) =>
+        nav.locator('[data-playback-command="' + id + '"]');
+      const frame = page.locator("#screen .frame").first();
+      await expect(nav).toBeHidden();
+      await page.locator(".bar [data-cmd=startWindowed]").click();
+      await expect(btn("find")).toHaveText("1.0 / 2");
+      await expect(btn("more")).toHaveAccessibleName(
+        source === "standalone" ? "More presentation controls" : "更多放映操作",
+      );
+      const names = await nav
+        .locator("button:visible")
+        .evaluateAll((bs) =>
+          bs.map((b) => b.getAttribute("data-playback-command")),
+        );
+      expect(names.filter((id) => id !== "reader")).toEqual([
+        "prev",
+        "find",
+        "next",
+        "grid",
+        "map",
+        "laser",
+        "pen",
+        "highlighter",
+        "eraser",
+        "clear",
+        "speaker",
+        "fullscreen",
+        "pin",
+        "more",
+        "exit",
+      ]);
+      expect(
+        await nav.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return [
+            Math.round(r.left + r.width / 2),
+            getComputedStyle(el).backgroundColor,
+          ];
+        }),
+      ).toEqual([
+        640,
+        source === "standalone" ? "rgb(48, 48, 54)" : "rgb(255, 255, 255)",
+      ]);
+      await page.mouse.move(190, 113);
+      const idle = async () => page.clock.fastForward(2800);
+      await idle();
+      await expect(nav).toHaveCSS("pointer-events", "none");
+      const speaker = (await btn("speaker").boundingBox())!;
+      // One move lands on a hidden tool. There need not be a second move
+      // after the toolbar becomes visible.
+      await page.mouse.move(
+        speaker.x + speaker.width / 2,
+        speaker.y + speaker.height / 2,
+      );
+      await idle();
+      await expect(nav).toHaveCSS("pointer-events", "auto");
+      await page.mouse.move(110, 90);
+      await idle();
+      await expect(nav).toHaveCSS("pointer-events", "none");
+      await page.mouse.move(640, 717);
+      await btn("speaker").hover();
+      await idle();
+      await expect(nav).toHaveCSS("opacity", "1");
+      await expect(btn("speaker").locator("svg path")).toHaveAttribute(
+        "d",
+        /.+/,
+      );
+      await btn("pin").click();
+      await page.mouse.move(190, 113);
+      await idle();
+      await expect(btn("pin")).toHaveAttribute("aria-pressed", "true");
+      await expect(nav).toHaveCSS("opacity", "1");
+      await btn("pen").click();
+      await expect(btn("pen")).toHaveAttribute("aria-pressed", "true");
+      await btn("eraser").click();
+      await expect(btn("pen")).toHaveAttribute("aria-pressed", "false");
+      await expect(btn("eraser")).toHaveAttribute("aria-pressed", "true");
+      await btn("eraser").click();
+      await btn("next").click();
+      await page.clock.runFor(100);
+      await expect(btn("find")).toHaveText("1.1 / 2");
+      await btn("find").click();
+      await page.locator(".locate-dialog input").fill("2");
+      await page.locator(".locate-dialog button").first().click();
+      await page.clock.runFor(50);
+      await expect(btn("find")).toHaveText("2.0 / 2");
+      await btn("pin").click();
+      await btn("more").click();
+      const menu = page.locator(".playback-menu:not(.submenu)");
+      await expect(menu).toBeVisible();
+      await expect(menu.getByRole("menuitemradio")).toHaveCount(0);
+      await page.mouse.move(140, 74);
+      await idle();
+      await expect(btn("more")).toHaveAttribute("aria-expanded", "true");
+      await expect(nav).toHaveCSS("opacity", "1");
+      await btn("more").click();
+      await expect(menu).toHaveCount(0);
+      await btn("more").focus();
+      await page.keyboard.press("ArrowDown");
+      await expect(menu.getByRole("menuitem").first()).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(btn("more")).toBeFocused();
+      await page.setViewportSize({ width: 320, height: 490 });
+      await page.clock.runFor(100);
+      await expect(btn("pen")).toBeHidden();
+      await expect(btn("exit")).toBeInViewport({ ratio: 1 });
+      expect(await nav.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+        true,
+      );
+      await btn("more").click();
+      await menu.locator("[data-op=menuTools]").click();
+      await page.locator(".playback-menu [data-op=highlighter]").click();
+      await expect(btn("highlighter")).toHaveAttribute("aria-pressed", "true");
+      await expect(frame).toHaveAttribute("data-scene", "matrix");
+      await expect(btn("find")).toHaveText("2.0 / 2");
+      await btn("exit").click();
+      await expect(page.locator(".bar")).toBeVisible();
+      await expect(nav).toBeHidden();
+      expect(errors).toEqual([]);
+    },
+  );
+}
+
 test.describe("local document drop", () => {
   test.use({ locale: "zh-CN" });
   test("reads the archive bytes offline and localizes the picker", async ({

@@ -9,6 +9,7 @@ import {
   type Presentation,
 } from "./local";
 import { Show } from "./show";
+import { glyph } from "./playbackBar";
 import { Leader, uid, validInput, validState, Action } from "./protocol";
 import { translate } from "../i18n";
 import { report } from "./timingReport";
@@ -168,6 +169,7 @@ async function launch() {
       wake?.release().catch(() => {});
       started = false;
       bar.hidden = false;
+      show.playbackBar?.reset();
       show.current.fit();
       leader!.seek(0, true);
       delete leader!.state.clipId;
@@ -266,6 +268,7 @@ async function launch() {
     )
       document.activeElement.blur();
     bar.hidden = true;
+    show.playbackBar?.wake();
     // A direct click on a slide can start the show. Complete the resize in
     // this event so a second click sees the new hit targets immediately.
     show.current.fit();
@@ -307,6 +310,7 @@ async function launch() {
     reader = createReader(leader!, show, prefs, sync, () => {
       if (!started) start();
       else {
+        show.playbackBar?.wake();
         leader!.state.timer.running = true;
         leader!.state.sentAt = performance.now();
       }
@@ -343,6 +347,16 @@ async function launch() {
         key.textContent = "F";
         button.append(key);
       }
+      const icon = {
+        start: "fullscreen",
+        startWindowed: "play",
+        readMode: "book",
+        rehearse: "timer",
+        presenter: "popout",
+        grid: "grid",
+        notes: "notes",
+      } as const;
+      button.prepend(glyph(icon[k]));
       button.onclick = fn;
       bar.append(button);
     }

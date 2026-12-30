@@ -8,6 +8,8 @@
 
 当前源码也能构建[通用离线播放器](player.md)。直接打开 `build/player/DeziroSlides.html` 后拖入一份本地文稿即可试放。要把文稿发给听众，仍建议导出单文件 HTML，听众打开即可播放。
 
+从 v0.5.0-rc.5 起，桌面放映、导出的 HTML 和通用播放器使用同一套底部导航和批注图标。将指针移到底边，或在触屏上轻点底边，唤出控制栏。点击页码定位，点击图钉固定。再次点击图钉可恢复自动隐藏。窗口较窄时，打开「更多」查找隐藏的操作。网页端可以从「更多」进入缩放和放映设置，或右键打开放映菜单。旧 HTML 文件需从原稿重新导出。
+
 ## 同一份讲解在不同环境中的表现
 
 | 能力 | 桌面应用 | 离线 HTML |
@@ -97,6 +99,8 @@ dzs inspect talk.dzs --recordings --json
 `--timing` 可选动画时长、固定停留、排练或录制。单独指定 `--hold-ms` 会使用固定停留。已有录制时使用 `--timing recording --recording ID`，用 `--visits 2-4` 选择连续访问。`--narration`、`--laser` 和 `--annotations` 分别加入旁白、激光笔和批注，默认都关闭。PNG 序列不含音轨。用 `--progress-json` 查看进度，按 Ctrl+C 取消。文件夹输出使用新目录。
 
 ## English
+
+In v0.5.0-rc.5, the desktop slideshow, standalone player and HTML exports share the bottom navigation and annotation controls. Move the pointer to the bottom edge or tap it to reveal the toolbar. Click the counter to jump, or use the pin to keep the controls visible. Open **More** for commands that do not fit, zoom and playback settings. The standalone player uses FlatWhite in the system’s light or dark mode when you open a file.
 
 From v0.5.0-rc.3, desktop HTML exports inherit the UI palette for playback controls. The CLI defaults to light FlatWhite. Select `--player-theme flat|glass|scifi|cove|folio` and optionally `--player-dark`. The MCP fields are `player_theme` and `player_dark`. These options leave slide artwork unchanged.
 

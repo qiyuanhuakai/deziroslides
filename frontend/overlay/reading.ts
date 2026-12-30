@@ -472,16 +472,7 @@ export function createReader(
     },
     { capture: true },
   );
-  const nav = app.querySelector<HTMLElement>(".stage-nav");
-  if (nav) {
-    const btn = button(nav, "readMode", () => open());
-    btn.title = t("readMode");
-    btn.dataset.playbackCommand = "reader";
-    btn.setAttribute("aria-label", t("readMode"));
-    btn.textContent = "";
-    btn.innerHTML =
-      '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 4q6-1 9 2 3-3 9-2v15q-5-1-9 2-4-3-9-2zM12 6v15"/></svg>';
-  }
+  show.playbackBar?.addReader(() => open());
   return {
     open,
     exit,

@@ -66,6 +66,7 @@ type audienceSurface struct {
 	wakeTime                                                                 time.Time
 	hovered                                                                  bool
 	awake, pinned, menu, more, choices, toc, mapOpen, floating, widget, find *ui.Signal[bool]
+	barMenu                                                                  *ui.Signal[bool]
 	phaseOpen                                                                *ui.Signal[bool]
 	slotOpen                                                                 [2]*ui.Signal[bool]
 	marks                                                                    *ui.Signal[string]
@@ -95,7 +96,7 @@ func newAudience(sh *show, prefs desktop.Prefs) (*audienceSurface, error) {
 	a := &audienceSurface{show: sh, prefs: prefs, renderer: r, eval: evaluator, jobs: make(chan sampleJob, 1), nextAt: -1,
 		slotOpen: [2]*ui.Signal[bool]{ui.NewSignal(false), ui.NewSignal(false)},
 		cursor:   ui.NewSignal("pointer"), awake: ui.NewSignal(true), wakeTime: time.Now(), pinned: ui.NewSignal(false),
-		menu: ui.NewSignal(false), more: ui.NewSignal(false), choices: ui.NewSignal(false), toc: ui.NewSignal(false), mapOpen: ui.NewSignal(false),
+		menu: ui.NewSignal(false), barMenu: ui.NewSignal(false), more: ui.NewSignal(false), choices: ui.NewSignal(false), toc: ui.NewSignal(false), mapOpen: ui.NewSignal(false),
 		floating: ui.NewSignal(false), widget: ui.NewSignal(false), find: ui.NewSignal(false), marks: ui.NewSignal(""), phaseOpen: ui.NewSignal(false), bar: ui.NewSignal(""),
 		clock: ui.NewSignal(""), entry: ui.NewSignal(""), warning: ui.NewSignal(""), selected: ui.NewSignal(0),
 		noteSize: ui.NewSignal(float32(22)), minutes: ui.NewSignal("10"), maximized: ui.NewSignal(false)}
@@ -129,7 +130,9 @@ func (a *audienceSurface) restyle(p desktop.Prefs) {
 	a.renderer.NoStep = p.T("noStage")
 	// Change the widgets in both windows while keeping the live frame,
 	// annotations, clocks, and the public/private session split.
+	a.hovered = false
 	a.menu.Set(false)
+	a.barMenu.Set(false)
 	a.more.Set(false)
 	a.choices.Set(false)
 	a.phaseOpen.Set(false)
@@ -278,7 +281,7 @@ func (a *audienceSurface) update(st presenter.State) {
 	job := a.prepare(st)
 	a.request(job)
 	choosing := a.choices.Peek() || a.phaseOpen.Peek() || a.more.Peek() || a.slotOpen[0].Peek() || a.slotOpen[1].Peek()
-	if time.Since(a.wakeTime) > 2200*time.Millisecond && !a.hovered && !a.pinned.Peek() && !a.menu.Peek() && !choosing && !a.widget.Peek() {
+	if time.Since(a.wakeTime) > time.Duration(desktop.PlaybackBar.HideAfterMS)*time.Millisecond && !a.hovered && !a.pinned.Peek() && !a.menu.Peek() && !a.barMenu.Peek() && !choosing && !a.widget.Peek() && a.first == "" {
 		a.awake.Set(false)
 	}
 	if a.show.review == nil && (a.show.speaker != nil || a.floating.Peek()) {
