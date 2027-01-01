@@ -8,6 +8,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/qiyuanhuakai/deziroslides/internal/resource"
 	"github.com/qiyuanhuakai/deziroslides/internal/stage"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
@@ -246,10 +247,29 @@ func (e *nativeEditor) canvasFrame() *stage.Delta {
 	return e.frame
 }
 
+func prepareProjection(plan *store.Plan, hardware bool, free uint64) bool {
+	if !hardware || plan == nil || free != 0 && free < 128<<20 {
+		return false
+	}
+	for i := range plan.Steps {
+		if len(plan.Steps[i].Motion) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 func (e *nativeEditor) paint(p *ui.Painter, r ui.Rect) {
 	noteEditorSize(r.W, r.H, p.Scale(), e.h.show != nil)
 	e.scaleDPI = p.Scale()
 	e.gpu.observe(p)
+	// First-page motion is available before the rest of the document.
+	// Keep driver preparation off the UI and overlap it with indexing.
+	if e.cv.Navigator.Indexing && prepareProjection(e.cv.Plan, e.gpu.info.Hardware, e.gpu.info.Free) && resource.Shared.PrefetchOK() {
+		if gpu, ok := any(p).(interface{ PrepareProjection() }); ok {
+			gpu.PrepareProjection()
+		}
+	}
 	if e.perf != nil && e.perf.active {
 		defer e.startPaint()()
 	}

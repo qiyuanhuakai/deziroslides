@@ -14,6 +14,9 @@ const (
 	actionList
 	actionField
 	pointList
+	shapeKeys
+	shapeKey
+	vertices
 )
 
 func (at recordField) field(k string) recordField {
@@ -27,8 +30,15 @@ func (at recordField) field(k string) recordField {
 			return actionList
 		}
 	case actionField:
+		if k == "shapeKeys" {
+			return shapeKeys
+		}
 		if k == "path" || k == "lookPath" || k == "controlPoints" {
 			return pointList
+		}
+	case shapeKey:
+		if k == "points" {
+			return vertices
 		}
 	}
 	return ordinary
@@ -38,8 +48,8 @@ func (at recordField) field(k string) recordField {
 // the same nodes (map plus keys and values) and nesting as value. On any
 // mismatch leave the decoder untouched, including its resource limits, so
 // mixed paths and corrupt input receive the exact ordinary diagnostics.
-func (d *decoder) curve(count, depth int) *trajectory.Path {
-	if len(d.b) == 0 || d.b[0] < 0x82 || d.b[0] > 0x86 || depth+2 > d.depth || count < 16 || count > 2048 {
+func (d *decoder) coordinates(count, depth int, at recordField) *trajectory.Path {
+	if len(d.b) == 0 || d.b[0] < 0x82 || d.b[0] > 0x86 || depth+2 > d.depth || count < 2 || count > 2048 {
 		return nil
 	}
 	marker := d.b[0]
@@ -49,7 +59,7 @@ func (d *decoder) curve(count, depth int) *trajectory.Path {
 		return nil
 	}
 	probe := *d
-	path := trajectory.Read(count, width, func(_, j int) (byte, float64, bool) {
+	next := func(_, j int) (byte, float64, bool) {
 		if j == 0 {
 			if len(probe.b) == 0 || probe.b[0] != marker {
 				return 0, 0, false
@@ -71,7 +81,15 @@ func (d *decoder) curve(count, depth int) *trajectory.Path {
 			return key, v, err == nil
 		}
 		return 0, 0, false
-	})
+	}
+	var path *trajectory.Path
+	if at == vertices {
+		if width == 2 {
+			path = trajectory.ReadVertices(count, next)
+		}
+	} else {
+		path = trajectory.Read(count, width, next)
+	}
 	if path != nil {
 		d.nodes -= nodes
 		d.b = probe.b

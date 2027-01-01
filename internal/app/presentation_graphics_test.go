@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/qiyuanhuakai/deziroslides/internal/graphics"
+	"github.com/qiyuanhuakai/deziroslides/internal/store"
 	"testing"
 	"time"
 )
@@ -19,12 +20,22 @@ func TestGraphicsSubmissionsAndRefresh(t *testing.T) {
 	c.Graphics.PresentCalled = true
 	c.Graphics.PresentUS = 87
 	c.Graphics.SpillPaths = 46
+	c.Paths.Paths, c.Paths.Segments, c.Paths.Draws, c.Paths.OverBudget = 12, 100, 2, 1
+	c.StartedUS, c.FinishedUS = 1000, 4600
+	c.PaintStartUS, c.PaintEndUS = 6800, 11400
+	c.Graphics.FinishSpillsUS = 4
 	c.Graphics.SpillPixels = 300
 	c.Graphics.SpillUS = 1040
 	c.Graphics.UploadBytes = 100
 	d.Graphics.SyncRefresh++
 	e.Epoch = 3
 	s := graphicsStats([]liveFrameStats{a, b, c, d, e})
+	if s.ObservedFrames != 5 || s.SpillFrames != 1 || s.StreamPaths != 12 || s.StreamSegments != 100 || s.StreamDraws != 2 || s.Work.Samples != 5 || s.WorkP99US != 8334 || s.Over120Hz != 1 {
+		t.Fatalf("invalid path or frame work accounting: %+v", s)
+	}
+	if s.StreamOverBudget != 1 || s.OverBeforePresent != 0 || s.BeforePresent.P95US != 8247 {
+		t.Fatalf("Present must be counted exactly once: %+v", s)
+	}
 	if s.FlipIntervals.Samples != 1 || s.FlipIntervals.MedianUS != 16666 || s.Submit.Samples != 5 || s.Submit.MedianUS != 130 || s.CrossPresent.Samples != 1 || s.CrossPresent.P95US != 87 || s.LocalPresent.Samples != 0 || s.SpillPaths != 46 || s.SpillPixels != 300 || s.UploadBytes != 100 || s.SpillUS != 1040 || s.CrossAdapterSubmits != 1 {
 		t.Fatalf("%+v", s)
 	}
@@ -89,5 +100,16 @@ func TestPlaybackClockRecoversJitter(t *testing.T) {
 	beat, delay = nextBeat(beat, late, late.Add(4*ms), 140*ms)
 	if !beat.IsZero() || delay != 136*ms {
 		t.Fatal("moving cadence during idle", beat, delay)
+	}
+}
+
+func TestProjectionPreparationRequiresMotionAndHeadroom(t *testing.T) {
+	plan := &store.Plan{Steps: []store.Step{{}, {Motion: []store.MotionTrack{{}}}}}
+	if prepareProjection(nil, true, 0) || prepareProjection(&store.Plan{}, true, 0) ||
+		prepareProjection(plan, false, 0) || prepareProjection(plan, true, 60<<20) {
+		t.Fatal("projection preparation enabled for an ineligible presentation")
+	}
+	if !prepareProjection(plan, true, 0) || !prepareProjection(plan, true, 256<<20) {
+		t.Fatal("did not request the driver on an animated page")
 	}
 }

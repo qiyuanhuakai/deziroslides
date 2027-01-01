@@ -215,6 +215,20 @@ func SeedAt(seed uint32, index int) float64 {
 	return float64(x^(x>>16)) / 4294967296
 }
 
+// keyLeft selects the outgoing segment for an interior sample.
+func keyLeft(keys []any, t float64) int {
+	lo, hi := 0, len(keys)-1
+	for hi-lo > 1 {
+		mid := (lo + hi) / 2
+		if num(obj(keys[mid])["t"], 0) <= t {
+			lo = mid
+		} else {
+			hi = mid
+		}
+	}
+	return lo
+}
+
 // SampleKeys uses the outgoing interval's easing, including when seeking
 // backwards. The property catalog bounds the fields that can be written.
 func SampleKeys(property string, keys []any, t float64) any {
@@ -227,16 +241,8 @@ func SampleKeys(property string, keys []any, t float64) any {
 	if t >= 1 {
 		return obj(keys[len(keys)-1])["value"]
 	}
-	lo, hi := 0, len(keys)-1
-	for hi-lo > 1 {
-		mid := (lo + hi) / 2
-		if num(obj(keys[mid])["t"], 0) <= t {
-			lo = mid
-		} else {
-			hi = mid
-		}
-	}
-	a, b := obj(keys[lo]), obj(keys[hi])
+	lo := keyLeft(keys, t)
+	a, b := obj(keys[lo]), obj(keys[lo+1])
 	spec := store.KeyframeSpec(property)
 	x, y := a["value"], b["value"]
 	left, right := num(a["t"], 0), num(b["t"], 1)
@@ -257,7 +263,10 @@ func SampleKeys(property string, keys []any, t float64) any {
 	}
 	return mix(num(x, 0), num(y, 0), r)
 }
-func component(key string, prior, value any, add bool) float64 {
+
+// KeyComponent applies the property catalog's defaults, blend and bounds
+// to a scalar, including a single component of a position key.
+func KeyComponent(key string, prior, value any, add bool) float64 {
 	spec := store.KeyframeSpec(key)
 	x := num(value, 0)
 	if !has(spec, "min") {
@@ -286,13 +295,13 @@ func applyKeys(a Object, t float64, o, fx Object) {
 			field = "controlOffset"
 		}
 		old := obj(fx[field])
-		fx[field] = Object{"x": component("x", old["x"], obj(v)["x"], add), "y": component("y", old["y"], obj(v)["y"], add)}
+		fx[field] = Object{"x": KeyComponent("x", old["x"], obj(v)["x"], add), "y": KeyComponent("y", old["y"], obj(v)["y"], add)}
 		return
 	}
 	if components := list(spec["components"]); components != nil {
 		for _, part := range components {
 			k := str(part)
-			o[k] = component(k, o[k], obj(v)[k], add)
+			o[k] = KeyComponent(k, o[k], obj(v)[k], add)
 		}
 		return
 	}
@@ -303,7 +312,7 @@ func applyKeys(a Object, t float64, o, fx Object) {
 		o = s
 	}
 	if number(v) {
-		v = component(key, o[field], v, add)
+		v = KeyComponent(key, o[field], v, add)
 	}
 	o[field] = v
 }

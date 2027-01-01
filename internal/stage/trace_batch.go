@@ -324,6 +324,12 @@ func (c *traceCache) remember(key traceLayerKey, bmp *ui.Bitmap, draws []traceDr
 // inverseTrace maps device pixel centers to pixels of the original mask.
 // Non-affine transforms stay with the general path renderer.
 func inverseTrace(m ui.Matrix) ui.Matrix {
+	// Direct reciprocals preserve an exact unit product more often than
+	// forming the determinant first. Even a 1-ulp residual would make the
+	// software compositor resample a full-size image at every pixel.
+	if m.B == 0 && m.C == 0 {
+		return ui.Matrix{A: 1 / m.A, D: 1 / m.D, X: -m.X / m.A, Y: -m.Y / m.D}
+	}
 	det := m.A*m.D - m.B*m.C
 	return ui.Matrix{A: m.D / det, B: -m.B / det, C: -m.C / det, D: m.A / det, X: (m.C*m.Y - m.D*m.X) / det, Y: (m.B*m.X - m.A*m.Y) / det}
 }
@@ -744,7 +750,11 @@ func (r *Renderer) traceLayer(p *ui.Painter, f *Frame, draws []traceDraw, view u
 			}
 			c.stats.SoftwareRuns++
 			c.stats.SoftwarePixels += w * h
-			layer = c.composite(draws, local, w, h)
+			target := r.software
+			if reuse {
+				target = nil
+			}
+			layer = c.composite(draws, local, w, h, target)
 		}
 		if reuse {
 			c.remember(key, layer, draws, size)
@@ -753,7 +763,7 @@ func (r *Renderer) traceLayer(p *ui.Painter, f *Frame, draws []traceDraw, view u
 	r.used += w * h
 	unproject := ui.Matrix{A: 1 / view.A, D: 1 / view.D, X: -local.X / local.A, Y: -local.Y / local.D}
 	p.Transform(unproject, func() {
-		p.ImageRegion(layer, ui.Rect{}, ui.Rect{W: float32(w) / scale, H: float32(h) / scale})
+		p.ImageRegion(layer, ui.Rect{W: float32(w), H: float32(h)}, ui.Rect{W: float32(w) / scale, H: float32(h) / scale})
 	})
 	return true
 }

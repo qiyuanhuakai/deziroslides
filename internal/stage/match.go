@@ -153,7 +153,7 @@ func (r *Renderer) matchText(p *ui.Painter, n *Node, b ui.Rect, source *textLayo
 	}
 	scale := float32(k)
 	raster := func(l *textLayout, key string) *ui.Bitmap {
-		cv := r.canvas(key+n.Source+"#"+n.ID, w*k, h*k)
+		cv, _ := r.canvas(key+n.Source+"#"+n.ID, w*k, h*k, nil)
 		cv.Draw(p, func(q *ui.Painter) {
 			q.Transform(ui.Matrix{A: scale, D: scale, X: scale * pad, Y: scale * pad}, func() { l.draw(q, 0, 0, ink) })
 		})

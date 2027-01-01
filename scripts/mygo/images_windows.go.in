@@ -127,3 +127,25 @@ func (t *texture) transientMask() bool {
 	img := t.source.Value()
 	return img != nil && img.Transient && img.Scene == nil && img.Surface == nil && img.Pix != nil && img.Restore == nil
 }
+
+// Only immutable, resident still images are offered by the presenter.
+// Use the normal texture lifetime and identity. No separate GPU cache.
+func (r *Renderer) PrepareImage(img *scene.Image) bool {
+	if r.device == 0 || r.warp || r.images == nil || r.observation != nil ||
+		img == nil || img.Surface != nil || img.Scene != nil || img.Restore != nil || img.Pix == nil ||
+		img.W < 1 || img.H < 1 || img.W > r.maxTexture || img.H > r.maxTexture || img.W*img.H > 4<<20 || len(img.Pix) != img.W*img.H*4 {
+		return false
+	}
+	return r.imageView(img) != 0
+}
+
+// While the window is idle, upload only additions to its current mask
+// atlas. Leave repacks, resizes and texture allocation to the next draw.
+func (r *Renderer) PrepareGlyphs(a *scene.Atlas) {
+	t := &r.mask
+	if a == nil || r.atlases[0] != a || r.device == 0 || r.warp || r.observation != nil || t.tex == 0 ||
+		t.gen != a.Generation() || t.w != a.W || t.h != a.H || t.ver >= a.Version() || a.W*a.H > 4<<20 {
+		return
+	}
+	_ = r.syncFrameAtlas(t, a, formatR8Unorm, 0)
+}

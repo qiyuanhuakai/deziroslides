@@ -70,19 +70,26 @@ func (e *Evaluator) node(v *engine.PaintNode, preview bool) *Node {
 		for i, pt := range p.Quad() {
 			n.Quad[i] = nativePoint(pt)
 		}
-		n.Shape, n.Layer, n.Asset, n.Fit = store.Str(o["shape"]), store.Str(o["x-layerId"]), store.Str(o["x-assetId"]), store.Str(o["x-fit"])
-		n.Crop, n.Mask = o["x-crop"] != nil, store.Str(o["x-mask"])
-		if !p.Back && store.Str(o["x-kind"]) != "" {
-			n.Data, n.Dataset = maps.Clone(store.Obj(o["x-data"])), store.Obj(o["x-dataset"])
-			n.SourceText, n.Caption, n.Language = store.Str(o["x-source"]), store.Str(o["x-caption"]), store.Str(o["x-language"])
-			n.CodeLines, n.CropRect = o["x-codeLines"], store.Obj(o["x-crop"])
-			for _, v := range store.List(o["x-chartColors"]) {
-				n.ChartColors = append(n.ChartColors, store.Str(v))
-			}
-		}
+		n.bindContent(o)
 	}
 	n.TimeFields = o["x-timeFields"] == true && !n.Back
 	return n
+}
+
+// Both the ordinary surface adapter and the prepared component pass bind
+// static content the same way. Moving an object does not require knowledge
+// of its text markup, formula language or media payload.
+func (n *Node) bindContent(o store.O) {
+	n.Shape, n.Layer, n.Asset, n.Fit = store.Str(o["shape"]), store.Str(o["x-layerId"]), store.Str(o["x-assetId"]), store.Str(o["x-fit"])
+	n.Crop, n.Mask = o["x-crop"] != nil, store.Str(o["x-mask"])
+	if !n.Back && store.Str(o["x-kind"]) != "" {
+		n.Data, n.Dataset = maps.Clone(store.Obj(o["x-data"])), store.Obj(o["x-dataset"])
+		n.SourceText, n.Caption, n.Language = store.Str(o["x-source"]), store.Str(o["x-caption"]), store.Str(o["x-language"])
+		n.CodeLines, n.CropRect = o["x-codeLines"], store.Obj(o["x-crop"])
+		for _, v := range store.List(o["x-chartColors"]) {
+			n.ChartColors = append(n.ChartColors, store.Str(v))
+		}
+	}
 }
 
 func editSnapshot(s, base store.State) *EditFrame {
@@ -129,6 +136,9 @@ func (e *Evaluator) adapt(p *engine.Surface, options store.O, seq uint64, last *
 		f.EditFrame = editSnapshot(p.Sample.State, p.Authored)
 	}
 	d := &Delta{Frame: f, Sequence: seq}
+	if m := p.Sample.Mix; m != nil {
+		d.movingPage = engine.PageZoom(m.Mode) != 0 || m.DX != 0 || m.DY != 0
+	}
 	preview := options["preview"] == true
 	if seq == 0 {
 		for i := range p.Nodes {
@@ -185,7 +195,7 @@ func (e *Evaluator) adapt(p *engine.Surface, options store.O, seq uint64, last *
 			switch {
 			case old == nil || n.Source != old.Source || old.Kind != n.Kind:
 				stat.Replacements++
-			case old.Alpha == n.Alpha && old.Transform == n.Transform && old.Z == n.Z && reflect.DeepEqual(old, n):
+			case old.Alpha == n.Alpha && old.Transform == n.Transform && old.Z == n.Z && samePaintNode(old, n):
 				d.Nodes[i] = old
 				stat.Reused++
 			default:
@@ -247,4 +257,29 @@ func (e *Evaluator) draft(index int, opts store.O) *Delta {
 		return nil
 	}
 	return d
+}
+
+// The general adapter can receive newly generated geometry at every
+// sample. Compare flat commands first, before DeepEqual allocates a
+// cycle table for every nested slice. Only the new, unpublished node
+// can adopt an immutable geometry from the acknowledged frame. The
+// adapter never receives a base backed by a transient playback slot.
+func samePaintNode(old, n *Node) bool {
+	if old.Text != n.Text || old.Width != n.Width || old.Height != n.Height || old.Box != n.Box {
+		return false
+	}
+	if a, b := old.Geometry, n.Geometry; a != b {
+		if a == nil || b == nil || a.Open != b.Open || a.Insets != b.Insets ||
+			(a.Ops == nil) != (b.Ops == nil) || len(a.Ops) != len(b.Ops) ||
+			!equalSlice(a.Ports, b.Ports) || !equalSlice(a.Grips, b.Grips) ||
+			!slices.EqualFunc(a.Ops, b.Ops, equalSlice[float32]) {
+			return false
+		}
+		n.Geometry = a
+	}
+	return reflect.DeepEqual(old, n)
+}
+
+func equalSlice[S comparable](a, b []S) bool {
+	return (a == nil) == (b == nil) && slices.Equal(a, b)
 }

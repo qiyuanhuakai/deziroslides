@@ -21,6 +21,8 @@ type Renderer struct {
 	textPainter *ui.Painter
 	strokes     traceCache
 	runs        vectorRuns
+	stream      pathStream
+	software    *softwareFrame
 	filters     compositeCache
 	discs       discBatch
 	points      pointTiles
@@ -30,7 +32,7 @@ type Renderer struct {
 	Trace         *PaintTiming
 	contours      map[string]vector.Artwork
 	blends        map[vectorKey]vector.Program
-	rasterized    resource.Table[svgKey, *ui.Bitmap]
+	rasterized    resource.Table[svgKey, *svgRaster]
 	formulas      resource.Table[formulaKey, formulaBox]
 	scope         resource.Scope
 	cache         *bitmapViews
@@ -47,9 +49,14 @@ type Renderer struct {
 	NoStep        string
 	splits        map[[3]string]float32
 	Media         func(string) *ui.Bitmap
+	// PrepareBitmap may upload one immutable image on the audience's
+	// UI thread while the stage is at rest.
+	PrepareBitmap func(*ui.Bitmap) bool
+	// PrepareGlyphs updates the current atlas between frames.
+	PrepareGlyphs func()
 	// PreviewMedia belongs to the author clock. It distinguishes instances of the same clip.
 	PreviewMedia func(string, string) *ui.Bitmap
-	composites   resource.Table[string, *ui.Canvas]
+	composites   resource.Table[string, *layerSurface]
 	used         int
 	layouts      resource.Table[layoutKey, *textLayout]
 }
@@ -242,28 +249,33 @@ func (r *Renderer) draw(p *ui.Painter, n *Node) {
 	}
 }
 
-func (r *Renderer) canvas(key string, w, h int) *ui.Canvas {
-	canvas, _ := r.composites.Get(key)
-	if canvas != nil {
-		if cw, ch := canvas.Size(); cw != w || ch != h {
-			canvas = nil
-		}
-	}
-	if canvas == nil {
-		canvas = ui.NewCanvas(w, h)
-		r.composites.Put(key, canvas, int64(w)*int64(h)*4+192)
-	}
-	r.used += w * h
-	return canvas
+// emptyShape identifies shapes with no other content in the face pass.
+// The caller must still account for the primitive, motion and highlights.
+func emptyShape(n *Node) bool {
+	return n.Kind == "shape" && n.Text == "" && n.SourceText == "" && n.Plot == nil &&
+		n.Caption == "" && n.Asset == "" && n.Comparison == nil &&
+		n.Spawn == nil && n.Blur == 0 && n.EditText == nil &&
+		!n.Back && n.Mask == "" && n.Style["shadow"] == nil
 }
 
-// bareShape identifies shapes with no other content in the face pass.
-// The caller must still account for the primitive, motion and highlights.
 func bareShape(n *Node) bool {
-	return n.Kind == "shape" && n.Text == "" && n.SourceText == "" && n.Plot == nil &&
-		n.Caption == "" && n.Asset == "" && n.Geometry == nil && n.Comparison == nil &&
-		n.Spawn == nil && n.Blur == 0 && len(n.Appearance) == 0 && n.EditText == nil &&
-		!n.Back && n.Mask == "" && n.Style["shadow"] == nil
+	return emptyShape(n) && n.Geometry == nil && len(n.Appearance) == 0
+}
+
+// Only a compound face needs an isolated group to apply opacity. Applying
+// alpha once to a single path is equivalent, including self-intersections.
+// In particular, never create an object-sized canvas for a fading hairline.
+func singlePath(n *Node) bool {
+	if n.Geometry == nil || !emptyShape(n) || n.Appearance["gradient"] != nil {
+		return false
+	}
+	if n.Geometry.Open || n.Style["border"] == nil || value(n.Style, "borderWidth", 2) <= 0 || colorOf(n.Style["border"], "transparent", 1).A == 0 {
+		return true
+	}
+	full := *n
+	full.Alpha = 1
+	fill, _ := shapeFill(&full)
+	return fill.A == 0
 }
 
 func plainShapeFace(n *Node) bool {
@@ -298,7 +310,7 @@ func (r *Renderer) layer(p *ui.Painter, n *Node) {
 	// A hollow shape has only one stroke. Preserve its vector edges at
 	// the final scale without allocating an intermediate color surface.
 	// Compound faces still fade as a unit so glyphs don't pick up the fill.
-	if n.Alpha >= 1 || singleOutline(n) || n.Kind == "image" && n.Caption == "" || n.Kind == "text" && !strings.ContainsAny(n.Text, "<$") && st["bg"] == nil && st["fill"] == nil && st["border"] == nil {
+	if n.Alpha >= 1 || singlePath(n) || singleOutline(n) || n.Kind == "image" && n.Caption == "" || n.Kind == "text" && !strings.ContainsAny(n.Text, "<$") && st["bg"] == nil && st["fill"] == nil && st["border"] == nil {
 		r.draw(p, n)
 		return
 	}
@@ -320,12 +332,16 @@ func (r *Renderer) layer(p *ui.Painter, n *Node) {
 	if w <= 72 && h <= 72 && r.paintSmallPoint(p, n, w, h, pad) {
 		return
 	}
-	canvas := r.canvas(n.Source+"#"+n.ID, w, h)
-	canvas.Draw(p, func(cp *ui.Painter) {
+	canvas, reused := r.canvas(n.Source+"#"+n.ID, w, h, n.faceID)
+	if !reused {
+		// Canvas.Draw can replay its callback after the glyph atlas
+		// is repacked. The caller may already have reused the node.
 		full := *n
 		full.Alpha = 1
-		cp.Transform(ui.Matrix{A: 1, D: 1, X: pad, Y: pad}, func() { r.draw(cp, &full) })
-	})
+		canvas.Draw(p, func(cp *ui.Painter) {
+			cp.Transform(ui.Matrix{A: 1, D: 1, X: pad, Y: pad}, func() { r.draw(cp, &full) })
+		})
+	}
 	src := ui.Rect{W: float32(w), H: float32(h)}
 	dest := src
 	dest.X = -pad
@@ -346,15 +362,16 @@ func (r *Renderer) Paint(p *ui.Painter, box ui.Rect, f *Delta) {
 	}
 }
 func (r *Renderer) paint(p *ui.Painter, box ui.Rect, f *Delta, alpha bool) {
-	if !alpha {
-		p.Fill(box, s.RGB(0, 0, 0), 0)
-	}
 	if f == nil || f.Width <= 0 || f.Height <= 0 {
+		if !alpha {
+			p.Fill(box, s.RGB(0, 0, 0), 0)
+		}
 		return
 	}
 	r.used = 0
 	r.strokes.stats = TraceStats{}
 	r.runs.stats = BatchStats{}
+	r.stream.stats = StreamStats{}
 	r.filters.stats = FilterStats{}
 	scale := min(box.W/f.Width, box.H/f.Height)
 	r.frameID++
@@ -369,6 +386,11 @@ func (r *Renderer) paint(p *ui.Painter, box ui.Rect, f *Delta, alpha bool) {
 	}
 	r.renderScale = scale * max(1, p.Scale()) * max(1, f.View.Zoom)
 	if r.PrewarmTraces {
+		// Append the transparent probes after the backdrop. A later
+		// opaque fill can otherwise eliminate an entire warm-up draw.
+		if r.stream.warm {
+			defer r.stream.prime(p, box)
+		}
 		r.primeTraces(p, &f.Frame)
 		// During full-screen entry the screen scale is known before
 		// MyGo's animation heuristics settle. Skip intermediate raster
@@ -376,6 +398,10 @@ func (r *Renderer) paint(p *ui.Painter, box ui.Rect, f *Delta, alpha bool) {
 		if viewport, ok := any(p).(interface{ SetViewportTextScale(float32) float32 }); ok && p.Accelerated() && !f.Camera && (f.View.Zoom == 0 || f.View.Zoom == 1) {
 			previous := viewport.SetViewportTextScale(scale)
 			defer viewport.SetViewportTextScale(previous)
+			if moving, ok := any(p).(interface{ SetPageTextMotion(bool) bool }); ok && f.movingPage {
+				prior := moving.SetPageTextMotion(true)
+				defer moving.SetPageTextMotion(prior)
+			}
 		}
 	}
 	defer r.finishFrame()
@@ -389,15 +415,31 @@ func (r *Renderer) paint(p *ui.Painter, box ui.Rect, f *Delta, alpha bool) {
 		origin.X += (.5 - f.View.Center[0]*z) * w
 		origin.Y += (.5 - f.View.Center[1]*z) * h
 	}
+	// The resting camera already covers exactly dest. Keep its backdrop
+	// and clip in window coordinates. A transformed full-screen fill costs
+	// one distance test and one blend per pixel on a software renderer.
+	resting := origin.A == scale && origin.X == dest.X && origin.Y == dest.Y
+	if !alpha {
+		bg := colorOf(f.Background, "#fff", 1)
+		if !resting || bg.A != 255 || dest != box {
+			p.Fill(box, s.RGB(0, 0, 0), 0)
+		}
+		if resting {
+			p.Fill(dest, bg, 0)
+		}
+	}
 	p.Clip(dest, 0, func() {
 		p.Transform(origin, func() {
+			draw := func() { r.paintFrame(p, &f.Frame, 1, f.Highlights, origin) }
+			if resting {
+				draw()
+				return
+			}
 			stage := ui.Rect{W: f.Width, H: f.Height}
 			if !alpha {
 				p.Fill(stage, colorOf(f.Background, "#fff", 1), 0)
 			}
-			p.Clip(stage, 0, func() {
-				r.paintFrame(p, &f.Frame, 1, f.Highlights, origin)
-			})
+			p.Clip(stage, 0, draw)
 		})
 	})
 }

@@ -15,7 +15,7 @@ import (
 func transitionFrom(p *store.Plan, i int, s *engine.Surface, f *Frame) *transitionRecipe {
 	frame := s.Sample
 	m := frame.Mix
-	if m == nil || s.Geo.From == nil || s.Geo.To == nil || m.Ratio != .5 || m.Mode != "morph" && m.Mode != "fade" || m.DX != 0 || m.DY != 0 || frame.Parallax != nil {
+	if m == nil || s.Geo.From == nil || s.Geo.To == nil || m.Ratio != .5 || frame.Parallax != nil {
 		return nil
 	}
 	for id := range frame.FX {
@@ -23,6 +23,7 @@ func transitionFrom(p *store.Plan, i int, s *engine.Surface, f *Frame) *transiti
 			return nil
 		}
 	}
+	moving := engine.PageZoom(m.Mode) != 0 || m.DX != 0 || m.DY != 0
 	indices := make(map[string]int, len(f.Nodes))
 	wires := map[string]bool{}
 	for _, v := range f.Nodes {
@@ -43,7 +44,7 @@ func transitionFrom(p *store.Plan, i int, s *engine.Surface, f *Frame) *transiti
 			continue
 		}
 		if o["type"] == "edge" {
-			if m.Pairs[id] != "" || m.Pairs[store.Str(o["from"])] != "" || m.Pairs[store.Str(o["to"])] != "" || frame.FX[id] == nil || frame.Motion[id] != nil {
+			if moving || m.Pairs[id] != "" || m.Pairs[store.Str(o["from"])] != "" || m.Pairs[store.Str(o["to"])] != "" || frame.FX[id] == nil || frame.Motion[id] != nil {
 				return nil
 			}
 			if wires[id] {
@@ -51,8 +52,21 @@ func transitionFrom(p *store.Plan, i int, s *engine.Surface, f *Frame) *transiti
 			}
 			continue
 		}
-		table := o["x-kind"] == "table" && m.Pairs[id] == ""
-		if (o["type"] != "shape" && o["type"] != "text") || store.Str(o["x-kind"]) != "" && o["x-kind"] != "image" && !table || o["x-crop"] != nil || o["x-appearance"] != nil || o["x-slice"] == true || o["x-semanticZoom"] != nil || !table && (o["x-dataset"] != nil || o["x-data"] != nil) || o["x-anchor"] != nil || o["x-mask"] != nil || store.Str(o["backContent"]) != "" || o["x-timeFields"] == true {
+		// A single, unmatched local outline is unchanged throughout the
+		// transition. Its pose and alpha move independently of the path.
+		appearance := store.Obj(o["x-appearance"])
+		outline := len(appearance) == 1 && appearance["geometry"] != nil && m.Pairs[id] == ""
+		// An unpaired dataset stays local to its page. Its marks and
+		// labels are sampled once, with only the page fade/pose changing.
+		kind := store.Str(o["x-kind"])
+		data := (kind == "chart" || kind == "table") && m.Pairs[id] == ""
+		if (o["type"] != "shape" && o["type"] != "text") ||
+			(kind != "" && kind != "image" && !data) ||
+			o["x-crop"] != nil || o["x-appearance"] != nil && !outline ||
+			o["x-slice"] == true || o["x-semanticZoom"] != nil ||
+			!data && (o["x-dataset"] != nil || o["x-data"] != nil) ||
+			o["x-anchor"] != nil || o["x-mask"] != nil ||
+			store.Str(o["backContent"]) != "" || o["x-timeFields"] == true {
 			return nil
 		}
 		a, b := endpoints(id)
@@ -69,6 +83,7 @@ func transitionFrom(p *store.Plan, i int, s *engine.Surface, f *Frame) *transiti
 	// Equal-depth ties at any point of the transition follow semantic order.
 	slices.SortFunc(f.Nodes, func(a, b *Node) int { return cmp.Compare(indices[a.ID], indices[b.ID]) })
 	q := &transitionRecipe{From: p.Stops[i-1].Background, To: p.Stops[i].Background, Rows: make([]transitionRow, len(f.Nodes))}
+	q.motion = m.PageMotion()
 	if q.From == "" {
 		q.From = "#ffffff"
 	}
@@ -84,7 +99,7 @@ func transitionFrom(p *store.Plan, i int, s *engine.Surface, f *Frame) *transiti
 	}
 	for j, n := range f.Nodes {
 		order, ok := indices[n.ID]
-		if !ok || n.Back || n.Geometry != nil {
+		if !ok || n.Back || n.Geometry != nil && m.Pairs[n.ID] != "" {
 			return nil
 		}
 		row := &q.Rows[j]
@@ -105,6 +120,20 @@ func transitionFrom(p *store.Plan, i int, s *engine.Surface, f *Frame) *transiti
 		}
 		old := m.Pairs[n.ID]
 		if old == "" {
+			if moving {
+				src := a
+				if src == nil {
+					src = b
+				}
+				if src == nil || a != nil && b != nil {
+					return nil
+				}
+				pos := pose(src, frame.State.Elements[n.ID])
+				if pos.W <= 0 || pos.H <= 0 {
+					return nil
+				}
+				row.Page = &pos
+			}
 			continue
 		}
 		from, to := m.From.Elements[old], m.To.Elements[n.ID]

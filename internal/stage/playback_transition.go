@@ -10,6 +10,7 @@ import (
 
 	"time"
 
+	"github.com/qiyuanhuakai/deziroslides/internal/engine"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
@@ -25,10 +26,12 @@ type transitionRecipe struct {
 	frame      Frame
 	duration   float64
 	background transitionColor
+	motion     engine.PageMotion
 }
 type transitionRow struct {
 	Alphas [2]float64
 	Pair   *transitionPair
+	Page   *transitionPose
 }
 type transitionPair struct {
 	From, To     transitionPose
@@ -107,20 +110,34 @@ func (e *Evaluator) PrepareTransition(index int) {
 		return
 	}
 	l.transition, l.transitionAt = nil, index
-	if (tr.Type != "morph" && tr.Type != "fade") || step.Duration <= 0 || step.Hold != 0 || len(step.Tracks) > 0 || len(step.Motion) > 0 || index >= len(p.Stops) {
+	switch tr.Type {
+	case "morph", "fade", "pushIn", "pullOut", "slide", "cover":
+	default:
+		return
+	}
+	if step.Duration <= 0 || step.Hold != 0 || len(step.Tracks) > 0 || len(step.Motion) > 0 || index >= len(p.Stops) {
 		return
 	}
 	n := len(tr.Base.Order) + len(p.At(index-1).S.Order)
-	if n < minPoseTracks || n > 4096 {
+	if n > 4096 {
 		return
 	}
 	meta := store.Obj(p.Doc["meta"])
 	if meta["x-spatial"] != nil || meta["x-layers"] != nil || meta["x-previewTargets"] != nil {
 		return
 	}
-	for _, stop := range p.Stops[index-1 : index+1] {
+	for side, stop := range p.Stops[index-1 : index+1] {
 		for k := range store.Obj(store.Obj(meta["x-scenes"])[stop.SceneID]) {
-			if k != "id" && k != "title" && k != "events" {
+			switch k {
+			case "id", "title", "events":
+			case "simulations", "diagrams", "variables", "controls":
+				// liveBoundary evaluates an outgoing, distinct scene at
+				// its fixed end clock with a fresh local context. Never
+				// freeze the active scene or user-controlled variables.
+				if side != 0 || stop.SceneID == p.Stops[index].SceneID {
+					return
+				}
+			default:
 				return
 			}
 		}
@@ -152,6 +169,8 @@ func (e *Evaluator) PrepareTransition(index int) {
 		}
 		pair := row.Pair
 		if pair == nil {
+			// An unpaired row changes only position and opacity.
+			node.bindFace()
 			continue
 		}
 		if pair.Match {
@@ -211,6 +230,11 @@ func (e *Evaluator) tryTransition(index int, ms float64, options store.O, seq ui
 	if step.Transition == nil || ms >= float64(step.Duration) || index >= len(l.source.Stops) || !compatibleScene(l.source.Stops[index].SceneID, index, options) {
 		return nil
 	}
+	explore := store.Obj(options["explore"])
+	local := store.Obj(explore["local"])
+	if len(store.Obj(explore["shared"])) != 0 || len(store.List(local["simulationInputs"])) != 0 {
+		return nil
+	}
 	start := time.Now()
 	e.PrepareTransition(index)
 	q := l.transition
@@ -222,7 +246,7 @@ func (e *Evaluator) tryTransition(index int, ms float64, options store.O, seq ui
 		return nil
 	}
 	b.bindSize(q.identity, len(q.Rows))
-	d := &Delta{Frame: q.frame, Sequence: seq}
+	d := &Delta{Frame: q.frame, Sequence: seq, movingPage: q.motion.Zoom != 0 || q.motion.Shift != (engine.Point{})}
 	d.Background = q.background.at(r)
 	if len(options) > 0 {
 		d.Highlights = []store.O{}
@@ -250,10 +274,22 @@ func (e *Evaluator) tryTransition(index int, ms float64, options store.O, seq ui
 			if node.Back {
 				return nil
 			}
+		} else if q.motion.Shift != (engine.Point{}) {
+			// A slide or cover only translates the two pages.
+			node.Alpha = float32(row.Alphas[0] + row.Alphas[1])
 		} else if row.Alphas[0] > 0 {
 			node.Alpha = float32(row.Alphas[0] * (1 - r))
 		} else {
 			node.Alpha = float32(row.Alphas[1] * r)
+		}
+		if src := row.Page; src != nil {
+			shift, zoom := q.motion.Offset(r, row.Alphas[0] == 0)
+			var x, y [4]float64
+			for j, pt := range src.Corners {
+				x[j] = pt[0] + shift[0] + (pt[0]-q.motion.Center[0])*zoom
+				y[j] = pt[1] + shift[1] + (pt[1]-q.motion.Center[1])*zoom
+			}
+			projectCorners(node, x, y, src.W, src.H)
 		}
 		if i > 0 && d.Nodes[i-1].Z > node.Z {
 			ordered = false

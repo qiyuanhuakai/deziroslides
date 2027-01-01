@@ -1,12 +1,24 @@
 package stage
 
-import "github.com/qiyuanhuakai/deziroslides/internal/store"
+import (
+	"github.com/qiyuanhuakai/deziroslides/internal/engine"
+	"github.com/qiyuanhuakai/deziroslides/internal/store"
+)
+
+// Temporary outputs are owned by the same reservation as the node list.
+// The renderer and speaker may retain a whole slot, never individual
+// fields of a slot that has been returned to the sampler.
+type frameContent struct {
+	style, appearance store.O
+	vertices          *engine.VertexBuffer
+}
 
 // PlaybackBuffer holds transient pose data for one live display slot. The
 // playback owner must not submit this slot again until the last reader of
 // its delta (including the monitor) has finished. Regular SampleDelta and
 // speaker previews never borrow memory, so their lifetime is unrestricted.
 type PlaybackBuffer struct {
+	content       []frameContent
 	program, slot *streamRevision
 	nodes         []Node
 	actions       []store.O
@@ -28,6 +40,9 @@ func (b *PlaybackBuffer) bind(q *poseProgram) {
 		return
 	}
 	b.bindSize(q.identity, len(q.items))
+	if b.content == nil {
+		b.content = make([]frameContent, len(q.items))
+	}
 }
 
 func (b *PlaybackBuffer) bindSize(identity *streamRevision, n int) {

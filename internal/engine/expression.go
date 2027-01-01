@@ -37,16 +37,16 @@ func tooLong(s string) bool {
 func checked(v any) (any, error) {
 	switch x := v.(type) {
 	case bool:
-		return x, nil
+		return v, nil
 	case int:
 		return float64(x), nil
 	case float64:
 		if finite(x) {
-			return x, nil
+			return v, nil
 		}
 	case string:
 		if !tooLong(x) {
-			return x, nil
+			return v, nil
 		}
 	case []any:
 		if len(x) <= 4096 {
@@ -55,7 +55,7 @@ func checked(v any) (any, error) {
 					return nil, errors.New("INVALID_VALUE")
 				}
 			}
-			return x, nil
+			return v, nil
 		}
 	case error:
 		return nil, x
@@ -122,14 +122,21 @@ func Initial(def Object) (any, error) {
 
 type pair [2]float64
 type expression struct {
-	ctx  Context
-	left int
-	err  error
+	// Curve probes supply x and t as one local value. A nested point
+	// evaluation can have a different coordinate in the same context.
+	coordinate any
+	ctx        Context
+	left       int
+	err        error
 }
 
 func Evaluate(expr any, ctx Context) (any, error) {
-	e := expression{ctx: ctx, left: 2048}
-	v := e.scalar(e.read(expr, 0))
+	return evaluateAt(expr, ctx, nil)
+}
+
+func evaluateAt(expr any, ctx Context, coordinate any) (any, error) {
+	e := expression{ctx: ctx, left: 2048, coordinate: coordinate}
+	v := e.scalar(e.read(expr, 0).value())
 	if e.err != nil {
 		return nil, e.err
 	}
@@ -197,7 +204,12 @@ func (e *expression) lookup(x Object) any {
 			v, e.err = c.Point(str(x["pointId"]), str(x["coordinate"]))
 		}
 	case has(x, "input"):
-		v = c.Input[str(x["input"])]
+		key := str(x["input"])
+		if e.coordinate != nil && (key == "x" || key == "t") {
+			v = e.coordinate
+		} else {
+			v = c.Input[key]
+		}
 	case has(x, "datasetId"):
 		table := obj(c.Tables[str(x["datasetId"])])
 		v = obj(find(table, "rows", str(x["rowId"]))["values"])[str(x["columnId"])]
@@ -228,35 +240,64 @@ func same(a, b any) bool {
 	}
 	return a == b
 }
-func (e *expression) read(v any, depth int) any {
+
+// Keep computed numbers on the stack between arithmetic operators.
+// Literals and lookups already carry their interface value. Only
+// consumers that need one (such as concat) box an intermediate result.
+type expressionResult struct {
+	number  float64
+	raw     any
+	numeric bool
+}
+
+func (r expressionResult) value() any {
+	if r.numeric {
+		return r.number
+	}
+	return r.raw
+}
+func (e *expression) result(x float64) expressionResult {
+	if !finite(x) {
+		e.fail("INVALID_VALUE")
+		return expressionResult{}
+	}
+	return expressionResult{number: x, numeric: true}
+}
+func (e *expression) read(v any, depth int) expressionResult {
 	if e.err != nil {
-		return nil
+		return expressionResult{}
 	}
 	e.left--
 	if e.left < 0 || depth > 48 {
-		return e.fail("EXPRESSION_LIMIT")
+		return expressionResult{raw: e.fail("EXPRESSION_LIMIT")}
 	}
 	if b := e.ctx.Budget; b != nil {
 		*b--
 		if *b < 0 {
-			return e.fail("EXPRESSION_LIMIT")
+			return expressionResult{raw: e.fail("EXPRESSION_LIMIT")}
 		}
 	}
 	x, ok := v.(Object)
 	if !ok {
-		return e.check(v)
+		return expressionResult{raw: e.check(v)}
 	}
 	op := str(x["op"])
 	if op == "" {
-		return e.lookup(x)
+		return expressionResult{raw: e.lookup(x)}
 	}
 	args := list(x["args"])
 	if args == nil && has(x, "var") {
 		args = []any{Object{"var": x["var"]}, x["value"]}
 	}
-	read := func(index int) any { return e.read(entry(args, index), depth+1) }
+	read := func(index int) any { return e.read(entry(args, index), depth+1).value() }
 	scalar := func(index int) any { return e.scalar(read(index)) }
-	n := func(index int) float64 { return e.numeric(scalar(index)) }
+	n := func(index int) float64 {
+		r := e.read(entry(args, index), depth+1)
+		if r.numeric {
+			return r.number
+		}
+		return e.numeric(e.scalar(r.raw))
+	}
 	vector := func(index int) pair {
 		p, ok := read(index).(pair)
 		if !ok {
@@ -264,11 +305,11 @@ func (e *expression) read(v any, depth int) any {
 		}
 		return p
 	}
-	makePair := func(x, y float64) any {
+	makePair := func(x, y float64) expressionResult {
 		if !finite(x) || !finite(y) {
-			return e.fail("INVALID_VECTOR")
+			return expressionResult{raw: e.fail("INVALID_VECTOR")}
 		}
-		return pair{x, y}
+		return expressionResult{raw: pair{x, y}}
 	}
 	switch op {
 	case "vec":
@@ -276,7 +317,7 @@ func (e *expression) read(v any, depth int) any {
 	case "vadd", "vsub", "dot":
 		a, b := vector(0), vector(1)
 		if op == "dot" {
-			return e.check(a[0]*b[0] + a[1]*b[1])
+			return e.result(a[0]*b[0] + a[1]*b[1])
 		}
 		if op == "vsub" {
 			b[0], b[1] = -b[0], -b[1]
@@ -286,12 +327,12 @@ func (e *expression) read(v any, depth int) any {
 		a, b := vector(0), n(1)
 		return makePair(a[0]*b, a[1]*b)
 	case "vx":
-		return vector(0)[0]
+		return e.result(vector(0)[0])
 	case "vy":
-		return vector(0)[1]
+		return e.result(vector(0)[1])
 	case "norm":
 		p := vector(0)
-		return e.check(math.Hypot(p[0], p[1]))
+		return e.result(math.Hypot(p[0], p[1]))
 	case "sinRad", "cosRad", "tanRad", "sinDeg", "cosDeg", "tanDeg":
 		theta := n(0)
 		if strings.HasSuffix(op, "Deg") {
@@ -301,92 +342,92 @@ func (e *expression) read(v any, depth int) any {
 			*phases = append(*phases, theta)
 		}
 		if op[:3] == "sin" {
-			return e.check(math.Sin(theta))
+			return e.result(math.Sin(theta))
 		}
 		if op[:3] == "cos" {
-			return e.check(math.Cos(theta))
+			return e.result(math.Cos(theta))
 		}
 		if math.Abs(math.Cos(theta)) < 1e-14 {
-			return e.fail("UNDEFINED_POINT")
+			return expressionResult{raw: e.fail("UNDEFINED_POINT")}
 		}
-		return e.check(math.Tan(theta))
+		return e.result(math.Tan(theta))
 	case "sqrt":
-		return e.check(math.Sqrt(n(0)))
+		return e.result(math.Sqrt(n(0)))
 	case "abs":
-		return math.Abs(n(0))
+		return e.result(math.Abs(n(0)))
 	case "log":
-		return e.check(math.Log(n(0)))
+		return e.result(math.Log(n(0)))
 	case "exp":
-		return e.check(math.Exp(n(0)))
+		return e.result(math.Exp(n(0)))
 	case "pow":
-		return e.check(math.Pow(n(0), n(1)))
+		return e.result(math.Pow(n(0), n(1)))
 	case "atan2Rad":
-		return math.Atan2(n(0), n(1))
+		return e.result(math.Atan2(n(0), n(1)))
 	case "eq", "ne":
-		return same(scalar(0), scalar(1)) == (op == "eq")
+		return expressionResult{raw: same(scalar(0), scalar(1)) == (op == "eq")}
 	case "gt":
-		return n(0) > n(1)
+		return expressionResult{raw: n(0) > n(1)}
 	case "lt":
-		return n(0) < n(1)
+		return expressionResult{raw: n(0) < n(1)}
 	case "gte":
-		return n(0) >= n(1)
+		return expressionResult{raw: n(0) >= n(1)}
 	case "lte":
-		return n(0) <= n(1)
+		return expressionResult{raw: n(0) <= n(1)}
 	case "not":
-		return !truth(scalar(0))
+		return expressionResult{raw: !truth(scalar(0))}
 	case "and", "or":
 		or := op == "or"
 		for i := range args {
 			if truth(read(i)) == or || e.err != nil {
-				return or
+				return expressionResult{raw: or}
 			}
 		}
-		return !or
+		return expressionResult{raw: !or}
 	case "if":
 		if truth(scalar(0)) {
-			return read(1)
+			return e.read(entry(args, 1), depth+1)
 		}
-		return read(2)
+		return e.read(entry(args, 2), depth+1)
 	case "add":
-		return e.check(n(0) + n(1))
+		return e.result(n(0) + n(1))
 	case "sub":
-		return e.check(n(0) - n(1))
+		return e.result(n(0) - n(1))
 	case "mul":
-		return e.check(n(0) * n(1))
+		return e.result(n(0) * n(1))
 	case "div":
 		d := n(1)
 		if d == 0 {
-			return e.fail("DIVIDE_BY_ZERO")
+			return expressionResult{raw: e.fail("DIVIDE_BY_ZERO")}
 		}
-		return e.check(n(0) / d)
+		return e.result(n(0) / d)
 	case "min":
-		return math.Min(n(0), n(1))
+		return e.result(math.Min(n(0), n(1)))
 	case "max":
-		return math.Max(n(0), n(1))
+		return e.result(math.Max(n(0), n(1)))
 	case "contains":
 		a, b := list(scalar(0)), scalar(1)
 		s, ok := b.(string)
-		return ok && slices.Contains(a, any(s))
+		return expressionResult{raw: ok && slices.Contains(a, any(s))}
 	case "count":
 		if a, ok := scalar(0).([]any); ok {
-			return float64(len(a))
+			return e.result(float64(len(a)))
 		}
-		return e.fail("INVALID_VALUE")
+		return expressionResult{raw: e.fail("INVALID_VALUE")}
 	case "concat":
 		var sb strings.Builder
 		for i := range args {
 			s := text(read(i))
 			if sb.Len()+len(s) > 4*65536 || e.err != nil {
-				return e.fail("EXPRESSION_LIMIT")
+				return expressionResult{raw: e.fail("EXPRESSION_LIMIT")}
 			}
 			sb.WriteString(s)
 		}
 		if tooLong(sb.String()) {
-			return e.fail("EXPRESSION_LIMIT")
+			return expressionResult{raw: e.fail("EXPRESSION_LIMIT")}
 		}
-		return sb.String()
+		return expressionResult{raw: sb.String()}
 	default:
-		return e.fail("INVALID_OPERATOR")
+		return expressionResult{raw: e.fail("INVALID_OPERATOR")}
 	}
 }
 

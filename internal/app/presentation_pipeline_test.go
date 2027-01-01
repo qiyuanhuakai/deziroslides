@@ -177,16 +177,21 @@ func TestLiveCaptureBounds(t *testing.T) {
 	if s.refreshMonitor(t0.Add(liveBudget), true) || !s.refreshMonitor(t0.Add(liveBudget), false) || !s.refreshMonitor(t0.Add(90*time.Millisecond), true) {
 		t.Fatal("preview rate / forced stop")
 	}
-	s.paintTime = 10 * time.Millisecond
+	s.paintTime = 3 * time.Millisecond
+	s.sampleTime = 2 * time.Millisecond
 	if !s.refreshMonitor(t0.Add(liveBudget), true) {
 		t.Fatal("monitor failed to recover")
+	}
+	s.sampleTime = 6 * time.Millisecond
+	if liveBudget != time.Second/120 || s.refreshMonitor(t0.Add(playbackInterval), true) {
+		t.Fatal("monitor exceeded the frame work budget")
 	}
 	for i := range 414 {
 		req := t0.Add(time.Duration(i) * time.Second / 60)
 		v := &liveSample{sampleJob: sampleJob{request: uint64(i + 1), at: req, epoch: 7, options: O{"text": "private message"}, key: sampleKey{scene: "private scene", status: "playing", direction: "forward", ms: float64(i)}}, began: req.Add(time.Millisecond), finished: req.Add(6 * time.Millisecond), accepted: req.Add(7 * time.Millisecond)}
 		v.stats.Sequence = uint64(i + 1)
 		v.stats.Bytes = 256
-		tr.painted(v, req.Add(8*time.Millisecond), req.Add(11*time.Millisecond), ui.Rect{W: 1280, H: 720}, 1.5, true, stage.TraceStats{Hits: 4}, true)
+		tr.painted(v, req.Add(8*time.Millisecond), req.Add(11*time.Millisecond), ui.Rect{W: 1280, H: 720}, 1.5, true, stage.TraceStats{Hits: 4}, stage.StreamStats{Paths: 3}, true)
 	}
 	recent := tr.recent()
 	if len(recent) != 360 || recent[0].Request != 55 || recent[359].Request != 414 || recent[0].Physical != [2]int{1920, 1080} {

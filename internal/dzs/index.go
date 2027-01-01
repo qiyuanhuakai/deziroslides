@@ -162,6 +162,11 @@ func (a *Archive) readIndex(recovering bool) error {
 }
 
 func (a *Archive) Record(row Object) (Object, error) { return a.record(row, ordinary) }
+
+// EditorScene uses the same compact motion decoder on first paint and
+// during background indexing. General-purpose Record returns mutable JSON.
+func (a *Archive) EditorScene(row Object) (Object, error) { return a.record(row, sceneField) }
+
 func (a *Archive) record(row Object, at recordField) (Object, error) {
 	name := str(row["path"])
 	if !numbered.MatchString(name) {

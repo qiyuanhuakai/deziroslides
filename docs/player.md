@@ -4,7 +4,7 @@
 
 ## 离线试放
 
-可直接下载 [DeziroSlides.html](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0-rc.5/DeziroSlides.html)，也可以用 go.mod 指定的 Go 工具链和 Node.js 22 在仓库根目录构建。
+可直接下载 [DeziroSlides.html](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0-rc.6/DeziroSlides.html)，也可以用 go.mod 指定的 Go 工具链和 Node.js 22 在仓库根目录构建。
 
 ```sh
 npm ci --prefix frontend

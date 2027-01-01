@@ -418,21 +418,6 @@ type vertex struct {
 }
 
 func xy(x, y float64) vertex { return vertex{x: x, y: y} }
-func localPoints(box Object, pts []vertex) []any {
-	out := make([]any, len(pts))
-	x, y, w, h := num(box["x"], 0), num(box["y"], 0), num(box["w"], 1), num(box["h"], 1)
-	for i, p := range pts {
-		v := Object{"x": (p.x - x) / w, "y": (p.y - y) / h}
-		if p.move {
-			v["move"] = true
-		}
-		if p.close {
-			v["close"] = true
-		}
-		out[i] = v
-	}
-	return out
-}
 func merge(base, patch Object) Object {
 	v := maps.Clone(base)
 	if v == nil {

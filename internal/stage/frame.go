@@ -38,6 +38,7 @@ type Pane struct {
 
 type Comparison = engine.Comparison
 type Node struct {
+	faceID        *faceVersion   // immutable local drawing, independent of the projected pose
 	Equation      *Equation      `json:"-"`
 	EditingSource bool           `json:"-"`
 	Geometry      *ShapeGeometry `json:"geometry,omitempty"`
@@ -141,11 +142,12 @@ type Frame struct {
 // depth, including when a wire or master layer is added or removed.
 type Delta struct {
 	Frame
-	receipt  *streamReceipt
-	Sequence uint64   `json:"sequence"`
-	Base     uint64   `json:"base"`
-	Order    []string `json:"order"`
-	View     struct {
+	movingPage bool // Live page translation/zoom raster hint, never part of the document.
+	receipt    *streamReceipt
+	Sequence   uint64   `json:"sequence"`
+	Base       uint64   `json:"base"`
+	Order      []string `json:"order"`
+	View       struct {
 		Zoom   float32    `json:"zoom"`
 		Center [2]float32 `json:"center"`
 	} `json:"view"`

@@ -214,3 +214,80 @@ func TestDenseInstanceBufferGrowth(t *testing.T) {
 		}
 	}
 }
+
+func TestCoverageProgramIdentity(t *testing.T) {
+	r := &Renderer{}
+	var a, b scene.Effect
+	a.HLSL.Source, b.HLSL.Source = "trace"+PaddedTileMarker, "path"+PaddedTileMarker
+	ta, tb := r.screenProgram(&a), r.screenProgram(&b)
+	if ta == tb || ta == &a || tb == &b || ta.HLSL.Source != "trace"+paddedVariant || tb.HLSL.Source != "path"+paddedVariant {
+		t.Fatal("incorrect specialized program")
+	}
+	for range 200 {
+		if r.screenProgram(&a) != ta || r.screenProgram(&b) != tb {
+			t.Fatal("alternation invalidated a compiled effect")
+		}
+	}
+	if len(r.tile) != 2 || a.HLSL.Source != "trace"+PaddedTileMarker || b.HLSL.Source != "path"+PaddedTileMarker {
+		t.Fatal("programs changed or grew")
+	}
+}
+
+func TestIdleImageUsesFrameTexture(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	s := gputest.Scene()
+	r := newRendererFor(t, s)
+	defer r.Release()
+	drawAndCompare(t, "window frame", r, s)
+	if r.Software() {
+		t.Skip("hardware warm-up is disabled for WARP")
+	}
+	img := scene.NewImageRGBA(32, 32, make([]byte, 32*32*4))
+	if r.PrepareImage(nil) || r.PrepareImage(&scene.Image{W: 32, H: 32, Scene: s}) ||
+		r.PrepareImage(&scene.Image{W: 4, H: 4, Pix: []byte{1}}) ||
+		r.PrepareImage(&scene.Image{W: 4096, H: 4096, Pix: []byte{1}}) {
+		t.Fatal("invalid speculative upload")
+	}
+	if !r.PrepareImage(img) {
+		t.Fatal("idle upload was rejected")
+	}
+	view := r.images[img.ID()]
+	if view == nil || r.imageView(img) == 0 || view != r.images[img.ID()] {
+		t.Fatal("new texture created for first draw")
+	}
+}
+
+func TestIdleGlyphsFollowMaskGeneration(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	s := gputest.Scene()
+	r := newRendererFor(t, s)
+	defer r.Release()
+	drawAndCompare(t, "before priming", r, s)
+	if r.Software() {
+		t.Skip("glyph preparation requires hardware")
+	}
+	a := s.MaskAtlas
+	if a == nil || r.mask.tex == 0 {
+		t.Fatal("missing test mask")
+	}
+	v, tex := r.mask.ver, r.mask.tex
+	a.Put(0, 0, 1, 1, []byte{a.Pix[0]}, 1)
+	r.PrepareGlyphs(nil)
+	r.PrepareGlyphs(scene.NewAtlas(1, a.W, a.H))
+	if r.mask.ver != v {
+		t.Fatal("uploaded to a different atlas")
+	}
+	r.PrepareGlyphs(a)
+	if r.mask.ver != a.Version() || r.mask.tex != tex {
+		t.Fatal("existing atlas was not updated in place")
+	}
+	drawAndCompare(t, "after priming", r, s)
+	gen := r.mask.gen
+	a.Reset()
+	r.PrepareGlyphs(a)
+	if gen != r.mask.gen || r.mask.tex != tex {
+		t.Fatal("idle preparation rebuilt a repacked atlas")
+	}
+}

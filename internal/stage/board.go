@@ -314,7 +314,15 @@ func (r *Renderer) paintFrame(p *ui.Painter, f *Frame, alpha float32, marks []st
 }
 
 func (r *Renderer) paintNodes(p *ui.Painter, f *Frame, alpha float32, marks []store.O, view ui.Matrix) {
+	// One invocation owns this scratch node. Transforms and clips
+	// execute immediately. A replayable canvas copies its input in
+	// layer before recording. Nested groups have independent scratch.
+	var scratch *Node
 	for i := 0; i < len(f.Nodes); {
+		if j := r.paintPathRun(p, f, i, alpha, marks, view); j > i {
+			i = j
+			continue
+		}
 		if j := r.paintVectorRun(p, f, i, alpha, marks, view); j > i {
 			i = j
 			continue
@@ -332,9 +340,12 @@ func (r *Renderer) paintNodes(p *ui.Painter, f *Frame, alpha float32, marks []st
 		// can acquire local alpha, an anchor, equation state or blur.
 		q := n
 		if alpha != 1 || n.Spawn != nil || len(n.Motion) != 0 || !plainShapeFace(n) {
-			local := *n
-			local.Alpha *= alpha
-			q = &local
+			if scratch == nil {
+				scratch = new(Node)
+			}
+			*scratch = *n
+			scratch.Alpha *= alpha
+			q = scratch
 		}
 		if n.Kind == "edge" {
 			r.wire(p, q)

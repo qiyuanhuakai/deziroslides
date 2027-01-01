@@ -28,12 +28,17 @@ func checkShapePath(a O, st, prev State, path string) error {
 			return issue("MOTION_KEY_TIME", at+"/t", Str(a["id"]))
 		}
 		last = t
-		pts := List(k["points"])
-		total += len(pts)
-		if total > 8192 || len(pts) < 2 || len(pts) > 512 {
+		n := pointCount(k["points"])
+		total += n
+		if total > 8192 || n < 2 || n > 512 {
 			return issue("MOTION_PATH", at+"/points")
 		}
+		// A packed key has only x,y, so all its vertices form one contour.
+		pts, plain := k["points"].([]any)
 		count, size := 0, 0
+		if !plain {
+			count = 1
+		}
 		for j, point := range pts {
 			v := Obj(point)
 			if v["move"] == true && size > 0 {

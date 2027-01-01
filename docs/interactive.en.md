@@ -2,7 +2,7 @@
 
 [中文](interactive.md) · [CLI](cli.md) · [MCP](mcp.md)
 
-In **v0.5.0-rc.5**, choose **Insert → Interactive lessons** to add an editable slide to your deck. To try the editor in a separate document, run this command in an empty directory and open the result.
+In **v0.5.0-rc.6**, choose **Insert → Interactive lessons** to add an editable slide to your deck. To try the editor in a separate document, run this command in an empty directory and open the result.
 
 ```sh
 dzs new sine.dzs --example sine --language en

@@ -32,6 +32,8 @@ const components = {
     "scripts/mygo/coverage_windows.go.in",
   "internal/gpu/d3d11/images_windows_test.go":
     "scripts/mygo/images_windows_test.go.in",
+  "internal/gpu/d3d11/projection_windows.go":
+    "scripts/mygo/projection_windows.go.in",
   "internal/gpu/d3d11/instances_windows.go":
     "scripts/mygo/instances_windows.go.in",
   "internal/gpu/vulkan/preference_linux.go": "scripts/mygo/adapter_linux.go.in",
@@ -139,7 +141,7 @@ function extend(root) {
     "ui/paint.go",
     [
       "type Painter struct {",
-      "type Painter struct {\n viewportTextScale float32",
+      "type Painter struct {\n viewportTextScale float32\n movingPage bool",
     ],
     ["e.finishSpills()", "e.measuredFinishSpills()"],
   );

@@ -58,19 +58,18 @@ func (it *poseItem) compileEdit(t *store.Track) (poseEdit, bool) {
 	return e, true
 }
 
-func (c *poseColors) at(r float64) store.O {
+func (c *poseColors) apply(dst store.O, r float64) {
 	if r >= 1 {
-		return c.to
+		maps.Copy(dst, c.to)
+		return
 	}
-	if r <= 0 {
-		return c.from
+	maps.Copy(dst, c.from)
+	if r > 0 {
+		for i := range c.changes {
+			v := &c.changes[i]
+			dst[v.Key] = v.at(r)
+		}
 	}
-	result := maps.Clone(c.from)
-	for i := range c.changes {
-		v := &c.changes[i]
-		result[v.Key] = v.at(r)
-	}
-	return result
 }
 
 // Only the trigger is visible to the renderer. The presenter still owns

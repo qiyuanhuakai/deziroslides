@@ -86,7 +86,7 @@ func TestTraceCoverage(t *testing.T) {
 					case 0:
 						p.Transform(n.Matrix().Then(pose), func() { traceLine(p, n, m, tracePath(n, m)) })
 					case 1:
-						p.ImageRegion(c.composite(c.draws, pose, w, h), ui.Rect{}, b)
+						p.ImageRegion(c.composite(c.draws, pose, w, h, nil), ui.Rect{}, b)
 					case 2:
 						c.record(p, c.draws, ui.Identity, pose)
 					}
@@ -202,7 +202,7 @@ func TestTracePrimerAndScope(t *testing.T) {
 	}
 	r.PrewarmTraces = true
 	r.Render(d, 132, 88)
-	wait := func(w *traceWarm) {
+	wait := func(w *warmBatch) {
 		t.Helper()
 		if w == nil {
 			t.Fatal("missing speculative batch")

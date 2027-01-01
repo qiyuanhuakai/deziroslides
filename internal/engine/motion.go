@@ -123,11 +123,7 @@ func (d *Deck) motion(f Frame, cues []cue, index int, ms float64, delayed func(s
 				if m.future || m.cue.shape == nil {
 					continue
 				}
-				if truth(a["reverse"]) {
-					r = 1 - r
-				}
-				geometry := m.cue.shape.at(r, num(o["w"], 0), num(o["h"], 0))
-				geometry["motionId"], geometry["fraction"] = a["id"], r
+				geometry := m.cue.shape.geometry(a, r, num(o["w"], 0), num(o["h"], 0))
 				if truth(geometry["empty"]) {
 					patch(s, id, Object{"visible": false})
 					continue

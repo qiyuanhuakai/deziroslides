@@ -27,6 +27,14 @@ func CompactMotionPaths(action O) {
 			}
 		}
 	}
+	for _, v := range List(action["shapeKeys"]) {
+		key := Obj(v)
+		if rows, ok := key["points"].([]any); ok {
+			if p := trajectory.PackVertices(rows); p != nil {
+				key["points"] = p
+			}
+		}
+	}
 }
 
 func compactScene(scene O) {
@@ -46,6 +54,34 @@ func compactPaths(d O, only string) {
 		}
 	}
 }
+
+// UnitVertices has already checked the required coordinates, their bounds,
+// the absence of any extra keys and the array length. Keep the schema's
+// minimum number of points in its view without expanding dense tracks.
+// Tuples with handles and subpaths always retain their original diagnostics.
+func shapeSchemaView(keys []any) []any {
+	var view []any
+	for i, row := range keys {
+		key := Obj(row)
+		p, ok := key["points"].(*trajectory.Path)
+		if !ok {
+			continue
+		}
+		if view == nil {
+			view = slices.Clone(keys)
+		}
+		k := maps.Clone(key)
+		if p.UnitVertices() {
+			k["points"] = checkedVertices
+		} else {
+			k["points"] = p.JSONList()
+		}
+		view[i] = k
+	}
+	return view
+}
+
+var checkedVertices = []any{O{"x": 0., "y": 0.}, O{"x": 1., "y": 1.}}
 
 // A packed array consists entirely of numeric rows checked by trajectory.Pack.
 // Only omit the item checks in that case. Present original values on errors
@@ -68,6 +104,10 @@ func pathSchemaView(d O) O {
 			for m, item := range actions {
 				action := Obj(item)
 				var next O
+				if keys := shapeSchemaView(List(action["shapeKeys"])); keys != nil {
+					next = maps.Clone(action)
+					next["shapeKeys"] = keys
+				}
 				for _, k := range coordinateFields {
 					p, packed := action[k].(*trajectory.Path)
 					if !packed {

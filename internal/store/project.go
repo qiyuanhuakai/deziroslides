@@ -117,6 +117,9 @@ func IsJSONFile(f *os.File) bool {
 }
 func OpenProject(path string, full bool) (*Project, error) { return OpenProjectMode(path, full, false) }
 func OpenProjectMode(path string, full, inspectMismatch bool) (*Project, error) {
+	return openProject(path, full, inspectMismatch, false)
+}
+func openProject(path string, full, inspectMismatch, compact bool) (*Project, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return nil, issue("OPEN_FAILED", "/file")
@@ -200,7 +203,7 @@ func OpenProjectMode(path string, full, inspectMismatch bool) (*Project, error) 
 	if mismatch != nil && (!inspectMismatch || !dzs.Is(mismatch, "KIND_MISMATCH")) {
 		return nil, mismatch
 	}
-	p, e := compileArchive(a, full)
+	p, e := compileRecords(a, full, nil, compact)
 	if e != nil {
 		return nil, e
 	}
@@ -229,10 +232,6 @@ func (p *Project) SingleCanvas() (*Plan, error) {
 		delete(d, key)
 	}
 	return Compile(d)
-}
-
-func compileArchive(a *dzs.Archive, full bool) (*Plan, error) {
-	return compileReadback(a, full, nil)
 }
 
 // A write must pass exactly the same decoder, media, dependency and schema

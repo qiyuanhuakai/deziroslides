@@ -3,11 +3,18 @@ package app
 import "github.com/qiyuanhuakai/deziroslides/internal/graphics"
 
 type gpuSummary struct {
-	Last                                                       *graphics.Frame
-	SpillPaths, SpillPixels                                    uint64
-	SpillUS, FinishSpillsUS, UploadBytes, UploadUS             int64
-	Submit, Present, CrossPresent, LocalPresent, FlipIntervals distribution
-	CrossAdapterSubmits                                        int
+	ObservedFrames, SpillFrames                                             int
+	StreamPaths, StreamSegments, StreamSpans, StreamDraws, StreamOverBudget int
+	BeforePresent                                                           distribution
+	OverBeforePresent                                                       int
+	Work                                                                    distribution
+	WorkP99US                                                               int64
+	Over120Hz                                                               int
+	Last                                                                    *graphics.Frame
+	SpillPaths, SpillPixels                                                 uint64
+	SpillUS, FinishSpillsUS, UploadBytes, UploadUS                          int64
+	Submit, Present, CrossPresent, LocalPresent, FlipIntervals              distribution
+	CrossAdapterSubmits                                                     int
 }
 
 // Restrict the interval to reports with matching refresh and timestamp
@@ -15,7 +22,7 @@ type gpuSummary struct {
 // A submission timestamp or timer tick cannot fill in a missing flip.
 func graphicsStats(rows []liveFrameStats) gpuSummary {
 	var g gpuSummary
-	var times, flips, calls, cross, local []int64
+	var times, flips, calls, cross, local, work, beforePresent []int64
 	var last *graphics.Frame
 	var run, epoch uint64
 	known := map[uint32]bool{}
@@ -25,6 +32,15 @@ func graphicsStats(rows []liveFrameStats) gpuSummary {
 			continue
 		}
 		g.Last = f
+		g.ObservedFrames++
+		if f.SpillPaths > 0 {
+			g.SpillFrames++
+		}
+		g.StreamPaths += r.Paths.Paths
+		g.StreamSegments += r.Paths.Segments
+		g.StreamSpans += r.Paths.Spans
+		g.StreamDraws += r.Paths.Draws
+		g.StreamOverBudget += r.Paths.OverBudget
 		g.SpillPaths += f.SpillPaths
 		g.SpillPixels += f.SpillPixels
 		g.SpillUS += f.SpillUS
@@ -33,6 +49,24 @@ func graphicsStats(rows []liveFrameStats) gpuSummary {
 		g.UploadUS += f.UploadUS
 		if f.Submitted && !f.Deferred {
 			times = append(times, f.SubmitUS)
+			// Work on one submitted frame, irrespective of scheduling gaps.
+			// Present and uploads are already inside SubmitUS. This is neither
+			// measured display cadence nor GPU execution time.
+			us := r.FinishedUS - r.StartedUS + r.PaintEndUS - r.PaintStartUS + f.FinishSpillsUS + f.SubmitUS
+			work = append(work, us)
+			// This diagnostic separates the platform Present call from
+			// app-side work. It does not subtract scheduling or driver time.
+			other := us
+			if f.PresentCalled {
+				other -= min(f.SubmitUS, f.PresentUS)
+			}
+			beforePresent = append(beforePresent, other)
+			if other > liveBudget.Microseconds() {
+				g.OverBeforePresent++
+			}
+			if us > liveBudget.Microseconds() {
+				g.Over120Hz++
+			}
 			if f.PresentCalled {
 				calls = append(calls, f.PresentUS)
 				if f.OutputKnown {
@@ -64,6 +98,11 @@ func graphicsStats(rows []liveFrameStats) gpuSummary {
 		last = f
 	}
 	g.Submit = liveDistribution(times)
+	g.BeforePresent = liveDistribution(beforePresent)
+	g.Work = liveDistribution(work)
+	if n := len(work); n > 0 {
+		g.WorkP99US = work[(99*n+99)/100-1]
+	}
 	g.Present = liveDistribution(calls)
 	g.LocalPresent = liveDistribution(local)
 	g.CrossPresent = liveDistribution(cross)

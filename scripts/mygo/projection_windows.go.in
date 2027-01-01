@@ -1,0 +1,44 @@
+package d3d11
+
+import (
+	"runtime"
+	"sync"
+
+	"github.com/egoist/mygo/internal/scene"
+)
+
+// Drivers can defer native code generation until the very first draw.
+// The general pixel shader covers transformed images, clips and masks.
+// Prepare it at most once, while an animated document is being indexed.
+// An actual draw on the shared device retires the request as well.
+var projection sync.Once
+
+func (r *Renderer) PrepareProjection() {
+	if !r.warp {
+		projection.Do(func() { go drawProjection() })
+	}
+}
+
+// Frames owns a separate immediate context. Never submit anything on
+// the window context from this goroutine. No window renderer, document,
+// or textures from the caller survive the request.
+func drawProjection() {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	f, err := NewFrames(8, 8)
+	if err != nil {
+		return
+	}
+	defer f.Release()
+	if f.Software() {
+		return
+	}
+	s := &scene.Scene{Width: 8, Height: 8, Ops: []scene.Op{{
+		Kind: scene.OpImage, Rect: scene.Rect{W: 4, H: 4},
+		Image: scene.NewImageRGBA(1, 1, make([]byte, 4)), Src: scene.Rect{W: 1, H: 1},
+		Transform: scene.Matrix(1, .25, 0, 1, 1, 1), Opacity: 1,
+	}}}
+	if f.Draw(s) == nil {
+		_ = f.Read(make([]byte, 8*8*4), 8, 8)
+	}
+}

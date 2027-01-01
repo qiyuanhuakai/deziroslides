@@ -290,3 +290,39 @@ func TestMotionRegistryIsolation(t *testing.T) {
 		t.Fatal("missing source accepted")
 	}
 }
+
+func TestStreamGeometryComparison(t *testing.T) {
+	makeNode := func() *Node {
+		return &Node{ID: "a", Kind: "shape", Text: "label", Style: store.O{"color": "red"}, Geometry: &ShapeGeometry{
+			Ops: [][]float32{{0, 0, 0}, {1, 10, 8}}, Ports: [][2]float32{{0, 0}, {1, 1}}, Grips: []ShapeGrip{{Key: "corner", X: 8}}, Open: true,
+		}}
+	}
+	old := makeNode()
+	for i, change := range []func(*Node){
+		func(n *Node) {},
+		func(n *Node) { n.Text = "other" },
+		func(n *Node) { n.Style["color"] = "blue" },
+		func(n *Node) { n.Geometry.Ops[1][1]++ },
+		func(n *Node) { n.Geometry.Ports[0][0] = .5 },
+		func(n *Node) { n.Geometry.Grips[0].X++ },
+		func(n *Node) { n.Geometry.Open = false },
+		func(n *Node) { n.Geometry.Insets[0] = 1 },
+		func(n *Node) { n.Geometry = nil },
+		func(n *Node) { n.Geometry.Ops = nil },
+		func(n *Node) { n.Geometry.Ops[1] = nil },
+		func(n *Node) { n.Box[2]++ },
+	} {
+		n := makeNode()
+		change(n)
+		want := reflect.DeepEqual(old, n)
+		if samePaintNode(old, n) != want || !reflect.DeepEqual(old, makeNode()) {
+			t.Fatalf("unexpected geometry reuse for case %d", i)
+		}
+	}
+	old.Geometry.Ops = nil
+	n := makeNode()
+	n.Geometry.Ops = [][]float32{}
+	if samePaintNode(old, n) {
+		t.Fatal("nil and empty commands must stay distinct")
+	}
+}

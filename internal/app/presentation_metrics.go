@@ -14,6 +14,7 @@ import (
 // The capture contains numeric timing and rendering data only. In particular
 // it does not keep a plan, scene ID, object text, event payload or pixels.
 type liveFrameStats struct {
+	Components                                                               stage.ComponentStats
 	Step                                                                     int
 	Epoch                                                                    uint64
 	Graphics                                                                 *graphics.Frame `json:"graphics,omitempty"`
@@ -32,6 +33,7 @@ type liveFrameStats struct {
 	LocateUS, MotionUS, ProjectionUS, NodesUS, DiffUS, EncodeUS              int64
 	ProcessAllocation, ProcessGC                                             uint64
 	Traces                                                                   stage.TraceStats
+	Paths                                                                    stage.StreamStats
 }
 
 type distribution struct {
@@ -108,7 +110,7 @@ func (t *liveTrace) monitor(seq uint64, cost time.Duration) {
 		}
 	}
 }
-func (t *liveTrace) painted(v *liveSample, began, end time.Time, box ui.Rect, scale float32, acc bool, tr stage.TraceStats, dual bool) {
+func (t *liveTrace) painted(v *liveSample, began, end time.Time, box ui.Rect, scale float32, acc bool, tr stage.TraceStats, paths stage.StreamStats, dual bool) {
 	s := v.stats
 	physical := func(x float32) int { return int(math.Round(float64(x * scale))) }
 	us := func(at time.Time) int64 { return at.Sub(t.start).Microseconds() }
@@ -120,7 +122,7 @@ func (t *liveTrace) painted(v *liveSample, began, end time.Time, box ui.Rect, sc
 		EvaluationUS: s.Evaluate.Microseconds(), DecodeUS: s.Decode.Microseconds(), Detailed: s.Detailed,
 		LocateUS: s.Locate.Microseconds(), MotionUS: s.Motion.Microseconds(), ProjectionUS: s.Projection.Microseconds(),
 		NodesUS: s.Nodes.Microseconds(), DiffUS: s.Diff.Microseconds(), EncodeUS: s.Encode.Microseconds(),
-		ProcessAllocation: v.allocated, ProcessGC: v.collections, Traces: tr,
+		ProcessAllocation: v.allocated, ProcessGC: v.collections, Traces: tr, Paths: paths, Components: s.Components,
 	}
 	if !v.input.IsZero() {
 		f.InputUS = end.Sub(v.input).Microseconds()

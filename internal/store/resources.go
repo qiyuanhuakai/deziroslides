@@ -585,6 +585,21 @@ func RenderIdentity(a O) string {
 	return ""
 }
 
+// RenderSize bounds speculative reads without opening the source. For an
+// inline resource the length of its encoded text is a conservative bound.
+func RenderSize(a O) int64 {
+	if wrapped, ok := a["data"].(renderAsset); ok {
+		a = wrapped.record
+	}
+	switch v := a["data"].(type) {
+	case *dzs.Blob:
+		return v.Size()
+	case string:
+		return int64(len(v))
+	}
+	return 0
+}
+
 // RenderBytes opens the same vetted resource supplied to the public player.
 // Keep the backing blob pinned while a decoder is reading the slice.
 func RenderBytes(a O) ([]byte, func(), error) {

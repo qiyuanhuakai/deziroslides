@@ -4,6 +4,8 @@ import (
 	"math"
 	"slices"
 	"sort"
+
+	"github.com/qiyuanhuakai/deziroslides/internal/trajectory"
 )
 
 // Point and Bezier use presentation coordinates except inside normalized
@@ -152,6 +154,9 @@ func contours(key Object) []contour {
 	return out
 }
 func grow(c contour, n int) []knot {
+	if len(c.v) == n {
+		return c.v
+	}
 	pts := make([]knot, len(c.v), n)
 	copy(pts, c.v)
 	for len(pts) < n {
@@ -365,11 +370,67 @@ type shapeProgram struct {
 	keys   []any
 	shapes [][]contour
 	spans  [][]shapePair
+	rings  []*trajectory.Path
+	closed bool
 }
 
+// Authored vertex correspondence lets us share the key storage directly.
+// No matching, growing or arc-length tables are needed in that case. Winding
+// normalization must match contours even when the user fixes vertex zero.
+func fixedContours(keys []any) *shapeProgram {
+	p := &shapeProgram{keys: keys, closed: truth(obj(keys[0])["closed"]), rings: make([]*trajectory.Path, len(keys))}
+	for i, key := range keys {
+		k := obj(key)
+		if i > 0 && !truth(k["keepStart"]) || truth(k["closed"]) != p.closed || k["trim"] != nil || k["order"] != nil {
+			return nil
+		}
+		points, ok := k["points"].(*trajectory.Path)
+		if !ok || points.Fields() != "xy" || i > 0 && points.Len() != p.rings[0].Len() {
+			return nil
+		}
+		if p.closed {
+			area := 0.
+			for j := range points.Len() {
+				n := (j + 1) % points.Len()
+				area += (points.At(j, 0)*points.At(n, 1) - points.At(n, 0)*points.At(j, 1)) / 2
+			}
+			if area < 0 {
+				points = points.ReverseRing()
+			}
+		}
+		p.rings[i] = points
+	}
+	return p
+}
+
+// CompileVertexTween binds the same fixed-correspondence interpolation as
+// Deck for a prepared native layer. Curves, reordering, trimming and
+// varying vertex counts remain with the general shape program.
+func CompileVertexTween(spec Object) *VertexTween {
+	keys := list(spec["shapeKeys"])
+	if len(keys) < 2 {
+		return nil
+	}
+	p := fixedContours(keys)
+	if p == nil {
+		return nil
+	}
+	return &VertexTween{program: p, id: spec["id"], reverse: truth(spec["reverse"])}
+}
+func (p *shapeProgram) geometry(spec Object, r, w, h float64) Object {
+	if truth(spec["reverse"]) {
+		r = 1 - r
+	}
+	geometry := p.at(r, w, h)
+	geometry["motionId"], geometry["fraction"] = spec["id"], r
+	return geometry
+}
 func compileShape(keys []any) *shapeProgram {
 	if len(keys) < 2 {
 		return nil
+	}
+	if fixed := fixedContours(keys); fixed != nil {
+		return fixed
 	}
 	p := &shapeProgram{keys: keys, shapes: [][]contour{contours(obj(keys[0]))}}
 	for i := 1; i < len(keys); i++ {
@@ -406,14 +467,21 @@ func compileShape(keys []any) *shapeProgram {
 	}
 	return p
 }
-func (p *shapeProgram) at(t, w, h float64) Object {
+func (p *shapeProgram) interval(t float64) (int, float64) {
 	t = unit(t)
-	i := 0
-	for i < len(p.keys)-2 && num(obj(p.keys[i+1])["t"], 0) < t {
-		i++
-	}
+	// Find the interval on the left of an exact interior key. A seek
+	// must produce the same path regardless of the previous sample.
+	i := sort.Search(len(p.keys)-2, func(k int) bool { return num(obj(p.keys[k+1])["t"], 0) >= t })
 	a, b := obj(p.keys[i]), obj(p.keys[i+1])
 	r := unit((t - num(a["t"], 0)) / max(1e-12, num(b["t"], 1)-num(a["t"], 0)))
+	return i, r
+}
+func (p *shapeProgram) at(t, w, h float64) Object {
+	i, r := p.interval(t)
+	if p.rings != nil {
+		return Object{"points": p.rings[i].Between(p.rings[i+1], r), "closed": p.closed}
+	}
+	a, b := obj(p.keys[i]), obj(p.keys[i+1])
 	var paths []contour
 	switch {
 	case r <= 0:
@@ -449,4 +517,37 @@ func (p *shapeProgram) at(t, w, h float64) Object {
 		}
 	}
 	return Object{"points": pts, "closed": closed}
+}
+
+// VertexTween is immutable. Slot ownership is supplied at sample time.
+type VertexTween struct {
+	program *shapeProgram
+	id      any
+	reverse bool
+}
+
+// VertexBuffer stores only outputs for the current owner. No old frame
+// is searched by ID or by time. A nil destination produces owned values.
+type VertexBuffer struct {
+	points trajectory.Output
+	data   Object
+	shape  ShapeGeometry
+}
+
+func (v *VertexTween) Sample(t, w, h float64, dst *VertexBuffer) (Object, *ShapeGeometry) {
+	if dst == nil {
+		dst = &VertexBuffer{}
+	}
+	if v.reverse {
+		t = 1 - t
+	}
+	i, r := v.program.interval(t)
+	path := dst.points.Interpolate(v.program.rings[i], v.program.rings[i+1], r)
+	if dst.data == nil {
+		dst.data = make(Object, 4)
+	}
+	dst.data["points"], dst.data["closed"] = path, v.program.closed
+	dst.data["motionId"], dst.data["fraction"] = v.id, t
+	setLineVertices(&dst.shape, path, w, h, v.program.closed)
+	return dst.data, &dst.shape
 }

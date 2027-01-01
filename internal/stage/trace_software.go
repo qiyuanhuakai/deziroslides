@@ -33,9 +33,14 @@ func traceBounds(m ui.Matrix, x, y, w, h float32) image.Rectangle {
 	return image.Rect(int(math.Floor(float64(x0))), int(math.Floor(float64(y0))), int(math.Ceil(float64(x1))), int(math.Ceil(float64(y1))))
 }
 
-func (c *traceCache) composite(draws []traceDraw, view ui.Matrix, w, h int) *ui.Bitmap {
-	box := image.Rect(0, 0, w, h)
-	pixels := image.NewRGBA(box)
+func (c *traceCache) composite(draws []traceDraw, view ui.Matrix, w, h int, target *softwareFrame) *ui.Bitmap {
+	return target.render(w, h, func(pixels *image.RGBA) {
+		c.paintBands(draws, view, image.Rect(0, 0, w, h), pixels)
+	})
+}
+
+func (c *traceCache) paintBands(draws []traceDraw, view ui.Matrix, box image.Rectangle, pixels *image.RGBA) {
+	h := box.Dy()
 	workers := min(6, runtime.GOMAXPROCS(0), h)
 	bands := make([][]traceSpan, workers)
 	for i := range draws {
@@ -71,7 +76,7 @@ func (c *traceCache) composite(draws []traceDraw, view ui.Matrix, w, h int) *ui.
 	for _, spans := range bands {
 		count += int64(cap(spans)) * 128
 	}
-	release := resource.Shared.Reserve(resource.Traces, count+int64(len(pixels.Pix)))
+	release := resource.Shared.Reserve(resource.Traces, count)
 	defer release()
 	var wg sync.WaitGroup
 	for _, band := range bands {
@@ -85,7 +90,6 @@ func (c *traceCache) composite(draws []traceDraw, view ui.Matrix, w, h int) *ui.
 		})
 	}
 	wg.Wait()
-	return ui.NewBitmap(pixels)
 }
 
 func (s *traceSpan) over(dst *image.RGBA) {
@@ -131,12 +135,7 @@ func (s *traceSpan) over(dst *image.RGBA) {
 			if alpha == 0 {
 				continue
 			}
-			out := row[x*4:][:4]
-			other := 255 - alpha
-			out[0] = byte((uint32(ink.R)*alpha + uint32(out[0])*other + 127) / 255)
-			out[1] = byte((uint32(ink.G)*alpha + uint32(out[1])*other + 127) / 255)
-			out[2] = byte((uint32(ink.B)*alpha + uint32(out[2])*other + 127) / 255)
-			out[3] = byte(alpha + (uint32(out[3])*other+127)/255)
+			pathOver(row[x*4:], ink, alpha)
 		}
 	}
 }

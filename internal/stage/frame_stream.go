@@ -42,6 +42,7 @@ func (e *Evaluator) accepts(d *Delta) bool {
 }
 
 type SampleStats struct {
+	Components                                      ComponentStats
 	Detailed                                        bool
 	Locate, Motion, Projection, Nodes, Diff, Encode time.Duration
 	Sequence, Base                                  uint64

@@ -103,3 +103,57 @@ func TestCurveDecoderSharesLimitsAndFallback(t *testing.T) {
 		check(b, 5, 1024)
 	}
 }
+
+func TestVertexDecoderHasIdenticalLimitsAndFallback(t *testing.T) {
+	xy := []any{Object{"x": 0., "y": 1.}, Object{"x": .1234567891234, "y": .5}, Object{"x": 1., "y": 0.}}
+	body, err := Marshal(Object{"steps": []any{Object{"motion": []any{Object{"shapeKeys": []any{Object{"points": xy}}}}}}, "points": xy})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := unmarshal(body, 64, sceneField)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := obj(v)
+	act := obj(array(obj(array(doc["steps"])[0])["motion"])[0])
+	p, ok := obj(array(act["shapeKeys"])[0])["points"].(*trajectory.Path)
+	if !ok || !p.EqualRows(xy) || len(array(doc["points"])) != 3 {
+		t.Fatal("wrong compact fields")
+	}
+	if got, err := Marshal(v); err != nil || !bytes.Equal(got, body) {
+		t.Fatal("changed scene bytes", err)
+	}
+	raw, _ := Marshal(xy)
+	check := func(data []byte, depth, nodes int) {
+		t.Helper()
+		old := decoder{b: data, depth: depth, nodes: nodes}
+		cur := old
+		a, ae := old.value(0, ordinary)
+		b, be := cur.value(0, vertices)
+		if fmt.Sprint(ae) != fmt.Sprint(be) || old.nodes != cur.nodes || !bytes.Equal(old.b, cur.b) {
+			t.Fatalf("diagnostic/limits diverged on %x: %v %v", data, ae, be)
+		}
+		if ae == nil {
+			x, _ := Marshal(a)
+			y, err := Marshal(b)
+			if err != nil || !bytes.Equal(x, y) {
+				t.Fatal("vertex fallback changed data", err)
+			}
+		}
+	}
+	for n := 0; n <= len(raw); n++ {
+		check(raw[:n], 4, 100)
+	}
+	for n := 0; n <= 20; n++ {
+		check(raw, 2, n)
+	}
+	check(raw, 1, 100)
+	for _, bad := range []Object{{"x": .3, "y": .5, "move": true}, {"x": .1, "y": .2, "outX": .4}, {"x": -1., "y": .2}, {"x": .2, "t": 1.}, {"x": .2, "y": "4"}} {
+		mixed, _ := Marshal([]any{xy[0], bad})
+		check(mixed, 3, 100)
+		w, err := unmarshal(mixed, 3, vertices)
+		if _, packed := w.(*trajectory.Path); err != nil || packed {
+			t.Fatalf("mixed path packed: %+v", bad)
+		}
+	}
+}

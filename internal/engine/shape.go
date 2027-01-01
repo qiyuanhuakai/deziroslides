@@ -1,6 +1,10 @@
 package engine
 
-import "math"
+import (
+	"math"
+
+	"github.com/qiyuanhuakai/deziroslides/internal/trajectory"
+)
 
 type ShapeGrip struct {
 	Key string  `json:"key"`
@@ -229,6 +233,14 @@ func BuildShape(kind string, w, h float64, p Object) *ShapeGeometry {
 		cubic(0, .33833, 1, .33833, 1, .145)
 		pad(.03, .31, .03, .145)
 	case "polyline", "freeform":
+		if path, ok := p["points"].(*trajectory.Path); ok && path.Fields() == "xy" && path.Len() >= 2 && !truth(p["generated"]) {
+			setLineVertices(g, path, w, h, truth(p["closed"]))
+			return g
+		}
+		if pts, ok := p["points"].(generatedPoints); ok && len(pts) >= 2 && truth(p["generated"]) {
+			pts.outline(g, w, h, truth(p["closed"]))
+			return g
+		}
 		pts := list(p["points"])
 		if len(pts) < 2 {
 			if kind == "polyline" {
@@ -315,4 +327,33 @@ func (g *ShapeGeometry) port(index int) (Point, bool) {
 	}
 	pt := g.Ports[index]
 	return Point{float64(pt[0]), float64(pt[1])}, true
+}
+
+// setLineVertices writes a standalone geometry or a reserved frame slot.
+// Neither the operation slices nor the ports refer to the source points.
+func setLineVertices(g *ShapeGeometry, path *trajectory.Path, w, h float64, closed bool) {
+	n := path.Len()
+	if len(g.Ports) != n || len(g.Ops) < n {
+		g.Ops = make([][]float32, n, n+1)
+		g.Ports = make([][2]float32, n)
+		xy := make([]float32, 3*n)
+		for i := range n {
+			g.Ops[i] = xy[3*i : 3*i+3 : 3*i+3]
+		}
+	}
+	for i := range n {
+		x, y := path.At(i, 0), path.At(i, 1)
+		g.Ports[i] = [2]float32{float32(x), float32(y)}
+		line := g.Ops[i]
+		line[0], line[1], line[2] = 1, float32(x*w), float32(y*h)
+	}
+	g.Ops[0][0] = 0
+	g.Open = !closed
+	if closed {
+		if len(g.Ops) == n {
+			g.Ops = append(g.Ops, []float32{4})
+		}
+	} else {
+		g.Ops = g.Ops[:n]
+	}
 }

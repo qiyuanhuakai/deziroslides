@@ -342,8 +342,8 @@ func (d *decoder) value(depth int, at recordField) (any, error) {
 		return string(p), nil
 	}
 	if typ == 'a' {
-		if at == pointList {
-			if path := d.curve(count, depth); path != nil {
+		if at == pointList || at == vertices {
+			if path := d.coordinates(count, depth, at); path != nil {
 				return path, nil
 			}
 		}
@@ -352,6 +352,8 @@ func (d *decoder) value(depth int, at recordField) (any, error) {
 			child = stepField
 		} else if at == actionList {
 			child = actionField
+		} else if at == shapeKeys {
+			child = shapeKey
 		}
 		a := make([]any, 0, min(count, 2048))
 		for range count {

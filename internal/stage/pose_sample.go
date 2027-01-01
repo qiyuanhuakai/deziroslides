@@ -16,8 +16,16 @@ type poseMatrix struct {
 	a, b, c, d, x, y, depth, scaleZ, alpha float64
 }
 type poseSample struct {
-	colors    *poseColors
-	colorTime float64
+	restyle, reshape          bool
+	local                     poseValues
+	propagate                 bool
+	projection                poseProjection
+	styleReady, geometryReady bool
+	style, appearance         store.O
+	geometry                  *ShapeGeometry
+	paint                     posePaint
+	colors                    *poseColors
+	colorTime                 float64
 	poseMatrix
 	text   string
 	w, h   float64
@@ -84,7 +92,7 @@ func (edit *poseEdit) apply(v *poseValues, r float64) {
 	}
 }
 
-func (it *poseItem) at(ms float64, canvas *canvasPose, slot int) (poseValues, string, *poseColors, float64) {
+func (it *poseItem) at(ms float64, canvas *canvasPose, slot int) (poseValues, string, *poseColors, float64, posePaint) {
 	var colors *poseColors
 	var colorTime float64
 	v, text := it.local, it.base.Text
@@ -107,6 +115,7 @@ func (it *poseItem) at(ms float64, canvas *canvasPose, slot int) (poseValues, st
 	for i := range it.paths {
 		it.paths[i].apply(&v, ms)
 	}
+	ink := it.channelsAt(ms, &v)
 	// Authoring patches follow the evaluated state, before the visual pulse.
 	if canvas != nil {
 		if edit, ok := canvas.changes[slot]; ok {
@@ -129,7 +138,7 @@ func (it *poseItem) at(ms float64, canvas *canvasPose, slot int) (poseValues, st
 		}
 		v.scale *= scale
 	}
-	return v, text, colors, colorTime
+	return v, text, colors, colorTime, ink
 }
 
 func (c *poseCue) time(ms float64) (float64, int) {
@@ -333,21 +342,7 @@ func (e *Evaluator) samplePoses(q *poseProgram, index int, ms float64, sequence 
 		view, changed := q.viewAt(ms, d)
 		camera, viewChanged = view.matrix(), changed
 	}
-	for _, i := range q.order {
-		it := &q.items[i]
-		m := poseMatrix{a: 1, d: 1, scaleZ: 1, alpha: 1}
-		if it.parent >= 0 {
-			m = q.world[it.parent].poseMatrix
-		}
-		v, text, colors, r := it.at(ms, canvas, i)
-		m = it.transform(m, v)
-		out := &q.world[i]
-		if viewChanged && !it.fixed || out.poseMatrix != m || out.w != v.w || out.h != v.h || out.text != text || out.colors != colors || out.colorTime != r {
-			*out = poseSample{colors: colors, colorTime: r, poseMatrix: m, w: v.w, h: v.h, text: text}
-		} else {
-			out.steady = true
-		}
-	}
+	stats := q.updateComponents(ms, canvas, viewChanged)
 	if canvas != nil {
 		q.addHandles(d, canvas)
 	}
@@ -378,7 +373,9 @@ func (e *Evaluator) samplePoses(q *poseProgram, index int, ms float64, sequence 
 		if node == nil || node.Z != z || !sameActions(node.Motion, motion) {
 			// A cached node can outlive any one slot. Only cache stable
 			// poses, and never let a borrowed action escape into q.world.
+			var content *frameContent
 			if b != nil && (!w.steady || active) {
+				content = &b.content[i]
 				node = &b.nodes[i]
 				w.node = nil
 			} else {
@@ -386,19 +383,28 @@ func (e *Evaluator) samplePoses(q *poseProgram, index int, ms float64, sequence 
 				w.node = node
 			}
 			*node = it.base
-			if w.colors != nil {
-				node.Style = w.colors.at(w.colorTime)
+			if !w.applyPaint(node, it, content, &stats) {
+				w.node = nil
+				return nil
 			}
 			node.Text, node.Alpha, node.Z = w.text, float32(w.alpha), z
 			node.Motion = motion
-			if useCamera {
-				q.projectView(node, it, w.poseMatrix, w.w, w.h, &camera)
+			v := &w.projection
+			if v.ready {
+				node.Width, node.Height = float32(w.w), float32(w.h)
+				node.Transform, node.Quad, node.Box = v.transform, v.quad, v.box
 			} else {
-				q.project(node, it, w.poseMatrix, w.w, w.h)
-			}
-			if node.Back {
-				w.node = nil
-				return nil
+				stats.Projected++
+				if useCamera {
+					q.projectView(node, it, w.poseMatrix, w.w, w.h, &camera)
+				} else {
+					q.project(node, it, w.poseMatrix, w.w, w.h)
+				}
+				if node.Back {
+					w.node = nil
+					return nil
+				}
+				v.transform, v.quad, v.box, v.ready = node.Transform, node.Quad, node.Box, true
 			}
 		}
 		if pos > 0 && d.Nodes[pos-1].Z > z {
@@ -409,7 +415,9 @@ func (e *Evaluator) samplePoses(q *poseProgram, index int, ms float64, sequence 
 	if !sorted {
 		slices.SortStableFunc(d.Nodes, func(a, b *Node) int { return cmp.Compare(a.Z, b.Z) })
 	}
-	return e.finishPlayback(d, last, b, started)
+	out := e.finishPlayback(d, last, b, started)
+	e.latest.Components = stats
+	return out
 }
 
 func poseOrder(depth float64, pos int, fixed bool) int64 {

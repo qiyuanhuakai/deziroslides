@@ -88,7 +88,7 @@ func OpenInitial(path string) (*Project, error) {
 	}
 	if len(List(a.Index["slides"])) < 5 {
 		a.Close()
-		return OpenProject(path, false)
+		return openProject(path, false, false, true)
 	}
 	before, e := a.Source.Stat()
 	if e != nil {
@@ -100,7 +100,7 @@ func OpenInitial(path string) (*Project, error) {
 		// Some legacy authoring records need global numbering or custom layout
 		// references. In that case perform a single complete structural pass.
 		a.Close()
-		return OpenProject(path, false)
+		return openProject(path, false, false, true)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	job := &pendingOpen{done: make(chan struct{}), cancel: cancel}
@@ -173,7 +173,11 @@ func loadPage(a *dzs.Archive, id string) (*Plan, error) {
 		if row == nil {
 			return nil, issue("MISSING_DEPENDENCY", "/"+key.collection, key.id)
 		}
-		item, e := a.Record(row)
+		read := a.Record
+		if key.collection == "scenes" {
+			read = a.EditorScene
+		}
+		item, e := read(row)
 		if e != nil {
 			return nil, e
 		}

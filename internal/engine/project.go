@@ -58,6 +58,40 @@ func boundaryPoint(pt Point, w, h, px, py float64) Point {
 	f := min(max(0, w/2-px)/max(.00001, math.Abs(x)), max(0, h/2-py)/max(.00001, math.Abs(y)))
 	return Point{w/2 + x*f, h/2 + y*f}
 }
+
+// PageZoom returns the change in scale over a page transition. The two
+// pages share the slope but reach their normal size at opposite ends.
+func PageZoom(mode string) float64 {
+	switch mode {
+	case "pushIn":
+		return .35
+	case "pullOut":
+		return -.35
+	}
+	return 0
+}
+
+// PageMotion is the fixed part of the projection of unpaired objects.
+// It owns no source frames or element maps.
+type PageMotion struct {
+	Center, Shift Point
+	Zoom          float64
+	Cover         bool
+}
+
+func (m *Mix) PageMotion() PageMotion {
+	return PageMotion{Point{m.Width / 2, m.Height / 2}, Point{m.DX, m.DY}, PageZoom(m.Mode), m.Mode == "cover"}
+}
+
+func (p PageMotion) Offset(r float64, incoming bool) (Point, float64) {
+	if incoming {
+		r--
+	} else if p.Cover {
+		r = 0
+	}
+	return Point{p.Shift[0] * r, p.Shift[1] * r}, p.Zoom * r
+}
+
 func (g *Projection) blend(m *Mix, id string, from, to *Geometry) {
 	key := m.Prev[id]
 	if key == "" {
@@ -74,25 +108,17 @@ func (g *Projection) blend(m *Mix, id string, from, to *Geometry) {
 		g.Depth = mix(src.Depth, dst.Depth, r)
 		return
 	}
-	a, t, alpha := src, r, 1-r
+	a, alpha := src, 1-r
 	if a == nil {
-		a, t, alpha = dst, r-1, r
+		a, alpha = dst, r
 	}
 	if a == nil {
 		return
 	}
-	shift := t
-	if src != nil && m.Mode == "cover" {
-		shift = 0
-	}
-	zoom := 0.
-	if m.Mode == "pushIn" {
-		zoom = .35 * t
-	} else if m.Mode == "pullOut" {
-		zoom = -.35 * t
-	}
+	motion := m.PageMotion()
+	shift, zoom := motion.Offset(r, src == nil)
 	for j, pt := range a.Corners {
-		g.Corners[j] = Point{pt[0] + m.DX*shift + (pt[0]-m.Width/2)*zoom, pt[1] + m.DY*shift + (pt[1]-m.Height/2)*zoom}
+		g.Corners[j] = Point{pt[0] + shift[0] + (pt[0]-motion.Center[0])*zoom, pt[1] + shift[1] + (pt[1]-motion.Center[1])*zoom}
 	}
 	if m.DX != 0 || m.DY != 0 {
 		alpha = 1

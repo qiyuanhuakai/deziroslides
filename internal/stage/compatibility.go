@@ -83,6 +83,7 @@ func register(id string, a store.O) (string, error) {
 // on demand, so an unrelated slide never uses up the current bitmap budget.
 func (r *Renderer) Bind(p *store.Plan) {
 	r.cache.primer.stop()
+	r.cache.cancelPictures()
 	meta := store.Obj(p.Doc["meta"])
 	old := r.identities
 	r.identities = map[string]string{}

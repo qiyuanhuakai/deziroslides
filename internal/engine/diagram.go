@@ -32,19 +32,12 @@ func (g *diagram) warn(message, id string) {
 	g.warning = true
 	*g.issues = append(*g.issues, message+" "+str(g.graph["id"])+"/"+id)
 }
-func (g *diagram) value(expr any, input, item Object, phases *[]float64) (float64, error) {
+func (g *diagram) value(expr, coordinate any, item Object, phases *[]float64) (float64, error) {
 	ctx := g.context
-	ctx.Input = input
+	ctx.Input = nil
 	ctx.Phases = phases
 	ctx.MemberIndex = num(item["memberIndex"], 0)
-	ctx.Point = func(id, axis string) (float64, error) {
-		p, err := g.point(id)
-		if axis == "x" {
-			return p.x, err
-		}
-		return p.y, err
-	}
-	v, err := Evaluate(expr, ctx)
+	v, err := evaluateAt(expr, ctx, coordinate)
 	if err != nil {
 		return 0, err
 	}
@@ -61,7 +54,7 @@ func (g *diagram) curve(item Object, t float64, phases *[]float64) (vertex, erro
 	if t < span[0] || t > span[1] || hasBreak(item, t, t) {
 		return vertex{}, errUndefinedPoint
 	}
-	input := Object{"x": t, "t": t}
+	input := any(t)
 	var err error
 	x, expr := t, item["expr"]
 	switch item["kind"] {
@@ -440,6 +433,13 @@ func diagramState(s State, rows []any, ctx Context, issues *[]string, scale floa
 		b := Box{num(frame["x"], 0), num(frame["y"], 0), num(frame["w"], 1), num(frame["h"], 1)}
 		g := diagram{graph: graph, box: b, x: graphRange(graph["xRange"], domain{-1, 1}), y: graphRange(graph["yRange"], domain{-1, 1}), basis: [4]float64{1, 0, 0, 1},
 			items: map[string]Object{}, cache: map[string]vertex{}, visiting: map[string]bool{}, context: ctx, remaining: &remaining, scale: clamp(scale*num(s.Camera["zoom"], 1), .01, 100), issues: issues}
+		g.context.Point = func(id, axis string) (float64, error) {
+			p, err := g.point(id)
+			if axis == "x" {
+				return p.x, err
+			}
+			return p.y, err
+		}
 		items := list(graph["items"])
 		for _, row := range items {
 			item := obj(row)

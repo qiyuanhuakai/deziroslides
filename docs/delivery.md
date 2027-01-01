@@ -100,7 +100,7 @@ dzs inspect talk.dzs --recordings --json
 
 ## English
 
-In v0.5.0-rc.5, the desktop slideshow, standalone player and HTML exports share the bottom navigation and annotation controls. Move the pointer to the bottom edge or tap it to reveal the toolbar. Click the counter to jump, or use the pin to keep the controls visible. Open **More** for commands that do not fit, zoom and playback settings. The standalone player uses FlatWhite in the system’s light or dark mode when you open a file.
+Since v0.5.0-rc.5, the desktop slideshow, standalone player and HTML exports have shared the bottom navigation and annotation controls. Move the pointer to the bottom edge or tap it to reveal the toolbar. Click the counter to jump, or use the pin to keep the controls visible. Open **More** for commands that do not fit, zoom and playback settings. The standalone player uses FlatWhite in the system’s light or dark mode when you open a file.
 
 From v0.5.0-rc.3, desktop HTML exports inherit the UI palette for playback controls. The CLI defaults to light FlatWhite. Select `--player-theme flat|glass|scifi|cove|folio` and optionally `--player-dark`. The MCP fields are `player_theme` and `player_dark`. These options leave slide artwork unchanged.
 

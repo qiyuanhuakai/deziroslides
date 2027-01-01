@@ -67,3 +67,17 @@ func TestDensePathsRetainFallback(t *testing.T) {
 		}
 	}
 }
+
+func TestBorrowedVerticesAsSources(t *testing.T) {
+	xy := func(a float64) *trajectory.Path {
+		return trajectory.ReadVertices(2, func(i, j int) (byte, float64, bool) { return "xy"[j], a, true })
+	}
+	a, b := xy(0), xy(1)
+	var slot trajectory.Output
+	mid := slot.Interpolate(a, b, .5)
+	from := slot.Interpolate(mid, b, .5)
+	to := slot.Interpolate(a, mid, .5)
+	if a.At(0, 0) != 0 || b.At(0, 0) != 1 || mid.At(0, 0) != .5 || from.At(0, 0) != .75 || to.At(0, 0) != .25 {
+		t.Fatal("an interpolation changed its input")
+	}
+}

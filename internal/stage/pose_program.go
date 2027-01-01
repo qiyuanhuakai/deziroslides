@@ -15,6 +15,7 @@ import (
 // interactions, view layouts, transitions and unsupported properties
 // continue through the ordinary frame stream. No approximated poses.
 type poseProgram struct {
+	schedule                                   poseSchedule
 	camera                                     []viewCue
 	view                                       viewPose
 	entryEvents                                []store.O
@@ -36,6 +37,7 @@ type poseItem struct {
 	pivotX, pivotY   float64
 	anchorX, anchorY bool
 	pulses           []poseCue
+	channels         []poseChannel
 	parent           int
 	fixed            bool
 	edits            []poseEdit
@@ -157,7 +159,12 @@ func (it *poseItem) bindCue(m store.MotionTrack, spec store.O, offset int) bool 
 		return false
 	}
 	switch a["kind"] {
+	case "keyframes", "shapePath":
+		return it.bindChannel(q, a)
 	case "path":
+		if len(it.channels) > 0 {
+			return false
+		}
 		if offset > 0 {
 			return true
 		}
@@ -195,7 +202,7 @@ func (it *poseItem) bindCue(m store.MotionTrack, spec store.O, offset int) bool 
 func posePrototype(o store.O, scene string) (poseItem, bool) {
 	for k := range o {
 		switch k {
-		case "x-billboard", "x-kind", "type", "id", "style", "text", "content", "shape", "w", "h", "x", "y", "z", "pivotX", "pivotY", "opacity", "rotateZ", "scale", "parentId", "x-continuityId", "x-screenFixed", "x-master", "x-name", "x-role", "x-alt", "x-autoFit", "x-timeFields", "x-layerId", "x-assetId", "x-fit", "x-number":
+		case "x-data", "x-source", "x-caption", "x-language", "x-codeLines", "x-crop", "x-mask", "x-appearance", "x-billboard", "x-kind", "type", "id", "style", "text", "content", "shape", "w", "h", "x", "y", "z", "pivotX", "pivotY", "opacity", "rotateZ", "scale", "parentId", "x-continuityId", "x-screenFixed", "x-master", "x-name", "x-role", "x-alt", "x-autoFit", "x-timeFields", "x-layerId", "x-assetId", "x-fit", "x-number":
 		default:
 			return poseItem{}, false
 		}
@@ -204,7 +211,7 @@ func posePrototype(o store.O, scene string) (poseItem, bool) {
 	switch typ {
 	case "shape":
 		switch shape {
-		case "rect", "ellipse", "circle", "hexagon", "diamond", "pill":
+		case "rect", "ellipse", "circle", "hexagon", "diamond", "pill", "polyline", "freeform":
 		default:
 			return poseItem{}, false
 		}
@@ -230,15 +237,19 @@ func posePrototype(o store.O, scene string) (poseItem, bool) {
 	}
 	kind := typ
 	if k := store.Str(o["x-kind"]); k != "" {
-		if typ != "text" || k != "image" {
+		if typ != "text" {
 			return poseItem{}, false
 		}
 		kind = k
 	}
 	item := poseItem{billboard: o["x-billboard"] == true, parent: -1, anchorX: o["pivotX"] != nil, anchorY: o["pivotY"] != nil, fixed: o["x-screenFixed"] == true, pivotX: store.Num(o["pivotX"], w/2), pivotY: store.Num(o["pivotY"], h/2),
 		local: poseValues{w: w, h: h, x: store.Num(o["x"], 0), y: store.Num(o["y"], 0), z: store.Num(o["z"], 0), angle: store.Num(o["rotateZ"], 0), scale: store.Num(o["scale"], 1), alpha: store.Num(o["opacity"], 1)},
-		base: Node{ID: id, Source: scene + "/" + id, Type: typ, Kind: kind, Shape: shape, Width: float32(w), Height: float32(h), Text: text, Master: o["x-master"] == true,
-			Name: name, Role: role, Alt: store.Str(o["x-alt"]), AutoFit: o["x-autoFit"] == true, TimeFields: o["x-timeFields"] == true, Layer: store.Str(o["x-layerId"]), Asset: store.Str(o["x-assetId"]), Fit: store.Str(o["x-fit"])}}
+		base: Node{ID: id, Source: scene + "/" + id, Type: typ, Kind: kind, Shape: shape, Width: float32(w), Height: float32(h), Text: text, Master: o["x-master"] == true || store.Str(o["x-master"]) != "",
+			Name: name, Role: role, Alt: store.Str(o["x-alt"]), AutoFit: o["x-autoFit"] == true, TimeFields: o["x-timeFields"] == true}}
+	item.base.bindContent(o)
+	if !item.bindGeometry(o) {
+		return poseItem{}, false
+	}
 	if st := store.Obj(o["style"]); st != nil {
 		// The public frame contract uses JSON numbers, even for integer input.
 		raw, err := json.Marshal(st)
@@ -250,6 +261,13 @@ func posePrototype(o store.O, scene string) (poseItem, bool) {
 }
 
 const minPoseTracks = 96
+
+// Even one morph can touch thousands of vertices. Make the same
+// decision for standalone slides, editor previews and a full route.
+func preparePoseStep(step *store.Step) bool {
+	return len(step.Tracks)+len(step.Motion) >= minPoseTracks ||
+		slices.ContainsFunc(step.Motion, func(m store.MotionTrack) bool { return m.Spec["kind"] == "shapePath" })
+}
 
 // Retain one mutable scratch array. A speaker preview never changes the
 // active timeline, and an unsupported step is checked only once per visit.
@@ -265,10 +283,10 @@ func (l *playbackPlan) program(index int) *poseProgram {
 	}
 	pos := index - 1
 	st := &p.Steps[pos]
-	// Sparse motion can still project hundreds of static objects on a
-	// split page. Compile it once without broadening the editor fast path.
-	sparse := len(st.Tracks)+len(st.Motion) < minPoseTracks
-	if st.Transition != nil || sparse && (l.author || len(l.pages) == 0) {
+	// A single moving object can share a canvas with thousands of static
+	// ones. The same schedule applies in the editor and on a standalone slide.
+	sparse := !preparePoseStep(st)
+	if st.Transition != nil {
 		return nil
 	}
 	meta := store.Obj(p.Doc["meta"])
@@ -302,6 +320,9 @@ func (l *playbackPlan) program(index int) *poseProgram {
 		l.poses = nil
 	}
 	if l.poses != nil && !l.author {
+		for i := range l.poses.items {
+			l.poses.items[i].bindFace()
+		}
 		l.poses.slots = nil
 	}
 	return l.poses
@@ -424,6 +445,7 @@ func compilePose(p *store.Plan, state store.State, pos, start, end, elapsed int)
 			return nil
 		}
 		it.edits = append(it.edits, e)
+		q.schedule.add(j, e.start, e.end)
 	}
 	catalog := motionCatalog{paths: map[string]*motionPoints{}, geometry: map[uint64][][]ui.Point{}}
 	for i := start; i < end; i++ {
@@ -443,11 +465,14 @@ func compilePose(p *store.Plan, state store.State, pos, start, end, elapsed int)
 			// Other effects expose their data through the public frame.
 			spec := m.Spec
 			var err error
-			if spec["kind"] != "path" && spec["kind"] != "pulse" {
+			if spec["kind"] != "path" && spec["kind"] != "pulse" && spec["kind"] != "shapePath" && spec["kind"] != "keyframes" {
 				spec, err = catalog.freeze(m.Spec)
 			}
 			if err != nil || !ok || !q.items[j].bindCue(m, spec, i-pos) {
 				return nil
+			}
+			if i == pos {
+				q.schedule.add(j, float64(m.Start), float64(m.End))
 			}
 		}
 	}
@@ -457,6 +482,7 @@ func compilePose(p *store.Plan, state store.State, pos, start, end, elapsed int)
 			return nil
 		}
 	}
+	q.schedule.prepare(len(q.items))
 	return q
 }
 

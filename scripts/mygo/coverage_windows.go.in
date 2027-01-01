@@ -7,8 +7,8 @@ import (
 	"github.com/egoist/mygo/internal/scene"
 )
 
-// Only the application's instanced trace shader opts in. Its own atlas
-// lookup rejects everything outside the core of each projected tile. The
+// Only instanced traces and path spans opt in. Both shaders reject
+// fragments outside the core of each projected rectangle. The
 // submitted rectangle adds one full device pixel of transparent padding.
 // For a screen-aligned tile the generic shape edge is therefore always
 // fully covered wherever a fragment contributes color.
@@ -20,8 +20,21 @@ func PrecompilePadded(src string) {
 	PrecompileEffect(src + screenSuffix)
 }
 
-type tileShader struct {
-	original, screen *scene.Effect
+// Renderer.effects keys compiled shaders by identity. Keep a stable
+// variant for each of the two programs even when their draws interleave.
+type tileShader map[*scene.Effect]*scene.Effect
+
+func (r *Renderer) screenProgram(e *scene.Effect) *scene.Effect {
+	if v := r.tile[e]; v != nil {
+		return v
+	}
+	if r.tile == nil {
+		r.tile = make(tileShader)
+	}
+	v := *e
+	v.HLSL.Source += screenSuffix
+	r.tile[e] = &v
+	return &v
 }
 
 func screenTile(in *gpu.Instance) bool {
@@ -39,21 +52,20 @@ func (r *Renderer) instancePipeline(bt *gpu.Batch, instances []gpu.Instance) (ui
 	if e != nil && bt.Shader != nil && !bt.Hole && bt.ClipMask == 0 && bt.Count > 0 &&
 		bt.Start >= 0 && bt.Start <= len(instances)-bt.Count &&
 		strings.HasSuffix(e.HLSL.Source, PaddedTileMarker) && screenTile(&instances[bt.Start]) {
-		if r.tile.original != e {
-			optimized := *e
-			optimized.HLSL.Source += screenSuffix
-			r.tile = tileShader{e, &optimized}
-		}
-		if ps := r.effectShader(r.tile.screen); ps != 0 {
+		if ps := r.effectShader(r.screenProgram(e)); ps != 0 {
 			return r.vs, ps, r.blend
 		}
 	}
-	return r.pipeline(bt)
+	vs, ps, blend := r.pipeline(bt)
+	if ps == r.ps && !r.warp && r.dev != nil && r.dev.lease != nil {
+		projection.Do(func() {})
+	}
+	return vs, ps, blend
 }
 
-// The same fragment function samples the same four texels and computes
-// the same corner coverage. Preserve opacity, the outer rounded clip and
-// dual-source blending. In this path no mask texture or glyph is bound.
+// Keep the fragment function, opacity, rounded clip and dual-source
+// blending. The padding guard makes the general edge sampler redundant.
+// In this path no mask texture or glyph is bound.
 const screenTileTail = `
 PSOut effectps(VSOut i) {
  Effect e = (Effect)0;

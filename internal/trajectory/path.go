@@ -58,6 +58,46 @@ func Read(rows, width int, next func(row, col int) (byte, float64, bool)) *Path 
 	if rows < minRows || rows > 2048 || width < 2 || width > 6 {
 		return nil
 	}
+	return read(rows, width, next)
+}
+
+// ReadVertices accepts only simple, normalized shape keys. A key is often
+// just a few vertices, repeated at dozens of times across hundreds of shapes.
+// Handles, contour breaks and extension fields must use the general decoder.
+func ReadVertices(rows int, next func(row, col int) (byte, float64, bool)) *Path {
+	if rows < 2 || rows > 512 {
+		return nil
+	}
+	p := read(rows, 2, next)
+	if !p.UnitVertices() {
+		return nil
+	}
+	return p
+}
+
+func PackVertices(rows []any) *Path {
+	return ReadVertices(len(rows), func(i, j int) (byte, float64, bool) {
+		o, _ := rows[i].(map[string]any)
+		v, ok := o["xy"[j:j+1]].(float64)
+		return "xy"[j], v, ok && len(o) == 2
+	})
+}
+
+// UnitVertices checks the exact subset of motion.pathVertex that can be
+// validated without constructing a JSON map for every point.
+func (p *Path) UnitVertices() bool {
+	if p == nil || p.fields != "xy" || p.Len() < 2 || p.Len() > 512 {
+		return false
+	}
+	for _, v := range p.values {
+		if !(v >= 0 && v <= 1) {
+			return false
+		}
+	}
+	return true
+}
+
+func read(rows, width int, next func(row, col int) (byte, float64, bool)) *Path {
 	var columns [6]byte
 	p := &Path{values: make([]float64, 0, rows*width)}
 	for i := range rows {
@@ -110,6 +150,49 @@ func (p *Path) Len() int {
 }
 func (p *Path) At(i, j int) float64 { return p.values[i*len(p.fields)+j] }
 
+// ReverseRing reverses the winding of an XY contour, keeping vertex zero.
+func (p *Path) ReverseRing() *Path {
+	q := &Path{fields: "xy", values: make([]float64, len(p.values))}
+	copy(q.values[:2], p.values[:2])
+	for i := 2; i < len(p.values); i += 2 {
+		copy(q.values[i:i+2], p.values[len(p.values)-i:])
+	}
+	return q
+}
+
+// Between interpolates corresponding vertices of equal-sized XY contours.
+// The result is immutable, so an acknowledged frame can outlive its sampler.
+func (p *Path) Between(q *Path, t float64) *Path {
+	return (*Output)(nil).Interpolate(p, q, t)
+}
+
+// Output belongs to one exclusively held live frame. Interpolate never
+// writes either source path. A borrowed result is valid until the next
+// write to this Output. A nil receiver returns an independent result.
+type Output struct{ path Path }
+
+func (o *Output) Interpolate(p, q *Path, t float64) *Path {
+	if t <= 0 || p == q {
+		return p
+	}
+	if t >= 1 {
+		return q
+	}
+	if o == nil || &o.path == p || &o.path == q {
+		o = &Output{}
+	}
+	out := &o.path
+	out.fields = "xy"
+	if cap(out.values) < len(p.values) {
+		out.values = make([]float64, len(p.values))
+	}
+	out.values = out.values[:len(p.values)]
+	for i, a := range p.values {
+		out.values[i] = a + (q.values[i]-a)*t
+	}
+	return out
+}
+
 func (p *Path) JSONList() []any {
 	out := make([]any, p.Len())
 	for i := range out {
@@ -154,6 +237,25 @@ func (p *Path) MarshalJSON() ([]byte, error) {
 
 func (p *Path) Equal(q *Path) bool {
 	return p == q || p != nil && q != nil && p.fields == q.fields && slices.Equal(p.values, q.values)
+}
+
+// EqualRows also covers short keys that aren't generic timed motion paths.
+func (p *Path) EqualRows(rows []any) bool {
+	if p == nil || p.Len() != len(rows) {
+		return false
+	}
+	for i, item := range rows {
+		row, _ := item.(map[string]any)
+		if len(row) != len(p.fields) {
+			return false
+		}
+		for j := range p.fields {
+			if row[p.fields[j:j+1]] != p.At(i, j) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // InvalidTimeIndex is the first key violating the normalized time domain.

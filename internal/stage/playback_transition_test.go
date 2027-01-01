@@ -41,7 +41,7 @@ func denseTransition(t testing.TB, mode string) *store.Plan {
 }
 
 func TestDenseTransitionSeek(t *testing.T) {
-	for _, mode := range []string{"morph", "fade"} {
+	for _, mode := range []string{"morph", "fade", "pushIn", "pullOut", "slide", "cover"} {
 		t.Run(mode, func(t *testing.T) {
 			p := denseTransition(t, mode)
 			full := fullSamples(t, p)
@@ -145,9 +145,7 @@ func TestDenseTransitionStaticConnections(t *testing.T) {
 func TestTransitionFallback(t *testing.T) {
 	for _, mode := range []string{"slide", "morph"} {
 		p := denseTransition(t, mode)
-		if mode == "morph" {
-			p.Steps[1].Transition.Base.Elements["moving11"]["x-anchor"] = store.O{"targetId": "moving4"}
-		}
+		p.Steps[1].Transition.Base.Elements["moving11"]["x-anchor"] = store.O{"targetId": "moving4"}
 		e, err := NewPlaybackEvaluator(p)
 		if err != nil {
 			t.Fatal(err)
@@ -161,5 +159,105 @@ func TestTransitionFallback(t *testing.T) {
 			t.Fatal(err)
 		}
 		expectFullSample(t, &d.Frame, fullSamples(t, p)(2, 817, nil))
+	}
+}
+
+// Animation prepared at the quiet boundary may be reused for a fresh,
+// separate outgoing scene. Input received after preparation always wins.
+func TestTransitionRespectsLiveState(t *testing.T) {
+	p := denseTransition(t, "pushIn")
+	meta := store.Obj(p.Doc["meta"])
+	meta["x-scenes"] = store.O{"a": store.O{"variables": []any{}}}
+	e, err := NewPlaybackEvaluator(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.PrepareTransition(2)
+	if e.live.transition == nil {
+		t.Fatal("did not prepare separate outgoing scene")
+	}
+	full := fullSamples(t, p)
+	for _, state := range []store.O{
+		{"index": 2, "local": store.O{"sceneId": "b", "simulationInputs": []any{store.O{"variableId": "rate", "value": 1.5, "atMs": 450}}}},
+		{"index": 2, "local": store.O{"sceneId": "b"}, "shared": store.O{"rate": 1.5}},
+	} {
+		opt := store.O{"explore": state}
+		var slot PlaybackBuffer
+		if e.tryTransition(2, 720, opt, 1, nil, &slot) != nil {
+			t.Fatal("prepared a transition with live inputs")
+		}
+		got, err := e.SampleDelta(2, 720, opt, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		expectFullSample(t, &got.Frame, full(2, 720, opt))
+	}
+	for _, key := range []string{"variables", "controls", "diagrams", "simulations"} {
+		meta["x-scenes"] = store.O{"b": store.O{key: []any{}}}
+		e, err = NewPlaybackEvaluator(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.PrepareTransition(2)
+		if e.live.transition != nil {
+			t.Fatalf("froze %s in active scene", key)
+		}
+	}
+}
+
+func TestTransitionStaticDataLayers(t *testing.T) {
+	for _, mode := range []string{"fade", "slide", "pushIn"} {
+		t.Run(mode, func(t *testing.T) {
+			p := denseTransition(t, mode)
+			target := &p.Steps[1].Transition.Base
+			data := store.O{
+				"columns": []any{store.O{"id": "key", "title": "Group"}, store.O{"id": "value", "title": "Count"}},
+				"rows":    []any{store.O{"id": "r", "values": store.O{"key": "A", "value": 8.0}}, store.O{"id": "s", "values": store.O{"key": "B", "value": 11.0}}},
+			}
+			for i, kind := range []string{"table", "chart"} {
+				target.Order = append(target.Order, kind)
+				target.Elements[kind] = store.O{"type": "text", "id": kind, "x-kind": kind, "x-dataset": data,
+					"x": i * 400, "y": 100, "w": 370, "h": 240, "style": store.O{"color": "#103d53"}}
+			}
+			e, err := NewPlaybackEvaluator(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			e.PrepareTransition(2)
+			if e.live == nil || e.live.transition == nil {
+				t.Fatal("unpaired static dataset fell back")
+			}
+			full := fullSamples(t, p)
+			var slots [2]PlaybackBuffer
+			var last *Delta
+			var previous [2]*faceVersion
+			for j, ms := range []float64{0.1, 870, 1733, 37} {
+				d, err := e.SamplePlayback(2, ms, nil, last, &slots[j%2])
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !slots[j%2].Uses(d) {
+					t.Fatalf("unnecessary fallback at %v", ms)
+				}
+				expectFullSample(t, &d.Frame, full(2, ms, nil))
+				for i, kind := range []string{"table", "chart"} {
+					n := d.ByID(kind)
+					if n == nil || n.faceID == nil || j > 0 && n.faceID != previous[i] || kind == "chart" && n.Chart == "" {
+						t.Fatalf("lost %s face at %v", kind, ms)
+					}
+					previous[i] = n.faceID
+				}
+				last = d
+			}
+			opt := store.O{"accessibleCharts": true}
+			if e.tryTransition(2, 700, opt, 1, nil, &slots[0]) != nil {
+				t.Fatal("reused a chart across a style override")
+			}
+			d, err := e.SampleDelta(2, 700, opt, last)
+			if err != nil {
+				t.Fatal(err)
+			}
+			expectFullSample(t, &d.Frame, full(2, 700, opt))
+		})
 	}
 }

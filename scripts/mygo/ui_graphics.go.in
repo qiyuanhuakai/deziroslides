@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/internal/graphics"
+	"github.com/egoist/mygo/internal/scene"
 	"github.com/egoist/mygo/internal/text"
 	"github.com/egoist/mygo/style"
 )
@@ -18,6 +19,16 @@ type GraphicsFrame = graphics.Frame
 // shared renderer, including any asynchronous window prewarm.
 func ConfigureGraphics(mode string, recent []GPUCost) bool {
 	return graphics.Configure(graphics.Config{Mode: mode, Recent: recent})
+}
+
+// PrepareProjection asks the current hardware backend to prepare its
+// transformed drawing pipeline. It must not retain a painter or window.
+func (p *Painter) PrepareProjection() {
+	if h, ok := p.e.host.(*windowHost); ok {
+		if r, ok := h.gpu.(interface{ PrepareProjection() }); ok {
+			r.PrepareProjection()
+		}
+	}
 }
 
 func (p *Painter) GraphicsDevice() GraphicsFrame {
@@ -163,10 +174,34 @@ func (p *Painter) SetViewportTextScale(k float32) float32 {
 	return old
 }
 
+// SetPageTextMotion is scoped to a page slide/zoom. Both pages have the
+// same final raster scale. Keep that set of glyphs and let their quads
+// follow the page instead of allocating each intermediate size.
+func (p *Painter) SetPageTextMotion(active bool) bool {
+	old := p.movingPage
+	p.movingPage = active
+	return old
+}
+
 // Use exactly the settled glyph coordinates. A moving camera, perspective,
 // rotation, extreme em size or any extra scale takes MyGo's usual path.
 func (p *Painter) viewportGlyphs(k, size float32, gs *glyphSpace) bool {
 	m := p.xf
+	if p.movingPage {
+		q := p.viewportTextScale
+		// Only a uniform page zoom in the transition's 0.65..1.35
+		// interval. Allow roundoff from the four-corner projection.
+		if q < minRasterScale || q > maxRasterScale || size*p.scale*q > maxGlyphEm ||
+			k < .64999*q || k > 1.35001*q || m.A != k || m.D != k ||
+			1+m.B != 1 || 1+m.C != 1 || 1+16384*m.G != 1 || 1+16384*m.H != 1 {
+			return false
+		}
+		if unscaled(q) {
+			q = 1
+		}
+		gs.scale, gs.q = p.scale*q, q
+		return true
+	}
 	if k != p.viewportTextScale || k < minRasterScale || k > maxRasterScale || unscaled(k) ||
 		m.A != k || m.D != k || m.B != 0 || m.C != 0 || m.Perspective() || size*p.scale*k > maxGlyphEm {
 		return false
@@ -215,4 +250,46 @@ func warmViewportText(l *TextLayout, scale, k, x, dx float32, c style.Color, ski
 		}
 	}
 	return 0
+}
+
+// PrepareBitmap runs between frames on the UI thread. Resolve the
+// current window and GPU on each call, even after a device reset.
+func (el Element) PrepareBitmap(b *Bitmap) bool {
+	if b == nil || b.img == nil || el.node() == 0 || el.c.e.inFrame {
+		return false
+	}
+	h, ok := el.c.e.host.(*windowHost)
+	if !ok || h.framing || h.deferred {
+		return false
+	}
+	u, ok := h.gpu.(interface{ PrepareImage(*scene.Image) bool })
+	return ok && u.PrepareImage(b.img)
+}
+
+// SlideLayerLevel returns the same immutable pixels ImageRegion selects
+// while drawing the bitmap to a unit-scale layer. The owning bitmap keeps
+// the level. Only the UI thread may generate it.
+func (b *Bitmap) SlideLayerLevel(dst Rect) *Bitmap {
+	if b == nil || b.img == nil || dst.W <= 0 || dst.H <= 0 {
+		return b
+	}
+	shrink := (&Painter{scale: 1}).shrink(float32(b.w), float32(b.h), dst)
+	if shrink < 2 {
+		return b
+	}
+	img := b.smaller(shrink)
+	return &Bitmap{img: img, w: img.W, h: img.H}
+}
+
+func (el Element) PrepareSlideGlyphs() {
+	if el.node() == 0 || el.c.e.inFrame || el.c.e.text != text.Shared() {
+		return
+	}
+	h, ok := el.c.e.host.(*windowHost)
+	if !ok || h.framing || h.deferred {
+		return
+	}
+	if u, ok := h.gpu.(interface{ PrepareGlyphs(*scene.Atlas) }); ok {
+		u.PrepareGlyphs(el.c.e.text.MaskAtlas)
+	}
 }

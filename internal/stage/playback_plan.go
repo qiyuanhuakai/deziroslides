@@ -30,7 +30,7 @@ func NewPlaybackEvaluator(p *store.Plan) (*Evaluator, error) {
 		return NewEvaluator(p)
 	}
 	weight, transitions := len(p.Base.Order), 0
-	dense := false
+	dense := len(p.Base.Order) >= minPoseTracks
 	for _, s := range p.Steps {
 		if len(s.Span) > 0 || s.Window != nil {
 			return NewEvaluator(p)
@@ -38,10 +38,11 @@ func NewPlaybackEvaluator(p *store.Plan) (*Evaluator, error) {
 		if s.Transition != nil {
 			transitions++
 			weight += len(s.Transition.Base.Order)
+			dense = dense || len(s.Transition.Base.Order) >= minPoseTracks
 		}
 		n := len(s.Tracks) + len(s.Motion)
 		weight += n
-		if n >= minPoseTracks {
+		if !dense && preparePoseStep(&s) {
 			dense = true
 		}
 	}

@@ -236,3 +236,126 @@ func TestPlaybackUsesImmutablePathsAndChecksOriginalInput(t *testing.T) {
 		}
 	}
 }
+
+func vertexDocument() (O, O) {
+	d, _ := denseDoc(3)
+	sc := Find(d, "scenes", "s1")
+	el := Obj(List(Obj(sc["base"])["elements"])[0])
+	el["shape"] = "freeform"
+	a := cue("stretch", "shapePath", "A")
+	rows := func(y float64) []any { return []any{O{"x": 0., "y": 0.}, O{"x": 1., "y": y}, O{"x": .25, "y": 1.}} }
+	a["shapeKeys"] = []any{O{"t": 0., "closed": true, "points": rows(0)}, O{"t": 1., "closed": true, "keepStart": true, "points": rows(.8)}}
+	Obj(List(sc["steps"])[0])["motion"] = []any{a}
+	return d, a
+}
+
+func TestPackedVertexEditingAndHistory(t *testing.T) {
+	d, a := vertexDocument()
+	original, err := dzs.Marshal(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	compactPaths(d, "")
+	key := func(sc O) O { return Obj(List(denseCue(sc)["shapeKeys"])[1]) }
+	before := Obj(List(a["shapeKeys"])[1])["points"].(*trajectory.Path)
+	s, err := New(d, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	prior := s.Read()
+	if key(prior.Book.Get("scenes", "s1"))["points"] != before {
+		t.Fatal("lost sharing on open")
+	}
+	rev, err := s.ChangeProperties(prior.Revision, "s1", func(sc O, _ *Plan) error {
+		Obj(List(Obj(sc["base"])["elements"])[0])["x"] = 45.
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if key(s.Read().Book.Get("scenes", "s1"))["points"] != before {
+		t.Fatal("unrelated property duplicated vertices")
+	}
+	rev, err = s.ChangeScene(rev, "s1", func(sc O, _ *Plan) error {
+		pts, ok := key(sc)["points"].([]any)
+		if !ok {
+			t.Fatal("mutable edit requires ordinary points")
+		}
+		Obj(pts[1])["y"] = .75
+		return nil
+	})
+	if err != nil || rev == prior.Revision {
+		t.Fatal(rev, err)
+	}
+	if before.At(1, 1) != .8 || !s.History(false) || !s.History(false) {
+		t.Fatal("mutated earlier snapshot or lost undo")
+	}
+	got, err := dzs.Marshal(s.Read().Doc)
+	if err != nil || !bytes.Equal(original, got) {
+		t.Fatal("undo changed encoded scene", err)
+	}
+	if !s.History(true) || !s.History(true) {
+		t.Fatal("redo failed")
+	}
+	if Obj(List(key(s.Read().Book.Get("scenes", "s1"))["points"])[1])["y"] != .75 {
+		t.Fatal("redo lost coordinate")
+	}
+}
+
+func TestPackedVertexValidation(t *testing.T) {
+	var m O
+	if err := json.Unmarshal(schema.Motion, &m); err != nil {
+		t.Fatal(err)
+	}
+	defs := Obj(m["$defs"])
+	rule := Obj(Obj(Obj(defs["shapeKey"])["properties"])["points"])
+	v := Obj(defs["pathVertex"])
+	if !reflect.DeepEqual(rule, O{"type": "array", "minItems": 2., "maxItems": 512., "items": O{"$ref": "#/$defs/pathVertex"}}) || !reflect.DeepEqual(v["required"], []any{"x", "y"}) {
+		t.Fatal("update vertex fast path to match schema")
+	}
+	for _, k := range []string{"x", "y"} {
+		if !reflect.DeepEqual(Obj(v["properties"])[k], O{"type": "number", "minimum": 0., "maximum": 1.}) {
+			t.Fatal(k, "bounds")
+		}
+	}
+	for _, bad := range []string{"order", "time", "outside", "extra", "handle", "total"} {
+		t.Run(bad, func(t *testing.T) {
+			run := func(pack bool) error {
+				d, a := vertexDocument()
+				key := Obj(List(a["shapeKeys"])[1])
+				pt := Obj(List(key["points"])[0])
+				switch bad {
+				case "order":
+					key["order"] = []any{1.}
+				case "time":
+					key["t"] = 0.
+				case "outside":
+					pt["x"] = 1.0001
+				case "extra":
+					pt["other"] = 1.
+				case "handle":
+					pt["inX"] = .5
+				case "total":
+					keys := make([]any, 17)
+					for i := range keys {
+						pts := make([]any, 512)
+						for j := range pts {
+							pts[j] = O{"x": float64(j) / 512, "y": .5}
+						}
+						keys[i] = O{"t": float64(i) / 16, "points": pts}
+					}
+					a["shapeKeys"] = keys
+				}
+				if pack {
+					compactPaths(d, "")
+				}
+				_, err := New(d, "")
+				return err
+			}
+			old, cur := run(false), run(true)
+			if old == nil || cur == nil || cur.Error() != old.Error() {
+				t.Fatalf("invalid coordinates must have identical diagnostics: %v vs %v", old, cur)
+			}
+		})
+	}
+}

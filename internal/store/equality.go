@@ -29,7 +29,7 @@ func sameJSON(a, b any) bool {
 		return true
 	case []any:
 		if packed, ok := b.(*trajectory.Path); ok {
-			return packed != nil && len(x) == packed.Len() && packed.Equal(trajectory.Pack(x))
+			return packed.EqualRows(x)
 		}
 		y, ok := b.([]any)
 		if !ok || len(x) != len(y) || (x == nil) != (y == nil) {
@@ -48,7 +48,7 @@ func sameJSON(a, b any) bool {
 		return a == b
 	case *trajectory.Path:
 		if rows, ok := b.([]any); ok {
-			return x != nil && x.Len() == len(rows) && x.Equal(trajectory.Pack(rows))
+			return x.EqualRows(rows)
 		}
 		y, ok := b.(*trajectory.Path)
 		return ok && x.Equal(y)

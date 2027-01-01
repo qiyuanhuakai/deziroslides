@@ -103,7 +103,7 @@ func newAudience(sh *show, prefs desktop.Prefs) (*audienceSurface, error) {
 	a.appearance = ui.NewSignal(0)
 	a.speaker.init()
 	r.Media = a.media.bitmap
-	r.PrewarmTraces = true
+	r.PrepareAudience(sh.public)
 	return a, nil
 }
 func (sh *show) createAudience(title string) error {
@@ -148,6 +148,12 @@ func (a *audienceSurface) view() {
 func (a *audienceSurface) audienceContent() {
 	a.prefs.NativeRoot().Style(s.Background(s.RGB(0, 0, 0)), s.Overflow(s.Clip)).OnKey(a.key).Children(func() {
 		a.plane = a.screen(false)
+		if u, ok := any(a.plane).(interface{ PrepareBitmap(*ui.Bitmap) bool }); ok {
+			a.renderer.PrepareBitmap = u.PrepareBitmap
+		}
+		if u, ok := any(a.plane).(interface{ PrepareSlideGlyphs() }); ok {
+			a.renderer.PrepareGlyphs = u.PrepareSlideGlyphs
+		}
 		a.bottom()
 		a.floatingNote()
 		a.indicators()

@@ -68,6 +68,6 @@ func (r *Renderer) corrected(id string, st store.O) *ui.Bitmap {
 		return src.bitmap
 	}
 	bm := ui.NewBitmap(pin.Value().(*image.RGBA))
-	r.cache.images[ref] = bitmapView{bm, pin, src.side, src.digest, r.frameID}
+	r.cache.images[ref] = bitmapView{bitmap: bm, lease: pin, side: src.side, digest: src.digest, frame: r.frameID}
 	return bm
 }

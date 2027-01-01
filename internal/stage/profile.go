@@ -37,8 +37,8 @@ func (r *Renderer) initCaches() {
 	r.charts = resource.Table[string, *ui.SVG]{Owner: r.scope, Kind: resource.Charts}
 	r.layouts = resource.Table[layoutKey, *textLayout]{Owner: r.scope, Kind: resource.Layouts}
 	r.formulas = resource.Table[formulaKey, formulaBox]{Owner: r.scope, Kind: resource.Layouts}
-	r.rasterized = resource.Table[svgKey, *ui.Bitmap]{Owner: r.scope, Kind: resource.SVG}
-	r.composites = resource.Table[string, *ui.Canvas]{Owner: r.scope, Kind: resource.Surfaces}
+	r.rasterized = resource.Table[svgKey, *svgRaster]{Owner: r.scope, Kind: resource.SVG}
+	r.composites = resource.Table[string, *layerSurface]{Owner: r.scope, Kind: resource.Surfaces}
 	r.cleanup = runtime.AddCleanup(r, (*bitmapViews).releaseAll, r.cache)
 }
 

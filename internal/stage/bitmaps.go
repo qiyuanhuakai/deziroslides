@@ -27,16 +27,19 @@ type pixels struct {
 	w, h int
 }
 type bitmapView struct {
-	bitmap *ui.Bitmap
-	lease  *resource.Lease
-	side   int
-	digest string
-	frame  uint64
+	bitmap  *ui.Bitmap
+	lease   *resource.Lease
+	side    int
+	digest  string
+	frame   uint64
+	pending *warmBatch
 }
 type bitmapViews struct {
-	primer tracePrimer
-	owner  resource.Scope
-	images map[string]bitmapView
+	software softwareFrame
+	primer   tracePrimer
+	ahead    *warmBatch
+	owner    resource.Scope
+	images   map[string]bitmapView
 }
 
 func (c *bitmapViews) release(id string) {
@@ -46,7 +49,10 @@ func (c *bitmapViews) release(id string) {
 	}
 }
 func (c *bitmapViews) releaseAll() {
+	c.software.next = 0
+	c.software.finish()
 	c.primer.stop()
+	c.cancelPictures()
 	for id := range c.images {
 		c.release(id)
 	}
@@ -54,6 +60,17 @@ func (c *bitmapViews) releaseAll() {
 }
 func (r *Renderer) finishFrame() {
 	for id, v := range r.cache.images {
+		// The toolbar and speaker can repaint the resting slide any
+		// number of times. Only navigation ends a preparation batch.
+		// Allow the opening paint to show the old slide at 0% progress.
+		if v.pending != nil {
+			if v.pending != r.cache.ahead {
+				v.pending = nil
+				v.frame = r.frameID
+				r.cache.images[id] = v
+			}
+			continue
+		}
 		if v.frame != r.frameID {
 			r.cache.release(id)
 		}
@@ -72,12 +89,19 @@ func (r *Renderer) CheckPreview(f *Frame, w, h int) *Reason {
 var pixelBuckets = [...]int{256, 384, 512, 768, 1024, 1536, 2048, 3072, 4096, 6144, 8192}
 
 func (r *Renderer) pictureLimit(n *Node, b ui.Rect) int {
-	if r.full || r.renderScale <= 0 {
+	if r.full {
+		return 0
+	}
+	return pictureScale(n, b, r.renderScale)
+}
+
+func pictureScale(n *Node, b ui.Rect, scale float32) int {
+	if scale <= 0 {
 		return 0
 	}
 	cropW := max(.01, value(n.CropRect, "width", 1))
 	cropH := max(.01, value(n.CropRect, "height", 1))
-	side := max(max(n.Box[2], b.W)/cropW, max(n.Box[3], b.H)/cropH) * r.renderScale
+	side := max(max(n.Box[2], b.W)/cropW, max(n.Box[3], b.H)/cropH) * scale
 	// Extra detail for magnification and high-frequency illustrations.
 	for _, m := range n.Motion {
 		if m["kind"] == "magnify" {
@@ -112,6 +136,13 @@ func (r *Renderer) Load(id string, a store.O) error {
 	delete(r.vectors, id)
 	return r.loadSize(id, a, 0)
 }
+func imageLimit(a store.O, limit int) int {
+	if maxSide := int(max(store.Num(a["width"], 0), store.Num(a["height"], 0))); maxSide > 0 && maxSide <= limit {
+		return 0
+	}
+	return limit
+}
+
 func (r *Renderer) loadSize(id string, a store.O, limit int) error {
 	if a["mediaType"] == "image/svg+xml" {
 		raw, done, err := store.RenderBytes(a)
@@ -127,11 +158,10 @@ func (r *Renderer) loadSize(id string, a store.O, limit int) error {
 		return err
 	}
 	digest := r.identity(id, a)
-	if maxSide := int(max(store.Num(a["width"], 0), store.Num(a["height"], 0))); maxSide > 0 && maxSide <= limit {
-		limit = 0
-	}
+	limit = imageLimit(a, limit)
 	if v, ok := r.cache.images[id]; ok && v.digest == digest {
 		if v.side == limit || v.side == 0 || limit != 0 && v.side > limit {
+			v.pending = nil
 			v.frame = r.frameID
 			r.cache.images[id] = v
 			return nil
@@ -150,18 +180,21 @@ func (r *Renderer) loadSize(id string, a store.O, limit int) error {
 	if err != nil {
 		return err
 	}
-	raw := lease.Value().(pixels)
-	bitmap := ui.NewBitmap(raw.rgba)
-	limit = max(raw.rgba.Rect.Dx(), raw.rgba.Rect.Dy())
-	if max(raw.w, raw.h) <= limit {
-		limit = 0
-	}
 	r.cache.release(id)
-	r.cache.images[id] = bitmapView{bitmap, lease, limit, digest, r.frameID}
+	r.cache.images[id] = wrapPixels(lease, digest, r.frameID)
 	return nil
 }
 
-func borrowPixels(key resource.Key, a store.O, limit int) (*resource.Lease, error) {
+func wrapPixels(lease *resource.Lease, digest string, frame uint64) bitmapView {
+	raw := lease.Value().(pixels)
+	side := max(raw.rgba.Rect.Dx(), raw.rgba.Rect.Dy())
+	if max(raw.w, raw.h) <= side {
+		side = 0
+	}
+	return bitmapView{bitmap: ui.NewBitmap(raw.rgba), lease: lease, side: side, digest: digest, frame: frame}
+}
+
+func existingPixels(key resource.Key, limit int) (*resource.Lease, resource.Key) {
 	if limit > 0 {
 		// A neighboring bucket, zoomed canvas or export may already own
 		// more pixels than we need. Reuse those bytes across renderers.
@@ -173,13 +206,21 @@ func borrowPixels(key resource.Key, a store.O, limit int) (*resource.Lease, erro
 			k.Side = side
 			other := resource.Key{Kind: key.Kind, Owner: key.Owner, ID: k}
 			if pin := resource.Shared.TryLease(other); pin != nil {
-				return pin, nil
+				return pin, other
 			}
 		}
 		k.Side = 0
-		if pin := resource.Shared.TryLease(resource.Key{Kind: key.Kind, Owner: key.Owner, ID: k}); pin != nil {
-			return pin, nil
+		key.ID = k
+		if pin := resource.Shared.TryLease(key); pin != nil {
+			return pin, key
 		}
+	}
+	return nil, resource.Key{}
+}
+
+func borrowPixels(key resource.Key, a store.O, limit int) (*resource.Lease, error) {
+	if pin, _ := existingPixels(key, limit); pin != nil {
+		return pin, nil
 	}
 	return resource.Shared.Acquire(key, 0, func() (any, int64, error) { return decodeImage(a, limit) })
 }
@@ -196,6 +237,9 @@ func decodeImage(a store.O, limit int) (any, int64, error) {
 		return nil, 0, err
 	}
 	defer done()
+	return decodePixels(a, limit, raw)
+}
+func decodePixels(a store.O, limit int, raw []byte) (any, int64, error) {
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(raw))
 	if err != nil {
 		return nil, 0, err

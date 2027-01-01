@@ -82,6 +82,27 @@ func TestStableViewportText(t *testing.T) {
 	}
 }
 
+func TestPageZoomKeepsGlyphRaster(t *testing.T) {
+	p := Painter{scale: 1.5}
+	p.xf.Set = true
+	p.SetViewportTextScale(1.25)
+	old := p.SetPageTextMotion(true)
+	for _, k := range []float32{.8125, 1.1, 1.25, 1.6875} {
+		p.xf.A, p.xf.D, p.xf.C, p.xf.H = k, k, 5e-15, 2e-18
+		var gs glyphSpace
+		if !p.viewportGlyphs(k, 26, &gs) || gs.screen || gs.scale != 1.875 || gs.q != 1.25 {
+			t.Fatalf("glyph scale changed at %g: %+v", k, gs)
+		}
+		p.xf.H = .0001
+		if p.viewportGlyphs(k, 26, &gs) {
+			t.Fatal("overrode a perspective text")
+		}
+	}
+	if old || !p.SetPageTextMotion(old) || p.movingPage {
+		t.Fatal("zoom escaped paint")
+	}
+}
+
 func TestSlideGlyphWarmup(t *testing.T) {
 	l := ShapeText("screen glyphs", style.Of(style.FontSize(16)), 240)
 	now := time.Now()
@@ -94,5 +115,19 @@ func TestSlideGlyphWarmup(t *testing.T) {
 	}
 	if i := warmViewportText(l, 1.5, 30, 12, 56, ink, 0, now); i != 0 {
 		t.Fatal("oversized text")
+	}
+}
+
+func TestLayerLevelMatchesImageRegion(t *testing.T) {
+	b := NewBitmap(image.NewRGBA(image.Rect(0, 0, 240, 96)))
+	if b.SlideLayerLevel(Rect{}) != b || b.SlideLayerLevel(Rect{W: 150, H: 64}) != b {
+		t.Fatal("downsampled too early")
+	}
+	l := b.SlideLayerLevel(Rect{W: 120, H: 48})
+	if l.img != b.smaller(2) || len(b.levels) != 1 || l.img == b.img {
+		t.Fatal("did not reuse ImageRegion pixels")
+	}
+	if b.SlideLayerLevel(Rect{W: 120, H: 48}).img != l.img {
+		t.Fatal("created a second copy of the same level")
 	}
 }

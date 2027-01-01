@@ -18,18 +18,24 @@ type primeKey struct {
 type tracePrimer struct {
 	key    primeKey
 	active bool
-	batch  *traceWarm
+	batch  *warmBatch
 }
 
-// One speculative batch at a time per audience. Workers see only copies of
-// coordinates, never a live document, painter, renderer or presentation.
-type traceWarm struct {
+// Speculation uses immutable inputs. Canceling stops the next unit of
+// work without making presentation or teardown wait for the current one.
+type warmBatch struct {
 	mu      sync.Mutex
 	stopped bool
 	done    chan struct{}
 }
 
-func (w *traceWarm) cancel() {
+func (w *warmBatch) canceled() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.stopped
+}
+
+func (w *warmBatch) cancel() {
 	w.mu.Lock()
 	w.stopped = true
 	w.mu.Unlock()
@@ -92,20 +98,17 @@ func (r *Renderer) primeTraces(p *ui.Painter, f *Frame) {
 	if len(plan.draws) == 0 || count < 512 && len(plan.draws) < 12 {
 		return
 	}
-	w := &traceWarm{done: make(chan struct{})}
+	w := &warmBatch{done: make(chan struct{})}
 	pr.batch = w
 	release := resource.Shared.Reserve(resource.Traces, int64(count)*24+2*resource.MiB)
-	go w.run(r.strokes.pages, plan.draws, release)
+	go w.runTraces(r.strokes.pages, plan.draws, release)
 }
 
-func (w *traceWarm) run(pages resource.Table[traceKey, *traceStencil], draws []traceDraw, release func()) {
+func (w *warmBatch) runTraces(pages resource.Table[traceKey, *traceStencil], draws []traceDraw, release func()) {
 	defer close(w.done)
 	defer release()
 	for i := range draws {
-		w.mu.Lock()
-		stop := w.stopped
-		w.mu.Unlock()
-		if stop || !resource.Shared.PrefetchOK() {
+		if w.canceled() || !resource.Shared.PrefetchOK() {
 			return
 		}
 		d := &draws[i]
@@ -129,17 +132,32 @@ func (w *traceWarm) run(pages resource.Table[traceKey, *traceStencil], draws []t
 	}
 }
 
-// PreparePlayback starts the platform shader compiler before a dense stroke
+// PreparePlayback starts the platform shader compiler before a dense scene
 // first reaches the UI thread. No bitmap, scene or device is captured. MyGo
 // shares compiled programs across windows and handles the platform cache.
 func PreparePlayback(p *store.Plan) {
+	traces, paths := playbackShaders(p)
+	if traces {
+		coverageProgram()
+	}
+	if paths {
+		pathShader()
+	}
+}
+
+func playbackShaders(p *store.Plan) (traces, paths bool) {
 	for _, step := range p.Steps {
 		for _, m := range step.Motion {
 			switch m.Spec["kind"] {
 			case "trace", "write":
-				coverageProgram()
+				traces = true
+			case "shapePath":
+				paths = true
+			}
+			if traces && paths {
 				return
 			}
 		}
 	}
+	return
 }

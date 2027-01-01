@@ -242,3 +242,61 @@ func TestInputsRespectExactTimeAtStartAndTick(t *testing.T) {
 		}
 	}
 }
+
+func TestCurveInputScope(t *testing.T) {
+	in := func(k string) Object { return Object{"input": k} }
+	pair := func(x, y Object) Object { return Object{"op": "add", "args": []any{x, y}} }
+	ctx := Context{Input: Object{"x": 99., "t": 101.}}
+	ctx.Point = func(id, coord string) (float64, error) {
+		v, err := evaluateAt(pair(in("x"), in("t")), ctx, 5.)
+		if err != nil {
+			return 0, err
+		}
+		return v.(float64), nil
+	}
+	v, err := evaluateAt(pair(Object{"pointId": "pt", "coordinate": "x"}, pair(in("x"), in("t"))), ctx, 2.)
+	if err != nil || v != 14. {
+		t.Fatalf("nested coordinate: %v %v", v, err)
+	}
+	if ordinary, err := Evaluate(pair(in("x"), in("t")), ctx); err != nil || ordinary != 200. {
+		t.Fatal(ordinary, err)
+	}
+}
+
+func TestNumericExpressionParents(t *testing.T) {
+	op := func(id string, v ...any) Object { return Object{"op": id, "args": v} }
+	divide := op("div", 1., 0.)
+	badNumber := op("sqrt", -1.)
+	cond := op("if", op("lt", 1., 2.), op("mul", "3", 2.), divide)
+	for _, tc := range []struct {
+		expr any
+		want any
+		err  string
+	}{
+		{op("add", cond, op("count", []any{"x", "y"})), 8., ""},
+		{op("eq", op("sub", 8., 2.), cond), true, ""},
+		{op("add", op("dot", op("vec", 1., 2.), op("vec", 3., 4.)), op("norm", op("vec", 3., 4.))), 16., ""},
+		{op("mul", op("vx", op("vec", 4., 2.)), op("abs", -3.)), 12., ""},
+		{op("add", badNumber, divide), nil, "INVALID_VALUE"},
+		{op("mul", divide, badNumber), nil, "DIVIDE_BY_ZERO"},
+		{op("add", op("vec", 1., 2.), 0.), nil, "INVALID_NUMBER"},
+		{op("add", op("and", true, false), 1.), nil, "INVALID_NUMBER"},
+		{op("add", Object{"var": "missing"}, 1.), nil, "MISSING_VALUE"},
+	} {
+		v, err := Evaluate(tc.expr, Context{})
+		if v != tc.want || (err != nil) != (tc.err != "") || err != nil && err.Error() != tc.err {
+			t.Fatalf("%v: got %v (%v), want %v (%s)", tc.expr, v, err, tc.want, tc.err)
+		}
+	}
+	var phases []float64
+	budget := 5
+	expr := op("add", op("sinRad", 1.), op("cosRad", 2.))
+	v, err := Evaluate(expr, Context{Budget: &budget, Phases: &phases})
+	if err != nil || budget != 0 || v != math.Sin(1)+math.Cos(2) || !reflect.DeepEqual(phases, []float64{1, 2}) {
+		t.Fatalf("wrong numeric budget or phase order %v %d %v %v", v, budget, phases, err)
+	}
+	budget = 4
+	if _, err := Evaluate(expr, Context{Budget: &budget}); err == nil || err.Error() != "EXPRESSION_LIMIT" {
+		t.Fatal("lost expression limit", err)
+	}
+}

@@ -138,6 +138,19 @@ func graphicsSummary(d *editDialog, line func(string, string), rows []liveFrameS
 	if g.CrossPresent.Samples+g.LocalPresent.Samples < g.Present.Samples {
 		pair("gpuPresent", g.Present)
 	}
+	if g.Work.Samples > 0 {
+		line("gpuWork120", fmt.Sprintf("%.2f / %.2f ms · %d / %d", float64(g.Work.P95US)/1000, float64(g.WorkP99US)/1000, g.Over120Hz, g.Work.Samples))
+		if g.Present.Samples != 0 {
+			line("gpuNoPresent", fmt.Sprintf("%.2f ms · %d / %d", float64(g.BeforePresent.P95US)/1000, g.OverBeforePresent, g.Work.Samples))
+		}
+	}
+	if g.StreamPaths > 0 {
+		line("gpuStream", fmt.Sprintf("%d / %d / %d", g.StreamPaths, g.StreamSegments, g.StreamDraws))
+	}
+	if g.StreamOverBudget > 0 {
+		line("gpuComplexPaths", fmt.Sprint(g.StreamOverBudget))
+	}
+	line("gpuSpillFrames", fmt.Sprintf("%d / %d", g.SpillFrames, g.ObservedFrames))
 	line("gpuSpill", fmt.Sprintf("%d / %d px · %.2f ms", g.SpillPaths, g.SpillPixels, float64(g.SpillUS)/1000))
 	line("gpuFinish", fmt.Sprintf("%.2f ms", float64(g.FinishSpillsUS)/1000))
 	line("gpuTextures", fmt.Sprintf("%.2f MiB · %.2f ms", float64(g.UploadBytes)/1048576, float64(g.UploadUS)/1000))

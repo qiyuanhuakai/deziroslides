@@ -2,11 +2,14 @@ package stage
 
 import (
 	"cmp"
+	"context"
+	"image"
 	"image/color"
 	"math"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/qiyuanhuakai/deziroslides/internal/resource"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
@@ -31,14 +34,7 @@ func (r *Renderer) face(p *ui.Painter, n *Node, b ui.Rect) {
 			}
 			return
 		}
-		chart, _ := r.charts.Get(n.Chart)
-		if chart == nil && n.Chart != "" {
-			var err error
-			chart, err = ui.ParseSVG([]byte(n.Chart))
-			if err == nil {
-				r.charts.Put(n.Chart, chart, int64(len(n.Chart))*4+512)
-			}
-		}
+		chart := r.chartSVG(n.Chart)
 		if chart != nil {
 			r.svg(p, chart, b, ink, n.Alpha)
 		} else if n.Dataset != nil {
@@ -169,22 +165,81 @@ type svgKey struct {
 	ink    color.NRGBA
 }
 
+func (r *Renderer) chartSVG(source string) *ui.SVG {
+	if source == "" {
+		return nil
+	}
+	svg, _ := r.charts.Get(source)
+	if svg == nil {
+		var err error
+		svg, err = ui.ParseSVG([]byte(source))
+		if err != nil {
+			return nil
+		}
+		r.charts.Put(source, svg, int64(len(source))*4+512)
+	}
+	return svg
+}
+
+func svgRasterKey(svg *ui.SVG, box ui.Rect, ink s.Color) svgKey {
+	k := min(2, 4096/max(box.W, box.H), float32(math.Sqrt((4<<20)/float64(box.W*box.H))))
+	w, h := max(1, int(box.W*k+.5)), max(1, int(box.H*k+.5))
+	return svgKey{svg, w, h, color.NRGBA{R: ink.R, G: ink.G, B: ink.B, A: 255}}
+}
+
+// The worker produces pixels only. Creation of the bitmap and its mutable
+// mip levels stays on the renderer thread, under the same byte budget.
+type svgRaster struct {
+	pixels *image.RGBA
+	view   *ui.Bitmap
+}
+
+func (v *svgRaster) bitmap() *ui.Bitmap {
+	if v.view == nil {
+		v.view = ui.NewBitmap(v.pixels)
+		v.pixels = nil
+	}
+	return v.view
+}
+
+// Share a miss between idle preparation and a paint that arrives early.
+// The cancellation check must follow flight registration. Forget removes
+// registered work, and a later canceled job cannot recreate the scope.
+func loadSVG(scope resource.Scope, key svgKey, w *warmBatch) *svgRaster {
+	id := resource.Key{Owner: scope, Kind: resource.SVG, ID: key}
+	size := int64(key.w*key.h) * 4
+	draw := func() *svgRaster {
+		return &svgRaster{pixels: key.source.Image(key.w, key.h, key.ink)}
+	}
+	pin, _ := resource.Shared.Acquire(id, size, func() (any, int64, error) {
+		if w != nil && w.canceled() {
+			return nil, 0, context.Canceled
+		}
+		return draw(), size + 256, nil
+	})
+	if pin == nil {
+		if w != nil {
+			return nil
+		}
+		// A visible request may have joined a canceled speculative load.
+		return draw()
+	}
+	defer pin.Release()
+	return pin.Value().(*svgRaster)
+}
+
 // Icon creates a monochrome atlas mask. Resolve multicolor artwork on
-// its own MyGo surface and reuse it at fractional display scales. MyGo
-// >= beta.14 also supports text inside icon masks (upstream #3716).
+// its own MyGo surface and reuse it at fractional display scales.
 func (r *Renderer) svg(p *ui.Painter, svg *ui.SVG, box ui.Rect, ink s.Color, alpha float32) {
 	if box.W <= 0 || box.H <= 0 {
 		return
 	}
-	k := min(2, 4096/max(box.W, box.H), float32(math.Sqrt((4<<20)/float64(box.W*box.H))))
-	w, h := max(1, int(box.W*k+.5)), max(1, int(box.H*k+.5))
-	key := svgKey{svg, w, h, color.NRGBA{R: ink.R, G: ink.G, B: ink.B, A: 255}}
-	img, _ := r.rasterized.Get(key)
-	if img == nil {
-		img = ui.NewBitmap(svg.Image(w, h, key.ink))
-		r.rasterized.Put(key, img, int64(w*h)*4+256)
+	key := svgRasterKey(svg, box, ink)
+	v, _ := r.rasterized.Get(key)
+	if v == nil {
+		v = loadSVG(r.scope, key, nil)
 	}
-	p.ImageRegion(img, ui.Rect{W: float32(w), H: float32(h)}, box, ui.ImageOptions{Tint: s.RGBA(255, 255, 255, alpha)})
+	p.ImageRegion(v.bitmap(), ui.Rect{W: float32(key.w), H: float32(key.h)}, box, ui.ImageOptions{Tint: s.RGBA(255, 255, 255, alpha)})
 }
 
 // PaintSource draws a draft through the regular vector renderer. This view

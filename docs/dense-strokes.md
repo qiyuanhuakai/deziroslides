@@ -22,15 +22,31 @@ The editor checks shared document dependencies before reusing a compiled scene. 
 
 小型半透明圆点按局部尺寸、像素比和绘制后端共用覆盖蒙版。颜色、透明度和变换逐个应用。蒙版计入当前渲染器的表面预算，连续几帧没有使用的尺寸会释放。诊断中的 `PointHits` 和 `PointBuilds` 分别记录复用和新建次数。
 
+## Animated paths
+
+A static path can reuse its coverage as a stroke appears. A changing contour can generate a different mask on every sample. A thin moving stroke can span the whole viewport, so a mask can cost millions of pixels even if very little ink is visible. On a hardware backend an exhausted mask atlas may send individual paths through software rasterization, followed by a texture upload. An isolated opacity group can add an object-sized color surface as well.
+
+For shape keys with plain normalized XY vertices the editor stores immutable coordinate arrays. Compatible keyframes bind to the element's pose slot once. Fixed vertex correspondence allows direct interpolation at the requested time in either direction. Handles, trimming, subpaths and automatic matching keep their original contour rules. The serialized points, object identities and edit operations remain unchanged.
+
+The renderer projects eligible open strokes, closed outlines and solid contours into device space. It adaptively subdivides quadratic and cubic curves at the current device scale. A change in camera or display density therefore preserves the same pixel tolerance. The renderer clips to the visible viewport and emits non-overlapping spans in layer order. For solid contours, it estimates the long axis from the projected edges and tries strips perpendicular to that axis. Before drawing, it totals the number of pixels in each strip multiplied by its edge count. If the sum exceeds the work limit, a finer partition separates the solid interior from the edges. This keeps holes, subpixel boundaries and the original layer order intact. Strokes use distance to the nearest segment so a translucent line crossing itself receives its opacity once. The software compositor consumes the same spans and makes one clipped image per batch. Dashes, non-uniform stroke transforms, highlights and complex styles use the general painter. A path that would generate excessive work switches to the general painter before any spans are emitted.
+
+On D3D11 each submitted tile includes a full transparent device pixel around the painted area. This lets the hardware blend the coverage directly. The device keeps a separate compiled program for each of the two coverage shaders. Alternating traces and contours no longer invalidates the previous program.
+
+The live audience window shares a software compositor across path and trace batches. Each batch owns a pair of pixel buffers. The display keeps the front buffer while the next frame writes the back buffer. The compositor limits reusable space to the physical viewport, crops to the exact painted region and releases unused pairs at the end of a draw. Pausing or switching to a graphics device releases all pairs on the next draw. A speaker preview or an exported snapshot owns separate pixels.
+
+In graphics diagnostics, `StreamPaths`, `StreamSegments`, `StreamSpans` and `StreamDraws` describe the geometry processed by this route. `StreamOverBudget` counts paths rejected by the work bound. `SpillFrames` counts observed frames with a mask spill. A rejected path can still render on hardware. Apply the [frame budget](graphics.md#frame-work-at-120-hz) to the whole frame, including other elements.
+
 ## Rendering checks
 
 Adjacent curves can share a layer across a fully transparent carrier when it has no visible content. A visible fill, stroke, text, mask or gradient still separates the curves. The renderer reuses local coverage for translucent dots of the same size and pixel ratio on a given backend, then composites the dots in layer order. See [graphics diagnostics](graphics.md) for backend details.
 
-Run `go test -tags mygo_nowebview ./internal/stage -run TestTrace` to check both painting paths, layer replay, fractional scale, occlusion, seeking, cancellation and memory ownership.
+Run `go test -tags mygo_nowebview ./internal/stage -run 'TestTrace|TestPathStream|TestPreparedVertex'` to check both painting paths, layer replay, fractional scale, occlusion, seeking, cancellation and memory ownership.
 
-On Windows with a hardware renderer, the following test compares overlapping dots at 100%, 125% and 200% scaling.
+On Windows with a hardware renderer, these tests compare overlapping dots and streamed contours at multiple display scales against reference results.
 
 ```powershell
+$mod = node scripts/native-gpu.mjs
+if ($LASTEXITCODE) { throw "Cannot prepare the native graphics SDK" }
 $env:DZS_GPU_TEST = "1"
-go test -tags "mygo_nowebview,e2e" -count=1 -v ./internal/stage -run TestTracePointGPU
+go test "-modfile=$mod" -tags "mygo_nowebview,dzs_graphics,e2e" -count=1 -v ./internal/stage -run 'TestTracePointGPU|TestPathStreamGPU'
 ```
