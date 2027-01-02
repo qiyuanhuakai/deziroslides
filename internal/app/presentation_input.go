@@ -271,6 +271,10 @@ func (a *audienceSurface) command(name string) {
 
 func (a *audienceSurface) key(e ui.KeyEvent) bool {
 	k := e.Key
+	if k == ui.KeyEscape && a.live != nil && a.live.visible.Peek() && a.live.opened.Peek() {
+		a.live.opened.Set(false)
+		return true
+	}
 	if a.find.Peek() || a.widget.Peek() {
 		return false
 	}

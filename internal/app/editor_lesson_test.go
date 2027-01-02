@@ -2,9 +2,11 @@ package app
 
 import (
 	"github.com/egoist/mygo/ui"
+	"github.com/qiyuanhuakai/deziroslides/internal/compose"
 	"github.com/qiyuanhuakai/deziroslides/internal/exporter"
 	"github.com/qiyuanhuakai/deziroslides/internal/stage"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
+	"github.com/qiyuanhuakai/deziroslides/luahost"
 	"math"
 	"path/filepath"
 	"strings"
@@ -158,7 +160,13 @@ func TestAlgorithmDialog(t *testing.T) {
 	waitForm(t, w, d)
 	saveNativeUI(t, w, "sort-editor")
 	cmd := O{"type": "rebuild_algorithm", "scene_id": "scene", "input": []any{4., 3., 2., 3.}}
-	if err := d.reviewAlgorithm(cmd); err != nil {
+	options := compose.Local()
+	options.Runner = luahost.Run
+	prepared, err := compose.Algorithm(t.Context(), d.deck(), cmd, options, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := d.reviewAlgorithm(prepared); err != nil {
 		t.Fatal(err)
 	}
 	w.Frame()
@@ -177,7 +185,7 @@ func TestAlgorithmDialog(t *testing.T) {
 	e.openAlgorithm()
 	w.Frame()
 	w.Frame()
-	if err := e.dialog.Peek().reviewAlgorithm(cmd); err != nil {
+	if err := e.dialog.Peek().reviewAlgorithm(prepared); err != nil {
 		t.Fatal(err)
 	}
 	w.Frame()

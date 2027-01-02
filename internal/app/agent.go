@@ -84,7 +84,11 @@ func init() {
 		if h.mcpArgs == nil {
 			return
 		}
-		project, dir, grants, err := mcpArguments(h.mcpArgs)
+		rest, access, err := parseLuaAccess(h.mcpArgs)
+		if err != nil {
+			log.Fatal(err)
+		}
+		project, dir, grants, err := mcpArguments(rest)
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -112,7 +116,8 @@ func init() {
 			}
 			return previews, e
 		}
-		svc := agent.Service{CheckLayout: checkSnapshot, Files: files, Store: h.doc, Current: func() (i int) { mygo.RunOnMain(func() { i = h.index }); return }, ReadOnly: func() (v bool) { mygo.RunOnMain(func() { v = h.readonly }); return }, Edited: func() { mygo.RunOnMain(h.refresh) }, Layout: stage.Arrange}
+		access.Document = h.doc.Read().DocumentID()
+		svc := agent.Service{Lua: access, CheckLayout: checkSnapshot, Files: files, Store: h.doc, Current: func() (i int) { mygo.RunOnMain(func() { i = h.index }); return }, ReadOnly: func() (v bool) { mygo.RunOnMain(func() { v = h.readonly }); return }, Edited: func() { mygo.RunOnMain(h.refresh) }, Layout: stage.Arrange}
 		captures := new(captures)
 		svc.Preview = func(ctx context.Context, r store.Snapshot, i int, opts O) (O, error) {
 			mygo.RunOnMain(func() { opts["language"] = h.prefs.Language })

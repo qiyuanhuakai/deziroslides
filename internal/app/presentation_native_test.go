@@ -292,3 +292,48 @@ func TestClosedWindowReleasesPlayback(t *testing.T) {
 	runtime.KeepAlive(audience)
 	runtime.KeepAlive(speaker)
 }
+
+func TestStationaryPresentationKeepsInkAndUpdatesClocks(t *testing.T) {
+	a := nativeSurface(t, "explore", "en")
+	sh := a.show
+	sh.leader.Strokes = make([]presenter.Stroke, 2048)
+	sh.emit()
+	stroke := &a.ink.Strokes[0]
+	sequence := a.ink.Sequence
+	sh.start = time.Now().Add(-3100 * time.Millisecond)
+	a.wakeTime = time.Now().Add(-time.Minute)
+	a.play.committed = a.play.request
+	sh.speaker = &mygo.Window{}
+	sh.pulse()
+	if a.ink.Sequence != sequence || stroke != &a.ink.Strokes[0] || a.ink.Timer != sh.leader.Timer || a.ink.Timer.Value < 3000 || a.speaker.timer.Peek() != elapsedTime(a.ink.Timer.Value) || a.awake.Peek() {
+		t.Fatalf("stationary pulse: %d => %d, timer=%v, label=%q, awake=%v", sequence, a.ink.Sequence, a.ink.Timer, a.speaker.timer.Peek(), a.awake.Peek())
+	}
+	select {
+	case job := <-a.jobs:
+		if !job.preview {
+			t.Fatal("resampled the slide instead of offering a preview")
+		}
+	default:
+		t.Fatalf("no preview for sample %d/%d, step %d/%d, next %d", a.play.committed, a.play.request, a.last.index, len(sh.public.Steps), a.nextAt)
+	}
+	a.wake()
+	a.wakeTime = time.Now().Add(-time.Minute)
+	a.more.Set(true)
+	a.pinned.Set(true)
+	sh.pulse()
+	if !a.awake.Peek() || a.marks.Peek().pinned {
+		t.Fatal("rebuilt an open menu")
+	}
+	a.more.Set(false)
+	sh.pulse()
+	if !a.marks.Peek().pinned || !a.awake.Peek() {
+		t.Fatal("lost the queued pin change")
+	}
+	sh.leader.Timer = presenter.Timer{Mode: "down", Running: true, Value: 1}
+	sh.emit()
+	sh.start = sh.start.Add(-time.Second)
+	sh.pulse()
+	if a.ink.Timer.Running || a.speaker.timer.Peek() != "00:00" || a.ink.Sequence <= sequence {
+		t.Fatal("countdown did not settle")
+	}
+}

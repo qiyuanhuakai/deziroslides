@@ -374,11 +374,16 @@ func showBitmap(bitmap *ui.Bitmap, height float32) {
 // Keep hexadecimal input for precise data work and give the same swatch
 // and picker as the inspector. Opening it never changes the draft.
 func (d *editDialog) draftColor(key, current, fallback string) *inputValue {
-	d.header(key)
-	v := ui.NewSignal(current)
+	return d.colorParameter(d.T(key), current, fallback)
+}
+func (d *editDialog) colorParameter(label, current, fallback string) *inputValue {
+	return d.colorInput(label, ui.NewSignal(current), fallback)
+}
+func (d *editDialog) colorInput(label string, v *inputValue, fallback string) *inputValue {
+	ui.Text(label).Style(s.FontSize(14), s.FontWeight(s.Bold))
 	ui.Row().Style(centeredRow).Children(func() {
 		open := ui.NewSignal(false)
-		swatch := d.Button("", false, false, func() { open.Set(true) }).Label(d.T(key)).Tooltip(d.T(key)).Style(s.Width(34), s.Height(32), s.Padding(0), s.Align(s.Center), s.Justify(s.Center))
+		swatch := d.Button("", false, false, func() { open.Set(true) }).Label(label).Tooltip(label).Style(s.Width(34), s.Height(32), s.Padding(0), s.Align(s.Center), s.Justify(s.Center))
 		swatch.Children(func() {
 			ui.Dynamic(func() {
 				ink, err := s.ParseHex(strings.TrimSpace(v.Get()))
@@ -395,7 +400,7 @@ func (d *editDialog) draftColor(key, current, fallback string) *inputValue {
 				ink, _ = s.ParseHex(fallback)
 			}
 			picked := ui.NewSignal(ink)
-			ui.ColorPicker(picked).Label(d.T(key))
+			ui.ColorPicker(picked).Label(label)
 			d.Button(d.T("apply"), true, false, func() {
 				ink := picked.Peek()
 				ink.A = 255
@@ -403,7 +408,7 @@ func (d *editDialog) draftColor(key, current, fallback string) *inputValue {
 				open.Set(false)
 			})
 		})
-		d.Field(d.T(key), v).Style(fillRest)
+		d.Field(label, v).Style(fillRest)
 	})
 	return v
 }

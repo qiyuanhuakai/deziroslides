@@ -4,55 +4,133 @@
 package fontlist
 
 import (
+	"io/fs"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
 
-	"github.com/adrg/sysfont"
+	"github.com/adrg/xdg"
 	"github.com/go-text/typesetting/font"
 	"github.com/go-text/typesetting/font/opentype"
+	"github.com/go-text/typesetting/font/opentype/tables"
 )
 
 var extensions = []string{".ttf", ".otf", ".ttc", ".otc"}
 
-// Installed also checks the font's name table. A filename may be completely
-// unrelated to its family and one collection can contain several families.
 var systemFonts = sync.OnceValues(func() ([]string, map[string][]*face) {
-	files := sysfont.NewFinder(&sysfont.FinderOpts{Extensions: extensions}).List()
-	return catalog(append(files, linkedFonts()...))
+	return catalog(append(fontFiles(xdg.FontDirs), linkedFonts()...))
 })
 
+// Installed reports the family names of all faces, including those in collections.
+// A filename may be unrelated to the family. Avoid a fuzzy search of the entire
+// font registry for each file before reading its actual metadata.
 func Installed() []string { names, _ := systemFonts(); return slices.Clone(names) }
 
-func families(files []*sysfont.Font) []string {
-	names, _ := catalog(files)
-	return names
+func fontFiles(roots []string) []string {
+	var files []string
+	for _, root := range roots {
+		_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !slices.Contains(extensions, strings.ToLower(filepath.Ext(d.Name()))) {
+				return nil
+			}
+			if d.Type()&fs.ModeSymlink != 0 {
+				if info, e := os.Stat(path); e != nil || !info.Mode().IsRegular() {
+					return nil
+				}
+			} else if !d.Type().IsRegular() {
+				return nil
+			}
+			files = append(files, path)
+			return nil
+		})
+	}
+	return files
 }
-func catalog(files []*sysfont.Font) ([]string, map[string][]*face) {
-	byName := map[string][]*face{}
-	sources := map[string][]*face{}
-	seen := make(map[string]bool)
-	names := make(map[string]string)
-	add := func(name string) {
-		name = strings.TrimSpace(name)
-		if name == "" || strings.HasPrefix(name, "@") || strings.ContainsAny(name, "\r\n\x00") {
-			return
-		}
-		key := strings.ToLower(name)
-		if _, ok := names[key]; !ok {
-			names[key] = name
+
+type fontIndex struct {
+	names          map[string]string
+	faces, aliases map[string][]*face
+}
+
+func newFontIndex() fontIndex {
+	return fontIndex{map[string]string{}, map[string][]*face{}, map[string][]*face{}}
+}
+
+func familyKey(name string) string {
+	name = strings.TrimSpace(name)
+	if name == "" || strings.HasPrefix(name, "@") || strings.ContainsAny(name, "\r\n\x00") {
+		return ""
+	}
+	return strings.ToLower(name)
+}
+
+func (idx fontIndex) add(name, legacy string, ref *face) {
+	key := familyKey(name)
+	if key == "" {
+		return
+	}
+	if len(idx.faces[key]) == 0 {
+		idx.names[key] = strings.TrimSpace(name)
+	}
+	idx.faces[key] = append(idx.faces[key], ref)
+	// OpenType ID 1 often names a particular weight. Resolve these names for
+	// existing documents without expanding every weight into a menu item.
+	legacyKey := familyKey(legacy)
+	if legacyKey != "" && legacyKey != key {
+		idx.aliases[legacyKey] = append(idx.aliases[legacyKey], ref)
+		// Some variants were offered as independent families by earlier versions.
+		if (legacyKey == "arial black" || legacyKey == "arial narrow") && idx.names[legacyKey] == "" {
+			idx.names[legacyKey] = strings.TrimSpace(legacy)
 		}
 	}
+	// Family aliases in earlier menus which are absent from some name tables.
+	var alias string
+	switch key {
+	case "copperplate gothic light", "copperplate gothic bold":
+		alias = "Copperplate Gothic"
+	case "stxihei":
+		alias = "STHeiti"
+	default:
+		return
+	}
+	k := strings.ToLower(alias)
+	if idx.names[k] == "" {
+		idx.names[k] = alias
+	}
+	if k != legacyKey {
+		idx.aliases[k] = append(idx.aliases[k], ref)
+	}
+}
+
+func (idx fontIndex) finish() ([]string, map[string][]*face) {
+	for k, refs := range idx.aliases {
+		if len(idx.faces[k]) == 0 {
+			idx.faces[k] = refs
+		}
+	}
+	keys := make([]string, 0, len(idx.names))
+	for k := range idx.names {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	for i, k := range keys {
+		keys[i] = idx.names[k]
+	}
+	return keys, idx.faces
+}
+
+func catalog(files []string) ([]string, map[string][]*face) {
+	idx := newFontIndex()
+	seen := make(map[string]bool, len(files))
 	var scratch []byte
-	for _, f := range files {
-		// Keep previously offered system aliases, including those sharing a file.
-		add(f.Family)
-		if seen[f.Filename] {
+	for _, path := range files {
+		if seen[path] {
 			continue
 		}
-		seen[f.Filename] = true
-		file, err := os.Open(f.Filename)
+		seen[path] = true
+		file, err := os.Open(path)
 		if err != nil {
 			continue
 		}
@@ -61,28 +139,17 @@ func catalog(files []*sysfont.Font) ([]string, map[string][]*face) {
 			for i, loader := range loaders {
 				var desc font.Description
 				desc, scratch = font.Describe(loader, scratch)
-				add(desc.Family)
-				ref := &face{path: f.Filename, index: i, aspect: desc.Aspect}
-				sources[f.Filename] = append(sources[f.Filename], ref)
-				key := strings.ToLower(strings.TrimSpace(desc.Family))
-				byName[key] = append(byName[key], ref)
+				var alias string
+				if data, e := loader.RawTableTo(opentype.MustNewTag("name"), scratch); e == nil {
+					scratch = data
+					if names, _, e := tables.ParseName(data); e == nil {
+						alias = names.Name(1)
+					}
+				}
+				idx.add(desc.Family, alias, &face{path: path, index: i, aspect: desc.Aspect})
 			}
 		}
 		file.Close()
 	}
-	keys := make([]string, 0, len(names))
-	for key := range names {
-		keys = append(keys, key)
-	}
-	slices.Sort(keys)
-	for i, key := range keys {
-		keys[i] = names[key]
-	}
-	for _, f := range files {
-		key := strings.ToLower(strings.TrimSpace(f.Family))
-		if len(byName[key]) == 0 && len(sources[f.Filename]) > 0 {
-			byName[key] = sources[f.Filename]
-		}
-	}
-	return keys, byName
+	return idx.finish()
 }

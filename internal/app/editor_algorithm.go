@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/qiyuanhuakai/deziroslides/internal/compose"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
@@ -82,6 +84,7 @@ func (e *nativeEditor) openAlgorithm() {
 		mode := d.enum("algorithmMode", store.Str(model["kind"]), "insertion bubble trace", "algorithm.")
 		input := d.area("algorithmInput", store.AlgorithmInputText(d.local()), 65, false)
 		d.hint(d.T("algorithmInputHint"))
+		grant := d.flag("algorithmComputeGrant", false)
 		route := store.Str(model["route"])
 		custom := vals(store.List(model["stops"]))
 		if len(custom) > 0 {
@@ -128,7 +131,7 @@ func (e *nativeEditor) openAlgorithm() {
 				}
 				command["events"] = events
 			}
-			return command, nil
+			return compose.Algorithm(context.Background(), d.deck(), command, compose.Local(), grant.Peek())
 		}
 		d.draft = func() ([]any, O, error) {
 			c, err := request()
@@ -207,6 +210,7 @@ func (e *nativeEditor) editAlgorithmPair() {
 	d.build = func() {
 		input := d.area("algorithmInput", store.AlgorithmInputText(first), 65, false)
 		d.hint(d.T("algorithmInputHint"))
+		grant := d.flag("algorithmComputeGrant", false)
 		align := d.enum("algorithmSync", store.Str(cfg["alignment"]), "move compare", "algorithmAlign.")
 		d.hint(d.T("algorithmPairHint"))
 		request := func() (O, error) {
@@ -214,7 +218,7 @@ func (e *nativeEditor) editAlgorithmPair() {
 			if err != nil {
 				return nil, errors.New(d.T("algorithmHelp"))
 			}
-			return O{"type": "rebuild_algorithm", "scene_id": d.scene, "alignment": align.Peek(), "input": rows}, nil
+			return compose.Algorithm(context.Background(), d.deck(), O{"type": "rebuild_algorithm", "scene_id": d.scene, "alignment": align.Peek(), "input": rows}, compose.Local(), grant.Peek())
 		}
 		d.draft = func() ([]any, O, error) {
 			cmd, err := request()

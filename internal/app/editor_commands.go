@@ -60,6 +60,9 @@ func (e *nativeEditor) canvasMenu() []desktop.Command {
 				if o["type"] == "edge" {
 					rows = append(rows, cmd("lineLabel", false, func() { e.targetTools().runTool("lineLabel") }), cmd("lineReverse", false, func() { e.targetTools().runTool("lineReverse") }))
 				}
+				if e.generatedOwner(ids[0]) != "" {
+					rows = append(rows, tool("generatedItem"))
+				}
 				if o["type"] == "text" || o["type"] == "shape" || o["x-kind"] != nil {
 					rows = append(rows, cmd("editContent", false, func() { e.editObject(ids[0]) }))
 				}
@@ -78,7 +81,7 @@ func (e *nativeEditor) canvasMenu() []desktop.Command {
 		if len(ids) == 0 && add {
 			insert := []desktop.Command{cmd("text", false, func() { e.do("placeText", "") }), cmd("shape", false, func() { e.do("shapeLibrary", "") })}
 			if book {
-				for _, k := range []string{"image", "table", "chart", "equation", "code", "figure"} {
+				for _, k := range []string{"image", "table", "chart", "equation", "code", "figure", "componentShelf"} {
 					insert = append(insert, tool(k))
 				}
 			}

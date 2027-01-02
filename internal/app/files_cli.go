@@ -12,16 +12,19 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/qiyuanhuakai/deziroslides/core/contract"
+	"github.com/qiyuanhuakai/deziroslides/internal/compose"
 	"github.com/qiyuanhuakai/deziroslides/internal/dzs"
+	"github.com/qiyuanhuakai/deziroslides/internal/pkgmanager"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
 var fileCommands = map[string]string{
 	"locate":  "scene= element= op= asset= entity= component= instance= relation= recording= visit= occurrence= control= route= beat= dataset= variable=",
-	"inspect": "recordings parameters algorithms generators", "generate": "request= dry-run", "algorithm": "request= dry-run", "validate": "full " + layoutFlags, "apply": "commands= mode= task= overwrite dry-run " + layoutFlags, "unpack": "git", "pack": "overwrite no-previews",
+	"inspect": "recordings parameters algorithms generators events=", "generate": "request= dry-run", "algorithm": "request= dry-run allow-generator", "validate": "full " + layoutFlags, "apply": "commands= mode= task= overwrite dry-run allow-generator allow-playback remove-playback " + layoutFlags, "unpack": "git", "pack": "overwrite no-previews storage=",
 	"new": "template= example= language= overwrite no-previews", "template": "examples overwrite no-previews language= preflight",
 	"extract": "scene= slide= elements= step= resolve= rebind= overwrite no-previews preflight",
-	"convert": "overwrite no-previews git", "thumbnail": "size=", "salvage": "replace= no-previews preflight",
+	"convert": "overwrite no-previews git storage=", "thumbnail": "size=", "salvage": "replace= no-previews preflight",
 }
 
 func init() {
@@ -41,6 +44,21 @@ func init() {
 
 func exitDiagnostic(err error, structured bool) {
 	if errors.Is(err, errLayoutReported) {
+		os.Exit(1)
+	}
+	var diagnostic *contract.Diagnostic
+	if errors.As(err, &diagnostic) {
+		if structured {
+			_ = json.NewEncoder(os.Stderr).Encode(diagnostic)
+		} else {
+			fmt.Fprintln(os.Stderr, safeConsole(diagnostic.Error()))
+			if len(diagnostic.Chain) > 0 {
+				fmt.Fprintln(os.Stderr, safeConsole(strings.Join(diagnostic.Chain, " -> ")))
+			}
+			if diagnostic.Hint != "" {
+				fmt.Fprintln(os.Stderr, safeConsole(diagnostic.Hint))
+			}
+		}
 		os.Exit(1)
 	}
 	p := store.FileError(err)
@@ -78,14 +96,16 @@ func exitDiagnostic(err error, structured bool) {
 
 type fileFlags map[string]string
 
-func fileArgs(args []string) (fileFlags, []string, error) {
-	if len(args) < 2 {
-		return nil, nil, outputProblem("INVALID_ARGUMENT")
-	}
-	allowed, ok := fileCommands[args[0]]
-	if !ok {
-		return nil, nil, outputProblem("INVALID_COMMAND")
-	}
+func safeConsole(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r < 32 || r == 127 || r >= 128 && r < 160 {
+			return ' '
+		}
+		return r
+	}, s)
+}
+
+func cliFlags(args []string, allowed string) (fileFlags, []string, error) {
 	keys := strings.Fields(allowed + " json")
 	opts := fileFlags{}
 	var pos []string
@@ -121,6 +141,21 @@ func fileArgs(args []string) (fileFlags, []string, error) {
 		}
 		opts[k] = v
 	}
+	return opts, pos, nil
+}
+
+func fileArgs(args []string) (fileFlags, []string, error) {
+	if len(args) < 2 {
+		return nil, nil, outputProblem("INVALID_ARGUMENT")
+	}
+	allowed, ok := fileCommands[args[0]]
+	if !ok {
+		return nil, nil, outputProblem("INVALID_COMMAND")
+	}
+	opts, pos, err := cliFlags(args, allowed)
+	if err != nil {
+		return nil, nil, err
+	}
 	want := 2
 	if args[0] == "new" || args[0] == "inspect" || args[0] == "locate" || args[0] == "validate" || (opts["preflight"] != "" || opts["dry-run"] != "" || args[0] == "apply" && (opts["mode"] != "" || opts["task"] != "")) && len(pos) == 1 {
 		want = 1
@@ -143,7 +178,7 @@ func filesCLI(args []string, native bool) error {
 		dst = pos[1]
 	}
 	if op == "new" {
-		if (flags["template"] == "") == (flags["example"] == "") || flags["template"] != "" && flags["language"] != "" {
+		if flags["template"] != "" && (flags["example"] != "" || flags["language"] != "") || flags["example"] == "" && flags["language"] != "" {
 			return outputProblem("INVALID_ARGUMENT")
 		}
 		src, dst = flags["template"], pos[0]
@@ -168,7 +203,15 @@ func filesCLI(args []string, native bool) error {
 		return thumbnailFile(src, dst, size)
 	}
 	gitSource := flags["git"] != ""
-	if op == "inspect" && (flags["recordings"] != "" || flags["parameters"] != "" || flags["algorithms"] != "" || flags["generators"] != "") {
+	storage := flags["storage"]
+	if storage != "" && (storage != "legacy" && storage != "compact" || gitSource || dzs.Kind(dst) == "") {
+		return outputProblem("INVALID_ARGUMENT")
+	}
+	repack := op == "convert" && storage != "" && dzs.Kind(src) != ""
+	if repack && dzs.Kind(src) != dzs.Kind(dst) {
+		return outputProblem("KIND_MISMATCH")
+	}
+	if op == "inspect" && (flags["recordings"] != "" || flags["parameters"] != "" || flags["algorithms"] != "" || flags["generators"] != "" || flags["events"] != "") {
 		project, e := store.OpenProject(src, false)
 		if e != nil {
 			return e
@@ -182,9 +225,25 @@ func filesCLI(args []string, native bool) error {
 		}
 		if flags["generators"] != "" {
 			report["generators"] = store.GeneratorSummaries(project.Doc)
+			index, idxErr := pkgmanager.User().List()
+			report["authoring"] = compose.Describe(project.Doc, "", &index)
+			if idxErr != nil {
+				report["package_error"] = contract.Code(idxErr)
+			}
 		}
 		if flags["algorithms"] != "" {
 			report["algorithms"] = store.Algorithms(project.Doc)
+		}
+		if id := flags["events"]; id != "" {
+			sc := store.Find(project.Doc, "scenes", id)
+			if sc == nil {
+				return contract.Error("missing_scene", id, "unknown presentation scene")
+			}
+			data, err := store.RecordedEvents(ctx, sc)
+			if err != nil {
+				return err
+			}
+			report["events"] = data
 		}
 		if flags["parameters"] != "" {
 			report["components"] = store.ComponentParameters(project.Doc, "", "")
@@ -234,7 +293,11 @@ func filesCLI(args []string, native bool) error {
 	var bundle *store.Bundle
 	var rescue *store.Rescue
 	var candidateInfo O
-	if op == "new" && flags["example"] != "" {
+	if op == "new" && flags["template"] == "" && flags["example"] == "" {
+		t.Protect = nil
+		d = store.NewPresentation()
+		file = dzs.New(dzs.Presentation)
+	} else if op == "new" && flags["example"] != "" {
 		t.Protect = nil
 		d, e = store.NewExample(flags["example"], flags["language"], "")
 		if e != nil {
@@ -289,7 +352,12 @@ func filesCLI(args []string, native bool) error {
 			return outputProblem("UNSAFE_PATH")
 		}
 	} else {
-		p, e := store.OpenProject(src, true)
+		var p *store.Project
+		if repack {
+			p, e = store.OpenForExport(src)
+		} else {
+			p, e = store.OpenProject(src, true)
+		}
 		if e != nil {
 			return e
 		}
@@ -315,6 +383,11 @@ func filesCLI(args []string, native bool) error {
 			preview := store.PreviewAlgorithm
 			if op == "generate" {
 				preview = store.PreviewGenerator
+			} else {
+				cmd, err = compose.Algorithm(ctx, p.Doc, cmd, compose.Local(), flags["allow-generator"] != "")
+				if err != nil {
+					return err
+				}
 			}
 			candidate, info, err := preview(p.Plan, cmd)
 			if err != nil {
@@ -355,7 +428,27 @@ func filesCLI(args []string, native bool) error {
 			}
 			return result(r)
 		case "convert":
-			if p.Origin.Legacy || p.Origin.GitSource {
+			if repack {
+				file = p.Origin.Container
+				if file.Archive == nil {
+					return outputProblem("KIND_MISMATCH")
+				}
+				if flags["no-previews"] == "" {
+					file.Previews = map[string][]byte{}
+					for name := range file.Archive.Files {
+						if strings.HasPrefix(name, "previews/") {
+							if e = ctx.Err(); e != nil {
+								return e
+							}
+							buf, err := file.Archive.Bytes(name)
+							if err != nil {
+								return err
+							}
+							file.Previews[name] = buf
+						}
+					}
+				}
+			} else if p.Origin.Legacy || p.Origin.GitSource {
 				file = p.Origin.Container
 				if file.Kind == "" {
 					file, e = dzs.FromJSON(d, p.Origin.V1)
@@ -436,10 +529,11 @@ func filesCLI(args []string, native bool) error {
 		return outputProblem("CONFLICT")
 	}
 	t.Expected = &before
+	file.LegacyStorage = storage == "legacy"
 	if flags["no-previews"] != "" {
 		file.Previews = nil
 	}
-	if flags["no-previews"] == "" && !(op == "convert" && file.UnchangedJSON()) {
+	if flags["no-previews"] == "" && !repack && !(op == "convert" && file.UnchangedJSON()) {
 		plan, e := store.Compile(d)
 		if e != nil {
 			return e

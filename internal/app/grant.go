@@ -50,7 +50,7 @@ func exportGrant(dir string, render renderDelivery) func(context.Context, store.
 func deliver(ctx context.Context, dir, name string, plan *store.Plan, opt exporter.Options, lang string, keep, replace bool) (O, error) {
 	return deliverUsing(ctx, dir, name, plan, opt, lang, keep, replace, renderExport)
 }
-func deliverUsing(ctx context.Context, dir, name string, plan *store.Plan, opt exporter.Options, lang string, keep, replace bool, render renderDelivery) (O, error) {
+func deliverUsing(ctx context.Context, dir, name string, plan *store.Plan, opt exporter.Options, lang string, keep, replace bool, render renderDelivery, beforeWrite ...func([]store.Problem)) (O, error) {
 	if opt.Language == "" {
 		opt.Language = lang
 	} else {
@@ -74,6 +74,9 @@ func deliverUsing(ctx context.Context, dir, name string, plan *store.Plan, opt e
 		d, err = exporter.PlanDelivery(plan, ext, opt)
 		if err != nil {
 			return nil, err
+		}
+		for _, report := range beforeWrite {
+			report(d.Warnings)
 		}
 		names = d.Names(name)
 	}

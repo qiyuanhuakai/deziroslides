@@ -228,13 +228,19 @@ func (d *editDialog) filePanel() {
 		d.ok = d.T("fileInsert")
 		d.build = func() {
 			caption()
-			placement := d.selectEnum("insertMode", "page", "page=asPage component=asComponent child=asChild")
+			options := "page=asPage child=asChild"
+			if data["allowComponent"] == true {
+				options = "page=asPage component=asComponent child=asChild"
+			}
+			placement := d.selectEnum("insertMode", "page", options)
 			label := d.field("entryLabel", "")
 			theme := d.flag("intoActiveTheme", false)
 			params = func() (fileRequest, error) {
 				return fileRequest{Mode: placement.Peek(), Label: label.Peek(), TargetTheme: theme.Peek()}, nil
 			}
-			button("editScene", "source")
+			if data["embedded"] != true {
+				button("editScene", "source")
+			}
 			details()
 			check()
 		}

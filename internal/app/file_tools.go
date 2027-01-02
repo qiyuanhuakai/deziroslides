@@ -249,7 +249,7 @@ func (h *host) fileAction(k, v string) error {
 		}
 		return h.load(q.Mode, "")
 	case "source":
-		if p.mode != "insert" || p.project == nil {
+		if p.mode != "insert" || p.project == nil || p.data["embedded"] == true {
 			return outputProblem("INVALID_COMMAND")
 		}
 		return h.load("editScene", p.path)

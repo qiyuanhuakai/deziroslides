@@ -82,7 +82,7 @@ func TestFileAssociationLifecycle(t *testing.T) {
 	require(uninstallKey, "FileAssociationVersion", associationVersion)
 	require(`Software\RegisteredApplications`, "DeziroSlides", capabilitiesKey)
 	require(applicationKey+`\shell\open\command`, "", `"`+exe+`" "%1"`)
-	for ext, kind := range map[string]string{".dzs": "Presentation", ".dzst": "Template", ".dzss": "Scene"} {
+	for ext, kind := range map[string]string{".dzs": "Presentation", ".dzst": "Template", ".dzss": "Scene", ".dzsp": "Extension"} {
 		id := "DeziroSlides." + kind + ".1"
 		require(classesKey+ext, "", id)
 		require(uninstallKey, ext, id)
@@ -92,6 +92,7 @@ func TestFileAssociationLifecycle(t *testing.T) {
 		require(capabilitiesKey+`\FileAssociations`, ext, id)
 	}
 	require(classesKey+"DeziroSlides.Presentation.1", "", "DeziroSlides 文稿")
+	require(classesKey+"DeziroSlides.Extension.1", "", "DeziroSlides 组件包")
 	require(classesKey+`DeziroSlides.Presentation.1\DefaultIcon`, "", `"`+exe+`",-2`)
 	if err := setAssociationValue(user, classesKey+".dzs", "", "Foreign.Reader"); err != nil {
 		t.Fatal(err)

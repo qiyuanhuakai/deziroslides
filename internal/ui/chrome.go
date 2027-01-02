@@ -315,7 +315,7 @@ func (p panel) header(state toolState, compact, small bool) {
 			p.Do(k, "")
 		})
 		author := func(k string) { p.Do("author", k) }
-		p.toolMenu("insertMenu", []string{"image", "dateTime", "masters", "fileInsert", "table", "chart", "equation", "scienceExamples", "ruleEditor", "dynamicsEditor", "compositeEditor", "code", "markdown", "figure", "citation", "reference", "bibliography", "autoAgenda"}, func(k string) {
+		p.toolMenu("insertMenu", []string{"componentShelf", "image", "dateTime", "masters", "fileInsert", "table", "chart", "equation", "scienceExamples", "ruleEditor", "dynamicsEditor", "compositeEditor", "code", "markdown", "figure", "citation", "reference", "bibliography", "autoAgenda"}, func(k string) {
 			if k == "fileInsert" {
 				p.Do(k, "")
 			} else {

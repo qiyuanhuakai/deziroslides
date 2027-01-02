@@ -396,6 +396,9 @@ func (p panel) object(o Object) {
 		}
 		p.iconButton(k, false, p.ReadOnly, p.run("delete")).Tooltip(p.T(k) + "  Del")
 	})
+	if !multi && store.Str(o["x-author"]) != "" {
+		p.button("generatedItem", false, func() { p.Do("author", "generatedItem") })
+	}
 	style := store.Obj(o["style"])
 	picture := p.hasPicture()
 	if !multi && typ != str(o["type"]) {

@@ -59,3 +59,33 @@ func TestLeader(t *testing.T) {
 		l.Snapshot(5000)
 	}
 }
+
+func TestClockOnlyPublication(t *testing.T) {
+	l := &Leader{State: State{Status: "idle", Timer: Timer{"up", true, 0}, Strokes: make([]Stroke, 128)}, seen: map[string]bool{}}
+	st := l.Snapshot(10)
+	p := &st.Strokes[0]
+	if !l.RefreshClock(&st, 510) || st.Timer.Value != 510 || st.Sent != 510 || st.Sequence != 1 || &st.Strokes[0] != p {
+		t.Fatal("expected clock update without a new sample")
+	}
+	l.Dispatch(Input{Type: "tool", ID: "same-timestamp", Tool: "pen"}, 510)
+	if l.RefreshClock(&st, 530) {
+		t.Fatal("missed unpublished input with the same timestamp")
+	}
+	st = l.Snapshot(540)
+	if st.Timer.Value != 540 || st.Tool != "pen" {
+		t.Fatal(st.Timer, st.Tool)
+	}
+	for name, set := range map[string]func(*Leader){
+		"automatic": func(l *Leader) { l.Automatic = true },
+		"motion":    func(l *Leader) { l.Status = "playing" },
+		"clip":      func(l *Leader) { l.ClipID = "video" },
+		"rehearsal": func(l *Leader) { l.Rehearsing = true },
+		"hold":      func(l *Leader) { l.ClockHold = true },
+	} {
+		copy := *l
+		set(&copy)
+		if copy.RefreshClock(&st, 550) || copy.Sent != 540 {
+			t.Error(name)
+		}
+	}
+}

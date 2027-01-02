@@ -1,10 +1,12 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image/png"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,6 +16,7 @@ import (
 
 	"github.com/chromedp/chromedp"
 	"github.com/mark3labs/mcp-go/server"
+	"github.com/qiyuanhuakai/deziroslides/core/contract"
 	"github.com/qiyuanhuakai/deziroslides/internal/dzs"
 	"github.com/qiyuanhuakai/deziroslides/internal/exporter"
 	agent "github.com/qiyuanhuakai/deziroslides/internal/mcp"
@@ -28,7 +31,11 @@ func mcpCommand(args []string) error {
 	if gui {
 		args = slices.DeleteFunc(slices.Clone(args), func(s string) bool { return s == "--gui" })
 	}
-	project, dir, grants, err := mcpArguments(args)
+	rest, access, err := parseLuaAccess(args)
+	if err != nil {
+		return err
+	}
+	project, dir, grants, err := mcpArguments(rest)
 	if err != nil {
 		return err
 	}
@@ -72,7 +79,8 @@ func mcpCommand(args []string) error {
 	}
 	previews := new(captures)
 	defer previews.close()
-	svc := agent.Service{CheckLayout: checkSnapshot, Store: doc, Files: files, Layout: stage.Arrange, Preview: previews.render, Release: previews.release}
+	access.Document = doc.Read().DocumentID()
+	svc := agent.Service{Lua: access, CheckLayout: checkSnapshot, Store: doc, Files: files, Layout: stage.Arrange, Preview: previews.render, Release: previews.release}
 	if dir != "" {
 		svc.Export = exportGrant(dir, renderExport)
 	}
@@ -152,6 +160,10 @@ func (c *captures) keep(ctx context.Context, out O, shot []byte, source string) 
 	id := store.Unique("preview")
 	c.paths.Store(id, f.Name())
 	time.AfterFunc(time.Minute, func() { c.release(id) })
+	if config, err := png.DecodeConfig(bytes.NewReader(shot)); err == nil {
+		out["width"], out["height"] = config.Width, config.Height
+	}
+	out["content_digest"] = contract.Digest(shot)
 	out["ready"], out["preview_id"] = true, id
 	out["capture_target"], out["capture_source"] = filepath.Clean(f.Name()), source
 	return out, nil

@@ -31,6 +31,7 @@ func (l *Leader) Timings() []Timing    { return l.pace.visits }
 // BeginTiming is called on first audience sync. Neither application startup
 // nor time spent waiting for an offline viewer to press Start is charged.
 func (l *Leader) BeginTiming(rehearse bool, now float64) {
+	l.published = false
 	if l.pace.delays != nil || len(l.Plan.Stops) == 0 {
 		return
 	}

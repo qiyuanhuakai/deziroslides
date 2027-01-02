@@ -22,6 +22,7 @@ func (c *captures) nativePreview(ctx context.Context, p *store.Plan, index, widt
 	if err != nil {
 		return nil, err
 	}
+	defer renderer.Release()
 	e, err := stage.NewEvaluator(p)
 	if err != nil {
 		return failed()
@@ -43,6 +44,9 @@ func (c *captures) nativePreview(ctx context.Context, p *store.Plan, index, widt
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	if opts["measure_only"] == true {
+		return nativeFrameReport(renderer, frame, store.Num(opts["min_font_px"], 0)), nil
 	}
 	bitmap := renderer.Render(&stage.Delta{Frame: *frame}, width, height)
 	if bitmap == nil {

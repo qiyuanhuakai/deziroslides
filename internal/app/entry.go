@@ -6,13 +6,10 @@ import (
 )
 
 var (
-	version            string
-	assets             fs.FS
-	bundledSkill       fs.ReadFileFS
-	icon               []byte
-	example            []byte
-	reportExample      []byte
-	explorationExample []byte
+	version      string
+	assets       fs.FS
+	bundledSkill fs.ReadFileFS
+	icon         []byte
 )
 
 // Run starts the selected executable with the resources embedded by the
@@ -40,7 +37,4 @@ func loadResources(buildVersion string, files fs.FS, skill fs.ReadFileFS) {
 		version = info.Version
 	}
 	icon = read("docs/icon.png")
-	example = read("examples/traversal.deziro.json")
-	reportExample = read("examples/geometry.deziro.json")
-	explorationExample = read("examples/explore.deziro.json")
 }

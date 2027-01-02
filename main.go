@@ -6,25 +6,26 @@ import (
 	"os"
 
 	"github.com/qiyuanhuakai/deziroslides/internal/app"
+	"github.com/qiyuanhuakai/deziroslides/luahost"
 )
 
 //go:embed all:frontend/dist frontend/package.json docs/icon.png
-//go:embed examples/traversal.deziro.json examples/geometry.deziro.json examples/explore.deziro.json
 var assets embed.FS
 
 // Keep the directory structure used by the skill's relative links. The
 // self-contained application update also carries these files.
 //
 //go:embed skills/deziro-assembly-animator
-//go:embed docs/cli.md docs/formulas.md docs/interactive.md docs/interactive.en.md docs/mcp.md docs/playhead.md
-//go:embed examples/dzs/geometry.dzs examples/dzs/minimal.dzss examples/dzs/minimal.dzst
-//go:embed examples/explore.deziro.json examples/geometry.deziro.json examples/motion-plan.json examples/route.deziro.json examples/typst.deziro.json
-//go:embed scripts/mcp-client.mjs scripts/mcp-explore.mjs scripts/mcp-guide.mjs scripts/mcp-motion.mjs scripts/mcp-workflows.mjs
+//go:embed docs/cli.md docs/packages.md docs/formulas.md docs/interactive.md docs/interactive.en.md docs/mcp.md docs/playhead.md
+//go:embed docs/lua.md docs/playback-controls.md docs/recorded-events.md docs/visual-stories.md docs/library.md
 var bundledSkill embed.FS
 
 // Release builds set this with -X main.version.
 var version string
 
 func main() {
+	if luahost.ServeWorker() {
+		return
+	}
 	app.Run(os.Args[1:], version, assets, bundledSkill)
 }

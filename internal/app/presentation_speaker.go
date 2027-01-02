@@ -15,6 +15,7 @@ import (
 )
 
 type privateControls struct {
+	wallSecond, elapsedSecond                         int64
 	setup, busy, mapOpen, grid, more                  *ui.Signal[bool]
 	status, problem, timer, recordTime, meter, device *ui.Signal[string]
 	devices                                           *ui.Signal[[]desktop.Choice]
@@ -34,10 +35,21 @@ func elapsedTime(ms float64) string {
 	}
 	return fmt.Sprintf("%02d:%02d", n/60, n%60)
 }
+func (a *audienceSurface) refreshClocks() {
+	c, now := &a.speaker, time.Now()
+	if v := now.Unix(); c.wallSecond != v {
+		c.wallSecond = v
+		a.clock.Set(now.Format("15:04:05"))
+	}
+	if v := int64(a.ink.Timer.Value / 1000); c.elapsedSecond != v {
+		c.elapsedSecond = v
+		c.timer.Set(elapsedTime(a.ink.Timer.Value))
+	}
+}
+
 func (a *audienceSurface) updatePrivate() {
 	c, s := &a.speaker, a.show
-	a.clock.Set(time.Now().Format("15:04:05"))
-	c.timer.Set(elapsedTime(a.ink.Timer.Value))
+	a.refreshClocks()
 	status := s.recordingStatus()
 	c.status.Set(fmt.Sprint(status["phase"], status["voice"], status["issue"], s.microphone != nil))
 	c.recordTime.Set(elapsedTime(store.Num(status["elapsedMs"], 0)))

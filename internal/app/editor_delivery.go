@@ -2,6 +2,7 @@ package app
 
 import (
 	"cmp"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/qiyuanhuakai/deziroslides/internal/authorinput"
 	"github.com/qiyuanhuakai/deziroslides/internal/exporter"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 	desktop "github.com/qiyuanhuakai/deziroslides/internal/ui"
@@ -88,6 +90,7 @@ func (d *editDialog) delivery() {
 		return nil
 	}
 	d.build = func() {
+		d.sourceWarnings()
 		options := []desktop.Choice{}
 		for _, k := range []string{"html", "pdf", "png", "pptx", "mp4", "sequence"} {
 			label := strings.ToUpper(k)
@@ -202,6 +205,14 @@ func (d *editDialog) stillOptions(kind string) deliveryFields {
 	if kind == "html" {
 		folder := d.flag("deliveryFolder", false)
 		reading := d.flag("deliveryReading", false)
+		standard := ui.NewSignal(false)
+		for _, scene := range store.List(d.deck()["scenes"]) {
+			if len(store.List(store.Obj(scene)["x-playback"])) != 0 {
+				standard = d.flag("deliveryStandard", false)
+				d.hint(d.T("deliveryPlayback"))
+				break
+			}
+		}
 		notes := d.flag("exportNotes", false)
 		ui.Dynamic(func() {
 			d.hint(d.T("delivery.htmlScope"))
@@ -216,7 +227,7 @@ func (d *editDialog) stillOptions(kind string) deliveryFields {
 		})
 		verify := d.flag("deliveryVerify", false)
 		return func() (exporter.Options, error) {
-			return exporter.Options{Route: route.Peek(), Pages: pages.Peek(), IncludeHidden: hidden.Peek(), Folder: folder.Peek(), Reading: reading.Peek(), Notes: notes.Peek(), Verify: verify.Peek()}, nil
+			return exporter.Options{Route: route.Peek(), Pages: pages.Peek(), IncludeHidden: hidden.Peek(), Folder: folder.Peek(), Reading: reading.Peek(), Standard: standard.Peek(), Notes: notes.Peek(), Verify: verify.Peek()}, nil
 		}
 	}
 	supplements := d.flag("deliverySupplements", false)
@@ -454,4 +465,34 @@ func (d *editDialog) videoOptions(kind string) deliveryFields {
 		}
 		return opt, err
 	}
+}
+
+// Keep dataset comparison off the UI thread and independent of the
+// export transaction. Never run deferred authoring work in this view.
+func (d *editDialog) sourceWarnings() {
+	plan := d.h.doc.Read().Plan
+	ctx, cancel := context.WithCancel(context.Background())
+	ui.OnCleanup(cancel)
+	lines := ui.NewSignal("")
+	post := ui.Current()
+	go func() {
+		warnings := authorinput.Warnings(ctx, plan)
+		if len(warnings) == 0 || ctx.Err() != nil {
+			return
+		}
+		post.Post(func() {
+			if ctx.Err() != nil || !d.active() {
+				return
+			}
+			items := []string{}
+			for _, w := range warnings[:min(len(warnings), 3)] {
+				items = append(items, fmt.Sprintf(d.T("pkgDeliverPrior"), w.IDs[0], w.IDs[1], w.IDs[2][:min(12, len(w.IDs[2]))]))
+			}
+			if len(warnings) > len(items) {
+				items = append(items, fmt.Sprintf(d.T("outputWarnings"), len(warnings)))
+			}
+			lines.Set(strings.Join(items, "\n"))
+		})
+	}()
+	ui.Dynamic(func() { d.hint(lines.Get()) })
 }

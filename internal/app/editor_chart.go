@@ -45,6 +45,9 @@ func (e *nativeEditor) chartPartName(n *stage.Node, p *stage.ChartPart) string {
 	if p.IsLabel() {
 		return name + " · " + p.Text
 	}
+	if n.Data["chartType"] == "matrix" && p.Kind == "point" {
+		return e.h.prefs.T("plot.cell") + " · " + p.Row + " / " + p.Series + "   " + p.Text
+	}
 	if p.Series != "" {
 		title := p.Series
 		_, i := store.GridIndex(n.Dataset, "", p.Series)

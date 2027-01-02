@@ -98,6 +98,16 @@ func (k sampleKey) follows(old sampleKey) bool {
 }
 
 func (a *audienceSurface) inputAt(in presenter.Input) {
+	if x := a.live; x != nil {
+		switch {
+		case in.Type == "seek" || in.Event["type"] == "seek":
+			x.barrier = "seek"
+		case in.Event["type"] == "resetControls":
+			x.barrier = "resetAll"
+		case in.Type == "jump" || in.Type == "goto" || in.Event["type"] == "goto" || in.Event["type"] == "jump":
+			x.barrier = "visit"
+		}
+	}
 	switch in.Type {
 	case "jump", "hold", "pause", "next", "prev", "goto", "seek", "resume":
 		a.play.interrupted = true
@@ -127,6 +137,7 @@ func (a *audienceSurface) request(job sampleJob) {
 		a.offerPreview()
 		return
 	}
+	deferReclaim()
 	if !a.sampled || cut || !job.key.follows(a.last) {
 		a.renderer.CancelTransition()
 		s.epoch++

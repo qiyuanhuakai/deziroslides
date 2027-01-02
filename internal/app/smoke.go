@@ -16,6 +16,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/audiocapture"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
+	"github.com/qiyuanhuakai/deziroslides/internal/testpacks"
 )
 
 // Drive only synthetic documents, on the window thread. The native widget
@@ -38,6 +39,8 @@ func init() {
 		}
 		go func() {
 			defer mygo.App.Quit()
+			cleanup := testpacks.Setup(".")
+			defer cleanup()
 			r := desktopRun{h, dir}
 			checkDesktop(os.MkdirAll(dir, 0700))
 			r.wait("editor startup", func() bool { return h.editor.cv != nil && h.editor.frame != nil })
@@ -242,7 +245,7 @@ func (r desktopRun) stage() {
 }
 
 func (r desktopRun) exploration() {
-	doc, err := store.Parse(explorationExample)
+	doc, err := store.NewExample("explore", "", "")
 	checkDesktop(err)
 	store.Find(doc, "slides", "first")["note"] = "PRIVATE_LIVE_SENTINEL"
 	store.Find(doc, "scenes", "origin")["note"] = "PRIVATE_NESTED_SENTINEL"

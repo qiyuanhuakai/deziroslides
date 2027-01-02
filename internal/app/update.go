@@ -71,7 +71,7 @@ func checkUpdateBin(bin string) error {
 			return err
 		}
 		name = filepath.ToSlash(name)
-		if (name == "." || name == "resources") && d.IsDir() || name == cli && d.Type().IsRegular() {
+		if (name == "." || name == "resources" || name == "resources/scripts") && d.IsDir() || name == cli && d.Type().IsRegular() {
 			return nil
 		}
 		conflict := fmt.Errorf("unmanaged or modified file: %s", path)

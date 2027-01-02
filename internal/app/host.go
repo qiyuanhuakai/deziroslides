@@ -328,7 +328,7 @@ func runEditor(args []string) {
 		}
 		go func() {
 			fonts := append([]string{"system-ui", "sans-serif", "serif", "monospace"}, fontlist.Installed()...)
-			mygo.RunOnMain(func() { h.fonts = fonts; h.shell.Model.Set(h.model()) })
+			mygo.RunOnMain(func() { h.fonts = fonts; h.shell.Model.Set(h.model()); requestReclaim() })
 		}()
 	})
 	if err = mygo.App.Run(); err != nil {

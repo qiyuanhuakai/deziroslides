@@ -14,13 +14,13 @@ import (
 )
 
 type sampleKey struct {
-	index             int
-	serial, ms        float64
-	layout            float32
-	scene             string
-	status, direction string
-	hold              bool
-	revision          uint64
+	index              int
+	serial, ms         float64
+	layout             float32
+	scene              string
+	status, direction  string
+	hold               bool
+	revision, controls uint64
 }
 type livePointer struct {
 	down, moved   bool
@@ -37,7 +37,13 @@ type livePointer struct {
 // A native view is responsible for both painting and input. The private
 // speaker view reuses the audience's sampled public frame; only notes and
 // recording management access the private plan.
+type menuState struct {
+	bar              string
+	pinned, floating bool
+}
+
 type audienceSurface struct {
+	live                                                                     *liveControls
 	appearance                                                               *ui.Signal[int]
 	speaker                                                                  privateControls
 	show                                                                     *show
@@ -69,7 +75,7 @@ type audienceSurface struct {
 	barMenu                                                                  *ui.Signal[bool]
 	phaseOpen                                                                *ui.Signal[bool]
 	slotOpen                                                                 [2]*ui.Signal[bool]
-	marks                                                                    *ui.Signal[string]
+	marks                                                                    *ui.Signal[menuState]
 	bar                                                                      *ui.Signal[string]
 	clock                                                                    *ui.Signal[string]
 	entry                                                                    *ui.Signal[string]
@@ -97,9 +103,10 @@ func newAudience(sh *show, prefs desktop.Prefs) (*audienceSurface, error) {
 		slotOpen: [2]*ui.Signal[bool]{ui.NewSignal(false), ui.NewSignal(false)},
 		cursor:   ui.NewSignal("pointer"), awake: ui.NewSignal(true), wakeTime: time.Now(), pinned: ui.NewSignal(false),
 		menu: ui.NewSignal(false), barMenu: ui.NewSignal(false), more: ui.NewSignal(false), choices: ui.NewSignal(false), toc: ui.NewSignal(false), mapOpen: ui.NewSignal(false),
-		floating: ui.NewSignal(false), widget: ui.NewSignal(false), find: ui.NewSignal(false), marks: ui.NewSignal(""), phaseOpen: ui.NewSignal(false), bar: ui.NewSignal(""),
+		floating: ui.NewSignal(false), widget: ui.NewSignal(false), find: ui.NewSignal(false), marks: ui.NewSignal(menuState{}), phaseOpen: ui.NewSignal(false), bar: ui.NewSignal(""),
 		clock: ui.NewSignal(""), entry: ui.NewSignal(""), warning: ui.NewSignal(""), selected: ui.NewSignal(0),
 		noteSize: ui.NewSignal(float32(22)), minutes: ui.NewSignal("10"), maximized: ui.NewSignal(false)}
+	a.live = newLiveControls(sh.public)
 	a.appearance = ui.NewSignal(0)
 	a.speaker.init()
 	r.Media = a.media.bitmap
@@ -156,6 +163,7 @@ func (a *audienceSurface) audienceContent() {
 		}
 		a.bottom()
 		a.floatingNote()
+		a.livePanel()
 		a.indicators()
 		a.dialogs()
 	})
@@ -250,6 +258,7 @@ func (a *audienceSurface) prepare(st presenter.State) sampleJob {
 		opts["explore"] = st.Explore
 	}
 	key := sampleKey{index: i, ms: st.Position, serial: store.Num(st.Explore["serial"], 0), scene: scene, layout: 1, status: st.Status, direction: st.Direction, hold: st.ClockHold, revision: st.Revision}
+	a.admitControls(&key, opts, mode)
 	if a.layoutFrom != nil {
 		if elapsed := time.Since(a.layoutStart); elapsed < a.layoutDuration {
 			key.layout = float32(elapsed) / float32(a.layoutDuration)
@@ -286,10 +295,6 @@ func (a *audienceSurface) prepare(st presenter.State) sampleJob {
 func (a *audienceSurface) update(st presenter.State) {
 	job := a.prepare(st)
 	a.request(job)
-	choosing := a.choices.Peek() || a.phaseOpen.Peek() || a.more.Peek() || a.slotOpen[0].Peek() || a.slotOpen[1].Peek()
-	if time.Since(a.wakeTime) > time.Duration(desktop.PlaybackBar.HideAfterMS)*time.Millisecond && !a.hovered && !a.pinned.Peek() && !a.menu.Peek() && !a.barMenu.Peek() && !choosing && !a.widget.Peek() && a.first == "" {
-		a.awake.Set(false)
-	}
 	if a.show.review == nil && (a.show.speaker != nil || a.floating.Peek()) {
 		a.note = a.show.leader.FloatingNote()
 	}
@@ -300,8 +305,16 @@ func (a *audienceSurface) update(st presenter.State) {
 	}
 	local := a.local()
 	a.bar.Set(fmt.Sprint(job.key.index, "/", local["mode"], local["active"], local["stageId"], local["linked"], local["sync"], local["tracking"], a.soloNumber(), local["beforeSolo"] != nil, st.Tool, st.Automatic, st.Status, st.Blackout, a.first, a.spread, a.orbit, a.note, st.Timer.Mode, st.Timer.Running))
+	a.refreshMenus()
+}
+
+func (a *audienceSurface) refreshMenus() {
+	choosing := a.choices.Peek() || a.phaseOpen.Peek() || a.more.Peek() || a.slotOpen[0].Peek() || a.slotOpen[1].Peek()
+	if a.awake.Peek() && time.Since(a.wakeTime) > time.Duration(desktop.PlaybackBar.HideAfterMS)*time.Millisecond && !a.hovered && !a.pinned.Peek() && !a.menu.Peek() && !a.barMenu.Peek() && !choosing && !a.widget.Peek() && a.first == "" {
+		a.awake.Set(false)
+	}
 	if !choosing && !a.speaker.more.Peek() {
-		a.marks.Set(fmt.Sprint(a.bar.Peek(), a.pinned.Peek(), a.floating.Peek()))
+		a.marks.Set(menuState{a.bar.Peek(), a.pinned.Peek(), a.floating.Peek()})
 	}
 }
 func (a *audienceSurface) moving() bool {

@@ -13,6 +13,16 @@ import (
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
+var example = []byte{}
+
+func init() {
+	var err error
+	example, err = os.ReadFile("../../examples/traversal.deziro.json")
+	if err != nil {
+		panic(err)
+	}
+}
+
 func legacyExample(t *testing.T) (string, string) {
 	t.Helper()
 	dir := t.TempDir()

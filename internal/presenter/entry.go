@@ -27,6 +27,7 @@ func (l *Leader) RestoreEntry(index int, entry State) bool {
 	entry.Tool = "pointer"
 	l.index = index
 	l.State = entry
+	l.published = false
 	l.syncTiming()
 	return true
 }

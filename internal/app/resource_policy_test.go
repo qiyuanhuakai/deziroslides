@@ -19,7 +19,7 @@ func TestDesktopHeapAccountsForRuntimeAndKeepsCacheFloor(t *testing.T) {
 	}
 }
 
-func TestIdleReclaimIsRequestedOnlyAfterTeardown(t *testing.T) {
+func TestIdleReclaimDefersDuringActivityAndOnlyRunsOnce(t *testing.T) {
 	old := reclaimAfter.Swap(0)
 	defer reclaimAfter.Store(old)
 	deferReclaim()
@@ -44,5 +44,27 @@ func TestIdleReclaimIsRequestedOnlyAfterTeardown(t *testing.T) {
 	reclaimIdle(time.Unix(0, when+1))
 	if reclaimAfter.Load() != 0 {
 		t.Fatal("revived cancelled collection")
+	}
+}
+
+func TestIdleReclaimDoesNotRearmOnSteadyWork(t *testing.T) {
+	const m = resource.MiB
+	var w idleWatermark
+	for i, r := range []struct {
+		heap, retired int64
+		want          bool
+	}{
+		{12, 0, false}, {20, 0, false}, {27, 0, false}, {28, 0, true}, {30, 0, false},
+		{29, 0, false}, {28, 0, false}, {28, 12, true}, {28, 0, false},
+		{10, 0, false}, {12, 0, false}, {26, 0, true},
+	} {
+		if got := w.burst(r.heap*m, r.retired*m); got != r.want {
+			t.Errorf("step %d got %v", i, got)
+		}
+	}
+	for i := 0; i < 3600; i++ {
+		if w.burst(int64(15+i%4)*m, 0) {
+			t.Fatal("steady sampling requested another GC")
+		}
 	}
 }

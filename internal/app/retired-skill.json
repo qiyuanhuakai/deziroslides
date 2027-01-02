@@ -1,0 +1,69 @@
+{
+  "scripts/mcp-client.mjs": [
+    "802cfd44b95b83bdbb185c72d22c5814b854ef3c007469a1a3d1cc0f97d8a5b1",
+    "88458f6ad2fc20f7203c356ac7b66147f5eaa1e5bfc79d35bb1eaa44c5b8ec3c",
+    "a82e81fa02a964023b95dcb611ded5055e62cb4c44ed9fac73837f9d221901ed",
+    "fbb073f7e7d5ccf1cfc0625783d8d762d1f94eaa2fd2bf209c9232d3759772fb"
+  ],
+  "scripts/mcp-explore.mjs": [
+    "1b218af72222c445f177cceb5f26a3763e8b6a3217e8cd0fb859529fcf061620",
+    "5e7840ecd7d4a6594052d927e6994daee60295b7c78fc1f3fa397ec96c6b5f7d",
+    "d95f73ae79dc3aca62db569f4bf45d0cf4811db3efe05a701a374fe9d320e577",
+    "f0a1c1360524dc76707e93d5b3659fd709c407ff62887239e0cdf4723bb24b6c"
+  ],
+  "scripts/mcp-guide.mjs": [
+    "11de5fb997eb1586c2107f682aab33fe03e4589db97ef58590639c28b063e0e2",
+    "74b85bd4a53b83761e13ab087626678d470c85d15d1ef8e1f238144c3fa877df",
+    "a8546de8954aadf957ae33461940a092d6606e4f9b1f082500f3c1ee431b7ad1"
+  ],
+  "scripts/mcp-motion.mjs": [
+    "5faa5e789f7ff867c26dd0aee152fa83cc4e87f1b11b5f1719885148cfac8f10",
+    "669c7fe0ecc73b546cd8353ec7fecfb8ccca9f72acb52c1d97b0fd86eaaff517",
+    "ae52d9148a1cae47b88977dc34e0035af5293a2f020557529a27185e12d64e14",
+    "eeef359868c28b9cb05dfbc30c1ae227fc6eb7ed57779c10ab947e6587e611fb"
+  ],
+  "scripts/mcp-workflows.mjs": [
+    "186f63eb791e49607993c601866945eb0031073b7ef829f180f127907c90af3b"
+  ],
+  "examples/dzs/geometry.dzs": [
+    "27079ad9e094146e1b9d847bfd624652583f6d72a670b100ff55f53c9129f642"
+  ],
+  "examples/dzs/minimal.dzss": [
+    "77c59bf8d318905030faa29eac0322df48859efb7fdc6d91865a6bab630cc80b"
+  ],
+  "examples/dzs/minimal.dzst": [
+    "73e1d8b2106a31ed39bcffbf7a9ea28c3b20c41894d0e81e705f3f6bb6389e80"
+  ],
+  "examples/explore.deziro.json": [
+    "91b5bf0ed387266476b90837450e5bea3909c4bc438c50d08851883f4381f703",
+    "f72979f298f64ef42d434fca9ef2eca58578f6ff768134303ee6b18b15cfc2c1"
+  ],
+  "examples/geometry.deziro.json": [
+    "a65a5df66be78916035254172471f434f00959a61dea2c42d113dfa71d6ca41a",
+    "ee048c04920e44131a31c32bf0d09c4f54c72314f0ab1400df4998a1f53cb9c3"
+  ],
+  "examples/lua/figure.lua": [
+    "89a9b67b479e1cbd2e344127247f0626789c2a11f9f3fcd6126561bb73000915",
+    "b739046820281bc041c0a21827b6d8a40e7e65f117ae009c12ef22b69d43d10f"
+  ],
+  "examples/lua/groups.lua": [
+    "5b1483512b079f52740df86196d97ac715aab141e5430dff734177a1ef8638db",
+    "dc1f907d490c09a45608a1876c311ba480142cb9566e5128ba08cc18fb7dd3a1"
+  ],
+  "examples/lua/results.json": [
+    "5448210fee3a2091c05c9406c467ef9f47f04a2aff07ebb6557b725a05319072",
+    "dd8411e597d21ea8fa4bb78ffa13cfe12cc20afaf6d5340e7bf8c017d0901994"
+  ],
+  "examples/motion-plan.json": [
+    "5b0bbee2ebce844b52701d53497cdb7c9f916be7b1f211f3fa68dbeae19f434c",
+    "6045728e93a6286deca87b837a2b98ba4810c6937351c5fb3b4a06ba5c5ab327"
+  ],
+  "examples/route.deziro.json": [
+    "740405f168c468fad379eb7a3b1e37dc2d54d196f41c5c7ab5c84fb1bb355174",
+    "a28ffbf2e40124c54efe3d9dee7784721f31527ee5cd48e774a360d7988e1482"
+  ],
+  "examples/typst.deziro.json": [
+    "7816550192090af67f49116a8fc984baf8e4612589793855edab49420f87d5c5",
+    "bc651ba354a3822125ba26a6ad47c22c8d57966f3232b22daac7c9339943d171"
+  ]
+}

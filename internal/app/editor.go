@@ -210,6 +210,11 @@ func (h *host) reviewsChanged() {
 	}
 }
 func (e *nativeEditor) close() {
+	if e.dialog != nil {
+		if d := e.dialog.Peek(); d != nil && d.cancel != nil {
+			d.cancel()
+		}
+	}
 	e.clock.pause()
 	e.clock.cancelSeek()
 	if e.seq != nil {

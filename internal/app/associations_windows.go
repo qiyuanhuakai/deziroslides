@@ -23,7 +23,7 @@ const (
 	applicationKey  = classesKey + `Applications\DeziroSlides.exe`
 	// Advance this marker when an icon resource or registration changes.
 	// Installed copies keep the same path across in-app upgrades.
-	associationVersion = "2"
+	associationVersion = "3"
 )
 
 // NSIS and the first GUI launch after an in-app update use the same registration.
@@ -154,7 +154,7 @@ func ensureFileTypes(user, machine registry.Key, exe, language string, installer
 	for _, ty := range []struct {
 		ext, kind string
 		icon      int
-	}{{".dzs", "Presentation", 2}, {".dzst", "Template", 3}, {".dzss", "Scene", 4}} {
+	}{{".dzs", "Presentation", 2}, {".dzst", "Template", 3}, {".dzss", "Scene", 4}, {".dzsp", "Extension", 1}} {
 		id := "DeziroSlides." + ty.kind + ".1"
 		put(classesKey+id, "", t("shell"+ty.kind))
 		put(classesKey+id+`\DefaultIcon`, "", fmt.Sprintf("%s,-%d", quoted, ty.icon))

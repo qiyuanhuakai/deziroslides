@@ -17,34 +17,56 @@ import (
 var displayPixels atomic.Int64
 var displayWindows atomic.Int32
 
-// Workspace replacement, completion of indexing and the end of a show
-// each release a large object graph. Schedule a single idle check. An
-// idle application must never collect on a timer, and continued editing
-// postpones any pending request. No document or window is retained here.
+// A burst of work, a retired set of decoded resources or a workspace
+// transition arms one quiet-period check. No UI objects are retained, and
+// painting an unchanged window cannot start a new collection.
 var reclaimAfter atomic.Int64
 
-func requestReclaim() {
-	reclaimAfter.Store(time.Now().Add(time.Second).UnixNano())
-}
+const quietPeriod = time.Second
+
+func requestReclaim() { reclaimAfter.Store(time.Now().Add(quietPeriod).UnixNano()) }
 
 func deferReclaim() {
 	if pending := reclaimAfter.Load(); pending != 0 {
-		reclaimAfter.CompareAndSwap(pending, time.Now().Add(time.Second).UnixNano())
+		reclaimAfter.CompareAndSwap(pending, time.Now().Add(quietPeriod).UnixNano())
 	}
 }
 
-func reclaimIdle(now time.Time) {
+// Only count growth in physical heap pages, not cumulative bytes
+// allocated. A clock or a blinking caret can run for hours without
+// crossing a new high water mark. Sweep can unlink large buffers without
+// causing any new allocations (including the next natural GC trigger).
+type idleWatermark struct {
+	floor int64
+	seen  bool
+}
+
+func (w *idleWatermark) burst(heap, retired int64) bool {
+	if !w.seen || heap < w.floor {
+		w.seen, w.floor = true, heap
+	}
+	if heap-w.floor < 16*resource.MiB && retired < 4*resource.MiB {
+		return false
+	}
+	w.floor = heap
+	return true
+}
+
+func reclaimIdle(now time.Time) bool {
 	pending := reclaimAfter.Load()
 	if pending == 0 || now.UnixNano() < pending || !reclaimAfter.CompareAndSwap(pending, 0) {
-		return
+		return false
 	}
 	samples := []metrics.Sample{{Name: "/memory/classes/total:bytes"}, {Name: "/memory/classes/heap/released:bytes"}, {Name: "/gc/heap/live:bytes"}}
 	metrics.Read(samples)
 	reserved := int64(samples[0].Value.Uint64()) - int64(samples[1].Value.Uint64())
 	live := int64(samples[2].Value.Uint64())
-	if reserved > 192*resource.MiB || reserved >= 96*resource.MiB && reserved-live >= 40*resource.MiB {
+	// Live is measured at the last GC, so it can still include the
+	// discarded deck. Also handle launch scratch in a small, blank editor.
+	if reserved >= 48*resource.MiB || reserved-live >= 12*resource.MiB {
 		debug.FreeOSMemory()
 	}
+	return true
 }
 
 func noteEditorSize(w, h, scale float32, presenting bool) {
@@ -88,12 +110,16 @@ func beginResourcePolicy() func() {
 		{Name: "/memory/classes/heap/released:bytes"},
 	}
 	current := previous
-	adjust := func() {
+	var watermark idleWatermark
+	adjust := func(retired int64) {
+		metrics.Read(samples)
+		v := func(i int) int64 { return int64(samples[i].Value.Uint64()) }
+		if watermark.burst(v(2)+v(3), retired) {
+			requestReclaim()
+		}
 		if configured {
 			return
 		}
-		metrics.Read(samples)
-		v := func(i int) int64 { return int64(samples[i].Value.Uint64()) }
 		overhead := max(0, v(1)-v(2)-v(3)-v(4))
 		goal := heapTarget(v(0), overhead, resource.Shared.Resident(), budget)
 		if goal != current {
@@ -102,7 +128,7 @@ func beginResourcePolicy() func() {
 		}
 	}
 	update()
-	adjust()
+	adjust(0)
 	stop, closed := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(closed)
@@ -116,19 +142,25 @@ func beginResourcePolicy() func() {
 			case <-stop:
 				return
 			case now := <-ticker.C:
-				reclaimIdle(now)
+				var retired int64
 				if now.Sub(last) >= 2*time.Second {
+					before := resource.Shared.Resident()
 					resource.Shared.Sweep(now)
 					update()
+					retired = before - resource.Shared.Resident()
 					last = now
 				}
-				adjust()
+				adjust(retired)
+				if reclaimIdle(now) {
+					watermark = idleWatermark{}
+				}
 			}
 		}
 	}()
 	return func() {
 		close(stop)
 		<-closed
+		reclaimAfter.Store(0)
 		if !configured {
 			debug.SetMemoryLimit(previous)
 		}

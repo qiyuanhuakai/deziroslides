@@ -120,7 +120,7 @@ func (r desktopRun) document() {
 	}
 	check(1)
 	requireDesktop(r.doc.Read().Plan == before, "undo failed to restore the original book")
-	doc, err := store.Parse(reportExample)
+	doc, err := store.NewExample("geometry", "", "")
 	checkDesktop(err)
 	r.open(doc)
 	r.actOn("page.select", "threshold")

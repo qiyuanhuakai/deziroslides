@@ -73,6 +73,7 @@ type Leader struct {
 	countdown float64
 	journey   *engine.Journey
 	pace      pace
+	published bool
 }
 
 var normal = View{1, Point{.5, .5}}
@@ -145,10 +146,28 @@ func (l *Leader) advance(ms float64) {
 		}
 	}
 }
+
+// RefreshClock advances an already published, stationary frame. No playback
+// sample is emitted, so the surface can keep its private copy of the ink.
+// A changed timer button or any navigation requires a fresh Snapshot.
+func (l *Leader) RefreshClock(st *State, ms float64) bool {
+	if !l.published || st.Sequence != l.Sequence || st.Sent != l.Sent || st.Session != l.Session ||
+		l.Automatic || l.Rehearsing || l.Status == "playing" || l.ClipID != "" || l.ClipPlaying || l.ClockHold {
+		return false
+	}
+	l.advance(ms)
+	if st.Timer.Running != l.Timer.Running {
+		return false
+	}
+	st.Sent, st.Timer = l.Sent, l.Timer
+	return true
+}
+
 func (l *Leader) Snapshot(ms float64) State {
 	l.advance(ms)
 	l.autoAdvance()
 	l.Sequence++
+	l.published = true
 	state := l.State
 	// Points are append-only. Copy the stroke headers so a point appended on
 	// the main thread cannot change a snapshot being serialized to a window.
@@ -194,6 +213,7 @@ func (l *Leader) Dispatch(in Input, ms float64) (exit bool) {
 		return false
 	}
 	l.seen[in.ID] = true
+	l.published = false
 	l.advance(ms)
 	defer l.syncTiming()
 	if in.Type == "next" || in.Type == "prev" || in.Type == "jump" {

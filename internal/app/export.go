@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/qiyuanhuakai/deziroslides/internal/authorinput"
 	"github.com/qiyuanhuakai/deziroslides/internal/dzs"
 	"github.com/qiyuanhuakai/deziroslides/internal/exporter"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
@@ -81,6 +82,7 @@ func parseExport(args []string) (exporter.Options, bool, bool, error) {
 	f.BoolVar(&o.Folder, "folder", false, "write an offline directory with index.html and relative media")
 	f.BoolVar(&o.Reading, "reading", false, "open HTML in reading mode")
 	f.BoolVar(&o.Verify, "verify", false, "require a successful browser check before publishing HTML")
+	f.BoolVar(&o.Standard, "standard", false, "omit playback scripts from HTML")
 	f.BoolVar(&o.Notes, "notes", false, "include speaker notes in HTML or PPTX")
 	f.Float64Var(&o.Scale, "scale", 1, "PNG or PPTX pixel scale")
 	f.IntVar(&o.Width, "width", 0, "PNG width")
@@ -112,7 +114,13 @@ func exportCLI(args []string) error {
 	if len(args) < 3 || args[0] == "migrate" && len(args) != 3 {
 		return outputProblem("INVALID_ARGUMENT")
 	}
-	project, err := store.OpenProject(args[1], true)
+	var project *store.Project
+	var err error
+	if args[0] == "export" && (strings.EqualFold(filepath.Ext(args[2]), ".html") || slices.Contains(args[3:], "--folder")) {
+		project, err = store.OpenForExport(args[1])
+	} else {
+		project, err = store.OpenProject(args[1], true)
+	}
 	if err != nil {
 		return err
 	}
@@ -145,7 +153,8 @@ func exportCLI(args []string) error {
 	}
 	extension := strings.ToLower(filepath.Ext(path))
 	flags := args[3:]
-	ctx, cancel := cliContext(slices.Contains(flags, "--progress-json"))
+	progressJSON := slices.Contains(flags, "--progress-json")
+	ctx, cancel := cliContext(progressJSON)
 	defer cancel()
 	flags = slices.DeleteFunc(flags, func(s string) bool { return s == "--progress-json" })
 	headless := slices.Contains(flags, "--headless")
@@ -181,7 +190,22 @@ func exportCLI(args []string) error {
 		}
 		return json.NewEncoder(os.Stdout).Encode(info)
 	}
-	result, err := deliverUsing(ctx, filepath.Dir(path), filepath.Base(path), plan, opt, "zh", false, overwrite, renderExport)
+	report := func(warnings []store.Problem) {
+		if jsonOutput {
+			return
+		}
+		for _, w := range warnings {
+			if w.Code != authorinput.Pending {
+				continue
+			}
+			if progressJSON {
+				_ = json.NewEncoder(os.Stderr).Encode(O{"event": "warning", "warning": w})
+			} else {
+				_, _ = io.WriteString(os.Stderr, "PENDING_REBUILD · exporting the saved result "+strconv.Quote(w.IDs[0]+"/"+w.IDs[1])+" · "+strconv.Quote(w.IDs[2])+"\n")
+			}
+		}
+	}
+	result, err := deliverUsing(ctx, filepath.Dir(path), filepath.Base(path), plan, opt, "zh", false, overwrite, renderExport, report)
 	if err != nil {
 		return err
 	}

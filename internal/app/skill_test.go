@@ -67,7 +67,7 @@ func TestSkillPath(t *testing.T) {
 		if err != nil || !filepath.IsAbs(path) || filepath.Base(path) != "SKILL.md" {
 			t.Fatal(path, err)
 		}
-		for _, rel := range []string{"agents/openai.yaml", "../../docs/mcp.md", "../../docs/cli.md", "../../docs/interactive.md", "../../docs/interactive.en.md", "../../scripts/mcp-guide.mjs", "../../scripts/mcp-explore.mjs"} {
+		for _, rel := range []string{"agents/openai.yaml", "../../docs/mcp.md", "../../docs/cli.md", "../../docs/interactive.md", "../../docs/interactive.en.md", "../../docs/lua.md", "../../docs/library.md", "../../docs/recorded-events.md", "../../docs/visual-stories.md"} {
 			if _, err := os.Stat(filepath.Join(filepath.Dir(path), rel)); err != nil {
 				t.Fatal(err)
 			}

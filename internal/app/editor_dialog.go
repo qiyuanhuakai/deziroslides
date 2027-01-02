@@ -393,6 +393,12 @@ func (d *editDialog) configure() bool {
 	case "motionTransition", "changeTransition":
 		d.transitionEditor()
 		return true
+	case "componentShelf":
+		d.packageShelf()
+		return true
+	case "generatedItem":
+		d.generatedItem()
+		return true
 	case "motionLibrary":
 		d.motionLibrary()
 		return true

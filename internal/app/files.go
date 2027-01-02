@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/qiyuanhuakai/deziroslides/core/contract"
 	"github.com/qiyuanhuakai/deziroslides/internal/dzs"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
@@ -65,12 +66,20 @@ func (h *host) fileView() O {
 	return v
 }
 func (h *host) panelForFile(mode, path string, p *store.Project, extra O) {
+	if mode == "insert" && p != nil {
+		if extra == nil {
+			extra = O{}
+		}
+		extra["allowComponent"] = p.InlineComponent()
+	}
 	h.files.panel = &filePanel{token: store.Unique("file"), mode: mode, path: path, revision: h.doc.Read().Revision, project: p, data: extra, replacements: map[string]O{}}
 	h.refresh()
 }
 func (h *host) pickFile(kind string) (string, error) {
 	filter := projects
 	switch kind {
+	case "open":
+		filter = append(slices.Clone(projects), mygo.FileFilter{Name: h.prefs.T("shellExtension") + " (*.dzsp)", Extensions: []string{"dzsp"}})
 	case "fileInsert", "editScene":
 		filter = projects[3:4]
 	case "fromTemplate", "editTemplate":
@@ -90,18 +99,10 @@ func (h *host) load(kind, path string) error {
 	if kind == "new" || kind == "example" || kind == "exampleReport" || kind == "exampleExplore" {
 		d := store.NewPresentation()
 		if kind != "new" {
-			raw := example
-			if kind == "exampleReport" {
-				raw = reportExample
-			} else if kind == "exampleExplore" {
-				raw = explorationExample
-			}
+			name := map[string]string{"example": "traversal", "exampleReport": "geometry", "exampleExplore": "explore"}[kind]
 			var e error
-			d, e = store.Parse(raw)
-			if e != nil {
-				return e
-			}
-			d, e = store.Migrate(d)
+			d, e = store.NewExample(name, "", "")
+
 			if e != nil {
 				return e
 			}
@@ -119,6 +120,9 @@ func (h *host) load(kind, path string) error {
 		if e != nil || path == "" {
 			return e
 		}
+	}
+	if kind == "open" && strings.EqualFold(filepath.Ext(path), ".dzsp") {
+		return h.reviewPackage(path)
 	}
 	var p *store.Project
 	var e error
@@ -473,6 +477,10 @@ func (h *host) rememberFile(path string) {
 }
 func (h *host) fileError(err error) string {
 	t := h.prefs.T
+	var diag *contract.Diagnostic
+	if errors.As(err, &diag) {
+		return packageDiagnostic(t, err)
+	}
 	var p *store.Problem
 	var z *dzs.Error
 	if !errors.As(err, &p) && !errors.As(err, &z) {

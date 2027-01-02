@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/qiyuanhuakai/deziroslides/internal/pkgmanager"
 	"github.com/qiyuanhuakai/deziroslides/internal/presenter"
 	"github.com/qiyuanhuakai/deziroslides/internal/stage"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
@@ -102,7 +103,7 @@ func (h *host) startSession(index int, mode presentationMode, routeID string, se
 			}
 		}
 	}
-	public, err := route.Playback(false)
+	public, err := route.InteractivePlayback(!h.readonly && mode != recordShow && mode != replayShow && pkgmanager.Enabled("playback"))
 	if err != nil {
 		return err
 	}
@@ -206,8 +207,9 @@ func (h *host) broadcast(s *show) {
 			if h.show != s {
 				return
 			}
-			s.emit()
+			s.pulse()
 			if s.surface.moving() {
+				deferReclaim()
 				next = playbackInterval
 			}
 			if s.review != nil {
@@ -327,6 +329,7 @@ func (h *host) stopShow() {
 	close(s.stop)
 	s.stopMic()
 	if s.surface != nil {
+		s.surface.live.close()
 		s.surface.media.close()
 	}
 	if s.review != nil {
@@ -389,6 +392,24 @@ func (s *show) snapshot() presenter.State {
 	s.logSample(state, presenter.Input{})
 	return state
 }
+
+// Commands publish synchronously. Between commands a still slide only
+// needs the presenter clocks, toolbar visibility and a pending preview.
+// Recording, interactive transitions and media keep their full cadence.
+func (s *show) pulse() {
+	a := s.surface
+	if s.take == nil && s.review == nil && s.microphone == nil && !s.rehearse &&
+		a != nil && a.sampled && !a.moving() && s.leader.RefreshClock(&a.ink, s.now()) {
+		a.offerPreview()
+		a.refreshMenus()
+		if s.speaker != nil {
+			a.refreshClocks()
+		}
+		return
+	}
+	s.emit()
+}
+
 func (s *show) emit() {
 	state := s.snapshot()
 	if s.surface != nil {

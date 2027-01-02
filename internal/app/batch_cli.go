@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/qiyuanhuakai/deziroslides/core/contract"
+	"github.com/qiyuanhuakai/deziroslides/internal/compose"
 	"github.com/qiyuanhuakai/deziroslides/internal/dzs"
 	"github.com/qiyuanhuakai/deziroslides/internal/exporter"
 	"github.com/qiyuanhuakai/deziroslides/internal/inspection"
@@ -271,6 +273,20 @@ func applyBatch(ctx context.Context, p *store.Project, src, dst string, f fileFl
 	// Commit only to a private store, even for a dry run. All validation and
 	// rendering must see the final candidate, not the unedited input.
 	next := doc.Read()
+	opts := compose.Local()
+	if f["allow-playback"] != "" && f["remove-playback"] != "" {
+		return contract.Error("invalid_input", "playback", "choose one playback policy")
+	}
+	if f["allow-playback"] != "" {
+		opts.Playback = compose.IncludePlayback
+	}
+	if f["remove-playback"] != "" {
+		opts.Playback = compose.RemovePlayback
+	}
+	cmds, packages, err := compose.Expand(ctx, next, cmds, opts, f["allow-generator"] != "")
+	if err != nil {
+		return err
+	}
 	var res store.Result
 	var proposal *store.Proposal
 	if task.Mode == "" || task.Mode == "proposal" {
@@ -303,6 +319,9 @@ func applyBatch(ctx context.Context, p *store.Project, src, dst string, f fileFl
 		return err
 	}
 	result := O{"ok": true, "mode": task.Mode, "dryRun": dry, "written": false, "commands": len(cmds), "applied": res.Applied, "affected": res.Affected, "skipped": res.Skipped, "preferred": res.Preferred, "warnings": res.Warnings}
+	if len(packages) > 0 {
+		result["authoring"] = packages
+	}
 	if err = checkLayout(ctx, next.Plan, f, result); err != nil {
 		return err
 	}
