@@ -1,27 +1,19 @@
 package stage
 
 import (
-	"github.com/qiyuanhuakai/deziroslides/internal/engine"
+	"github.com/qiyuanhuakai/deziroslides/internal/pose"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
-
-// Temporary outputs are owned by the same reservation as the node list.
-// The renderer and speaker may retain a whole slot, never individual
-// fields of a slot that has been returned to the sampler.
-type frameContent struct {
-	style, appearance store.O
-	vertices          *engine.VertexBuffer
-}
 
 // PlaybackBuffer holds transient pose data for one live display slot. The
 // playback owner must not submit this slot again until the last reader of
 // its delta (including the monitor) has finished. Regular SampleDelta and
 // speaker previews never borrow memory, so their lifetime is unrestricted.
 type PlaybackBuffer struct {
-	content       []frameContent
+	buffer        pose.Buffer
 	program, slot *streamRevision
 	nodes         []Node
-	actions       []store.O
+
 	list, receipt []*Node
 	order         []string
 }
@@ -39,16 +31,14 @@ func (b *PlaybackBuffer) bind(q *poseProgram) {
 		*b = PlaybackBuffer{}
 		return
 	}
-	b.bindSize(q.identity, len(q.items))
-	if b.content == nil {
-		b.content = make([]frameContent, len(q.items))
-	}
+	b.bindSize(q.identity, q.Len())
+
 }
 
 func (b *PlaybackBuffer) bindSize(identity *streamRevision, n int) {
 	if b != nil && b.program != identity {
 		*b = PlaybackBuffer{
-			program: identity, slot: new(streamRevision), nodes: make([]Node, n), actions: make([]store.O, n),
+			program: identity, slot: new(streamRevision), nodes: make([]Node, n),
 			list: make([]*Node, n), receipt: make([]*Node, n), order: make([]string, n),
 		}
 	}
@@ -63,9 +53,9 @@ func (e *Evaluator) tryPoses(index int, ms float64, options store.O, sequence ui
 	if q == nil {
 		return nil
 	}
-	var edit *canvasPose
+	var edit *pose.Edits
 	if canvas {
-		edit = q.editPose(options)
+		edit = q.Edit(options)
 		if edit == nil {
 			return nil
 		}
@@ -73,7 +63,7 @@ func (e *Evaluator) tryPoses(index int, ms float64, options store.O, sequence ui
 		return nil
 	}
 	// Avoid pinning a very large sparse page in every display slot.
-	if len(q.items) > 4096 {
+	if q.Len() > 4096 {
 		b.bind(nil)
 		b = nil
 	}

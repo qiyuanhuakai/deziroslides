@@ -119,7 +119,7 @@ func (f *Frame) PickEffect(x, y, pad float32) EffectHit {
 					continue
 				}
 				paths.points = paths.points[:0]
-				if q.trace(paths.readTrace(m, 1).coords, traceFraction(m), value(m, "amount", 3)) {
+				if q.trace(paths.readTrace(m, 1).coords, traceFraction(m), traceWidth(m)) {
 					return effectRoute(n, m)
 				}
 			case "glow", "shadow":

@@ -3,6 +3,7 @@ package stage
 import (
 	"slices"
 
+	"github.com/qiyuanhuakai/deziroslides/internal/pose"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
@@ -140,30 +141,10 @@ func (e *Evaluator) bindPage(index int, options store.O) error {
 	return nil
 }
 
-// A fully landed page uses its base and the upcoming scene cues, with
-// none of its timed edits applied. A transition in flight still needs both
-// pages and Deck's pair matching. The speaker may sample a different step
-// without evicting the audience's scratch array.
 func (p *playbackPlan) locate(index int, ms float64, preview bool) *poseProgram {
-	src := p.source
-	if index < 0 || index > len(src.Steps) {
+	at := pose.IndexAt(p.source, index, ms)
+	if at < 0 {
 		return nil
-	}
-	at := index
-	if index == 0 || src.Steps[index-1].Transition != nil {
-		if index > 0 {
-			s := src.Steps[index-1]
-			if ms < float64(s.Duration) || len(s.Motion) > 0 || len(s.Tracks) > 0 || s.Hold != 0 {
-				return nil
-			}
-		}
-		if index >= len(src.Steps) {
-			return nil
-		}
-		if len(src.Stops) > 0 && (index+1 >= len(src.Stops) || src.Stops[index].SceneID != src.Stops[index+1].SceneID || src.Stops[index].Background != src.Stops[index+1].Background) {
-			return nil
-		}
-		at = index + 1
 	}
 	if preview && at != p.attempted {
 		// A preview is sampled only once per stop. Borrow the immutable

@@ -83,6 +83,7 @@ func (n *Node) bindContent(o store.O) {
 	n.Shape, n.Layer, n.Asset, n.Fit = store.Str(o["shape"]), store.Str(o["x-layerId"]), store.Str(o["x-assetId"]), store.Str(o["x-fit"])
 	n.Crop, n.Mask = o["x-crop"] != nil, store.Str(o["x-mask"])
 	if !n.Back && store.Str(o["x-kind"]) != "" {
+		n.GridCursor = store.Str(o["x-gridCursor"])
 		n.Data, n.Dataset = maps.Clone(store.Obj(o["x-data"])), store.Obj(o["x-dataset"])
 		n.SourceText, n.Caption, n.Language = store.Str(o["x-source"]), store.Str(o["x-caption"]), store.Str(o["x-language"])
 		n.CodeLines, n.CropRect = o["x-codeLines"], store.Obj(o["x-crop"])

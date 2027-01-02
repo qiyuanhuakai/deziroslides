@@ -18,6 +18,13 @@ type Batch struct {
 // AppendBuffers writes particles first so their offsets, including those in
 // child views, are identical in full and incremental snapshots. Call once.
 func (p *Packet) AppendBuffers(dst []byte) []byte {
+	if p.Sheet != nil {
+		p.Sheet.packPalette()
+		if len(dst) == 0 {
+			return p.Sheet.data
+		}
+		return append(dst, p.Sheet.data...)
+	}
 	return p.appendEdits(p.appendParticles(dst))
 }
 

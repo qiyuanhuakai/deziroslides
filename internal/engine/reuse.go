@@ -31,10 +31,26 @@ type projectionMemo struct {
 	key    cameraKey
 	leaves []projectedLeaf
 	mix    *endpointGeometry
+	spare  map[string]*Projection
+	count  int
 }
 
-// The two sides of a non-interactive transition are frozen at page
-// boundaries. Their geometry does not depend on the transition ratio.
+// Only the map storage is returned by RetirePaint. The projected points
+// themselves may still be held by detached display lists or a camera memo.
+func (m *projectionMemo) objects(n int) map[string]*Projection {
+	if m != nil && m.spare != nil {
+		reuse := m.spare
+		m.spare = nil
+		if n == m.count {
+			return reuse
+		}
+	}
+	return make(map[string]*Projection, n)
+}
+
+// Cache only the immutable endpoints of the current page transition.
+// A control or simulation on one page must not invalidate the projection
+// of the static page, nor borrow the cached geometry of a live endpoint.
 type endpointGeometry struct {
 	key      *boundary
 	flat     bool
@@ -42,15 +58,25 @@ type endpointGeometry struct {
 }
 
 func (m *projectionMemo) endpoints(blend *Mix, width, height float64, flat bool) (*Geometry, *Geometry) {
-	if m != nil && blend.fixed != nil {
-		if e := m.mix; e != nil && e.key == blend.fixed && e.flat == flat {
-			return e.from, e.to
+	if m == nil || blend.fixed == nil {
+		return Project(*blend.Source, width, height, flat, nil), Project(*blend.Target, width, height, flat, nil)
+	}
+	if m.mix == nil || m.mix.key != blend.fixed || m.mix.flat != flat {
+		m.mix = &endpointGeometry{key: blend.fixed, flat: flat}
+	}
+	e := m.mix
+	from, to := e.from, e.to
+	if blend.liveFrom || from == nil {
+		from = Project(*blend.Source, width, height, flat, nil)
+		if !blend.liveFrom {
+			e.from = from
 		}
 	}
-	from := Project(*blend.Source, width, height, flat, nil)
-	to := Project(*blend.Target, width, height, flat, nil)
-	if m != nil && blend.fixed != nil {
-		m.mix = &endpointGeometry{blend.fixed, flat, from, to}
+	if blend.liveTo || to == nil {
+		to = Project(*blend.Target, width, height, flat, nil)
+		if !blend.liveTo {
+			e.to = to
+		}
 	}
 	return from, to
 }

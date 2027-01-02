@@ -1,4 +1,4 @@
-package stage
+package pose
 
 import (
 	"maps"
@@ -24,6 +24,7 @@ type posePaint struct {
 	path       *poseChannel
 	fraction   float64
 	background string
+	filling    bool
 }
 
 func (it *poseItem) bindGeometry(o store.O) bool {
@@ -53,7 +54,7 @@ func (it *poseItem) bindChannel(clock poseCue, spec store.O) bool {
 		c.key = store.Str(spec["property"])
 		switch c.key {
 		case "position", "x", "y", "opacity", "w", "h", "style.bg":
-			c.keys = engine.BindKeys(c.key, store.List(spec["keys"]), spec["blend"] == "add")
+			c.keys = engine.BindMotionKeys(spec)
 			if c.keys == nil {
 				return false
 			}
@@ -96,7 +97,7 @@ func (it *poseItem) channelsAt(ms float64, v *poseValues) posePaint {
 		case "opacity":
 			v.alpha = c.keys.Number(r, v.alpha)
 		case "style.bg":
-			out.background = c.keys.Color(r)
+			out.background, out.filling = c.keys.Color(r), phase == 0
 		}
 	}
 	return out
@@ -113,21 +114,28 @@ func (w *poseSample) applyPaint(n *Node, it *poseItem, slot *frameContent, stats
 		n.Style = w.style
 	} else if w.colors != nil || w.paint.background != "" {
 		var style store.O
-		borrow := slot != nil && w.restyle
+		// Two consecutive samples may round to the same color while the
+		// object is still moving. Do not promote the style to an immutable
+		// map only to discard it when the next channel crosses a byte.
+		borrow := slot != nil && (w.restyle || w.paint.filling)
 		if borrow {
 			style = slot.style
 		}
-		if style == nil {
-			style = make(store.O, len(it.base.Style)+1)
-		} else {
-			clear(style)
+		// A slot is bound to one immutable item. With no style edits
+		// only the background channel can differ from the initial map.
+		if style == nil || len(it.edits) != 0 || w.colors != nil {
+			if style == nil {
+				style = make(store.O, len(it.base.Style)+1)
+			} else {
+				clear(style)
+			}
+			if w.colors != nil {
+				w.colors.apply(style, w.colorTime)
+			} else {
+				maps.Copy(style, it.base.Style)
+			}
 		}
-		if w.colors != nil {
-			w.colors.apply(style, w.colorTime)
-		} else {
-			maps.Copy(style, it.base.Style)
-		}
-		if w.paint.background != "" {
+		if w.paint.background != "" && style["bg"] != w.paint.background {
 			style["bg"] = w.paint.background
 		}
 		n.Style = style

@@ -127,7 +127,7 @@ func traceCandidate(n *Node, scene string, marks []store.O) bool {
 		if u := n.Matrix(); u.G < -1e-12 || u.G > 1e-12 || u.H < -1e-12 || u.H > 1e-12 || math.Abs(float64(u.A*u.D-u.B*u.C)) < 1e-9 {
 			return false
 		}
-		width := value(m, "amount", 3)
+		width := traceWidth(m)
 		size := pointCount(m["controlPoints"])
 		return width > 0 && width <= 80 && size >= 2 && size <= maxTracePoints
 	}
@@ -168,7 +168,7 @@ func traceDigest(points []ui.Point) uint64 {
 }
 
 func (c *traceCache) readTrace(m store.O, scale float32) traceDraw {
-	width := value(m, "amount", 3)
+	width := traceWidth(m)
 	if pts, ok := m["controlPoints"].(*motionPoints); ok {
 		return traceDraw{key: traceKey{digest: pts.digest, count: len(pts.coords), width: width, scale: scale}, coords: pts.coords}
 	}

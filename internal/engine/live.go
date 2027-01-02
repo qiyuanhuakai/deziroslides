@@ -6,6 +6,8 @@ import (
 	"math"
 	"slices"
 	"strings"
+
+	"github.com/qiyuanhuakai/deziroslides/core/expr"
 )
 
 var markup = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
@@ -25,10 +27,10 @@ func typed(key string, value any) (any, error) {
 		case value == false || value == "":
 			n = 0
 		default:
-			e := expression{}
-			n = e.numeric(value)
-			if e.err != nil {
-				return nil, e.err
+			var err error
+			n, err = expr.Numeric(value)
+			if err != nil {
+				return nil, err
 			}
 		}
 	}
@@ -171,12 +173,13 @@ func (d *Deck) Live(root *Plan, f Frame, local, x Object, issues *[]string) Fram
 		s = bindState(info, s, frameContext(root, s, local, shared, f.Clock), issues, d.Width, d.Height)
 		updated = true
 	}
+	d.diagrams.activate(info)
 	if rows := list(info["diagrams"]); len(rows) > 0 {
 		scale := f.Scale
 		if scale <= 0 {
 			scale = 1
 		}
-		s = diagramState(s, rows, frameContext(root, s, local, shared, f.Clock), issues, scale)
+		s = d.diagrams.state(s, rows, frameContext(root, s, local, shared, f.Clock), issues, scale)
 		updated = true
 	}
 	if len(list(info["simulations"])) > 0 {
@@ -249,11 +252,12 @@ func (d *Deck) liveBoundary(root *Plan, i int, ms float64, local, x Object, issu
 		}
 		return false
 	}
-	if !active(i) && !active(i-1) {
+	from, to := active(i-1), active(i)
+	if !from && !to {
 		return Frame{}, false
 	}
-	return d.crossPage(i, ms, func(f Frame, index int) Frame {
-		if !active(index) {
+	frame := d.crossPage(i, ms, func(f Frame, index int) Frame {
+		if (index == i && !to) || (index != i && !from) {
 			return f
 		}
 		side := local
@@ -262,7 +266,12 @@ func (d *Deck) liveBoundary(root *Plan, i int, ms float64, local, x Object, issu
 		}
 		f.Scale = scale
 		return d.Live(root, f, side, x, issues)
-	}), true
+	})
+	if frame.Mix != nil && from != to {
+		frame.Mix.fixed = d.boundary(i)
+		frame.Mix.liveFrom, frame.Mix.liveTo = from, to
+	}
+	return frame, true
 }
 func (d *Deck) cameraOverride(id string, options Object) (Object, error) {
 	c := obj(options["camera"])

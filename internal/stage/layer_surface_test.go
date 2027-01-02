@@ -8,37 +8,24 @@ import (
 )
 
 func TestLayerVersions(t *testing.T) {
-	fresh := func() poseItem {
-		return poseItem{base: Node{ID: "X", Source: "s/X", Kind: "shape", Shape: "rect", Text: "A", Width: 96, Height: 40}}
+	fresh := func() Node {
+		return Node{ID: "X", Source: "s/X", Kind: "shape", Shape: "rect", Text: "A", Width: 96, Height: 40}
 	}
-	it := fresh()
-	it.channels = []poseChannel{{key: "opacity"}, {key: "position"}}
-	it.edits = []poseEdit{{keys: poseAngle | poseZ | poseAlpha | poseScale}}
-	it.bindFace()
-	if it.base.faceID == nil {
-		t.Fatal("movement invalidated the drawing")
-	}
-	for _, modify := range []func(*poseItem){
-		func(p *poseItem) { p.edits = []poseEdit{{keys: poseText}} },
-		func(p *poseItem) { p.edits = []poseEdit{{keys: poseW}} },
-		func(p *poseItem) { p.edits = []poseEdit{{colors: &poseColors{}}} },
-		func(p *poseItem) { p.channels = []poseChannel{{key: "style.bg"}} },
-		func(p *poseItem) { p.channels = []poseChannel{{key: "h"}} },
-		func(p *poseItem) { p.channels = []poseChannel{{}} },
-		func(p *poseItem) { p.effect = &poseCue{} },
-		func(p *poseItem) { p.base.Kind = "image" },
-		func(p *poseItem) { p.base.TimeFields = true },
-		func(p *poseItem) { p.base.EditingSource = true },
-		func(p *poseItem) { p.base.Motion = []store.O{{"kind": "match"}} },
+	for _, modify := range []func(*Node){
+		func(p *Node) { p.Kind = "image" },
+		func(p *Node) { p.TimeFields = true },
+		func(p *Node) { p.EditingSource = true },
+		func(p *Node) { p.Motion = []store.O{{"kind": "match"}} },
 	} {
 		x := fresh()
 		modify(&x)
 		x.bindFace()
-		if x.base.faceID != nil {
+		if x.faceID != nil {
 			t.Fatalf("reused changing face %+v", x)
 		}
 	}
-	a, b := it.base, fresh().base
+	a, b := fresh(), fresh()
+	a.bindFace()
 	b.bindFace()
 	if a.faceID == b.faceID || b.faceID == nil {
 		t.Fatal("same ID across binds must not imply equal content")

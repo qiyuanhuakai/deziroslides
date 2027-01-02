@@ -4,6 +4,7 @@
 package trajectory
 
 import (
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,6 +15,11 @@ import (
 type Path struct {
 	fields string
 	values []float64
+	// Large decimal XY outlines can store three exact coordinates per word.
+	// This is an in-memory representation only. A nonzero fixedLen means
+	// values is nil and fixed holds the entire contour.
+	fixed    []uint64
+	fixedLen int
 }
 
 const minRows = 16
@@ -68,11 +74,46 @@ func ReadVertices(rows int, next func(row, col int) (byte, float64, bool)) *Path
 	if rows < 2 || rows > 512 {
 		return nil
 	}
-	p := read(rows, 2, next)
-	if !p.UnitVertices() {
-		return nil
+	n := rows * 2
+	p := &Path{fields: "xy"}
+	if rows >= 6 {
+		p.fixedLen = n
+		p.fixed = make([]uint64, (n+2)/3)
+	} else {
+		p.values = make([]float64, n)
+	}
+	for i := range n {
+		k, x, ok := next(i/2, i%2)
+		if !ok || k != "xy"[i%2] || !(x >= 0 && x <= 1) {
+			return nil
+		}
+		if p.fixedLen != 0 {
+			u := uint64(math.Round(x * vertexScale))
+			if math.Float64bits(float64(u)/vertexScale) == math.Float64bits(x) {
+				p.fixed[i/3] |= u << ((i % 3) * vertexBits)
+				continue
+			}
+			// Keep all original bits, including negative zero and points
+			// between decimal grid locations. No quantization is permitted.
+			p.values = make([]float64, n)
+			for j := range i {
+				p.values[j] = p.fixedAt(j)
+			}
+			p.fixed, p.fixedLen = nil, 0
+		}
+		p.values[i] = x
 	}
 	return p
+}
+
+// A normalized value times 10^6 fits in twenty bits. This covers common
+// editor and generated coordinates without rounding the geometry.
+const vertexScale = 1e6
+const vertexBits = 20
+
+func (p *Path) fixedAt(i int) float64 {
+	u := p.fixed[i/3] >> ((i % 3) * vertexBits)
+	return float64(u&((1<<vertexBits)-1)) / vertexScale
 }
 
 func PackVertices(rows []any) *Path {
@@ -139,19 +180,44 @@ func read(rows, width int, next func(row, col int) (byte, float64, bool)) *Path 
 	return p
 }
 
-func (p *Path) NumberCount() int       { return len(p.values) }
-func (p *Path) NumberAt(i int) float64 { return p.values[i] }
-func (p *Path) Fields() string         { return p.fields }
+func (p *Path) NumberCount() int {
+	if p.fixedLen != 0 {
+		return p.fixedLen
+	}
+	return len(p.values)
+}
+func (p *Path) NumberAt(i int) float64 {
+	if p.fixedLen == 0 {
+		return p.values[i]
+	}
+	if uint(i) >= uint(p.fixedLen) {
+		panic("trajectory: vertex index out of range")
+	}
+	return p.fixedAt(i)
+}
+func (p *Path) Fields() string { return p.fields }
 func (p *Path) Len() int {
 	if p == nil || len(p.fields) == 0 {
 		return 0
 	}
-	return len(p.values) / len(p.fields)
+	return p.NumberCount() / len(p.fields)
 }
-func (p *Path) At(i, j int) float64 { return p.values[i*len(p.fields)+j] }
+func (p *Path) At(i, j int) float64 { return p.NumberAt(i*len(p.fields) + j) }
 
 // ReverseRing reverses the winding of an XY contour, keeping vertex zero.
 func (p *Path) ReverseRing() *Path {
+	if p.fixedLen != 0 {
+		q := &Path{fields: "xy", fixedLen: p.fixedLen, fixed: make([]uint64, len(p.fixed))}
+		for i := range p.fixedLen {
+			j := i
+			if i >= 2 {
+				j = p.fixedLen - 2*(i/2) + i%2
+			}
+			v := (p.fixed[j/3] >> ((j % 3) * vertexBits)) & ((1 << vertexBits) - 1)
+			q.fixed[i/3] |= v << ((i % 3) * vertexBits)
+		}
+		return q
+	}
 	q := &Path{fields: "xy", values: make([]float64, len(p.values))}
 	copy(q.values[:2], p.values[:2])
 	for i := 2; i < len(p.values); i += 2 {
@@ -183,12 +249,14 @@ func (o *Output) Interpolate(p, q *Path, t float64) *Path {
 	}
 	out := &o.path
 	out.fields = "xy"
-	if cap(out.values) < len(p.values) {
-		out.values = make([]float64, len(p.values))
+	n := p.NumberCount()
+	if cap(out.values) < n {
+		out.values = make([]float64, n)
 	}
-	out.values = out.values[:len(p.values)]
-	for i, a := range p.values {
-		out.values[i] = a + (q.values[i]-a)*t
+	out.values = out.values[:n]
+	for i := range n {
+		a := p.NumberAt(i)
+		out.values[i] = a + (q.NumberAt(i)-a)*t
 	}
 	return out
 }
@@ -206,7 +274,7 @@ func (p *Path) JSONList() []any {
 }
 
 func (p *Path) MarshalJSON() ([]byte, error) {
-	b := make([]byte, 0, len(p.values)*14+2)
+	b := make([]byte, 0, p.NumberCount()*14+2)
 	b = append(b, '[')
 	for i := 0; i < p.Len(); i++ {
 		if i > 0 {
@@ -236,7 +304,21 @@ func (p *Path) MarshalJSON() ([]byte, error) {
 }
 
 func (p *Path) Equal(q *Path) bool {
-	return p == q || p != nil && q != nil && p.fields == q.fields && slices.Equal(p.values, q.values)
+	if p == q {
+		return true
+	}
+	if p == nil || q == nil || p.fields != q.fields || p.NumberCount() != q.NumberCount() {
+		return false
+	}
+	if p.fixedLen == q.fixedLen {
+		return slices.Equal(p.fixed, q.fixed) && slices.Equal(p.values, q.values)
+	}
+	for i := range p.NumberCount() {
+		if p.NumberAt(i) != q.NumberAt(i) {
+			return false
+		}
+	}
+	return true
 }
 
 // EqualRows also covers short keys that aren't generic timed motion paths.

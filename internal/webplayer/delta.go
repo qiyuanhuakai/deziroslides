@@ -26,10 +26,10 @@ type FloatSpan struct {
 }
 
 const (
-	fade    = 1 // node slot, alpha
-	pose    = 2 // node slot, alpha, transform[8], box[4], corners[4][2]
-	element = 3 // order index, field mask, new scalars in field order
-	zOrder  = 4 // node slot, z
+	fade      = 1 // node slot, alpha
+	poseDelta = 2 // node slot, alpha, transform[8], box[4], corners[4][2]
+	element   = 3 // order index, field mask, new scalars in field order
+	zOrder    = 4 // node slot, z
 )
 
 // A fade reaching zero may remove one node and shift the ranks of hundreds
@@ -180,7 +180,9 @@ func (p *Patch) projected(i int, n, old *engine.PaintNode) bool {
 		}
 		return true
 	}
-	p.Values = append(p.Values, pose, float64(i), n.Alpha)
+	// Grow once for kind, slot, alpha, matrix, bounds and four corners.
+	p.Values = slices.Grow(p.Values, 3+8+4+4*2)
+	p.Values = append(p.Values, poseDelta, float64(i), n.Alpha)
 	p.Values = append(p.Values, a.Transform[:]...)
 	p.Values = append(p.Values, n.Box[:]...)
 	for _, pt := range a.Quad() {

@@ -1,4 +1,4 @@
-package stage
+package pose
 
 import (
 	"cmp"
@@ -43,7 +43,7 @@ func (s *poseSchedule) cross(b poseBoundary, direction int) {
 	a.crossed = true
 }
 
-func (s *poseSchedule) seek(ms float64, canvas *canvasPose) (first, advance bool) {
+func (s *poseSchedule) seek(ms float64, canvas *Edits) (first, advance bool) {
 	first, advance = !s.ready, ms != s.at
 	for s.cursor < len(s.events) && s.events[s.cursor].at <= ms {
 		s.cross(s.events[s.cursor], 1)
@@ -83,7 +83,7 @@ type poseProjection struct {
 	ready     bool
 }
 
-func (q *poseProgram) updateComponents(ms float64, canvas *canvasPose, viewChanged bool) ComponentStats {
+func (q *Program) updateComponents(ms float64, canvas *Edits, viewChanged bool) ComponentStats {
 	s := &q.schedule
 	first, advance := s.seek(ms, canvas)
 	stats := ComponentStats{Entities: len(q.items)}

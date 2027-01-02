@@ -1,11 +1,17 @@
 package engine
 
-import "github.com/qiyuanhuakai/deziroslides/internal/store"
+import (
+	"github.com/qiyuanhuakai/deziroslides/core/motion"
+	"github.com/qiyuanhuakai/deziroslides/internal/store"
+	"github.com/qiyuanhuakai/deziroslides/internal/trajectory"
+)
 
 // KeySampler is an evaluator-owned window onto an immutable key track.
 // It holds one interval regardless of the number of keys. Every sample
 // uses absolute time, including seeks, holds and reverse playback.
 type KeySampler struct {
+	columns    *trajectory.Linear
+	paint      *keyPaint
 	keys       []any
 	left       int
 	start, end float64
@@ -101,17 +107,63 @@ func mixKey(a, b any, r float64) float64 {
 }
 
 func (c *KeySampler) Number(t, prior float64) float64 {
+	if k := c.columns; k != nil {
+		i, r := k.Interval(t)
+		return c.x.apply(k.X(i, r), prior)
+	}
 	a, b, r := c.interval(t)
 	return c.x.apply(mixKey(a, b, r), prior)
 }
 
 func (c *KeySampler) Position(t, x, y float64) (float64, float64) {
+	if k := c.columns; k != nil {
+		i, r := k.Interval(t)
+		return c.x.apply(k.X(i, r), x), c.y.apply(k.Y(i, r), y)
+	}
 	a, b, r := c.interval(t)
 	v, w := obj(a), obj(b)
 	return c.x.apply(mixKey(v["x"], w["x"], r), x), c.y.apply(mixKey(v["y"], w["y"], r), y)
 }
 
+// A color sampler remembers one parsed interval and the last rounded token.
+// Repeated subpixel changes don't need a fresh string. Large tracks and
+// random seeks have the same bounded storage as short linear tracks.
+type keyPaint struct {
+	a, b, token string
+	ramp        motion.ColorRamp
+	valid       bool
+}
+
 func (c *KeySampler) Color(t float64) string {
-	a, b, r := c.interval(t)
-	return ColorMix(str(a), str(b), unit(r))
+	var a, b string
+	var r float64
+	if k := c.columns; k != nil {
+		i, f := k.Interval(t)
+		if f == 0 {
+			return k.Color(i)
+		}
+		a, b, r = k.Color(i), k.Color(i+1), f
+	} else {
+		x, y, f := c.interval(t)
+		a, b, r = str(x), str(y), unit(f)
+	}
+	if r <= 0 {
+		return a
+	}
+	if r >= 1 {
+		return b
+	}
+	if c.paint == nil {
+		c.paint = &keyPaint{}
+	}
+	p := c.paint
+	if a != p.a || b != p.b {
+		p.a, p.b = a, b
+		p.ramp, p.valid = motion.NewColorRamp(a, b)
+	}
+	if !p.valid {
+		return ColorMix(a, b, r)
+	}
+	p.token = p.ramp.At(r, p.token)
+	return p.token
 }

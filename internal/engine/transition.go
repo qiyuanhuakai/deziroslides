@@ -8,20 +8,21 @@ import (
 )
 
 type Mix struct {
-	fixed  *boundary
-	Misses [][2]string       `json:"misses"`
-	Mode   string            `json:"mode"`
-	Width  float64           `json:"width"`
-	Height float64           `json:"height"`
-	From   State             `json:"from"`
-	To     State             `json:"to"`
-	Source *Frame            `json:"sourceFrame"`
-	Target *Frame            `json:"targetFrame"`
-	Prev   map[string]string `json:"prev"`
-	Pairs  map[string]string `json:"pairs"`
-	Ratio  float64           `json:"ratio"`
-	DX     float64           `json:"dx"`
-	DY     float64           `json:"dy"`
+	fixed            *boundary
+	liveFrom, liveTo bool
+	Misses           [][2]string       `json:"misses"`
+	Mode             string            `json:"mode"`
+	Width            float64           `json:"width"`
+	Height           float64           `json:"height"`
+	From             State             `json:"from"`
+	To               State             `json:"to"`
+	Source           *Frame            `json:"sourceFrame"`
+	Target           *Frame            `json:"targetFrame"`
+	Prev             map[string]string `json:"prev"`
+	Pairs            map[string]string `json:"pairs"`
+	Ratio            float64           `json:"ratio"`
+	DX               float64           `json:"dx"`
+	DY               float64           `json:"dy"`
 }
 
 type boundary struct {
@@ -62,6 +63,15 @@ func canMorph(a, b Object) bool {
 		return false
 	}
 	return a["type"] == "text" || a["text"] == b["text"] && a["content"] == b["content"]
+}
+
+// PrepareBoundary computes the ordinary end and start poses without
+// running controls, simulations, layouts or other live page content. The
+// active side is still evaluated against the caller's inputs on every frame.
+func (d *Deck) PrepareBoundary(i int) {
+	if i > 0 && i < len(d.lines) && d.expanded == nil && d.step(i).Transition != nil {
+		d.boundary(i)
+	}
 }
 
 func (d *Deck) boundary(i int) *boundary {

@@ -14,13 +14,11 @@ var errDiagramLimit = errors.New("DIAGRAM_LIMIT")
 var slotPattern = regexp.MustCompile(`\{\{([a-zA-Z_][a-zA-Z_0-9]*)\}\}`)
 
 type diagram struct {
-	graph     Object
-	box       Box
-	x, y      domain
-	basis     [4]float64
-	items     map[string]Object
-	cache     map[string]vertex
-	visiting  map[string]bool
+	graph Object
+	box   Box
+	x, y  domain
+	basis [4]float64
+	diagramTables
 	context   Context
 	remaining *int
 	scale     float64
@@ -420,7 +418,7 @@ func (g *diagram) draw(item, node Object) (Object, error) {
 	delta["x-appearance"] = merge(obj(node["x-appearance"]), Object{"geometry": geometry})
 	return delta, nil
 }
-func diagramState(s State, rows []any, ctx Context, issues *[]string, scale float64) State {
+func (memo *diagramMemo) state(s State, rows []any, ctx Context, issues *[]string, scale float64) State {
 	if len(rows) == 0 {
 		return s
 	}
@@ -432,7 +430,7 @@ func diagramState(s State, rows []any, ctx Context, issues *[]string, scale floa
 		frame := s.Elements[str(graph["frameId"])]
 		b := Box{num(frame["x"], 0), num(frame["y"], 0), num(frame["w"], 1), num(frame["h"], 1)}
 		g := diagram{graph: graph, box: b, x: graphRange(graph["xRange"], domain{-1, 1}), y: graphRange(graph["yRange"], domain{-1, 1}), basis: [4]float64{1, 0, 0, 1},
-			items: map[string]Object{}, cache: map[string]vertex{}, visiting: map[string]bool{}, context: ctx, remaining: &remaining, scale: clamp(scale*num(s.Camera["zoom"], 1), .01, 100), issues: issues}
+			diagramTables: memo.tables(), context: ctx, remaining: &remaining, scale: clamp(scale*num(s.Camera["zoom"], 1), .01, 100), issues: issues}
 		g.context.Point = func(id, axis string) (float64, error) {
 			p, err := g.point(id)
 			if axis == "x" {
@@ -469,13 +467,14 @@ func diagramState(s State, rows []any, ctx Context, issues *[]string, scale floa
 				patch(next, id, Object{"visible": false})
 				continue
 			}
-			delta, err := g.draw(item, node)
+			updated, err := memo.draw(&g, item, node)
 			if err != nil {
 				g.warn(err.Error(), str(item["id"]))
-				delta = Object{"visible": false}
+				updated = merge(node, Object{"visible": false})
 			}
-			patch(next, id, delta)
+			next.Elements[id] = updated
 		}
+		memo.retire(g.diagramTables)
 		if id := str(graph["warningId"]); id != "" {
 			patch(next, id, Object{"visible": g.warning})
 		}

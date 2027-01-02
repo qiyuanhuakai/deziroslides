@@ -250,11 +250,7 @@ func (d *Deck) motion(f Frame, cues []cue, index int, ms float64, delayed func(s
 					continue
 				}
 				if kind == "trace" && o["type"] == "edge" {
-					draw := r
-					if truth(a["reverse"]) {
-						draw = 1 - r
-					}
-					effects()["draw"] = draw
+					effects()["draw"] = TraceProgress(a, r)
 				}
 				f.add(id, m.with(r))
 			}

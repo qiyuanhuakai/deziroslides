@@ -8,27 +8,6 @@ import "github.com/egoist/mygo/ui"
 // frame, timeline or mutable playback buffer.
 type faceVersion byte
 
-func (it *poseItem) bindFace() {
-	const placement = poseX | poseY | poseZ | poseAngle | poseScale | poseAlpha
-	it.base.faceID = nil
-	if it.effect != nil {
-		return
-	}
-	for _, e := range it.edits {
-		if e.colors != nil || e.keys&^placement != 0 {
-			return
-		}
-	}
-	for i := range it.channels {
-		switch it.channels[i].key {
-		case "position", "x", "y", "opacity":
-		default:
-			return
-		}
-	}
-	it.base.bindFace()
-}
-
 func (n *Node) bindFace() {
 	n.faceID = nil
 	if n.TimeFields || n.Asset != "" || n.Plot != nil || n.EditText != nil ||

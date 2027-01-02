@@ -2,15 +2,11 @@ package stage
 
 import (
 	"cmp"
-	"encoding/hex"
-
-	"maps"
-	"math"
 	"slices"
-
 	"time"
 
 	"github.com/qiyuanhuakai/deziroslides/internal/engine"
+	"github.com/qiyuanhuakai/deziroslides/internal/pose"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
@@ -19,8 +15,7 @@ import (
 // for all constant fields. Only the open interval is eligible. At the two
 // endpoints the outgoing ID namespace and future cues change.
 type transitionRecipe struct {
-	From, To string
-	Rows     []transitionRow
+	Rows []transitionRow
 
 	identity   *streamRevision
 	frame      Frame
@@ -28,73 +23,9 @@ type transitionRecipe struct {
 	background transitionColor
 	motion     engine.PageMotion
 }
-type transitionRow struct {
-	Alphas [2]float64
-	Pair   *transitionPair
-	Page   *transitionPose
-}
-type transitionPair struct {
-	From, To     transitionPose
-	Order        int
-	Fixed, Match bool
-	Numbers      []struct {
-		Key      string
-		From, To float64
-	}
-	Colors []transitionColor
-}
-type transitionPose struct {
-	Corners     [4][2]float64
-	W, H, Depth float64
-}
-
-// Native and Web interpolate premultiplied colors before rounding channels.
-type transitionColor struct {
-	Key, From, To string
-	a, b          [4]byte
-}
-
-func transitionRGBA(s string) ([4]byte, bool) {
-	var v [4]byte
-	if len(s) == 0 || s[0] != '#' {
-		return v, false
-	}
-	s = s[1:]
-	if len(s) == 3 {
-		s = string([]byte{s[0], s[0], s[1], s[1], s[2], s[2]})
-	}
-	if len(s) != 6 && len(s) != 8 {
-		return v, false
-	}
-	v[3] = 255
-	_, err := hex.Decode(v[:], []byte(s))
-	return v, err == nil
-}
-
-func (c *transitionColor) prepare() bool {
-	var ok bool
-	if c.a, ok = transitionRGBA(c.From); !ok {
-		return false
-	}
-	c.b, ok = transitionRGBA(c.To)
-	return ok
-}
-
-func (c *transitionColor) at(r float64) string {
-	alpha := blendPose(float64(c.a[3]), float64(c.b[3]), r)
-	var rgba [4]byte
-	if alpha != 0 {
-		for i := range 3 {
-			x, y := float64(c.a[i])*float64(c.a[3]), float64(c.b[i])*float64(c.b[3])
-			rgba[i] = byte(math.Floor(blendPose(x, y, r)/alpha + .5))
-		}
-	}
-	rgba[3] = byte(math.Floor(alpha + .5))
-	var buf [9]byte
-	buf[0] = '#'
-	hex.Encode(buf[1:], rgba[:])
-	return string(buf[:])
-}
+type transitionRow = pose.TransitionRow
+type transitionPair = pose.TransitionPair
+type transitionColor = pose.Color
 
 // Use only the playback copy of the plan and the worker-owned deck. Failure
 // to prepare is non-fatal. The regular evaluator owns error reporting.
@@ -104,121 +35,43 @@ func (e *Evaluator) PrepareTransition(index int) {
 		return
 	}
 	p := l.source
-	step := p.Steps[index-1]
-	tr := step.Transition
-	if tr == nil {
+	if p.Steps[index-1].Transition == nil {
 		return
 	}
 	l.transition, l.transitionAt = nil, index
-	switch tr.Type {
-	case "morph", "fade", "pushIn", "pullOut", "slide", "cover":
-	default:
+	duration := pose.TransitionDuration(p, index)
+	if duration == 0 {
 		return
-	}
-	if step.Duration <= 0 || step.Hold != 0 || len(step.Tracks) > 0 || len(step.Motion) > 0 || index >= len(p.Stops) {
-		return
-	}
-	n := len(tr.Base.Order) + len(p.At(index-1).S.Order)
-	if n > 4096 {
-		return
-	}
-	meta := store.Obj(p.Doc["meta"])
-	if meta["x-spatial"] != nil || meta["x-layers"] != nil || meta["x-previewTargets"] != nil {
-		return
-	}
-	for side, stop := range p.Stops[index-1 : index+1] {
-		for k := range store.Obj(store.Obj(meta["x-scenes"])[stop.SceneID]) {
-			switch k {
-			case "id", "title", "events":
-			case "simulations", "diagrams", "variables", "controls":
-				// liveBoundary evaluates an outgoing, distinct scene at
-				// its fixed end clock with a fresh local context. Never
-				// freeze the active scene or user-controlled variables.
-				if side != 0 || stop.SceneID == p.Stops[index].SceneID {
-					return
-				}
-			default:
-				return
-			}
-		}
 	}
 	if e.bindPage(index, nil) != nil {
 		return
 	}
-	duration := float64(step.Duration)
 	surface, err := e.eval.Render(index, duration/2, nil)
 	if err != nil {
 		return
 	}
+	plan := pose.CompileTransition(p, index, surface)
+	if plan == nil {
+		return
+	}
 	middle := e.adapt(surface, nil, 0, nil, &SampleStats{})
-	if middle.Step != index || middle.Scene != p.Stops[index].SceneID || len(middle.Panes) != 0 || len(middle.Controls) != 0 || len(middle.Issues) != 0 || len(middle.Highlights) != 0 || middle.Time != 0 {
-		return
-	}
-	q := transitionFrom(p, index, surface, &middle.Frame)
-	if q == nil || len(q.Rows) == 0 || len(q.Rows) != len(middle.Nodes) || len(q.Rows) > 4096 {
-		return
-	}
-	q.background = transitionColor{From: q.From, To: q.To}
-	if !q.background.prepare() {
-		return
-	}
-	for i, row := range q.Rows {
-		node := middle.Nodes[i]
-		if node == nil || node.Back || node.Comparison != nil || (node.Plot != nil && (node.Kind != "table" || row.Pair != nil)) || node.Spawn != nil || node.Blur != 0 {
+	q := &transitionRecipe{Rows: plan.Rows, background: plan.Background, motion: plan.Motion}
+	nodes := make([]*Node, len(plan.Order))
+	for j, at := range plan.Order {
+		n := middle.Nodes[at]
+		if n == nil {
 			return
 		}
-		pair := row.Pair
-		if pair == nil {
-			// An unpaired row changes only position and opacity.
-			node.bindFace()
-			continue
-		}
-		if pair.Match {
-			m := node.Motion
-			if len(m) == 0 || m[len(m)-1]["kind"] != "match" {
-				return
-			}
-		}
-		if node.Style == nil && len(pair.Numbers)+len(pair.Colors) > 0 {
+		if pair := q.Rows[j].Pair; pair == nil {
+			n.bindFace()
+		} else if pair.Match && (len(n.Motion) == 0 || n.Motion[len(n.Motion)-1]["kind"] != "match") {
 			return
 		}
-		for j := range pair.Colors {
-			if !pair.Colors[j].prepare() {
-				return
-			}
-		}
+		nodes[j] = n
 	}
+	middle.Nodes = nodes
 	q.frame, q.duration, q.identity = middle.Frame, duration, new(streamRevision)
 	l.transition = q
-}
-
-func (q *transitionPair) project(n *Node, r, ms float64) {
-	a, b := q.From, q.To
-	w, h := blendPose(a.W, b.W, r), blendPose(a.H, b.H, r)
-	var x, y [4]float64
-	for i := range 4 {
-		x[i] = blendPose(a.Corners[i][0], b.Corners[i][0], r)
-		y[i] = blendPose(a.Corners[i][1], b.Corners[i][1], r)
-	}
-	projectCorners(n, x, y, w, h)
-	n.Z = poseOrder(blendPose(a.Depth, b.Depth, r), q.Order, q.Fixed)
-	if len(q.Numbers)+len(q.Colors) > 0 {
-		n.Style = maps.Clone(n.Style)
-		for _, v := range q.Numbers {
-			n.Style[v.Key] = blendPose(v.From, v.To, r)
-		}
-		for j := range q.Colors {
-			v := &q.Colors[j]
-			n.Style[v.Key] = v.at(r)
-		}
-	}
-	if q.Match {
-		n.Motion = slices.Clone(n.Motion)
-		i := len(n.Motion) - 1
-		action := maps.Clone(n.Motion[i])
-		action["r"], action["raw"], action["t"] = r, r, ms
-		n.Motion[i] = action
-	}
 }
 
 func (e *Evaluator) tryTransition(index int, ms float64, options store.O, seq uint64, last *Delta, b *PlaybackBuffer) *Delta {
@@ -247,7 +100,7 @@ func (e *Evaluator) tryTransition(index int, ms float64, options store.O, seq ui
 	}
 	b.bindSize(q.identity, len(q.Rows))
 	d := &Delta{Frame: q.frame, Sequence: seq, movingPage: q.motion.Zoom != 0 || q.motion.Shift != (engine.Point{})}
-	d.Background = q.background.at(r)
+	d.Background = q.background.At(r)
 	if len(options) > 0 {
 		d.Highlights = []store.O{}
 	}
@@ -268,28 +121,15 @@ func (e *Evaluator) tryTransition(index int, ms float64, options store.O, seq ui
 			node = new(Node)
 		}
 		*node = *q.frame.Nodes[i]
-		if row.Pair != nil {
-			node.Alpha = float32(blendPose(row.Alphas[0], row.Alphas[1], r))
-			row.Pair.project(node, r, ms)
-			if node.Back {
+		if row.Page == nil && row.Pair == nil {
+			node.Alpha = row.Alpha(q.motion, r)
+		} else {
+			v := pose.Node{Motion: node.Motion, Style: node.Style, Z: node.Z}
+			if !row.Apply(&v, q.motion, r, ms) {
 				return nil
 			}
-		} else if q.motion.Shift != (engine.Point{}) {
-			// A slide or cover only translates the two pages.
-			node.Alpha = float32(row.Alphas[0] + row.Alphas[1])
-		} else if row.Alphas[0] > 0 {
-			node.Alpha = float32(row.Alphas[0] * (1 - r))
-		} else {
-			node.Alpha = float32(row.Alphas[1] * r)
-		}
-		if src := row.Page; src != nil {
-			shift, zoom := q.motion.Offset(r, row.Alphas[0] == 0)
-			var x, y [4]float64
-			for j, pt := range src.Corners {
-				x[j] = pt[0] + shift[0] + (pt[0]-q.motion.Center[0])*zoom
-				y[j] = pt[1] + shift[1] + (pt[1]-q.motion.Center[1])*zoom
-			}
-			projectCorners(node, x, y, src.W, src.H)
+			node.Width, node.Height, node.Quad, node.Box, node.Transform, node.Back = v.Width, v.Height, v.Quad, v.Box, v.Transform, v.Back
+			node.Style, node.Motion, node.Z, node.Alpha = v.Style, v.Motion, v.Z, v.Alpha
 		}
 		if i > 0 && d.Nodes[i-1].Z > node.Z {
 			ordered = false

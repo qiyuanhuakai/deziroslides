@@ -215,7 +215,38 @@ func countText(s string, m Object) string {
 	})
 }
 
+// RetirePaint returns cleared top-level lists and lookup tables after the
+// adapter has detached its output. A live surface (including a particle
+// source or delta base) must never be retired. Child views own their lists.
+func (d *Deck) RetirePaint(f *Surface) {
+	if f == nil {
+		return
+	}
+	if f.Geo != nil && len(f.Geo.Objects) > 0 && len(f.Geo.Objects) <= 1024 {
+		d.projection.spare, d.projection.count = f.Geo.Objects, len(f.Geo.Objects)
+		clear(d.projection.spare)
+		f.Geo.Objects = nil
+	}
+	if cap(f.Nodes) == 0 || cap(f.Nodes) > 1024 {
+		return
+	}
+	clear(f.Nodes[:cap(f.Nodes)])
+	d.spareNodes, f.Nodes = f.Nodes[:0], nil
+}
+
+// Keep one cleared list for a similarly sized frame, never a large scene's
+// reference array for the rest of a small presentation.
+func (d *Deck) paintList(n int) []PaintNode {
+	a := d.spareNodes
+	d.spareNodes = nil
+	if a != nil && cap(a) >= n && cap(a) <= 2*n {
+		return a
+	}
+	return make([]PaintNode, 0, n)
+}
 func (d *Deck) paint(i int, f Frame, opts Object, scale float64, past func(lag float64) Frame) *Surface {
+	d.paintGeneration++
+	defer d.expireCharts()
 	w, h := d.Width, d.Height
 	flat := truth(opts["flat"])
 	if !f.Constrained {
@@ -236,7 +267,7 @@ func (d *Deck) paint(i int, f Frame, opts Object, scale float64, past func(lag f
 	}, &d.projection)
 	def := Scene(d.Plan, scene)
 	state := f.State
-	out := &Surface{Authored: d.State(i), Sample: f, Geo: geo, Scene: scene, Step: i, Time: f.Time, Width: w, Height: h, Settings: settings, Background: d.frameBackground(i, f), CameraState: state.Camera, Camera: hasCamera(state.Camera, w, h), Controls: rows(def["controls"]), Nodes: make([]PaintNode, 0, len(state.Order))}
+	out := &Surface{Authored: d.State(i), Sample: f, Geo: geo, Scene: scene, Step: i, Time: f.Time, Width: w, Height: h, Settings: settings, Background: d.frameBackground(i, f), CameraState: state.Camera, Camera: hasCamera(state.Camera, w, h), Controls: rows(def["controls"]), Nodes: d.paintList(len(state.Order))}
 	if f.Mix != nil {
 		out.Misses = f.Mix.Misses
 	}
@@ -286,7 +317,7 @@ func (d *Deck) paint(i int, f Frame, opts Object, scale float64, past func(lag f
 						n.Plot = nil
 					}
 					if n.Plot == nil && n.Kind == "chart" {
-						n.Chart = chartSVG(o, n.Motion, truth(opts["accessibleCharts"]))
+						n.Chart = d.chart(o, n.Motion, truth(opts["accessibleCharts"]))
 					}
 				}
 				if z := obj(o["x-semanticZoom"]); z != nil && !flat {

@@ -15,6 +15,7 @@ import (
 // cross the ABI. One invocation yields all visible panes, including gaps.
 type Packet struct {
 	effects    *engine.Surface
+	Sheet      *Sheet              `json:"sheet,omitempty"`
 	Particles  *Batch              `json:"particles,omitempty"`
 	Sequence   uint32              `json:"sequence,omitempty"`
 	Patch      *Patch              `json:"patch,omitempty"`
@@ -124,8 +125,16 @@ func (s *Session) packet(f, prev *engine.Surface) *Packet {
 		p.Motion = make(map[string][]Object, len(sample.Motion))
 		for id, items := range sample.Motion {
 			for _, m := range items {
-				if ref, ok := s.specs[reflect.ValueOf(m["a"])]; ok {
+				a := store.Obj(m["a"])
+				ref, named := s.specs[reflect.ValueOf(m["a"])]
+				trace := a["kind"] == "trace" || a["kind"] == "write" || a["controlPoints"] != nil
+				if named || trace {
 					m = maps.Clone(m)
+				}
+				if trace {
+					m["ink"] = engine.ResolveShapeTrace(store.Str(sample.State.Elements[id]["shape"]), a, store.Obj(sample.State.Elements[id]["style"]), store.Num(m["r"], 0))
+				}
+				if named {
 					delete(m, "a")
 					m["ref"] = ref
 				}
@@ -182,7 +191,9 @@ func paintNode(n *engine.PaintNode) Node {
 		v.FlipY = g.Mat[1][1] < 0
 		v.Transform, v.Corners, v.Depth, v.Back, v.Outline = &g.Transform, &q, g.Depth, g.Back, g.Outline
 		if explicitText(n) {
-			v.Text = &n.Text
+			// Decouple the packet from the reusable engine paint list.
+			text := n.Text
+			v.Text = &text
 		}
 	}
 	return v

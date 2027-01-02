@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/qiyuanhuakai/deziroslides/internal/marks"
 )
 
 type ChartPart struct {
@@ -322,12 +324,12 @@ func (b *chart) tx(g *graphic, kind string, x, y float64, auto, align string, fa
 	}
 }
 func ChartDraft(o Object) *ChartScene {
-	return renderChart(o, obj(o["dataset"]), obj(o["config"]), nil, true, false)
+	return renderChart(o, obj(o["dataset"]), obj(o["config"]), nil, true, false, nil)
 }
 func chartSVG(o Object, m []Object, accessible bool) string {
-	return renderChart(o, obj(o["x-dataset"]), obj(o["x-data"]), m, false, accessible).SVG
+	return renderChart(o, obj(o["x-dataset"]), obj(o["x-data"]), m, false, accessible, nil).SVG
 }
-func renderChart(o, ds, cfg Object, frames []Object, observe, accessible bool) *ChartScene {
+func renderChart(o, ds, cfg Object, frames []Object, observe, accessible bool, index *marks.Replay) *ChartScene {
 	b := &chart{w: numeric(o["w"], 800, 1, 1e5), h: numeric(o["h"], 450, 1, 1e5), style: obj(o["style"]), cfg: cfg, fx: obj(cfg["axisX"]), fy: obj(cfg["axisY"]), kind: str(or(cfg["chartType"], "bar")), palette: list(cfg["palette"]), legend: cfg["legend"] != false, observe: observe, hits: observe && o["hits"] != false, hide: str(o["hide"])}
 	b.accessible = accessible
 	b.ink = ink(b.style["color"], "#16213b")
@@ -336,7 +338,20 @@ func renderChart(o, ds, cfg Object, frames []Object, observe, accessible bool) *
 	}
 	b.root = &graphic{tag: "svg", attrs: Object{"xmlns": "http://www.w3.org/2000/svg", "viewBox": "0 0 " + coords(b.w, b.h), "width": b.w, "height": b.h}}
 	b.area("chartArea", 0, 0, b.w, b.h)
-	b.plot(ds)
+	if b.kind == "marks" || b.kind == "matrix" {
+		if index == nil {
+			index, _ = marks.Open(cfg)
+		}
+		if index == nil {
+			b.warn("invalid_" + b.kind)
+		} else if b.kind == "matrix" {
+			b.matrix(index.Matrix, str(o["x-gridCursor"]))
+		} else {
+			b.marks(index, str(o["x-gridCursor"]))
+		}
+	} else {
+		b.plot(ds)
+	}
 	if !observe || o["image"] != false {
 		if len(frames) > 0 {
 			b.root.animate(frames)

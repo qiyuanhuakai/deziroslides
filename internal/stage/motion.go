@@ -265,6 +265,9 @@ func (r *Renderer) decorate(p *ui.Painter, n *Node) {
 				if n.Kind == "svg" && len(r.artwork(n.Asset)) > 0 {
 					continue
 				}
+				if n.Geometry != nil && engine.TraceOnContour(n.Shape, m) {
+					continue
+				}
 				if path := tracePath(n, m); path != nil {
 					prior := draw
 					draw = func() { prior(); traceLine(p, n, m, path) }

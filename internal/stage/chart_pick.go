@@ -28,7 +28,7 @@ func (e *Evaluator) ChartScene(n *Node, image, parts bool, hide string) (*ChartS
 		return nil, errors.New("INVALID_CHART_DATA")
 	}
 	v, err := e.Sample(0, 0, store.O{"chartDraft": store.O{
-		"w": n.Width, "h": n.Height, "style": n.Style, "dataset": n.Dataset, "config": n.Data, "x-chartColors": n.ChartColors, "hide": hide, "hits": parts, "image": image,
+		"w": n.Width, "h": n.Height, "style": n.Style, "dataset": n.Dataset, "config": n.Data, "x-gridCursor": n.GridCursor, "x-chartColors": n.ChartColors, "hide": hide, "hits": parts, "image": image,
 	}})
 	if err != nil {
 		return nil, err

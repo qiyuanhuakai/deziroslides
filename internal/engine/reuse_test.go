@@ -90,3 +90,54 @@ func TestTransitionEndpointsDoNotStaleAfterLiveInputOrCameraSwitch(t *testing.T)
 		t.Fatal("later input mutated a prior frame")
 	}
 }
+
+func TestPrepareOnlyStaticSideOfLiveCut(t *testing.T) {
+	for _, active := range []string{"left", "right"} {
+		t.Run(active, func(t *testing.T) {
+			a, b := reuseScene(), reuseScene()
+			root := Object{"x-scenes": Object{
+				active: Object{"id": active, "bindings": []any{Object{"property": "x", "targetId": "mark2", "expr": Object{"var": "offset"}}}},
+			}}
+			p := &Plan{Doc: Object{"meta": root}, Base: a, Steps: []Step{{Duration: 700, Transition: &store.Transition{Type: "fade", Base: b}}}, Stops: []store.Stop{{SceneID: "left"}, {SceneID: "right"}}}
+			d := NewDeck(p)
+			d.PrepareBoundary(-1)
+			d.PrepareBoundary(10)
+			d.PrepareBoundary(1)
+			// The incoming/outgoing control is deliberately changed between
+			// samples. Walking backwards must also give the same cold geometry.
+			var previous *Geometry
+			for j, x := range []float64{111, 300, 411, 111} {
+				var issues []string
+				local := Object{"sceneId": active, "vars": Object{"offset": x}}
+				frame, ok := d.liveBoundary(p, 1, []float64{100, 580, 410, 100}[j], local, Object{}, &issues, 1)
+				if !ok || len(issues) > 0 || frame.Mix == nil {
+					t.Fatalf("not live: %v", issues)
+				}
+				warm := project(frame, 1280, 720, false, nil, &d.projection)
+				fresh := Project(frame, 1280, 720, false, nil)
+				same, change := warm.From, warm.To
+				sample := frame.Mix.To
+				if active == "left" {
+					same, change = warm.To, warm.From
+					sample = frame.Mix.From
+				}
+				if sample.Elements["mark2"]["x"] != x {
+					t.Fatalf("stale variable: %v", sample.Elements["mark2"])
+				}
+				if !reflect.DeepEqual(warm.From, fresh.From) || !reflect.DeepEqual(warm.To, fresh.To) {
+					t.Fatal("stale projection")
+				}
+				if previous != nil {
+					old, live := previous.From, previous.To
+					if active == "left" {
+						old, live = previous.To, previous.From
+					}
+					if old != same || live == change {
+						t.Fatal("reused wrong endpoint")
+					}
+				}
+				previous = warm
+			}
+		})
+	}
+}

@@ -62,6 +62,7 @@ type Node struct {
 	Role           string      `json:"role,omitempty"`
 	Data           store.O     `json:"data,omitempty"`
 	Dataset        store.O     `json:"dataset,omitempty"`
+	GridCursor     string      `json:"gridCursor,omitempty"`
 	ChartColors    []string    `json:"chartColors,omitempty"`
 	Plot           *DataPlot   `json:"plot,omitempty"`
 	Chart          string      `json:"chart,omitempty"`

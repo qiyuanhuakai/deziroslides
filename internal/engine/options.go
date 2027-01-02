@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"maps"
 	"reflect"
+
+	"github.com/qiyuanhuakai/deziroslides/internal/reactive"
 )
 
 // Options accepts typed values supplied by Go clients (such as []string,
@@ -15,7 +17,7 @@ func Options(opts Object) Object {
 }
 func normalize(v any) (any, bool) {
 	switch x := v.(type) {
-	case nil, string, bool, float64:
+	case nil, string, bool, float64, *reactive.Layer:
 		return v, false
 	case int:
 		return float64(x), true

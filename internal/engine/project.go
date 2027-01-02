@@ -162,7 +162,7 @@ func project(f Frame, width, height float64, flat bool, spawn func(*Track) Point
 	if flat || dist <= 0 {
 		dist = math.Inf(1)
 	}
-	result := &Geometry{Objects: make(map[string]*Projection, len(s.Elements)), Camera: cam, Center: Point{width / 2, height / 2}, Zoom: num(c["zoom"], 1), Perspective: dist}
+	result := &Geometry{Objects: memo.objects(len(s.Elements)), Camera: cam, Center: Point{width / 2, height / 2}, Zoom: num(c["zoom"], 1), Perspective: dist}
 	var slots []projectedLeaf
 	if memo != nil {
 		slots = memo.prepare(f, result, flat)

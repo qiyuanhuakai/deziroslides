@@ -5,6 +5,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/qiyuanhuakai/deziroslides/internal/engine"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
@@ -61,12 +62,9 @@ func drawWire(p *ui.Painter, n *Node, path *ui.Path, width float32, ink s.Color)
 }
 
 func traceFraction(m store.O) float32 {
-	q := clamp(value(m, "r", 0))
-	if m["reverse"] == true {
-		return 1 - q
-	}
-	return q
+	return float32(engine.TraceProgress(m, store.Num(m["r"], 0)))
 }
+func traceWidth(m store.O) float32 { return float32(engine.TraceWidth(m)) }
 
 func roundedPath(w, h, r float32) *ui.Path {
 	r = min(w/2, h/2, max(0, r))
@@ -109,16 +107,9 @@ func traceLine(p *ui.Painter, n *Node, m store.O, path *ui.Path) {
 	if portion == 0 {
 		return
 	}
-	p.StrokePath(path.Trim(0, portion), value(m, "amount", 3), traceInk(n, m, n.Alpha))
+	p.StrokePath(path.Trim(0, portion), traceWidth(m), traceInk(n, m, n.Alpha))
 }
 
 func traceInk(n *Node, m store.O, alpha float32) s.Color {
-	ink := m["color"]
-	if ink == nil {
-		ink = n.Style["border"]
-	}
-	if ink == nil {
-		ink = n.Style["color"]
-	}
-	return colorOf(ink, "#529cef", alpha)
+	return colorOf(engine.TraceColor(m, n.Style), "transparent", alpha)
 }

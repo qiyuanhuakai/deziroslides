@@ -4,8 +4,8 @@ package engine
 
 import (
 	"math"
-	"strconv"
-	"strings"
+
+	"github.com/qiyuanhuakai/deziroslides/core/expr"
 
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
@@ -43,54 +43,6 @@ func entry(a []any, i int) any {
 }
 func copyObj(v Object) Object                     { return store.Copy(v) }
 func find(v Object, collection, id string) Object { return store.Find(v, collection, id) }
-func truth(v any) bool {
-	switch x := v.(type) {
-	case nil:
-		return false
-	case bool:
-		return x
-	case int:
-		return x != 0
-	case float64:
-		return x != 0 && !math.IsNaN(x)
-	case string:
-		return x != ""
-	}
-	return true
-}
-func numberText(v float64) string {
-	if v == 0 {
-		return "0"
-	}
-	if a := math.Abs(v); a < 1e-6 || a >= 1e21 {
-		return strings.Replace(strconv.FormatFloat(v, 'e', -1, 64), "e-0", "e-", 1)
-	}
-	return strconv.FormatFloat(v, 'f', -1, 64)
-}
-func text(v any) string {
-	switch x := v.(type) {
-	case string:
-		return x
-	case float64:
-		return numberText(x)
-	case bool:
-		return strconv.FormatBool(x)
-	case int:
-		return strconv.Itoa(x)
-	case []any:
-		var b strings.Builder
-		for i, y := range x {
-			if i > 0 {
-				b.WriteByte(',')
-			}
-			b.WriteString(text(y))
-			if b.Len() > 262144 {
-				break
-			}
-		}
-		return b.String()
-	case nil:
-		return ""
-	}
-	return "[object Object]"
-}
+func truth(v any) bool                            { return expr.Truth(v) }
+func numberText(v float64) string                 { return expr.NumberText(v) }
+func text(v any) string                           { return expr.Text(v) }

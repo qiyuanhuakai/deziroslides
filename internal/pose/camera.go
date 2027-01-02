@@ -1,4 +1,4 @@
-package stage
+package pose
 
 import (
 	"math"
@@ -17,7 +17,7 @@ type viewCue struct {
 	set   uint8
 }
 
-func (q *poseProgram) addCamera(m store.MotionTrack, offset int) bool {
+func (q *Program) addCamera(m store.MotionTrack, offset int) bool {
 	a := m.Spec
 	if len(store.List(a["targets"])) != 0 || a["rect"] != nil || a["lookPath"] != nil || a["path"] != nil || m.End < m.Start {
 		return false
@@ -49,7 +49,7 @@ func (q *poseProgram) addCamera(m store.MotionTrack, offset int) bool {
 	return true
 }
 
-func (q *poseProgram) viewAt(ms float64, d *Delta) (viewPose, bool) {
+func (q *Program) viewAt(ms float64, d *Frame) (viewPose, bool) {
 	var v viewPose
 	for i, k := range cameraFields {
 		v[i] = store.Num(q.template.CameraState[k], 0)
@@ -110,7 +110,7 @@ func (v *viewMatrix) axis(i int, m poseMatrix) projectedAxis {
 }
 func (a projectedAxis) at(x, y float64) float64 { return a.a*x + a.b*y + a.origin }
 
-func (q *poseProgram) projectView(n *Node, it *poseItem, m poseMatrix, w, h float64, c *viewMatrix) {
+func (q *Program) projectView(n *Node, it *poseItem, m poseMatrix, w, h float64, c *viewMatrix) {
 	u, v := q.width/2, q.height/2
 	a, b, z := c.axis(0, m), c.axis(1, m), c.axis(2, m)
 	scale := func(x, y float64) float64 { return c.zoom / max(100/c.distance, 1-z.at(x, y)/c.distance) }
@@ -129,5 +129,5 @@ func (q *poseProgram) projectView(n *Node, it *poseItem, m poseMatrix, w, h floa
 			y[i] = v + t*b.at(p[0], p[1])
 		}
 	}
-	projectCorners(n, x, y, w, h)
+	ProjectCorners(n, x, y, w, h)
 }

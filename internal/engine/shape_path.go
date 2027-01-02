@@ -367,6 +367,7 @@ func trimmed(paths []contour, w, h, from, to float64) []any {
 }
 
 type shapeProgram struct {
+	times  []float64
 	keys   []any
 	shapes [][]contour
 	spans  [][]shapePair
@@ -377,6 +378,20 @@ type shapeProgram struct {
 // Authored vertex correspondence lets us share the key storage directly.
 // No matching, growing or arc-length tables are needed in that case. Winding
 // normalization must match contours even when the user fixes vertex zero.
+func normalizeRing(points *trajectory.Path, closed bool) *trajectory.Path {
+	if closed {
+		area := 0.
+		for j := range points.Len() {
+			n := (j + 1) % points.Len()
+			area += (points.At(j, 0)*points.At(n, 1) - points.At(n, 0)*points.At(j, 1)) / 2
+		}
+		if area < 0 {
+			points = points.ReverseRing()
+		}
+	}
+	return points
+}
+
 func fixedContours(keys []any) *shapeProgram {
 	p := &shapeProgram{keys: keys, closed: truth(obj(keys[0])["closed"]), rings: make([]*trajectory.Path, len(keys))}
 	for i, key := range keys {
@@ -388,17 +403,7 @@ func fixedContours(keys []any) *shapeProgram {
 		if !ok || points.Fields() != "xy" || i > 0 && points.Len() != p.rings[0].Len() {
 			return nil
 		}
-		if p.closed {
-			area := 0.
-			for j := range points.Len() {
-				n := (j + 1) % points.Len()
-				area += (points.At(j, 0)*points.At(n, 1) - points.At(n, 0)*points.At(j, 1)) / 2
-			}
-			if area < 0 {
-				points = points.ReverseRing()
-			}
-		}
-		p.rings[i] = points
+		p.rings[i] = normalizeRing(points, p.closed)
 	}
 	return p
 }
@@ -407,11 +412,7 @@ func fixedContours(keys []any) *shapeProgram {
 // Deck for a prepared native layer. Curves, reordering, trimming and
 // varying vertex counts remain with the general shape program.
 func CompileVertexTween(spec Object) *VertexTween {
-	keys := list(spec["shapeKeys"])
-	if len(keys) < 2 {
-		return nil
-	}
-	p := fixedContours(keys)
+	p := motionShape(spec, true)
 	if p == nil {
 		return nil
 	}
@@ -469,6 +470,10 @@ func compileShape(keys []any) *shapeProgram {
 }
 func (p *shapeProgram) interval(t float64) (int, float64) {
 	t = unit(t)
+	if ts := p.times; ts != nil {
+		i := sort.Search(len(ts)-2, func(k int) bool { return ts[k+1] >= t })
+		return i, unit((t - ts[i]) / max(1e-12, ts[i+1]-ts[i]))
+	}
 	// Find the interval on the left of an exact interior key. A seek
 	// must produce the same path regardless of the previous sample.
 	i := sort.Search(len(p.keys)-2, func(k int) bool { return num(obj(p.keys[k+1])["t"], 0) >= t })

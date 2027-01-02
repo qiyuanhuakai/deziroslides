@@ -98,11 +98,13 @@ func (e *Evaluator) sample(index int, ms float64, options store.O, sequence uint
 		return nil, errors.New("INVALID_TIME")
 	}
 	if e.live != nil {
-		if d := e.tryTransition(index, ms, options, sequence, last, b); d != nil {
-			return d, nil
-		}
-		if d := e.tryPoses(index, ms, options, sequence, last, b); d != nil {
-			return d, nil
+		if options["reactionLayer"] == nil {
+			if d := e.tryTransition(index, ms, options, sequence, last, b); d != nil {
+				return d, nil
+			}
+			if d := e.tryPoses(index, ms, options, sequence, last, b); d != nil {
+				return d, nil
+			}
 		}
 		// A resolved delta may share unchanged nodes with its base for
 		// many frames. Never carry live slot data across this boundary.
@@ -140,6 +142,7 @@ func (e *Evaluator) sample(index int, ms float64, options store.O, sequence uint
 	stat.Evaluate = time.Since(t)
 	t = time.Now()
 	d := e.adapt(result, options, sequence, last, &stat)
+	e.eval.RetirePaint(result)
 	stat.Nodes = time.Since(t) - stat.Diff
 	stat.Base = d.Base
 	e.latest = stat

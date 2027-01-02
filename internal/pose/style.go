@@ -1,4 +1,4 @@
-package stage
+package pose
 
 import (
 	"encoding/json"
@@ -11,7 +11,7 @@ import (
 // track, use the same premultiplied interpolation as a page transition.
 type poseColors struct {
 	from, to store.O
-	changes  []transitionColor
+	changes  []Color
 }
 
 func (it *poseItem) compileEdit(t *store.Track) (poseEdit, bool) {
@@ -47,8 +47,8 @@ func (it *poseItem) compileEdit(t *store.Track) (poseEdit, bool) {
 	}
 	colors := &poseColors{from: from, to: maps.Clone(from)}
 	for key, value := range patch {
-		c := transitionColor{Key: key, From: store.Str(from[key]), To: store.Str(value)}
-		if !c.prepare() {
+		c := Color{Key: key, From: store.Str(from[key]), To: store.Str(value)}
+		if !c.Prepare() {
 			return poseEdit{}, false
 		}
 		colors.to[key] = c.To
@@ -67,7 +67,7 @@ func (c *poseColors) apply(dst store.O, r float64) {
 	if r > 0 {
 		for i := range c.changes {
 			v := &c.changes[i]
-			dst[v.Key] = v.at(r)
+			dst[v.Key] = v.At(r)
 		}
 	}
 }

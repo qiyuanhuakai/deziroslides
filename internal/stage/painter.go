@@ -9,6 +9,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/qiyuanhuakai/deziroslides/internal/engine"
 	"github.com/qiyuanhuakai/deziroslides/internal/engine/vector"
 	"github.com/qiyuanhuakai/deziroslides/internal/resource"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
@@ -225,6 +226,22 @@ func (r *Renderer) draw(p *ui.Painter, n *Node) {
 	if path != nil {
 		if !gradient && bg.A != 0 {
 			p.FillPath(path, bg)
+		}
+		if n.Geometry != nil {
+			for _, m := range n.Motion {
+				if !engine.TraceOnContour(n.Shape, m) {
+					continue
+				}
+				ink := engine.ResolveShapeTrace(n.Shape, m, st, store.Num(m["r"], 0))
+				sw = float32(ink.Width)
+				edge = colorOf(ink.Color, "transparent", n.Alpha)
+				if ink.Progress <= 0 || sw <= 0 {
+					edge = s.Transparent
+				} else if ink.Progress < 1 {
+					path = path.Trim(0, float32(ink.Progress))
+				}
+				break
+			}
 		}
 		if edge.A != 0 {
 			if dash > 0 {

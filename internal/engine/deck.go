@@ -46,7 +46,7 @@ type cue struct {
 
 func makeCue(index, start, end int, a Object) cue {
 	mode := str(a["curve"])
-	return cue{index: index, start: start, end: end, spec: a, path: NewPath(a["path"], mode), look: NewPath(a["lookPath"], mode), shape: compileShape(list(a["shapeKeys"]))}
+	return cue{index: index, start: start, end: end, spec: a, path: NewPath(a["path"], mode), look: NewPath(a["lookPath"], mode), shape: motionShape(a, false)}
 }
 
 type timeline struct {
@@ -56,19 +56,23 @@ type timeline struct {
 	elapsed float64
 }
 type Deck struct {
-	Plan          *Plan
-	Width, Height float64
-	lines         []timeline
-	ends          []int
-	expanded      *Deck
-	draft         int
-	boundaries    map[int]*boundary
-	children      map[string]*Deck
-	simulations   Simulations
-	projection    projectionMemo
-	crossing      *transitionBase
-	prefix        trackPrefix
-	origins       map[*Track]sourceRef
+	Plan            *Plan
+	Width, Height   float64
+	lines           []timeline
+	ends            []int
+	expanded        *Deck
+	draft           int
+	boundaries      map[int]*boundary
+	children        map[string]*Deck
+	simulations     Simulations
+	projection      projectionMemo
+	diagrams        diagramMemo
+	charts          map[string]chartMemo
+	paintGeneration uint64
+	spareNodes      []PaintNode
+	crossing        *transitionBase
+	prefix          trackPrefix
+	origins         map[*Track]sourceRef
 }
 
 func NewDeck(p *Plan) *Deck {

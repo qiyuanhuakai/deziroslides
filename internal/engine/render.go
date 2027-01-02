@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"errors"
 	"slices"
+
+	"github.com/qiyuanhuakai/deziroslides/internal/reactive"
 )
 
 // Render samples a cursor and all its active panes. With no live cursor,
@@ -190,6 +192,14 @@ func (r *render) get(d *Deck, i int, ms float64, local Object, scale float64) Fr
 	}
 	if !boundary && live {
 		f = d.Live(r.root, f, local, r.x, &r.issues)
+	}
+	if layer, _ := opts["reactionLayer"].(*reactive.Layer); layer != nil {
+		id := str(local["sceneId"])
+		if id == "" {
+			id, _ = Address(d.Plan, i)
+		}
+		f.State.Elements = layer.Apply(id, f.State.Elements)
+		f.Constrained = false
 	}
 	if r.camera != nil {
 		f.State.Camera = merge(f.State.Camera, r.camera)
