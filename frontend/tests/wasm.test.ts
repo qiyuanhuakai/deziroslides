@@ -3,10 +3,23 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { Deck, Journey, release, type Packet } from "../engine/browser";
-import { invoke, openDocument } from "../engine/wasm";
+import { invoke, openDocument, releasePlaybackInput } from "../engine/wasm";
 import { vectorProgram } from "../engine/motion/shape";
 const read = (name: string) =>
   readFileSync(new URL("../../" + name, import.meta.url));
+
+test("programmatic imports keep input ownership and disposable buffers can release their views", () => {
+  const raw = read("examples/dzs/explore.dzs");
+  const bytes = new Uint8Array(raw);
+  const plan = openDocument(bytes);
+  assert.deepEqual(Buffer.from(bytes), raw);
+  const slice = bytes.subarray(1, 5);
+  releasePlaybackInput(bytes.buffer);
+  assert.equal(slice.byteLength, 0);
+  const deck = new Deck(plan);
+  assert.equal(deck.unpack(deck.render(0, 0)).packet.step, 0);
+  release(plan);
+});
 
 test("WASM opens a local DZS archive without a desktop bridge", () => {
   const root = "examples/dzs/";
@@ -25,6 +38,71 @@ test("WASM opens a local DZS archive without a desktop bridge", () => {
     release(plan);
   }
   assert.throws(() => openDocument(new Uint8Array([80, 75, 1])));
+});
+test("detached assets and dense columns survive presenter handoff", () => {
+  const local = openDocument(read("examples/dzs/geometry.dzs"));
+  const assets = Object.values(local.document.meta["x-assets"]) as {
+    data: string;
+  }[];
+  assert.ok(assets.length > 0);
+  for (const asset of assets) {
+    assert.equal(typeof asset.data, "string");
+    const raw = Buffer.from(asset.data, "base64");
+    assert.ok(raw.length > 0);
+    assert.equal(raw.toString("base64"), asset.data);
+  }
+  const peer = structuredClone(local);
+  assert.deepEqual(
+    peer.document.meta["x-assets"],
+    local.document.meta["x-assets"],
+  );
+  assert.deepEqual(
+    new Deck(peer).render(0, 0).state,
+    new Deck(local).render(0, 0).state,
+  );
+  release(peer);
+  release(local);
+
+  const src = JSON.parse(
+    read("internal/engine/testdata/glyphs.deziro.json").toString(),
+  );
+  const sc = src.scenes[0],
+    step = sc.steps[0];
+  step.ops = [];
+  step.motion = Array.from({ length: 16 }, (_, i) => {
+    const id = "test" + i;
+    sc.base.elements.push({
+      id,
+      type: "shape",
+      shape: "ellipse",
+      x: 0,
+      y: 25 * i,
+      w: 12,
+      h: 12,
+    });
+    return {
+      id: "track" + i,
+      kind: "keyframes",
+      property: "x",
+      targets: [id],
+      version: 1,
+      at: 0,
+      durationMs: 1000,
+      keys: Array.from({ length: 420 }, (_, j) => ({
+        t: j / 419,
+        value: 500 + Math.sin(j * 0.05 + i) * 400,
+      })),
+    };
+  });
+  const data = openDocument(Buffer.from(JSON.stringify(src)));
+  const series = (data as { series?: string }).series;
+  assert.ok(series && Buffer.from(series, "base64").length > 32768);
+  const fromFile = new Deck(data),
+    mirror = new Deck(structuredClone(data));
+  for (const ms of [0, 278, 1000, 447])
+    assert.deepEqual(mirror.render(1, ms).state, fromFile.render(1, ms).state);
+  release(mirror.plan);
+  release(data);
 });
 test("future and no-op parameter changes preserve all earlier WASM paint data", () => {
   const plan = openDocument(
@@ -169,6 +247,59 @@ test("paragraphs and table labels use shared easing, filters and explicit data o
     [0.125, 0, 0],
     [-1, 0.25, -1],
   ]);
+});
+
+test("dense color ramps preserve alpha and vector command boundaries", () => {
+  const src = JSON.parse(
+    read("internal/engine/testdata/glyphs.deziro.json").toString(),
+  );
+  const sc = src.scenes[0];
+  const step = sc.steps[0];
+  step.ops = [];
+  step.motion = [];
+  sc.base.elements = [];
+  for (let i = 0; i < 128; i++) {
+    const id = "color" + i;
+    sc.base.elements.push({
+      id,
+      type: "shape",
+      shape: "rect",
+      x: 9 * i,
+      y: 50,
+      w: 10,
+      h: 12,
+      style: { bg: "#00000000" },
+    });
+    step.ops.push({
+      op_id: "shade" + i,
+      action: "update",
+      at: 0,
+      targetId: id,
+      set: { style: { bg: i % 2 ? "#0088ff80" : "#00ff00ff" } },
+      anim: { type: "morph", ease: "linear", duration: 800 },
+    });
+  }
+  const d = new Deck(openDocument(Buffer.from(JSON.stringify(src))));
+  try {
+    for (const ms of [400, 725, 125, 400]) {
+      const full = d.render(1, ms);
+      const { sheet } = d.render(1, ms, {}, null, 0);
+      assert.ok(sheet?.data && sheet.colors && sheet.faces);
+      assert.equal(sheet.count, 128);
+      assert.equal(sheet.data.length, 15 * sheet.count);
+      for (let i = 0; i < sheet.count; i++) {
+        const offset = i * 15;
+        const slot: number = sheet.data[offset];
+        const ref: number = sheet.data[offset + 11];
+        const fill: string | undefined = ref
+          ? sheet.colors[ref - 1]
+          : sheet.faces[slot].fill;
+        assert.equal(fill, full.state.elements["color" + slot].style.bg);
+      }
+    }
+  } finally {
+    release(d.plan);
+  }
 });
 
 test("binary transform and opacity records coexist with odd-sized particle batches", () => {

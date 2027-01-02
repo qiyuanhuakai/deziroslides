@@ -1,6 +1,7 @@
 package exporter
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"math"
@@ -10,6 +11,8 @@ import (
 	"strings"
 	"weak"
 
+	"github.com/qiyuanhuakai/deziroslides/internal/authorinput"
+	"github.com/qiyuanhuakai/deziroslides/internal/reactive"
 	"github.com/qiyuanhuakai/deziroslides/internal/stage"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 	desktop "github.com/qiyuanhuakai/deziroslides/internal/ui"
@@ -57,6 +60,7 @@ type Options struct {
 	States        string    `json:"states,omitempty"`
 	Route         string    `json:"route,omitempty"`
 	IncludeHidden bool      `json:"include_hidden,omitempty"`
+	Standard      bool      `json:"standard,omitempty"`
 	Notes         bool      `json:"notes,omitempty"`
 	Supplements   bool      `json:"supplements,omitempty"`
 	Scale         float64   `json:"scale,omitempty"`
@@ -193,7 +197,7 @@ func dimensions(doc store.O, o Options) (int, int, error) {
 
 func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error) {
 	format := strings.ToLower(strings.TrimPrefix(extension, "."))
-	if o.PlayerTheme != "" || o.PlayerDark {
+	if o.PlayerTheme != "" || o.PlayerDark || o.Standard {
 		if format != "html" || o.Sequence {
 			return nil, fail("HTML_ONLY", "format")
 		}
@@ -258,7 +262,7 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 	if err := o.checkOffice(format); err != nil {
 		return nil, err
 	}
-	d := &Delivery{Options: o, Format: format, SourceBook: p.Book}
+	d := &Delivery{Options: o, Format: format, SourceBook: p.Book, Warnings: authorinput.Warnings(context.Background(), route)}
 	d.Width, d.Height, err = dimensions(p.Doc, o)
 	if err != nil {
 		return nil, err
@@ -280,7 +284,11 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 			return nil, fail("INVALID_CAMERA", "camera", k)
 		}
 	}
-	d.Plan, err = route.Playback(o.Notes && (format == "html" || format == "pptx" && route.Book == nil))
+	if format == "html" {
+		d.Plan, err = publicHTML(route, o.Standard, o.Notes)
+	} else {
+		d.Plan, err = route.Playback(o.Notes && format == "pptx" && route.Book == nil)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -288,7 +296,12 @@ func PlanDelivery(p *store.Plan, extension string, o Options) (*Delivery, error)
 		return nil, err
 	}
 	if format == "html" {
-		store.Obj(d.Plan.Doc["meta"])["x-reading"] = readingUnits(route, o.Route)
+		meta := store.Obj(d.Plan.Doc["meta"])
+		meta["x-reading"] = readingUnits(route, o.Route)
+		disabled := store.Obj(meta[reactive.Disabled])
+		for _, id := range slices.Sorted(maps.Keys(disabled)) {
+			d.Warnings = append(d.Warnings, store.Problem{Code: "PLAYBACK_SAVED_STATE", Path: "/scenes/" + id, IDs: []string{id, store.Str(disabled[id])}})
+		}
 	}
 	if format != "html" {
 		assets := store.Obj(store.Obj(d.Plan.Doc["meta"])["x-assets"])

@@ -1,6 +1,7 @@
 import { createReader } from "./reading";
 import { ensureFonts, mediaURL } from "../engine/media";
 import { Deck } from "../engine/browser";
+import { prepareMath } from "../engine/mathML";
 import type { Obj } from "../engine/plan";
 import {
   pickLocal,
@@ -9,11 +10,13 @@ import {
   type Presentation,
 } from "./local";
 import { Show } from "./show";
+import { Interactive } from "./interactive";
+import { invoke, mount, release } from "../engine/wasm";
 import { glyph } from "./playbackBar";
 import { Leader, uid, validInput, validState, Action } from "./protocol";
 import { translate } from "../i18n";
 import { report } from "./timingReport";
-import { boot } from "../bootstrap";
+import { boot, embeddedPresentation } from "../bootstrap";
 // Navigation can finish before streaming WASM compilation completes. Expose
 // the verification entry point synchronously, then wait for the first paint.
 let verify: (() => Promise<unknown>) | undefined;
@@ -81,19 +84,36 @@ async function launch() {
       );
   }
   if (embedded && !child) window.addEventListener("keydown", startup);
+  let data: Presentation;
   try {
-    await boot();
+    if (embedded) {
+      const startupWasm = boot();
+      [data] = await Promise.all([
+        embeddedPresentation(slot, startupWasm),
+        startupWasm,
+      ]);
+    } else if (child) {
+      await boot();
+      data = await receivePresentation(sessionId);
+    } else {
+      data = await pickLocal(boot);
+    }
   } finally {
     window.removeEventListener("keydown", startup);
   }
-  const data: Presentation = embedded
-    ? JSON.parse(slot.textContent!)
-    : await (child ? receivePresentation(sessionId) : pickLocal());
   const assets = Object.values(
     data.plan.document.meta["x-assets"] ?? {},
   ) as Obj[];
   for (const asset of assets)
-    if (asset.packed) {
+    if (asset.inlineRef) {
+      const media = data.plan.document.meta["x-assets"];
+      if (
+        !Object.hasOwn(media, asset.inlineRef) ||
+        typeof media[asset.inlineRef].data !== "string"
+      )
+        throw Error("RESOURCE_MISSING");
+      asset.data = media[asset.inlineRef].data;
+    } else if (asset.packed) {
       asset.data = (window as unknown as Obj).__dzsMedia?.[asset.packed];
     }
   delete (window as unknown as Obj).__dzsMedia;
@@ -108,6 +128,7 @@ async function launch() {
     disposed = false;
   let wake: WakeLockSentinel | undefined;
   const deck = new Deck(plan);
+  prepareMath(plan);
   const show = new Show(
     deck,
     prefs,
@@ -119,11 +140,40 @@ async function launch() {
     if (peer && !peer.closed && !disposed)
       peer.postMessage({ type, sessionId, payload }, "*");
   };
-  function sync() {
-    if (!leader) return;
+  const live = !!plan.document.meta["x-public-handlers"];
+  const project = () => {
+    if (live && connected && leader) {
+      post("PUBLIC_FRAME", invoke("published", mount(plan)));
+    }
+  };
+  const panel =
+    !child && (live || plan.document.meta["x-disabled-controls"])
+      ? new Interactive(plan, t, () => {
+          show.repaintStage();
+          project();
+        })
+      : undefined;
+  let received = 0;
+  function sync(barrier?: "visit" | "seek", finishedClip?: string) {
+    if (!leader || disposed) return;
+    clearTimeout(boundary);
     const state = leader.snapshot();
+    if (finishedClip && state.clipId === finishedClip) {
+      state.clipPlaying = leader.state.clipPlaying = false;
+    }
+    panel?.sync(state, leader.index, barrier);
     show.accept(state);
     if (connected) post("STATE", state);
+    // Show samples the clock on demand. Only the leader can settle an
+    // animation or advance to a timed slide. No extra display loop, and
+    // no repeated cloning of static state (including potentially long ink).
+    const at = leader.deadline();
+    if (at !== undefined) {
+      boundary = window.setTimeout(
+        () => sync(),
+        Math.max(1, Math.ceil(at - performance.now())),
+      );
+    }
   }
   function openSpeaker() {
     if (child) return;
@@ -160,7 +210,10 @@ async function launch() {
         a.event?.type === "resetControls" ||
         a.event?.type === "undo");
     if (!started && !reader?.active && a.type !== "exit" && !adjusting) start();
+    if (a.type === "event" && a.event?.type === "resetControls")
+      panel?.send({ action: "resetAll" });
     if (leader!.dispatch(a) === "exit") {
+      panel?.send({ action: "revoke" });
       const visits = leader!.pacing.finish(leader!.state);
       if (peer && !peer.closed && connected) peer.close();
       peer = null;
@@ -183,69 +236,125 @@ async function launch() {
       });
       if (visits.length) report(plan, visits, t);
     }
-    sync();
+    // Same-step navigation must also invalidate in-flight tickets.
+    const action = a.type === "event" ? a.event?.type : a.type;
+    sync(
+      action === "seek"
+        ? "seek"
+        : action === "jump" || action === "goto" || action === "reset"
+          ? "visit"
+          : undefined,
+    );
   }
   function probe() {
     post("SYNC_REQUEST", performance.now());
   }
   let best = Infinity;
-  window.addEventListener("message", (e) => {
-    const m = e.data;
-    if (
-      disposed ||
-      !peer ||
-      peer.closed ||
-      e.source !== peer ||
-      !m ||
-      m.sessionId !== sessionId ||
-      typeof m.type !== "string"
-    )
-      return;
-    const v = m.payload;
-    if (m.type === "LOCAL_REQUEST" && !child && !embedded) {
-      post("LOCAL_PLAN", data);
-      return;
-    }
-    if (m.type === "CLOSE") {
+  const lifetime = new AbortController();
+  let pulse: number | undefined, boundary: number | undefined;
+  const listen = { signal: lifetime.signal };
+  window.addEventListener(
+    "message",
+    (e) => {
+      const m = e.data;
+      if (
+        disposed ||
+        !peer ||
+        peer.closed ||
+        e.source !== peer ||
+        !m ||
+        m.sessionId !== sessionId ||
+        typeof m.type !== "string"
+      )
+        return;
+      const v = m.payload;
+      if (m.type === "LOCAL_REQUEST" && !child && !embedded) {
+        if (live) {
+          const meta = { ...plan.document.meta };
+          delete meta["x-public-handlers"];
+          meta["x-playback-columns"] = invoke("columns", mount(plan));
+          post("LOCAL_PLAN", {
+            ...data,
+            plan: { ...plan, document: { ...plan.document, meta } },
+          });
+        } else post("LOCAL_PLAN", data);
+        return;
+      }
+      if (m.type === "CLOSE") {
+        connected = false;
+        peer = null;
+        return;
+      }
+      if (child) {
+        if (
+          m.type === "PUBLIC_FRAME" &&
+          connected &&
+          Number.isSafeInteger(v?.sequence) &&
+          v.sequence > received
+        ) {
+          try {
+            invoke("watch", mount(plan), { published: v });
+            received = v.sequence;
+            show.repaintStage();
+          } catch {
+            if (received >= 0) {
+              received = -1;
+              post("REQUEST_FRAME");
+            }
+          }
+          return;
+        }
+        if (
+          m.type === "CLOCK" &&
+          Number.isFinite(v?.at) &&
+          Number.isFinite(v?.sent) &&
+          v.sent <= performance.now()
+        ) {
+          const now = performance.now(),
+            rtt = now - v.sent;
+          if (rtt <= best + 1) {
+            show.offset = v.at - (now + v.sent) / 2;
+            best = rtt;
+          }
+          connected = true;
+        } else if (
+          m.type === "STATE" &&
+          connected &&
+          validState(v, plan) &&
+          v.sessionId === sessionId &&
+          v.revision === 1
+        )
+          show.accept(v);
+      } else if (m.type === "SYNC_REQUEST" && Number.isFinite(v)) {
+        connected = true;
+        post("CLOCK", { sent: v, at: performance.now() });
+        sync();
+        project();
+      } else if (m.type === "REQUEST_FRAME" && connected) project();
+      else if (m.type === "INPUT" && connected && validInput(v)) input(v);
+    },
+    listen,
+  );
+  window.addEventListener(
+    "pagehide",
+    (event) => {
+      if (event.persisted) {
+        panel?.send({ action: "revoke" });
+        return;
+      }
+      lifetime.abort();
+      clearInterval(pulse);
+      clearTimeout(boundary);
+      panel?.close();
+      release(plan);
+      post("CLOSE");
+      disposed = true;
       connected = false;
       peer = null;
-      return;
-    }
-    if (child) {
-      if (
-        m.type === "CLOCK" &&
-        Number.isFinite(v?.at) &&
-        Number.isFinite(v?.sent) &&
-        v.sent <= performance.now()
-      ) {
-        const now = performance.now(),
-          rtt = now - v.sent;
-        if (rtt <= best + 1) {
-          show.offset = v.at - (now + v.sent) / 2;
-          best = rtt;
-        }
-        connected = true;
-      } else if (
-        m.type === "STATE" &&
-        connected &&
-        validState(v, plan) &&
-        v.sessionId === sessionId &&
-        v.revision === 1
-      )
-        show.accept(v);
-    } else if (m.type === "SYNC_REQUEST" && Number.isFinite(v)) {
-      connected = true;
-      post("CLOCK", { sent: v, at: performance.now() });
-      sync();
-    } else if (m.type === "INPUT" && connected && validInput(v)) input(v);
-  });
-  window.addEventListener("pagehide", () => {
-    post("CLOSE");
-    disposed = true;
-    connected = false;
-    peer = null;
-    wake?.release().catch(() => {});
-  });
+      wake?.release().catch(() => {});
+    },
+    listen,
+  );
   const bar = document.createElement("div");
   bar.className = "bar";
   // Keep this in the audience window's click/key handler. A speaker message,
@@ -278,13 +387,16 @@ async function launch() {
     if (location.protocol !== "file:" && navigator.wakeLock)
       navigator.wakeLock
         .request("screen")
-        .then((w) => (wake = w))
+        .then((w) => {
+          if (disposed || !started) w.release().catch(() => {});
+          else wake = w;
+        })
         .catch(() => show.tip(t("wake")));
     sync();
   }
   if (child) {
     probe();
-    setInterval(() => {
+    pulse = window.setInterval(() => {
       if (peer && !peer.closed) probe();
       else {
         connected = false;
@@ -292,20 +404,24 @@ async function launch() {
       }
     }, 2000);
   } else {
-    document.addEventListener("fullscreenchange", () => {
-      if (!started) return;
-      if (!document.fullscreenElement) {
-        show.tip(t("fullscreenLeft"));
-        return;
-      }
-      const tip = document.getElementById("tip")!;
-      if (
-        [t("fullscreenLeft"), t("fullscreenUnavailable")].includes(
-          tip.textContent,
+    document.addEventListener(
+      "fullscreenchange",
+      () => {
+        if (!started) return;
+        if (!document.fullscreenElement) {
+          show.tip(t("fullscreenLeft"));
+          return;
+        }
+        const tip = document.getElementById("tip")!;
+        if (
+          [t("fullscreenLeft"), t("fullscreenUnavailable")].includes(
+            tip.textContent,
+          )
         )
-      )
-        tip.hidden = true;
-    });
+          tip.hidden = true;
+      },
+      listen,
+    );
     document.body.append(bar);
     reader = createReader(leader!, show, prefs, sync, () => {
       if (!started) start();
@@ -420,44 +536,27 @@ async function launch() {
         version: data.delivery?.playerVersion,
       };
     };
-    let last = 0;
-    let lastFrame = performance.now();
-    const tick = (now: number) => {
-      lastFrame = now;
-      const s = leader!.state;
-      if (
-        s.status === "playing" ||
-        now - last >= 180 ||
-        leader!.pacing.due(s, now)
-      ) {
-        const boundary =
-          s.status === "playing" &&
-          (s.direction === "forward"
-            ? s.positionMs + now - s.sentAt >= s.durationMs
-            : s.positionMs <= now - s.sentAt);
-        if (boundary || now - last >= 180 || leader!.pacing.due(s, now)) {
-          sync();
-          last = now;
-        }
-      }
-      requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-    setInterval(() => {
+    pulse = window.setInterval(() => {
       if (peer?.closed) {
         peer = null;
         connected = false;
       }
-      // A visible window can stop receiving animation frames while its
-      // timers and input still work. Sample the same clock and let the
-      // original frame callbacks resume without starting a second loop.
-      if (
-        !disposed &&
-        (document.hidden || performance.now() - lastFrame >= 200)
-      ) {
-        sync();
-        last = performance.now();
+      const state = leader!.state;
+      if (disposed) return;
+      // A video-only pulse should not clone every stroke or repaint
+      // an idle slide. Settle the leader once on a trim or decoder error.
+      if (state.clipPlaying && show.pollClip(!connected)) {
+        sync(undefined, state.clipId);
+        return;
       }
+      if (
+        show.stalled(performance.now()) ||
+        (connected &&
+          (state.clipPlaying ||
+            (state.status !== "playing" &&
+              (state.timer.running || state.automatic))))
+      )
+        sync();
     }, 200);
   }
 

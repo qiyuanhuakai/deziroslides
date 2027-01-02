@@ -3,6 +3,8 @@ import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { lessonEnv } from "./lesson-fixtures";
+
 test.use({ hasTouch: true });
 test("offline handle adjusts the curve with a pointer, touch and keyboard", async ({
   page,
@@ -13,8 +15,9 @@ test("offline handle adjusts the curve with a pointer, touch and keyboard", asyn
     resolve("../.tmp", process.platform === "win32" ? "dev.exe" : "dev");
   const source = info.outputPath("curve.dzs"),
     html = info.outputPath("curve.html");
+  const env = lessonEnv(bin, info, "curve");
   const run = (args: string[]) =>
-    execFileSync(bin, args, { windowsHide: true });
+    execFileSync(bin, args, { windowsHide: true, env });
   run(["new", source, "--example", "curve", "--language", "en"]);
   run(["export", source, html, "--language", "en"]);
   const errors: string[] = [];

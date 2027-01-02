@@ -1,0 +1,122 @@
+.reaction-panel {
+  position: fixed;
+  top: calc(16px + env(safe-area-inset-top));
+  right: calc(16px + env(safe-area-inset-right));
+  z-index: 33;
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.reaction-panel[inert],
+.reaction-panel[hidden],
+.reaction-panel [hidden] {
+  display: none;
+}
+.reaction-panel button[data-control="toggle"] {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background: var(--tool-surface, var(--panel));
+  color: var(--ink);
+  min-height: 36px;
+  box-shadow: 0 3px 14px #050b1c24;
+}
+.reaction-panel button[data-control="toggle"]::before {
+  content: "";
+  width: 16px;
+  height: 14px;
+  background:
+    radial-gradient(circle at 5px 3px, currentColor 2.5px, transparent 3px),
+    radial-gradient(circle at 11px 11px, currentColor 2.5px, transparent 3px),
+    linear-gradient(currentColor, currentColor) 0 2px/100% 2px no-repeat,
+    linear-gradient(currentColor, currentColor) 0 10px/100% 2px no-repeat;
+}
+.reaction-popover {
+  width: min(calc(100vw - 32px), 330px);
+  max-height: min(calc(100dvh - 150px), 550px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius, 8px) + 4px);
+  box-shadow: 0 12px 34px #050b1c3b;
+  scrollbar-width: thin;
+}
+.reaction-panel section,
+.ctrl-alert {
+  padding: 16px;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.reaction-panel section + section {
+  border-top: 1px solid var(--border);
+}
+.reaction-panel .ctrl-line,
+.ctrl-result,
+.ctrl-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.reaction-panel .ctrl-line strong,
+.reaction-panel .ctrl-line span,
+.ctrl-result output {
+  flex: 1;
+  min-width: 0;
+}
+.reaction-panel button {
+  padding: 5px 10px;
+  font-size: inherit;
+}
+.reaction-panel button:is(.primary, [aria-pressed="true"]) {
+  background: var(--tool-selected-fill, var(--selected));
+  color: var(--tool-selected-ink, var(--ink));
+}
+.reaction-panel .primary {
+  min-height: 38px;
+  font-weight: 600;
+}
+.reaction-panel :is(p, pre, summary) {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.reaction-panel pre {
+  max-height: 130px;
+  overflow: auto;
+  white-space: pre-wrap;
+  user-select: text;
+}
+.reaction-panel summary {
+  cursor: pointer;
+}
+.reaction-panel .ctrl-field {
+  display: grid;
+  gap: 6px;
+}
+.reaction-panel input[type="range"] {
+  width: 100%;
+  margin: 0;
+  min-height: 28px;
+  accent-color: var(--accent);
+}
+.ctrl-result output:empty,
+.ctrl-result:has(output:empty) {
+  display: none;
+}
+.reaction-panel .ctrl-result output {
+  font-size: 13px;
+  font-weight: 550;
+}
+.reaction-panel .ctrl-line b {
+  font-weight: 500;
+  color: var(--muted);
+}

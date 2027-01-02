@@ -179,12 +179,13 @@ export class Pacing {
       s.remainingMs = Math.max(0, s.remainingMs - dt);
     } else this.carry = 0;
   }
+  deadline(s: PresenterState) {
+    if (canAdvance(s) && this.holds[this.index] > 0)
+      return s.sentAt + (s.remainingMs ?? 0);
+  }
   due(s: PresenterState, now: number) {
-    return (
-      canAdvance(s) &&
-      this.holds[this.index] > 0 &&
-      (s.remainingMs ?? 0) <= Math.max(0, now - s.sentAt)
-    );
+    const deadline = this.deadline(s);
+    return deadline !== undefined && deadline <= Math.max(now, s.sentAt);
   }
   finish(s: PresenterState) {
     const prior = this.visits;

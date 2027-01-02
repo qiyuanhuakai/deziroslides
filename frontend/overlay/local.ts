@@ -1,7 +1,7 @@
 import icon from "../../docs/icon.png?inline";
 import { translate } from "../i18n";
 import type { Plan, Obj } from "../engine/plan";
-import { openDocument } from "../engine/wasm";
+import { openDocument, releasePlaybackInput } from "../engine/wasm";
 import themes from "./player-themes.json" with { type: "json" };
 import "./local.css";
 
@@ -15,7 +15,12 @@ function message(host: HTMLElement, text: string) {
   host.role = "status";
 }
 
-export async function pickLocal(): Promise<Presentation> {
+export async function pickLocal(
+  loadRuntime: () => Promise<void>,
+): Promise<Presentation> {
+  // Display the picker without allocating a WASM heap. Start compiling
+  // during the first read and reuse the instance after invalid input.
+  let loaded: Promise<void> | undefined;
   const app = document.getElementById("app")!;
   document.documentElement.lang = preferred;
   const t = translate(preferred);
@@ -35,24 +40,40 @@ export async function pickLocal(): Promise<Presentation> {
   button.focus();
   const events = new AbortController();
   const { signal } = events;
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const choose = async (source?: File) => {
       if (!source || button.disabled) return;
       button.disabled = true;
       message(info, t("localPlayerLoading"));
       try {
         if (source.size > 128 * 1024 * 1024) throw new Error("LIMIT_EXCEEDED");
-        const plan = openDocument(new Uint8Array(await source.arrayBuffer()));
-        events.abort();
-        panel.remove();
+        // A blocked runtime is fatal for this page. Propagate it to the
+        // same startup alert as embedded playback. A late file read still
+        // needs to release its buffer, even when compilation fails first.
+        loaded ??= loadRuntime().catch((err) => {
+          events.abort();
+          reject(err);
+        });
+        const [bytes] = await Promise.all([source.arrayBuffer(), loaded]);
+        let plan: Plan;
+        try {
+          if (signal.aborted) return;
+          plan = openDocument(new Uint8Array(bytes), { binaryClips: true });
+        } finally {
+          releasePlaybackInput(bytes);
+        }
         const menuTheme = matchMedia("(prefers-color-scheme: dark)").matches
           ? themes.dark
           : themes.light;
+        file.value = "";
+        events.abort();
+        panel.remove();
         resolve({
           plan,
           prefs: { language: preferred, keep: false, menuTheme },
         });
       } catch (err) {
+        if (signal.aborted) return;
         const reason = String((err as Error).message);
         const code = reason.match(/^[A-Z][A-Z_]{2,60}/)?.[0];
         message(

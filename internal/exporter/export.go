@@ -7,11 +7,13 @@ import (
 	_ "embed"
 	"encoding/base64"
 	"fmt"
+	"strings"
+
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 	"golang.org/x/net/html"
-	"strings"
 )
 
+//go:generate node ../../scripts/player-assets.mjs ensure
 //go:embed player.html
 var player []byte
 
@@ -21,7 +23,7 @@ func Export(p *store.Plan, strip bool, language string, keep bool) ([]byte, erro
 	if bytes.Count(player, []byte(marker)) != 1 {
 		return nil, fmt.Errorf("invalid player template")
 	}
-	out, err := p.Playback(!strip)
+	out, err := publicHTML(p, false, !strip)
 	if err != nil {
 		return nil, err
 	}

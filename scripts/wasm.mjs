@@ -4,6 +4,7 @@ import { renameSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
+import { players } from "./wasm-targets.mjs";
 
 const cwd = fileURLToPath(new URL("..", import.meta.url));
 const root = execFileSync("go", ["env", "GOROOT"], {
@@ -13,7 +14,7 @@ const root = execFileSync("go", ["env", "GOROOT"], {
 const output = join(cwd, "frontend", "generated");
 mkdirSync(output, { recursive: true });
 const testing = process.argv.includes("--test");
-function build(name, ...tags) {
+function build({ name, main, flags }) {
   const file = join(output, name + ".wasm");
   execFileSync(
     "go",
@@ -22,10 +23,10 @@ function build(name, ...tags) {
       "-trimpath",
       "-buildvcs=false",
       "-ldflags=-s -w -buildid=",
-      ...tags,
+      ...flags,
       "-o",
       file,
-      "./cmd/dzs-player-wasm",
+      main,
     ],
     {
       cwd,
@@ -50,6 +51,26 @@ writeFileSync(
   readFileSync(join(root, "lib", "wasm", "wasm_exec.js")),
 );
 renameSync(temporary, shim);
-build("dzs-player");
-if (!testing && !process.argv.includes("--local"))
-  build("dzs-compiled", "-tags", "dzs_compiled");
+const localOnly = testing || process.argv.includes("--local");
+for (const player of players)
+  if (!localOnly || player.name === "dzs-player") build(player);
+
+if (!localOnly) {
+  // Only these official bytes may start an evaluator. Inert base64 keeps
+  // both the Go shim and compressed module out of page JS parsing.
+  const source = Buffer.concat([
+    readFileSync(shim),
+    Buffer.from("\n;\n"),
+    readFileSync(join(cwd, "frontend", "engine", "playback.worker.js")),
+  ]);
+  const payload =
+    source.toString("base64") +
+    "." +
+    readFileSync(join(output, "dzs-lua-worker.gz.txt"), "ascii");
+  writeFileSync(
+    join(cwd, "internal", "exporter", "worker.bundle"),
+    '<script type="application/octet-stream" id="dzs-lua">' +
+      payload +
+      "</script>",
+  );
+}

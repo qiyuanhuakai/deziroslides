@@ -64,7 +64,17 @@ export type MotionStep = {
   enter?: boolean;
   minDurationMs?: number;
 };
+// Resolved by engine.ResolveTrace. Every adapter uses local slide units.
+export type TraceStroke = {
+  contour?: boolean;
+  progress: number;
+  width: number;
+  color: string;
+  cap: CanvasLineCap;
+  join: CanvasLineJoin;
+};
 export type MotionFrame = {
+  ink?: TraceStroke;
   a: MotionAction;
   raw: number;
   r: number;

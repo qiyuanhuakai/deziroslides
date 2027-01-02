@@ -193,7 +193,30 @@ test("embedded movie keeps its poster offline and follows the speaker's controls
   context,
   browserName,
 }, info) => {
-  const clip = readFileSync("tests/fixtures/fade.mp4"),
+  // An inert ISO BMFF padding box exercises the large-clip path without
+  // checking in a large binary or changing the decoder sample.
+  const padding = Buffer.alloc(288 * 1024);
+  padding.writeUInt32BE(padding.length);
+  padding.write("free", 4);
+  await context.addInitScript(() => {
+    const created = new Set<string>();
+    const make = URL.createObjectURL.bind(URL),
+      revoke = URL.revokeObjectURL.bind(URL);
+    URL.createObjectURL = (v) => {
+      const url = make(v);
+      if (v instanceof Blob && v.type === "video/mp4") created.add(url);
+      return url;
+    };
+    URL.revokeObjectURL = (url) => {
+      if (created.delete(url))
+        document.documentElement.dataset.releasedClip = "true";
+      revoke(url);
+    };
+  });
+  const clip = Buffer.concat([
+      readFileSync("tests/fixtures/fade.mp4"),
+      padding,
+    ]),
     poster = Buffer.from(
       '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="32"><rect width="48" height="32" fill="navy"/></svg>',
     );
@@ -326,6 +349,11 @@ test("embedded movie keeps its poster offline and follows the speaker's controls
   await page.keyboard.press("ArrowRight");
   await expect(movie).toHaveCount(0);
   await expect(other).toHaveCount(0);
+  for (const view of [page, speaker])
+    await expect(view.locator("html")).toHaveAttribute(
+      "data-released-clip",
+      "true",
+    );
   await speaker.close();
   expect(errors).toEqual([]);
 });

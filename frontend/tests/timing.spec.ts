@@ -158,3 +158,74 @@ test("visible slides keep time when the browser suspends animation frames", asyn
   expect(await position()).toBeLessThan(130);
   expect(errors).toEqual([]);
 });
+
+test("static and paused slides sleep until input, resume or invalidation", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2026-05-01T09:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-05-01T09:00:01Z"));
+  await page.goto(
+    pathToFileURL(resolve("../build/player/DeziroSlides.html")).href,
+  );
+  await page
+    .locator(".local-open input")
+    .setInputFiles("../internal/engine/testdata/particle.deziro.json");
+  const frame = page.locator("#screen .frame").first();
+  await expect(frame).toHaveAttribute("data-step-index", "0");
+  await page.clock.runFor(250);
+  await page.evaluate(() => {
+    const request = window.requestAnimationFrame.bind(window);
+    const clone = window.structuredClone;
+    let frames = 0,
+      copies = 0;
+    window.requestAnimationFrame = (cb) => {
+      frames++;
+      return request(cb);
+    };
+    window.structuredClone = (value, options) => {
+      copies++;
+      return clone(value, options);
+    };
+    Object.assign(window, {
+      sampleIdle: () => {
+        const counts = [frames, copies];
+        frames = copies = 0;
+        return counts;
+      },
+    });
+  });
+  const counts = () =>
+    page.evaluate(() =>
+      (window as typeof window & { sampleIdle: () => number[] }).sampleIdle(),
+    );
+  async function checkIdle() {
+    await page.clock.runFor(80);
+    const before = await frame.getAttribute("data-frame-seq");
+    await counts();
+    await page.clock.runFor(2400);
+    expect(await counts()).toEqual([0, 0]);
+    expect(await frame.getAttribute("data-frame-seq")).toBe(before);
+  }
+  await checkIdle();
+  await page.keyboard.press("ArrowRight");
+  await page.clock.runFor(304);
+  await page.keyboard.press("k");
+  await expect(frame).toHaveAttribute("data-playback", "paused");
+  await checkIdle();
+  const sequence = await frame.getAttribute("data-frame-seq");
+  await frame
+    .locator(".view")
+    .first()
+    .evaluate((n) => n.dispatchEvent(new Event("repaintframe")));
+  await page.clock.runFor(32);
+  expect(await frame.getAttribute("data-frame-seq")).not.toBe(sequence);
+  await page.keyboard.press("k");
+  await page.clock.runFor(400);
+  await expect(frame).toHaveAttribute("data-playback", "playing");
+  expect(Number(await frame.getAttribute("data-position-ms"))).toBeGreaterThan(
+    600,
+  );
+  await page.clock.runFor(1700);
+  await expect(frame).toHaveAttribute("data-playback", "idle");
+  await checkIdle();
+});

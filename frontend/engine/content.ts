@@ -1,6 +1,7 @@
 import DOMPurify from "dompurify";
 import MarkdownIt from "markdown-it";
 import { math } from "./mathML";
+import { inlineFormula } from "./mathSource";
 const md = new MarkdownIt("commonmark", { html: false, linkify: false });
 const tags = [
   "b",
@@ -98,17 +99,10 @@ export function rich(text: string, markdown = false, typst = false) {
     n.replaceWith(
       ...parts.map((x, i) => {
         if (!(i % 2)) return document.createTextNode(x);
-        const el = document.createElement("span"),
-          dbl = x.startsWith("$$");
-        const body = x.slice(dbl ? 2 : 1, dbl ? -2 : -1);
+        const el = document.createElement("span");
+        const f = inlineFormula(x, typst);
         try {
-          const prefix = /^\s*(typst|latex)\s*:/i.exec(body);
-          math(
-            el,
-            prefix ? body.slice(prefix[0].length) : body,
-            dbl,
-            prefix ? prefix[1].toLowerCase() === "typst" : typst,
-          );
+          math(el, f.source, f.display, f.typst);
         } catch {
           return document.createTextNode(x);
         }

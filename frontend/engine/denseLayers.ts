@@ -2,14 +2,11 @@ import { Plane, surfaceSize } from "./frameBuffers";
 import type { Frame, Obj } from "./plan";
 import type { Scene } from "./scene";
 import type { Projection } from "./paintPacket";
-import type { MotionFrame, MotionPoint } from "./motion/types";
+import type { MotionFrame, MotionPoint, TraceStroke } from "./motion/types";
 
-type Stroke = {
+type Stroke = TraceStroke & {
   path: Path2D;
   length: number;
-  progress: number;
-  width: number;
-  color: string;
 };
 type Item = {
   node: HTMLElement;
@@ -38,6 +35,8 @@ function same(a: Item, b: Item) {
     a.stroke?.path === b.stroke?.path &&
     a.stroke?.progress === b.stroke?.progress &&
     a.stroke?.color === b.stroke?.color &&
+    a.stroke?.cap === b.stroke?.cap &&
+    a.stroke?.join === b.stroke?.join &&
     a.stroke?.width === b.stroke?.width &&
     a.m.every((v, i) => v === b.m[i])
   );
@@ -64,9 +63,8 @@ function paint(
   if (stroke) {
     if (stroke.progress <= 0 || stroke.length === 0) return;
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, w, height);
-    ctx.clip();
+    ctx.lineJoin = stroke.join;
+    ctx.lineCap = stroke.cap;
     ctx.strokeStyle = stroke.color;
     ctx.lineWidth = stroke.width;
     if (stroke.progress < 1)
@@ -133,10 +131,10 @@ export class DenseLayers {
   resetPaths() {
     this.paths = new WeakMap();
   }
-  private stroke(m: MotionFrame, o: Obj): Stroke | undefined {
+  private stroke(m: MotionFrame): Stroke | undefined {
     const points: MotionPoint[] = m.a.controlPoints;
-    const color = m.a.color ?? o.style?.color ?? "#529cef";
-    const width = m.a.amount ?? 3;
+    if (!m.ink) return;
+    const { color, width } = m.ink;
     if (
       !points?.length ||
       !solid(color) ||
@@ -159,7 +157,7 @@ export class DenseLayers {
       poly = { path, length };
       this.paths.set(points, poly);
     }
-    return { ...poly, progress: m.a.reverse ? 1 - m.r : m.r, width, color };
+    return { ...poly, ...m.ink };
   }
   private item(
     node: HTMLElement,
@@ -169,10 +167,20 @@ export class DenseLayers {
   ): Item | undefined {
     const { style: s = {}, w, h, shape } = o,
       m = p.transform;
+    // An open guide with a transparent contour contributes only its trace.
+    // Preserve ordinary SVG ordering when the guide itself has paint.
+    const guide =
+      shape === "polyline" &&
+      p.outline?.open &&
+      s.border === "transparent" &&
+      (!s.bg || clear(s.bg)) &&
+      !o["x-appearance"]?.gradient &&
+      !o["x-appearance"]?.glow &&
+      actions?.some((q) => q.a.kind === "trace");
     if (
       o.type !== "shape" ||
       !m ||
-      p.outline ||
+      (!guide && p.outline) ||
       !(w > 0 && h > 0) ||
       o.content ||
       o.text ||
@@ -181,13 +189,12 @@ export class DenseLayers {
       o["x-assetId"] ||
       o["x-semanticZoom"] ||
       o["x-slice"] ||
-      o["x-appearance"] ||
-      s.border ||
+      (!guide && (o["x-appearance"] || s.border)) ||
       s.shadow ||
       s.clip ||
       node.parentElement?.classList.contains("dz-layer") ||
       node.style.filter ||
-      (shape !== "ellipse" && shape !== "pill" && shape !== "rect") ||
+      (!guide && shape !== "ellipse" && shape !== "pill" && shape !== "rect") ||
       !m.every(Number.isFinite)
     )
       return;
@@ -200,7 +207,7 @@ export class DenseLayers {
         if (a.destination) return;
         if (a.kind === "trace") {
           if (stroke || !clear(color)) return;
-          stroke = this.stroke(motion, o);
+          stroke = this.stroke(motion);
           if (!stroke) return;
         } else if (!geometryOnly.has(a.kind) || a.controlPoints?.length) return;
       }

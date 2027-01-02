@@ -1,5 +1,6 @@
 import { BrowserLayers } from "./composites";
 import { shapeD } from "./shapeGeometry";
+import { SheetLayers } from "./sheet";
 import { DenseLayers } from "./denseLayers";
 import { Effects } from "./motion/effects";
 import { MotionPainter } from "./motion/paint";
@@ -103,7 +104,9 @@ export class Scene {
   private layers = new BrowserLayers();
   private effects = new Effects(this);
   private dense = new DenseLayers(this);
+  readonly sheets = new SheetLayers(this);
   releaseBuffers() {
+    this.sheets.dispose();
     this.dense.destroy();
     this.effects.destroy();
   }
@@ -557,14 +560,17 @@ export class Scene {
           border: "none",
           borderRadius: "0",
           clipPath: "",
-          padding: [
-            t + border + (style.paddingTop ?? style.padding ?? 0),
-            r + border + (style.paddingRight ?? style.padding ?? 0),
-            b + border + (style.paddingBottom ?? style.padding ?? 0),
-            l + border + (style.paddingLeft ?? style.padding ?? 0),
-          ]
-            .map(px)
-            .join(" "),
+          padding:
+            !content && o.type === "shape"
+              ? "0"
+              : [
+                  t + border + (style.paddingTop ?? style.padding ?? 0),
+                  r + border + (style.paddingRight ?? style.padding ?? 0),
+                  b + border + (style.paddingBottom ?? style.padding ?? 0),
+                  l + border + (style.paddingLeft ?? style.padding ?? 0),
+                ]
+                  .map(px)
+                  .join(" "),
         });
       } else plate?.remove();
       if (shrink) {
@@ -590,7 +596,11 @@ export class Scene {
     const scale = playback?.scale ?? 1;
     const pixels = playback?.pixels ?? 0;
     const effectPixels = hasEffects ? pixels * 0.4 : 0;
-    const commit = this.dense.draw(frame, i, scale, pixels - effectPixels);
+    if (!frame.packet.sheet) this.sheets.reset();
+    else this.dense.destroy();
+    const commit = frame.packet.sheet
+      ? 0
+      : this.dense.draw(frame, i, scale, pixels - effectPixels);
     this.painter.draw(frame);
     const effectsCommit = this.effects.draw(
       frame,
@@ -667,6 +677,7 @@ export function renderWithText(
   ms: number,
   options: Obj,
   previous?: Packet | null,
+  sheet?: number,
 ) {
   let saved = metrics.get(deck);
   if (
@@ -685,6 +696,7 @@ export function renderWithText(
       ms,
       cache.count ? { ...options, textPoints: cache.points } : options,
       prior,
+      sheet,
     );
   const packet = request(previous);
   const before = cache.count;

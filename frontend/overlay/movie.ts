@@ -1,4 +1,5 @@
 import { mediaURL, clipTime } from "../engine/mediaSource";
+import { decodeBytes } from "../engine/base64";
 import type { Obj } from "../engine/plan";
 import type { State } from "./protocol";
 
@@ -6,6 +7,8 @@ import type { State } from "./protocol";
 // timestamp. It is decoded only after the viewer chooses to play it.
 export class Movie {
   private video?: HTMLVideoElement;
+  private disposeSource?: () => void;
+  private loading?: ReturnType<typeof setTimeout>;
   private reachedEnd = false;
   private requestedTime?: number;
   private last?: { snapshot: State; at: number };
@@ -38,7 +41,10 @@ export class Movie {
     return {
       type: "clip",
       clipId: id,
-      value: restart || this.reachedEnd || this.video?.ended ? 1 : 0,
+      value:
+        restart || this.reachedEnd || this.video?.ended || this.video?.hidden
+          ? 1
+          : 0,
     };
   }
   private clear() {
@@ -48,14 +54,28 @@ export class Movie {
     this.requestedTime = undefined;
     this.reachedEnd = false;
     v.parentElement?.removeAttribute("data-running");
+    this.unload(v);
+    v.remove();
+  }
+  private unload(v: HTMLVideoElement) {
+    clearTimeout(this.loading);
     v.onended = v.onerror = v.onloadedmetadata = null;
     v.pause();
-    v.remove();
     v.removeAttribute("src");
     v.load();
+    this.disposeSource?.();
+    this.disposeSource = undefined;
+  }
+  // A local video has its own display clock. Sample trims and looping
+  // without copying the whole presentation state, including live ink.
+  poll(local: boolean) {
+    if (local) this.align();
+    return this.reachedEnd || !!this.video?.hidden;
   }
   apply(s: State, at: number) {
     const host = this.poster(s.clipId);
+    if (this.video?.hidden && s.clipPlaying && !this.last?.snapshot.clipPlaying)
+      this.clear();
     this.last = { snapshot: s, at };
     if (!host || !s.clipId || host !== this.video?.parentNode) this.clear();
     if (!host || !s.clipId || this.assets[s.clipId]?.mediaType !== "video/mp4")
@@ -72,22 +92,32 @@ export class Movie {
       v.muted = this.speaker || host.dataset.clipMuted === "true";
       v.loop =
         host.dataset.clipLoop === "true" && !Number(host.dataset.clipEnd);
-      v.onerror = () => {
-        if (this.video === v) {
-          v.hidden = true;
-          delete host.dataset.running;
-          this.warn("clipUnsupported");
-        }
-      };
+      const unsupported = () => this.fail(v);
       v.onended = () => delete host.dataset.running;
-      v.onloadedmetadata = () => this.align(true);
+      // Some media backends report codec support but never send
+      // metadata or an error. Preserve the poster and allow a retry.
+      this.loading = setTimeout(() => {
+        if (!v.readyState) unsupported();
+      }, 12000);
+      v.onloadedmetadata = () => {
+        clearTimeout(this.loading);
+        this.align(true);
+      };
       host.append(v);
-      v.src = mediaURL(this.assets[s.clipId]);
+      this.disposeSource = playClip(v, this.assets[s.clipId], unsupported);
     }
     this.align();
   }
+  private fail(v: HTMLVideoElement) {
+    if (this.video !== v || v.hidden) return;
+    v.hidden = true;
+    this.unload(v);
+    delete v.parentElement?.dataset.running;
+    this.warn("clipUnsupported");
+  }
   private align(initial = false) {
-    if (!this.last || !this.video || this.video.error) return;
+    if (!this.last || !this.video || this.video.error || this.video.hidden)
+      return;
     const v = this.video,
       { snapshot: s, at } = this.last;
     if (v.readyState >= 1) {
@@ -138,6 +168,7 @@ export class Movie {
         this.video !== v ||
         !this.last?.snapshot.clipPlaying ||
         e.name === "AbortError" ||
+        e.name === "NotSupportedError" ||
         v.error
       )
         return;
@@ -149,8 +180,68 @@ export class Movie {
           return;
         } catch {}
       }
-      delete v.parentElement?.dataset.running;
-      this.warn("clipUnsupported");
+      if (this.last?.snapshot.clipPlaying && v.paused) this.fail(v);
     });
   }
+}
+
+// The holder owns a short-lived URL for this playback only. The bytes
+// remain available for replay, without long base64 URLs in the DOM or a
+// second copy for the presenter. Never use a document-supplied blob URL.
+function playClip(
+  video: HTMLVideoElement,
+  asset: Obj,
+  failed: () => void,
+): (() => void) | undefined {
+  let data = asset.data;
+  if (
+    typeof data === "string" &&
+    data.length > 256 * 1024 &&
+    !asset.relative &&
+    !asset.localURL
+  ) {
+    try {
+      data = new Blob([decodeBytes(data)], { type: "video/mp4" });
+      asset.data = data;
+    } catch {
+      failed();
+      return;
+    }
+  }
+  if (!(data instanceof Blob)) {
+    video.onerror = failed;
+    video.src = mediaURL(asset);
+    return;
+  }
+  let objectURL: string | undefined, reader: FileReader | undefined;
+  const release = () => {
+    if (objectURL) URL.revokeObjectURL(objectURL);
+    objectURL = undefined;
+  };
+  // A host page may restrict media to data URLs. Retry with the same
+  // public bytes, and cancel that read if the slide has already changed.
+  const fallback = () => {
+    release();
+    video.onerror = failed;
+    const job = (reader = new FileReader());
+    job.onerror = failed;
+    job.onload = () => {
+      if (reader === job && typeof job.result === "string")
+        video.src = job.result;
+    };
+    job.readAsDataURL(data);
+  };
+  video.onerror = fallback;
+  try {
+    objectURL = URL.createObjectURL(data);
+    video.src = objectURL;
+  } catch {
+    fallback();
+  }
+  return () => {
+    release();
+    const prior = reader;
+    reader = undefined;
+    prior?.abort();
+  };
 }

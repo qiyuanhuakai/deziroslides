@@ -59,6 +59,7 @@ export type View = {
 type Reference = { scene?: string; steps: number[]; action: number };
 type Moment = MotionFrame & { ref?: Reference };
 export type Packet = {
+  sheet?: import("./sheet").Sheet;
   sequence?: number;
   patch?: {
     slots: number[];
@@ -305,17 +306,28 @@ export class Deck {
     ms: number,
     options: Obj = {},
     previous?: Packet | null,
+    sheet?: number,
   ) {
     const packet = invoke<Packet>("frame", this.session, {
       index,
       ms,
       options,
       subplan: this.sid,
+      retain: sheet !== undefined,
+      sheet,
       stream: previous !== undefined,
       base: previous?.sequence,
     });
     restore(packet, previous ?? undefined);
     return packet;
+  }
+  pathExtent(index: number, sheet: number) {
+    return this.parent
+      ? undefined
+      : invoke<[number, number]>("pathExtent", this.session, { index, sheet });
+  }
+  prepare(index: number, sheet: number) {
+    if (!this.parent) invoke("prepare", this.session, { index, sheet });
   }
   private action(ref: Reference) {
     const root = this.parent?.plan ?? this.plan;

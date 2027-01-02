@@ -570,15 +570,43 @@ export class MotionPainter {
           style(face, "opacity", String(1 - r));
           this.add(node, alt.face);
         } else if (o.type === "shape" || a.controlPoints?.length) {
-          const root = vector("svg", { viewBox: "0 0 " + o.w + " " + o.h });
+          const ink = m.ink;
+          if (ink?.contour) {
+            const path = node.querySelector<SVGPathElement>(
+              ":scope > .shape-outline > path",
+            );
+            if (path) {
+              style(
+                path,
+                "stroke",
+                ink.progress > 0 && ink.width > 0 ? ink.color : "transparent",
+              );
+              style(path, "stroke-width", String(ink.width));
+              style(path, "stroke-linecap", ink.cap);
+              style(path, "stroke-linejoin", ink.join);
+              if (ink.progress > 0 && ink.progress < 1) {
+                path.setAttribute("pathLength", "1");
+                this.cleanups.push(() => path.removeAttribute("pathLength"));
+                style(path, "stroke-dasharray", ink.progress + " 1");
+              }
+            }
+            continue;
+          }
+          if (!ink || ink.progress <= 0 || ink.width <= 0) continue;
+          // The node's CSS padding can exceed the box of a near-horizontal
+          // stroke. A viewBox would recenter it in the enlarged DOM rectangle.
+          // Draw directly in local coordinates and allow caps past either end.
+          const root = vector("svg", {});
           Object.assign(root.style, full);
-          const q = a.reverse ? 1 - r : r;
           const attrs = {
             fill: "none",
-            stroke: a.color ?? o.style?.border ?? o.style?.color ?? "#529cef",
-            "stroke-width": a.amount ?? 3,
-            pathLength: 1,
-            "stroke-dasharray": q + " 1",
+            stroke: ink.color,
+            "stroke-width": ink.width,
+            "stroke-linecap": ink.cap,
+            "stroke-linejoin": ink.join,
+            ...(ink.progress < 1
+              ? { pathLength: 1, "stroke-dasharray": ink.progress + " 1" }
+              : {}),
           };
           root.append(
             a.controlPoints?.length

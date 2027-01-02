@@ -72,6 +72,13 @@ export class Display {
   private selection = "";
   private transition?: { start: number; duration: number; from: Obj };
   private refresh = 0;
+  private pending?: number;
+  private cancelPrepare() {
+    if (this.pending !== undefined) {
+      cancelIdleCallback(this.pending);
+      this.pending = undefined;
+    }
+  }
   private details: Obj = Object.create(null);
   metrics = { evaluate: 0, paint: 0, commit: 0, bytes: 0 };
   private key?: string;
@@ -102,6 +109,7 @@ export class Display {
     }
   }
   private release() {
+    this.cancelPrepare();
     this.previous = undefined;
     cancelAnimationFrame(this.refresh);
     this.refresh = 0;
@@ -400,22 +408,63 @@ export class Display {
     }
     const fx = this.transition;
     const progress = fx ? clamp((now - fx.start) / fx.duration) : 1;
-    const packet = renderWithText(
-      this.deck,
-      index,
-      ms,
-      {
-        ...options,
-        explore: x,
-        viewportScale: options.outputScale,
-        previousLayout: progress < 1 ? fx?.from : undefined,
-        layoutProgress: progress,
-        detailLevels: options.continuous ? this.details : undefined,
-      },
-      options.continuous ? (this.previous ?? null) : undefined,
-    );
+    const submit = (sheet?: number) =>
+      renderWithText(
+        this.deck,
+        index,
+        ms,
+        {
+          ...options,
+          explore: x,
+          viewportScale: options.outputScale,
+          previousLayout: progress < 1 ? fx?.from : undefined,
+          layoutProgress: progress,
+          detailLevels: options.continuous ? this.details : undefined,
+        },
+        options.continuous ? (this.previous ?? null) : undefined,
+        sheet,
+      );
+    const canRetain =
+      options.interactive &&
+      !options.flat &&
+      options.outputScale &&
+      !views.length &&
+      !localTimeline(plan, x) &&
+      !this.scene.capture &&
+      !fx;
+    let packet = submit(canRetain ? this.scene.sheets.id : undefined);
+    const vectorStart = performance.now();
+    if (
+      packet.sheet &&
+      !this.scene.sheets.draw(
+        packet.sheet,
+        options.outputScale!,
+        pixelBudget(options.outputScale!, this.deck.width, this.deck.height),
+      )
+    )
+      packet = submit();
+    const vectorCost = packet.sheet ? performance.now() - vectorStart : 0;
     this.variables = packet.variables;
     this.split(x, views, sid, packet);
+    this.cancelPrepare();
+    if (
+      canRetain &&
+      !options.continuous &&
+      plan.steps[index]?.transition &&
+      typeof requestIdleCallback === "function"
+    ) {
+      const receipt = packet.sheet?.id ?? 0;
+      this.pending = requestIdleCallback(() => {
+        this.pending = undefined;
+        if (
+          this.scene.stage.isConnected &&
+          !document.hidden &&
+          this.scene.sheets.id === receipt
+        ) {
+          this.deck.prepare(index, receipt);
+        }
+      });
+    }
     this.previous = options.continuous ? packet : undefined;
     this.selection = selected;
     this.painted = [];
@@ -439,8 +488,8 @@ export class Display {
         Math.max(1, this.panes.length)
       : 0;
     const metrics = (this.metrics = {
-      evaluate: outputScale ? performance.now() - now : 0,
-      paint: 0,
+      evaluate: outputScale ? performance.now() - now - vectorCost : 0,
+      paint: vectorCost,
       commit: 0,
       bytes: 0,
     });

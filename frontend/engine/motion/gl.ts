@@ -52,7 +52,11 @@ void main(){
         +(texture(src,uv-a)+texture(src,uv+a))*.31621622
         +(texture(src,uv-b)+texture(src,uv+b))*.07027027;
 }`;
-function program(g: WebGL2RenderingContext, vertex: string, fragment: string) {
+export function program(
+  g: WebGL2RenderingContext,
+  vertex: string,
+  fragment: string,
+) {
   const p = g.createProgram();
   if (!p) throw Error("GL_ALLOC");
   for (const [type, text] of [

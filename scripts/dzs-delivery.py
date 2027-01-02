@@ -2,6 +2,7 @@
 import argparse
 import json
 import math
+import os
 from pathlib import Path
 import struct
 import subprocess
@@ -146,6 +147,10 @@ if __name__ == "__main__":
     selection = ["--resolution", "720p", "--from", "1.1", "--to", "1.1", "--hold-ms", "100"]
     with tempfile.TemporaryDirectory(prefix="dzs-交付 ") as folder:
         root = Path(folder)
+        os.environ["DZS_PACKAGE_DIR"] = str(root / "test-packages")
+        src = Path(__file__).resolve().parents[1] / "examples" / "extensions" / "academic"
+        cli("package", "pack", src, "--out", "academic.dzsp")
+        cli("package", "install", "academic.dzsp")
         cli("new", "talk.dzs", "--example", "flow", "--language", "en")
         check_office()
         check_comparison()

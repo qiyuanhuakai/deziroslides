@@ -3,6 +3,8 @@ import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 
+import { lessonEnv } from "./lesson-fixtures";
+
 const cli =
   process.env.SLIDES_BIN ??
   resolve("../.tmp", process.platform === "win32" ? "dev.exe" : "dev");
@@ -10,11 +12,12 @@ const cli =
 async function openLesson(page: Page, info: TestInfo, name: string) {
   const src = info.outputPath(name + ".dzs");
   const html = info.outputPath(name + ".html");
+  const env = lessonEnv(cli, info, name);
   for (const args of [
     ["new", src, "--example", name, "--language", "en"],
     ["export", src, html, "--language", "en"],
   ])
-    execFileSync(cli, args, { windowsHide: true });
+    execFileSync(cli, args, { windowsHide: true, env });
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("request", (r) => {

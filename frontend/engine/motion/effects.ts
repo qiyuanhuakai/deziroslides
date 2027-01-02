@@ -6,6 +6,9 @@ import type { Scene } from "../scene";
 export const modes = ["autoGPU", "compatGPU", "forceGPU"] as const;
 export type Backend = (typeof modes)[number];
 let preference: Backend = "autoGPU";
+export function graphicsPreference() {
+  return preference;
+}
 export function preferBackend(value?: string) {
   preference = modes.find((v) => v === value) ?? "autoGPU";
 }

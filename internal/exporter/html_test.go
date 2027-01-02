@@ -37,6 +37,10 @@ func TestReadingPrivacyAndScope(t *testing.T) {
 		if e != nil {
 			t.Fatal(e)
 		}
+		source := store.Str(packet.Report["playerSource"])
+		if !strings.HasPrefix(source, store.Str(packet.Report["playerVersion"])+"/") || !bytes.Contains(packet.Index, []byte(`name="deziroslides-player" content="`+source+`"`)) {
+			t.Fatal("delivery source ID does not identify the embedded player", source)
+		}
 		if packet.Report["readingUnits"] != 1 || packet.Report["requiresHTTP"] != false {
 			t.Fatal(packet.Report)
 		}

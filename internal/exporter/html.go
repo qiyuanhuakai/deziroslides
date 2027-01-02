@@ -2,6 +2,7 @@ package exporter
 
 import (
 	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -13,6 +14,8 @@ import (
 	"strings"
 
 	"github.com/qiyuanhuakai/deziroslides/internal/dzs"
+	"github.com/qiyuanhuakai/deziroslides/internal/playwire"
+	"github.com/qiyuanhuakai/deziroslides/internal/reactive"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 	desktop "github.com/qiyuanhuakai/deziroslides/internal/ui"
 )
@@ -26,6 +29,10 @@ type HTMLPackage struct {
 }
 
 var fileReference = regexp.MustCompile(`(?i)(?:file://|(?:^|[ "'(])[a-z]:[\\/][^"\\/\s]+|(?:^|[ "'(])/(?:users|home|private/var|mnt/[a-z])/[^/\s]+/|(?:^|[ "'(])(?:\\\\|//)[a-z0-9_.-]+[/\\][^ "\\/:\s]+)`)
+
+// The source ID is common to both web entry points. The template hash also
+// distinguishes the standard and interactive builds of a single revision.
+var playerSource = regexp.MustCompile(`<meta name="deziroslides-player" content="([^"]+)">`)
 
 func hash(data []byte) string {
 	h := sha256.Sum256(data)
@@ -52,12 +59,29 @@ func BuildHTML(d *Delivery, keep bool) (*HTMLPackage, error) {
 	out.Doc = maps.Clone(out.Doc)
 	meta := maps.Clone(store.Obj(out.Doc["meta"]))
 	out.Doc["meta"] = meta
+	template := player
+	profile := "standard"
+	if meta[reactive.Manifest] != nil {
+		manifest, err := reactive.Parse(meta[reactive.Manifest])
+		if err != nil || len(manifest) == 0 || opts.Notes || opts.Standard {
+			return nil, fail("INVALID_PLAYBACK_PROFILE", "profile")
+		}
+		template, err = workerTemplate(player)
+		if err != nil {
+			return nil, err
+		}
+		profile = "interactive"
+	}
 	files := map[string][]byte{}
 	assets := maps.Clone(store.Obj(meta["x-assets"]))
 	delete(meta, "x-assets")
 	// Validate the public projection, including nested views, before embedding
 	// media. Do not expose the matched string or the local source path.
-	document, e := json.Marshal(&out)
+	// Numerical columns contain only checked numbers and flags. Everything
+	// else, including extension keys and non-numeric keyframes, remains in
+	// the JSON projection scanned for private paths before compression.
+	public := playwire.Project(&out)
+	document, e := json.Marshal(public.Plan)
 	if e != nil {
 		return nil, e
 	}
@@ -68,10 +92,15 @@ func BuildHTML(d *Delivery, keep bool) (*HTMLPackage, error) {
 	// Avoid hashing base64 again or including transport-specific filenames.
 	digest := sha256.New()
 	digest.Write(document)
+	if len(public.Series) > 0 {
+		digest.Write([]byte{0})
+		digest.Write(public.Series)
+	}
 	enc := json.NewEncoder(digest)
-	sizes := map[string]int{"player": len(player) - len(marker), "document": len(document), "images": 0, "fonts": 0, "video": 0}
+	sizes := map[string]int{"player": len(template) - len(marker), "document": len(document), "images": 0, "fonts": 0, "video": 0}
 	media := []store.O{}
 	seen := map[string]bool{}
+	owner := map[string]string{}
 	scripts := bytes.Buffer{}
 	for _, id := range slices.Sorted(maps.Keys(assets)) {
 		a := maps.Clone(store.Obj(assets[id]))
@@ -80,16 +109,14 @@ func BuildHTML(d *Delivery, keep bool) (*HTMLPackage, error) {
 		if fileReference.MatchString(store.Str(a["alt"])) {
 			return nil, fail("PRIVATE_PATH", "assets", id)
 		}
-		encoded, e := assetPayload(a)
+		data, release, e := publicMedia(a, id)
 		if e != nil {
 			return nil, e
 		}
-		if len(encoded) == 0 {
-			return nil, fail("MISSING_ASSET", "assets", id)
-		}
-		data, e := base64.StdEncoding.DecodeString(encoded)
-		if e != nil {
-			return nil, fail("CORRUPT_ASSET", "assets", id)
+		// Inline data stays borrowed only through assembly. A folder owns
+		// its files beyond this call, independently of the archive cache.
+		if release != nil {
+			defer release()
 		}
 		key := hash(data)
 		identity := maps.Clone(a)
@@ -118,6 +145,7 @@ func BuildHTML(d *Delivery, keep bool) (*HTMLPackage, error) {
 				a["packed"] = key
 				entry["path"] = path
 				if _, ok := files[path]; !ok {
+					encoded := base64.StdEncoding.EncodeToString(data)
 					files[path] = []byte(`(window.__dzsMedia??={})["` + key + `"]="` + encoded + `";`)
 					fmt.Fprintf(&scripts, `<script src="%s"></script>`, path)
 				}
@@ -125,14 +153,23 @@ func BuildHTML(d *Delivery, keep bool) (*HTMLPackage, error) {
 				path := "media/" + key + "." + ext
 				a["relative"] = path
 				entry["path"] = path
-				files[path] = data
+				if _, exists := files[path]; !exists {
+					if release != nil {
+						data = bytes.Clone(data)
+					}
+					files[path] = data
+				}
 			}
 			if !seen[key] {
 				sizes[category] += len(files[store.Str(entry["path"])])
 			}
+		} else if previous, exists := owner[key]; exists {
+			delete(a, "data")
+			a["inlineRef"] = previous
 		} else {
-			a["data"] = encoded
-			sizes[category] += len(encoded)
+			a["data"] = data
+			owner[key] = id
+			sizes[category] += base64.StdEncoding.EncodedLen(len(data))
 		}
 		seen[key] = true
 		media = append(media, entry)
@@ -140,12 +177,45 @@ func BuildHTML(d *Delivery, keep bool) (*HTMLPackage, error) {
 	if len(assets) > 0 {
 		meta["x-assets"] = assets
 	}
-	info := store.O{"revision": opts.Revision, "fingerprint": hex.EncodeToString(digest.Sum(nil)), "playerVersion": dzs.Writer, "planVersion": 1, "playerBuild": hash(player)[:16], "notes": opts.Notes, "reading": opts.Reading, "folder": opts.Folder, "requiresHTTP": false}
-	raw, e := json.Marshal(store.O{"plan": &out, "prefs": store.O{"language": opts.Language, "keep": keep, "menuTheme": desktop.Prefs{Material: opts.PlayerTheme, Dark: opts.PlayerDark}.CanvasTheme()}, "delivery": info})
-	if e != nil {
-		return nil, e
+	info := store.O{
+		"revision": opts.Revision, "fingerprint": hex.EncodeToString(digest.Sum(nil)),
+		"playerVersion": dzs.Writer, "planVersion": 1, "playerBuild": hash(template)[:16],
+		"profile": profile, "notes": opts.Notes, "reading": opts.Reading,
+		"folder": opts.Folder, "requiresHTTP": false,
 	}
-	template := player
+	if m := playerSource.FindSubmatch(template); len(m) == 2 {
+		info["playerSource"] = string(m[1])
+	}
+	if profile == "interactive" {
+		info["workerSHA256"] = hash(worker)
+		info["workerBytes"] = len(worker)
+	}
+	if unavailable := store.Obj(meta[reactive.Disabled]); len(unavailable) > 0 {
+		info["savedControls"] = unavailable
+	}
+	container := store.O{"prefs": store.O{"language": opts.Language, "keep": keep, "menuTheme": desktop.Prefs{Material: opts.PlayerTheme, Dark: opts.PlayerDark}.CanvasTheme()}, "delivery": info}
+	if len(public.Series) > 0 || len(document) > 2<<20 || !opts.Folder && sizes["video"]+sizes["images"]+sizes["fonts"] > 2<<20 {
+		size := 8 + len(document) + len(public.Series)
+		if size > playwire.MaxBytes {
+			return nil, fail("LIMIT_EXCEEDED", "plan")
+		}
+		var compressed bytes.Buffer
+		w, _ := gzip.NewWriterLevel(&compressed, 3)
+		if e = playwire.Write(w, document, public.Series); e != nil {
+			return nil, e
+		}
+		if e = w.Close(); e != nil {
+			return nil, e
+		}
+		container["packedPlan"] = compressed.Bytes()
+		container["planBytes"] = size
+		container["assets"] = assets
+		info["planVersion"] = 2
+		info["transport"] = "DZP1+gzip"
+		sizes["document"] = base64.StdEncoding.EncodedLen(compressed.Len())
+	} else {
+		container["plan"] = &out
+	}
 	if opts.Folder {
 		for _, src := range []string{"img-src", "media-src"} {
 			template = bytes.Replace(template, []byte(src+" data:"), []byte(src+" data: 'self'"), 1)
@@ -159,7 +229,10 @@ func BuildHTML(d *Delivery, keep bool) (*HTMLPackage, error) {
 			template = bytes.Replace(template, []byte(point), append(scripts.Bytes(), []byte(point)...), 1)
 		}
 	}
-	index := bytes.Replace(template, []byte(marker), raw, 1)
+	index, e := assembleIndex(template, container)
+	if e != nil {
+		return nil, e
+	}
 	report := maps.Clone(info)
 	report["privacy"] = "public-dependencies"
 	if opts.Notes {
@@ -218,4 +291,32 @@ func lenFromReading(a any) int {
 		return len(l)
 	}
 	return len(store.List(a))
+}
+
+// Public string assets have already passed projection and SVG sanitization.
+// Archive-backed assets use the same validation and sanitization as the
+// native renderer without going through a base64 JSON round trip.
+func publicMedia(a store.O, id string) ([]byte, func(), error) {
+	if s, ok := a["data"].(string); ok {
+		if s == "" {
+			return nil, nil, fail("MISSING_ASSET", "assets", id)
+		}
+		b, err := base64.StdEncoding.DecodeString(s)
+		if err != nil {
+			return nil, nil, fail("CORRUPT_ASSET", "assets", id)
+		}
+		return b, nil, nil
+	}
+	if a["data"] == nil {
+		return nil, nil, fail("MISSING_ASSET", "assets", id)
+	}
+	b, done, err := store.RenderBytes(a)
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(b) == 0 {
+		done()
+		return nil, nil, fail("MISSING_ASSET", "assets", id)
+	}
+	return b, done, nil
 }

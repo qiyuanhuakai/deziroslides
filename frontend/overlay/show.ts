@@ -71,6 +71,7 @@ export class Surface {
     const w = this.host.clientWidth,
       h = this.host.clientHeight,
       k = Math.min(w / this.deck.width, h / this.deck.height);
+    const previous = this.scale;
     if (k > 0) this.scale = k;
     this.frame.style.transform =
       "translate(" +
@@ -80,6 +81,8 @@ export class Surface {
       "px) scale(" +
       k +
       ")";
+    if (this.scale !== previous)
+      this.canvas.dispatchEvent(new Event("repaintframe"));
   }
   destroy() {
     this.display.destroy();
@@ -189,9 +192,28 @@ export class Show {
   private sequence = 0;
   private invalidated = 0;
   private dropped = 0;
+  private scheduled?: number;
+  private paintedAt = 0;
+  private requestDraw() {
+    if (this.scheduled === undefined)
+      this.scheduled = requestAnimationFrame(this.draw);
+  }
+  // Timers can still run if a visible browser stops delivering animation
+  // frames. Only resample when the motion clock should actually be moving.
+  stalled(now: number) {
+    return (
+      this.snapshot?.status === "playing" &&
+      !this.reduced.matches &&
+      now - this.paintedAt >= 180
+    );
+  }
+  pollClip(local: boolean) {
+    return this.movie.poll(local);
+  }
   private invalidate = () => {
     if (this.invalidated) this.dropped++;
     this.invalidated++;
+    this.requestDraw();
   };
   private readonly flat = !CSS.supports(
     "transform",
@@ -361,7 +383,8 @@ export class Show {
     });
     this.pointing();
     this.navigation();
-    requestAnimationFrame(this.draw);
+    window.addEventListener("resize", this.invalidate);
+    this.reduced.addEventListener("change", this.invalidate);
   }
   get multi() {
     return !!this.deck.plan.stops?.at(-1)?.routeIndex;
@@ -618,10 +641,8 @@ export class Show {
   private paint() {
     const s = this.snapshot;
     if (!s) return;
-    const { positionMs, valueMs } = sampleTime(
-      s,
-      performance.now() + this.offset,
-    );
+    this.paintedAt = performance.now();
+    const { positionMs, valueMs } = sampleTime(s, this.paintedAt + this.offset);
     const x = exploration(s);
     const moving = s.status === "playing";
     const sample =
@@ -639,6 +660,7 @@ export class Show {
       x?.serial,
       outputScale,
     ].join("/");
+    if (moving && !this.reduced.matches) this.requestDraw();
     if (this.invalidated || this.last !== key) {
       this.invalidated = 0;
       const now = performance.now();
@@ -689,8 +711,8 @@ export class Show {
     }
   }
   private draw = () => {
+    this.scheduled = undefined;
     this.paint();
-    requestAnimationFrame(this.draw);
   };
   private grid() {
     const grid = $("overview");
@@ -1076,10 +1098,14 @@ export class Show {
       e.preventDefault();
       return;
     }
+    const fromSlider =
+      e.target instanceof HTMLInputElement &&
+      e.target.type === "range" &&
+      /^[0-9]$/.test(e.key);
     if (
       e.repeat ||
       e.isComposing ||
-      e.target instanceof HTMLInputElement ||
+      (e.target instanceof HTMLInputElement && !fromSlider) ||
       e.target instanceof HTMLSelectElement ||
       e.ctrlKey ||
       e.metaKey ||
@@ -1104,6 +1130,7 @@ export class Show {
       /^[0-9]$/.test(k) ||
       (this.multi && k === "." && this.jump && !this.jump.includes("."))
     ) {
+      if (fromSlider && e.target instanceof HTMLInputElement) e.target.blur();
       this.jump = (this.jump + k).slice(0, 11);
       this.tip(this.jump);
       return;

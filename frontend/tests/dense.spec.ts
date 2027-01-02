@@ -252,3 +252,508 @@ test("directory export falls back to live DOM and restores the same frame on sur
   expect(await sample(page, probes)).toEqual(first);
   expect(errors).toEqual([]);
 });
+
+for (const local of [false, true]) {
+  test(
+    (local ? "standalone" : "embedded") +
+      " retains sampled contours and a thin guide when seeking",
+    async ({ page }, info) => {
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      const source = JSON.parse(
+        readFileSync(
+          "../internal/engine/testdata/particle.deziro.json",
+          "utf8",
+        ),
+      );
+      const endpoints = (y: number) =>
+        Array.from({ length: 18 }, (_, i) => ({ x: i / 17, y }));
+      source.scenes = [
+        {
+          id: "lab",
+          base: {
+            elements: [
+              {
+                id: "wave",
+                type: "shape",
+                shape: "polyline",
+                x: 120,
+                y: 200,
+                w: 400,
+                h: 200,
+                appearance: { geometry: { points: endpoints(0.1) } },
+                style: { border: "#287ac4", borderWidth: 8 },
+              },
+              {
+                id: "label",
+                type: "text",
+                content: "Sample",
+                x: 120,
+                y: 95,
+                w: 320,
+                h: 62,
+              },
+              {
+                id: "guide",
+                type: "shape",
+                shape: "polyline",
+                x: 120,
+                y: 470,
+                w: 200,
+                h: 1,
+                appearance: { geometry: { points: endpoints(0.5) } },
+                style: { border: "transparent", fill: "transparent" },
+              },
+            ],
+          },
+          steps: [
+            {
+              id: "move",
+              ops: [],
+              motion: [
+                {
+                  id: "morph",
+                  kind: "shapePath",
+                  version: 1,
+                  targets: ["wave"],
+                  durationMs: 1000,
+                  ease: "linear",
+                  trigger: "click",
+                  shapeKeys: [
+                    {
+                      t: 0,
+                      points: endpoints(0.1),
+                      closed: false,
+                      keepStart: true,
+                    },
+                    {
+                      t: 1,
+                      points: endpoints(0.9),
+                      closed: false,
+                      keepStart: true,
+                    },
+                  ],
+                },
+                {
+                  id: "reveal",
+                  kind: "trace",
+                  version: 1,
+                  targets: ["guide"],
+                  color: "#e02266",
+                  amount: 8,
+                  ease: "linear",
+                  durationMs: 1000,
+                  trigger: "with",
+                  controlPoints: [
+                    { x: 0, y: 0.5 },
+                    { x: 200, y: 0.5 },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ];
+      const file = info.outputPath("path.deziro.json");
+      writeFileSync(file, JSON.stringify(source));
+      const html = local
+        ? resolve("../build/player/DeziroSlides.html")
+        : info.outputPath("path.html");
+      if (!local)
+        execFileSync(cli, ["export", file, html], { windowsHide: true });
+      await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+      await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
+      await page.goto(pathToFileURL(html).href);
+      if (local) await page.locator(".local-open input").setInputFiles(file);
+      const frame = page.locator("#screen .frame").first();
+      const stage = frame.locator(".stage").first();
+      await expect(frame).toHaveAttribute("data-step-index", "0");
+      await page
+        .locator("[data-cmd=startWindowed]")
+        .first()
+        .evaluate((el: HTMLElement) => el.click());
+      await page.clock.runFor(40);
+      await expect(stage).toHaveAttribute("data-layer-reason", "retained");
+      await expect(stage.locator('[data-id="label"]')).toContainText("Sample");
+      const start = await sample(page, [
+        [220, 220],
+        [318, 470],
+        [318, 473],
+        [220, 380],
+      ]);
+      expect(start[0]).toEqual([40, 122, 196]);
+      await page.keyboard.press("ArrowRight");
+      await page.clock.runFor(1100);
+      const end = await sample(page, [
+        [220, 220],
+        [318, 470],
+        [318, 473],
+        [220, 380],
+      ]);
+      expect(end.slice(1)).toEqual([
+        [224, 34, 102],
+        [224, 34, 102],
+        [40, 122, 196],
+      ]);
+      expect(end[0]).not.toEqual(start[0]);
+      await page.keyboard.press("ArrowLeft");
+      await page.clock.runFor(1100);
+      expect(
+        await sample(page, [
+          [220, 220],
+          [318, 470],
+          [318, 473],
+          [220, 380],
+        ]),
+      ).toEqual(start);
+      // Losing a surface must repaint the very same timestamp via the complete
+      // frame path. A failed vector plane must never hide its fallback objects.
+      await stage
+        .locator("canvas.sheet-layer")
+        .first()
+        .evaluate((el) => el.dispatchEvent(new Event("contextlost")));
+      await page.clock.runFor(64);
+      await expect(stage.locator("canvas.sheet-layer")).toHaveCount(0);
+      await expect(stage.locator('[data-id="wave"] svg')).toHaveCount(1);
+      expect(errors).toEqual([]);
+    },
+  );
+}
+
+function longLines() {
+  const doc = JSON.parse(
+    readFileSync("../internal/engine/testdata/particle.deziro.json", "utf8"),
+  );
+  const points = (y: number) =>
+    Array.from({ length: 101 }, (_, i) => ({ x: i / 100, y }));
+  const lines = Array.from({ length: 12 }, (_, i) => ({
+    id: "line" + i,
+    type: "shape",
+    shape: "polyline",
+    x: 100,
+    y: 120 + i * 34,
+    w: 600,
+    h: 20,
+    appearance: { geometry: { points: points(0.1) } },
+    style: { border: i === 0 ? "#287ac4" : "#c42a56", borderWidth: 6 },
+  }));
+  doc.scenes = [
+    {
+      id: "lab",
+      base: {
+        elements: [
+          {
+            id: "label",
+            type: "text",
+            content: "Sample",
+            x: 120,
+            y: 40,
+            w: 200,
+            h: 55,
+          },
+          ...lines,
+          {
+            id: "region",
+            type: "shape",
+            shape: "freeform",
+            x: 740,
+            y: 120,
+            w: 100,
+            h: 100,
+            opacity: 0.7,
+            appearance: {
+              geometry: {
+                points: [
+                  { x: 0, y: 0 },
+                  { x: 1, y: 0 },
+                  { x: 1, y: 1 },
+                  { x: 0, y: 1 },
+                ],
+              },
+            },
+            style: { bg: "#92ace1", border: "transparent" },
+          },
+        ],
+      },
+      steps: [
+        {
+          id: "rise",
+          ops: [],
+          motion: [
+            {
+              id: "one",
+              version: 1,
+              kind: "shapePath",
+              targets: ["line0"],
+              durationMs: 1000,
+              ease: "linear",
+              trigger: "click",
+              shapeKeys: [
+                { t: 0, points: points(0.1), closed: false, keepStart: true },
+                { t: 1, points: points(0.9), closed: false, keepStart: true },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ];
+  return doc;
+}
+test("long strokes can switch paint surfaces without changing pose or covering labels", async ({
+  page,
+}, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const doc = longLines();
+  const file = info.outputPath("lines.deziro.json");
+  writeFileSync(file, JSON.stringify(doc));
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
+  await page.goto(
+    pathToFileURL(resolve("../build/player/DeziroSlides.html")).href,
+  );
+  await page.locator(".local-open input").setInputFiles(file);
+  const frame = page.locator("#screen .frame").first(),
+    stage = frame.locator(".stage").first();
+  await expect(frame).toHaveAttribute("data-step-index", "0");
+  await page
+    .locator("[data-cmd=startWindowed]")
+    .first()
+    .evaluate((el) => (el as HTMLElement).click());
+  await page.clock.runFor(32);
+  const probe = [
+    [220, 122],
+    [220, 138],
+    [220, 156],
+    [790, 170],
+  ];
+  const initial = await sample(page, probe);
+  expect(initial[0]).toEqual([40, 122, 196]);
+  expect(initial[2]).toEqual([196, 42, 86]);
+  // Inject a deterministic measured cost, without sleeping or assuming
+  // anything about the host graphics driver.
+  await page.evaluate(() => {
+    const now = performance.now.bind(performance);
+    let extra = 0;
+    Object.defineProperty(performance, "now", {
+      configurable: true,
+      value: () => now() + extra,
+    });
+    const proto = CanvasRenderingContext2D.prototype,
+      clear = proto.clearRect;
+    proto.clearRect = function (...args) {
+      if (this.canvas.classList.contains("sheet-layer")) extra += 6;
+      return clear.apply(this, args);
+    };
+  });
+  await page.keyboard.press("ArrowRight");
+  await page.clock.runFor(240);
+  const layer = stage.locator("svg.sheet-layer");
+  await expect(layer.locator("path")).toHaveCount(13);
+  await expect(stage.locator("canvas.sheet-layer")).toHaveCount(0);
+  await expect(stage.locator('[data-id="label"]')).toContainText("Sample");
+  const z = await layer.evaluate((el) => (el as SVGSVGElement).style.zIndex);
+  expect(Number(z)).toBeGreaterThan(0);
+  await page.clock.runFor(920);
+  const finish = await sample(page, probe);
+  expect(finish[1]).toEqual(initial[0]);
+  expect(finish[0]).not.toEqual(initial[0]);
+  expect(finish[2]).toEqual(initial[2]);
+  expect(finish[3]).toEqual(initial[3]);
+  await page.keyboard.press("ArrowLeft");
+  await page.clock.runFor(1200);
+  expect(await sample(page, probe)).toEqual(initial);
+  expect(errors).toEqual([]);
+});
+
+for (const kind of ["strokes", "mixed contours", "software GL"]) {
+  const mixed = kind === "mixed contours";
+  const software = kind === "software GL";
+  test(`dense ${kind} retain winding, opacity and frame on context loss`, async ({
+    page,
+  }, info) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    // Tests can exercise the shader with a software WebGL implementation.
+    // Real playback declines major performance caveats.
+    await page.addInitScript((software) => {
+      const original = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (
+        this: HTMLCanvasElement,
+        type: string,
+        options?: WebGLContextAttributes,
+      ) {
+        if (type === "webgl2" && this.classList.contains("sheet-layer")) {
+          const gl = original.call(this, type, {
+            ...options,
+            failIfMajorPerformanceCaveat: false,
+          }) as WebGL2RenderingContext | null;
+          if (gl) {
+            // Emulate known software GL or a privacy-restricted provider.
+            // An unknown provider can still test the shader on a CI runner.
+            const extension = gl.getExtension.bind(gl);
+            if (software) {
+              const get = gl.getParameter.bind(gl);
+              gl.getParameter = (id: number) =>
+                id === gl.RENDERER ? "SwiftShader" : get(id);
+            }
+            gl.getExtension = ((id: string) =>
+              id === "WEBGL_debug_renderer_info"
+                ? null
+                : extension(id)) as typeof gl.getExtension;
+          }
+          document.documentElement.dataset.probe =
+            gl &&
+            (!options?.antialias || gl.getParameter(gl.SAMPLES) === 4) &&
+            gl.getParameter(gl.STENCIL_BITS) >= 8 &&
+            gl.getParameter(gl.DEPTH_BITS) >= 16
+              ? "available"
+              : "unavailable";
+          return gl;
+        }
+        return original.call(this, type, options);
+      } as typeof original;
+    }, software);
+    const doc = longLines();
+    const elements = doc.scenes[0].base.elements;
+    const region = elements.pop();
+    elements.push({
+      id: "cross",
+      type: "shape",
+      shape: "polyline",
+      x: 760,
+      y: 120,
+      w: 120,
+      h: 120,
+      opacity: 0.5,
+      style: { border: "#ef8040", borderWidth: 6 },
+      appearance: {
+        geometry: {
+          points: [
+            { x: 0, y: 0 },
+            { x: 1, y: 1 },
+            { x: 0, y: 1 },
+            { x: 1, y: 0 },
+          ],
+        },
+      },
+    });
+    if (mixed) {
+      Object.assign(region, { x: 940, y: 120, w: 120, h: 120 });
+      region.appearance.geometry = {
+        closed: true,
+        points: [
+          { x: 0, y: 0 },
+          { x: 1, y: 0 },
+          { x: 1, y: 0.3 },
+          { x: 0.35, y: 0.3 },
+          { x: 0.35, y: 1 },
+          { x: 0, y: 1 },
+        ],
+      };
+      elements.push(region);
+    }
+    const file = info.outputPath("crossing.deziro.json");
+    writeFileSync(file, JSON.stringify(doc));
+    await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+    await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
+    await page.goto(
+      pathToFileURL(resolve("../build/player/DeziroSlides.html")).href,
+    );
+    if (kind === "strokes") {
+      // Simulate a compositor without idle time. The first animation
+      // frame arrives before the sheet's reservation callback.
+      await page.evaluate(() => {
+        window.requestIdleCallback = (fn, opts) =>
+          window.setTimeout(
+            () => fn({ didTimeout: true, timeRemaining: () => 0 }),
+            opts?.timeout ?? 10000,
+          );
+        window.cancelIdleCallback = (task) => window.clearTimeout(task);
+      });
+    }
+    await page.locator(".local-open input").setInputFiles(file);
+    const frame = page.locator("#screen .frame").first(),
+      stage = frame.locator(".stage").first();
+    await expect(frame).toHaveAttribute("data-step-index", "0");
+    await page
+      .locator("[data-cmd=startWindowed]")
+      .first()
+      .evaluate((el) => (el as HTMLElement).click());
+    await page.clock.runFor(kind === "strokes" ? 20 : 90);
+    await page.keyboard.press("ArrowRight");
+    await page.clock.runFor(1140);
+    const points = [
+      [220, 138],
+      [99, 138],
+      [220, 156],
+      [790, 150],
+      [820, 180],
+      [954, 204],
+      [1020, 204],
+      [1020, 142],
+      [1100, 204],
+    ].map(([x, y]) => [Math.floor(x * 1.5), Math.floor(y * 1.5)]);
+    // A mocked rAF clock doesn't wait for a browser's GPU compositor.
+    // Only inspect the composite after the moving line reaches its stop.
+    await expect(frame).toHaveAttribute("data-position-ms", "1000");
+    let pixels: number[][] = [];
+    await expect
+      .poll(async () => {
+        pixels = await sample(page, points);
+        return pixels[0];
+      })
+      .toEqual([40, 122, 196]);
+    expect(pixels[1]).toEqual(pixels[8]);
+    expect(pixels[2]).toEqual([196, 42, 86]);
+    expect(pixels[3]).not.toEqual(pixels[8]);
+    expect(pixels[4]).toEqual(pixels[3]);
+    if (mixed) {
+      expect(pixels[5]).toEqual(pixels[7]);
+      expect(pixels[6]).toEqual(pixels[8]);
+      expect(pixels[5]).not.toEqual(pixels[6]);
+    }
+    await expect(stage.locator('[data-id="label"]')).toContainText("Sample");
+    const probed = await page.locator("html").getAttribute("data-probe");
+    info.annotations.push({
+      type: "graphics",
+      description: probed ?? "no idle callback",
+    });
+    if (await page.evaluate(() => typeof requestIdleCallback === "function"))
+      expect(probed).not.toBeNull();
+    if (probed === "available" && !software) {
+      await expect(stage).toHaveAttribute("data-dense-backend", "WebGL2");
+      const paused = await frame.getAttribute("data-position-ms");
+      await stage.locator("canvas.sheet-layer").evaluate((el) => {
+        const gl = (el as HTMLCanvasElement).getContext("webgl2")!;
+        const ext = gl.getExtension("WEBGL_lose_context");
+        if (ext) ext.loseContext();
+        else el.dispatchEvent(new Event("webglcontextlost"));
+      });
+      await expect(stage.locator("canvas.sheet-layer")).toHaveCount(0);
+      await page.clock.runFor(64);
+      await expect(frame).toHaveAttribute("data-position-ms", paused!);
+      let fallback: number[][] = [];
+      await expect
+        .poll(async () => {
+          fallback = await sample(page, points);
+          return fallback[0];
+        })
+        .toEqual(pixels[0]);
+      for (let i = 0; i < points.length; i++)
+        for (let j = 0; j < 3; j++)
+          expect(Math.abs(fallback[i][j] - pixels[i][j])).toBeLessThanOrEqual(
+            2,
+          );
+    }
+    await expect(stage).toHaveAttribute("data-dense-backend", "SVG");
+    await expect(stage.locator("svg.sheet-layer")).toHaveCount(1);
+    await page.keyboard.press("ArrowLeft");
+    await page.clock.runFor(1170);
+    await expect(frame).toHaveAttribute("data-step-index", "0");
+    expect(await sample(page, [[330, 183]])).toEqual([[40, 122, 196]]);
+    expect(errors).toEqual([]);
+  });
+}

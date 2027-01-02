@@ -33,8 +33,28 @@ test("standalone WASM player recovers from a malformed file and shares a local D
   context,
 }) => {
   const errors = guard(page);
+  // Hold references just like the finalizers of syscall/js. Neither a
+  // rejected nor an accepted local file should keep its backing store.
+  await page.addInitScript(() => {
+    const read = File.prototype.arrayBuffer;
+    const seen: ArrayBuffer[] = [];
+    Object.defineProperty(window, "localReads", { value: seen });
+    File.prototype.arrayBuffer = async function () {
+      const buffer = await read.call(this);
+      seen.push(buffer);
+      return buffer;
+    };
+  });
+  const sizes = () =>
+    page.evaluate(() =>
+      (window as unknown as { localReads: ArrayBuffer[] }).localReads.map(
+        (b) => b.byteLength,
+      ),
+    );
   await page.goto(standalone);
   const picker = page.locator(".local-open input");
+  await expect(picker).toBeAttached();
+  await expect(page.locator("#dzs-wasm")).toHaveCount(1);
   await picker.setInputFiles({
     name: "broken.dzs",
     mimeType: "application/zip",
@@ -42,8 +62,11 @@ test("standalone WASM player recovers from a malformed file and shares a local D
   });
   await expect(page.locator(".local-open output")).not.toHaveText("");
   await expect(page.locator(".local-open button")).toBeEnabled();
+  await expect(page.locator("#dzs-wasm")).toHaveCount(0);
+  expect(await sizes()).toEqual([0]);
   await picker.setInputFiles("../examples/dzs/explore.dzs");
   await ready(page);
+  expect(await sizes()).toEqual([0, 0]);
   const frame = page.locator("#screen .frame").first();
   await expect(frame).toHaveAttribute("data-step-index", "0");
   const child = context.waitForEvent("page");
@@ -86,6 +109,15 @@ for (const source of ["standalone", "export"] as const) {
         await page.goto(pathToFileURL(html).href);
       }
       await ready(page);
+      const { version } = JSON.parse(
+        readFileSync(resolve("package.json"), "utf8"),
+      );
+      const { input } = JSON.parse(
+        readFileSync(resolve("generated/player-build.json"), "utf8"),
+      );
+      await expect(
+        page.locator('meta[name="deziroslides-player"]'),
+      ).toHaveAttribute("content", version + "/" + input.slice(0, 16));
       const nav = page.locator("#app > .stage-nav");
       const btn = (id: string) =>
         nav.locator('[data-playback-command="' + id + '"]');
@@ -381,14 +413,40 @@ test("a blocked WASM module reports an actionable error without a script fallbac
   await page.addInitScript(() => {
     WebAssembly.instantiateStreaming = () =>
       Promise.reject(new Error("blocked by host"));
+    // Exercise a slow disk completing after the fatal startup failure.
+    const read = File.prototype.arrayBuffer;
+    const unblock = new Promise<void>((resolve) =>
+      window.addEventListener("finish-read", () => resolve(), { once: true }),
+    );
+    File.prototype.arrayBuffer = async function () {
+      const bytes = await read.call(this);
+      Object.defineProperty(window, "lateRead", { value: bytes });
+      await unblock;
+      return bytes;
+    };
   });
   await page.goto(standalone);
+  // The standalone picker does not compile until a file is chosen.
+  await expect(page.locator("#dzs-wasm")).toHaveCount(1);
+  await page
+    .locator(".local-open input")
+    .setInputFiles("../examples/dzs/minimal.dzss");
   await expect(page.getByRole("alert")).toContainText("WebAssembly");
   await expect(page.locator("html")).not.toHaveAttribute(
     "data-player",
     "go-wasm",
   );
   await expect(page.locator(".local-open")).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event("finish-read")));
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as unknown as { lateRead?: ArrayBuffer }).lateRead
+            ?.byteLength,
+      ),
+    )
+    .toBe(0);
   expect(errors).toEqual([]);
 });
 
@@ -590,3 +648,361 @@ test("SVG morph preserves holes and whole-image fallbacks when seeking in offlin
   expect(await ring.first().getAttribute("d")).toBe(shape[4]);
   expect(errors).toEqual([]);
 });
+
+function buildControl(dir: string, live = true) {
+  const env = { ...process.env, DZS_PACKAGE_DIR: resolve(dir, "library") };
+  const run = (...args: string[]) =>
+    execFileSync(cli, [...args, "--json"], { env, windowsHide: true });
+  const ref = "org.deziro.data-visualization";
+  const pkg = resolve(dir, "controls.dzsp");
+  const doc = resolve(dir, "control.dzs");
+  const out = resolve(dir, "control.html");
+  run(
+    "package",
+    "pack",
+    resolve("../examples/extensions/data-visualization"),
+    "--out",
+    pkg,
+  );
+  run("package", "install", pkg);
+  run(
+    "package",
+    "build",
+    ref + "/threshold",
+    "--sample",
+    "--out",
+    doc,
+    "--no-previews",
+    ...(live ? ["--allow-playback"] : []),
+  );
+  run("package", "remove", ref);
+  run("export", doc, out, "--language", "en");
+  return { doc, out };
+}
+const action = (page: Page, id: string) =>
+  page.locator('[data-control="' + id + '"]');
+async function slider(page: Page, ...inputs: number[]) {
+  await page
+    .locator(".reaction-panel input[type=range]")
+    .evaluate((e: HTMLInputElement, inputs) => {
+      for (const value of inputs) {
+        e.value = String(value);
+        e.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    }, inputs);
+}
+for (const mode of ["local", "export"]) {
+  test(
+    "isolated playback on " +
+      mode +
+      " shares only confirmed results with the speaker",
+    async ({ page, context }, info) => {
+      const errors = guard(page);
+      const { doc, out } = buildControl(info.outputPath());
+      let count = 0;
+      page.on("worker", () => count++);
+      let copies = 0;
+      context.on("page", (p) => {
+        p.on("worker", () => copies++);
+        p.on("pageerror", (e) => errors.push(e.message));
+      });
+      await page.goto(mode === "export" ? pathToFileURL(out).href : standalone);
+      if (mode === "local")
+        await page.locator(".local-open input").setInputFiles(doc);
+      await ready(page);
+      const output = page.locator(".reaction-panel output");
+      const score = page.locator('#screen [data-id="unit/total"]').first();
+      await expect(score).toHaveText("2");
+      await action(page, "toggle").click();
+      await action(page, "enable").click();
+      expect(count).toBe(0);
+      await slider(page, 6.3);
+      await expect(output).toContainText("= 1");
+      await expect(score).toHaveText("1");
+      const opening = context.waitForEvent("page");
+      await click(page, "presenter");
+      const child = await opening;
+      await ready(child);
+      const peer = child.locator('#main [data-id="unit/total"]').first();
+      await expect(peer).toHaveText("1");
+      await slider(page, 0, 10, 4.2, 6, 0);
+      await expect(peer).toHaveText("3");
+      await expect(score).toHaveText("3");
+      await slider(page, 10);
+      await expect(score).toHaveText("0");
+      await action(page, "undo").click();
+      await expect(peer).toHaveText("3");
+      await expect(score).toHaveText("3");
+      await action(page, "reset").click();
+      await expect(action(page, "undo")).toBeDisabled();
+      await expect(score).toHaveText("2");
+      await slider(page, 8);
+      await expect(peer).toHaveText("1");
+      await action(page, "disable").click();
+      await expect(peer).toHaveText("2");
+      await expect(child.locator(".reaction-panel")).toHaveCount(0);
+      expect(count).toBe(1);
+      expect(copies).toBe(0);
+      expect(errors).toEqual([]);
+    },
+  );
+}
+
+test("a lost Worker reply does not stall the UI and the next request starts a clean evaluator", async ({
+  page,
+}, info) => {
+  const errors = guard(page);
+  const { out } = buildControl(info.outputPath());
+  await page.addInitScript(() => {
+    const Original = window.Worker;
+    let drop = true;
+    window.Worker = class extends Original {
+      postMessage(data: unknown) {
+        if (drop && (data as { job?: unknown }).job) {
+          drop = false;
+          return;
+        }
+        super.postMessage(data);
+      }
+    };
+  });
+  await page.goto(pathToFileURL(out).href);
+  await ready(page);
+  await action(page, "toggle").click();
+  await action(page, "enable").click();
+  const status = page.locator(".reaction-panel output");
+  await slider(page, 9);
+  await expect(status).toHaveAttribute("data-state", "pending");
+  await expect(status).toContainText("= 2");
+  await action(page, "toggle").click();
+  await action(page, "toggle").click();
+  await expect(status).toHaveAttribute("data-state", "error");
+  await action(page, "retry").click();
+  await expect(status).toHaveText(/= 0$/);
+  await expect(status).toHaveAttribute("data-state", "ready");
+  expect(errors).toEqual([]);
+});
+test("the reader can decline or block a Worker without losing the saved result", async ({
+  page,
+}, info) => {
+  const errors = guard(page);
+  const { out } = buildControl(info.outputPath());
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "Worker", { value: undefined });
+  });
+  await page.goto(pathToFileURL(out).href);
+  await ready(page);
+  await action(page, "toggle").click();
+  await action(page, "enable").click();
+  await slider(page, 1);
+  await expect(page.locator(".reaction-panel output")).toHaveAttribute(
+    "data-state",
+    "error",
+  );
+  await expect(
+    page.locator('#screen [data-id="unit/total"]').first(),
+  ).toHaveText("2");
+  await action(page, "disable").click();
+  await expect(action(page, "enable")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+// The opt-in release suite uses the very same files sampled by native Go
+// and the serialized webplayer transport in TestMixedDelivery.
+const mixed = process.env.DZS_TEST_MIXED;
+if (mixed)
+  for (const mode of [
+    "local",
+    "local-standard",
+    "interactive",
+    "standard",
+    "fallback",
+  ]) {
+    test("mixed offline delivery in " + mode, async ({ page }, info) => {
+      const errors = guard(page);
+      const local = mode.startsWith("local");
+      const staticOnly = mode.endsWith("standard");
+      const interactive = !staticOnly && mode !== "fallback";
+      const source = resolve(
+        mixed,
+        (staticOnly ? "standard" : "interactive") + ".dzs",
+      );
+      let opened = 0;
+      page.on("worker", () => opened++);
+      let url = standalone;
+      if (!local) {
+        const html = info.outputPath(mode + ".html");
+        execFileSync(
+          cli,
+          [
+            "export",
+            source,
+            html,
+            "--language",
+            "en",
+            "--json",
+            ...(mode === "fallback" ? ["--standard"] : []),
+          ],
+          {
+            env: {
+              ...process.env,
+              DZS_DISABLE_GENERATORS: "1",
+              DZS_DISABLE_AUTHORING: "1",
+              DZS_PACKAGE_DIR: info.outputPath("empty"),
+            },
+            windowsHide: true,
+          },
+        );
+        const raw = readFileSync(html, "utf8");
+        expect(raw.includes('id="dzs-lua"')).toBe(interactive);
+        expect(
+          /PRIVATE_(AUTHOR_SYNTAX_ERROR|GENERATOR_ERROR|SPEAKER_NOTE)/.test(
+            raw,
+          ),
+        ).toBe(false);
+        url = pathToFileURL(html).href;
+      }
+      await page.goto(url);
+      if (local) await page.locator(".local-open input").setInputFiles(source);
+      await ready(page);
+      await click(page, "startWindowed");
+      async function jump(at: string) {
+        await page.keyboard.type(at);
+        await page.keyboard.press("Enter");
+      }
+      const item = (id: string) =>
+        page.locator('#screen [data-id="' + id + '"]').first();
+      await jump("1.1");
+      await expect(item("orbit").locator("path").first()).toHaveAttribute(
+        "stroke",
+        "#9256C5",
+      );
+      await jump("2.1");
+      await expect(item("tree/leaf/B")).toBeVisible();
+      await expect(item("tree/leaf/C")).toBeHidden();
+      await jump("2.2");
+      await expect(item("tree/leaf/C")).toBeVisible();
+      await jump("3.1");
+      await expect(item("meter")).toContainText("2.00 s");
+      const input = page.locator('input[data-control="acceleration"]');
+      await input.evaluate((el: HTMLInputElement) => {
+        el.value = "1500";
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await expect(input).toHaveValue("1500");
+      await jump("4");
+      const total = item("unit/total");
+      await expect(total).toHaveText("2");
+      expect(opened).toBe(0);
+      if (staticOnly)
+        await expect(page.locator(".reaction-panel")).toHaveCount(0);
+      else {
+        await expect(action(page, "toggle")).toBeVisible();
+        await page.keyboard.press("b");
+        await expect(action(page, "toggle")).toBeHidden();
+        await page.keyboard.press("b");
+        await expect(action(page, "toggle")).toBeVisible();
+        await action(page, "toggle").click();
+        if (!interactive) {
+          await expect(action(page, "enable")).toHaveCount(0);
+          await expect(
+            page.locator(".reaction-panel .ctrl-alert"),
+          ).toContainText("saved");
+        } else {
+          await action(page, "enable").click();
+          const move = async (n: number, count: number) => {
+            await slider(page, n);
+            await expect(total).toHaveText(String(count));
+            await expect(item("unit/b")).toHaveCSS(
+              "opacity",
+              n > 5 ? "0.2" : "1",
+            );
+          };
+          await move(6, 1);
+          await jump("4.1");
+          await expect(total).toHaveText("1");
+          await move(0, 3);
+          await jump("4");
+          await expect(total).toHaveText("1");
+          await move(10, 0);
+          await jump("4.1");
+          await expect(total).toHaveText("0");
+          await action(page, "reset").click();
+          await expect(total).toHaveText("2");
+          await jump("1.1");
+          await expect(action(page, "toggle")).toBeHidden();
+          await jump("4");
+          await expect(total).toHaveText("2");
+        }
+      }
+      expect(opened).toBe(interactive ? 1 : 0);
+      expect(errors).toEqual([]);
+    });
+  }
+
+if (mixed)
+  test("mixed navigation cancels old inputs and restarting revokes grants", async ({
+    page,
+  }, info) => {
+    const errors = guard(page);
+    const html = info.outputPath("jump.html");
+    execFileSync(
+      cli,
+      [
+        "export",
+        resolve(mixed, "interactive.dzs"),
+        html,
+        "--language",
+        "en",
+        "--json",
+      ],
+      {
+        windowsHide: true,
+        env: { ...process.env, DZS_PACKAGE_DIR: info.outputPath("empty") },
+      },
+    );
+    await page.addInitScript(() => {
+      const Base = window.Worker;
+      let pending = true;
+      window.Worker = class extends Base {
+        postMessage(data: unknown) {
+          if (pending && (data as { job?: unknown }).job) {
+            pending = false;
+            document.documentElement.dataset.lost = "true";
+            return;
+          }
+          super.postMessage(data);
+        }
+      };
+    });
+    await page.goto(pathToFileURL(html).href);
+    await ready(page);
+    await click(page, "startWindowed");
+    const status = page.locator(".reaction-panel output");
+    const total = page.locator('#screen [data-id="unit/total"]').first();
+    const go = async () => {
+      await page.keyboard.press("4");
+      await page.keyboard.press("Enter");
+      await expect(total).toHaveText("2");
+    };
+    await go();
+    await action(page, "toggle").click();
+    await action(page, "enable").click();
+    await slider(page, 9);
+    await expect(status).toHaveAttribute("data-state", "pending");
+    // The worker has actually received the job by this point.
+    await page.waitForFunction(
+      () => document.documentElement.dataset.lost === "true",
+    );
+    await go();
+    await expect(status).toHaveAttribute("data-state", "ready");
+    await slider(page, 0);
+    await expect(total).toHaveText("3");
+    await page.reload();
+    await ready(page);
+    await click(page, "startWindowed");
+    await go();
+    await action(page, "toggle").click();
+    await expect(action(page, "enable")).toBeVisible();
+    expect(errors).toEqual([]);
+  });

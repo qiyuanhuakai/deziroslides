@@ -215,6 +215,17 @@ export class Leader {
       }
     }
   }
+  // Use the same absolute clock as sampleTime. A static untimed slide has
+  // no pending action, including when the presenter stopwatch is running.
+  deadline() {
+    const s = this.state;
+    if (s.status === "playing")
+      return (
+        s.sentAt +
+        (s.direction === "forward" ? s.durationMs - s.positionMs : s.positionMs)
+      );
+    return this.pacing.deadline(s);
+  }
   snapshot(now = performance.now()) {
     this.advance(now);
     if (this.pacing.due(this.state, now)) {
