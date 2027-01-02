@@ -1,0 +1,457 @@
+{
+  "format": "rules.v1",
+  "result": {
+    "title": {
+      "$field": "input.title"
+    },
+    "background": {
+      "$field": "input.paper"
+    },
+    "width": 1280,
+    "height": 720,
+    "initial": {
+      "entities": [
+        {
+          "kind": "rect",
+          "x": 0,
+          "y": 0,
+          "width": 1280,
+          "height": 720,
+          "fill": {
+            "$field": "input.paper"
+          },
+          "id": "paper",
+          "role": "background"
+        },
+        {
+          "kind": "rect",
+          "x": 64,
+          "y": 44,
+          "width": 30,
+          "height": 6,
+          "fill": {
+            "$field": "input.accent"
+          },
+          "id": "tab",
+          "role": "rule"
+        },
+        {
+          "kind": "text",
+          "x": 107,
+          "y": 29,
+          "width": 720,
+          "height": 32,
+          "fontSize": 21,
+          "fill": {
+            "$field": "input.accent"
+          },
+          "bold": true,
+          "text": {
+            "$field": "input.section"
+          },
+          "id": "label",
+          "role": "label"
+        },
+        {
+          "kind": "text",
+          "x": 1052,
+          "y": 29,
+          "width": 168,
+          "height": 29,
+          "fontSize": 19,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "bold": true,
+          "text": {
+            "$field": "input.tag"
+          },
+          "id": "number",
+          "role": "number"
+        },
+        {
+          "kind": "text",
+          "x": 62,
+          "y": 78,
+          "width": 1160,
+          "height": 62,
+          "fontSize": 40,
+          "fill": {
+            "$field": "input.ink"
+          },
+          "bold": true,
+          "text": {
+            "$field": "input.title"
+          },
+          "id": "headline",
+          "role": "title"
+        },
+        {
+          "kind": "rect",
+          "x": 64,
+          "y": 159,
+          "width": 1152,
+          "height": 2,
+          "fill": {
+            "$field": "input.surface"
+          },
+          "id": "divider",
+          "role": "rule"
+        },
+        {
+          "kind": "rect",
+          "x": 64,
+          "y": 630,
+          "width": 1152,
+          "height": 2,
+          "fill": {
+            "$field": "input.surface"
+          },
+          "id": "source-rule",
+          "role": "rule"
+        },
+        {
+          "kind": "text",
+          "x": 64,
+          "y": 648,
+          "width": 1152,
+          "height": 29,
+          "fontSize": 19,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "bold": false,
+          "text": {
+            "$field": "input.source"
+          },
+          "id": "source",
+          "role": "citation"
+        },
+        {
+          "kind": "rect",
+          "x": 64,
+          "y": 214,
+          "width": 7,
+          "height": 143,
+          "fill": {
+            "$field": "input.accent"
+          },
+          "id": "quote",
+          "role": "rule",
+          "visible": false
+        },
+        {
+          "kind": "text",
+          "x": 100,
+          "y": 208,
+          "width": 1080,
+          "height": 112,
+          "fontSize": 36,
+          "fill": {
+            "$field": "input.accent"
+          },
+          "bold": true,
+          "text": {
+            "$field": "input.answer"
+          },
+          "id": "answer",
+          "role": "answer",
+          "visible": false
+        },
+        {
+          "kind": "text",
+          "x": 102,
+          "y": 313,
+          "width": 1087,
+          "height": 80,
+          "fontSize": 24,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "bold": false,
+          "text": {
+            "$field": "input.evidence"
+          },
+          "id": "evidence",
+          "role": "evidence",
+          "visible": false
+        },
+        {
+          "kind": "rect",
+          "x": 64,
+          "y": 437,
+          "width": 359,
+          "height": 3,
+          "fill": {
+            "$field": "input.surface"
+          },
+          "id": "barvaried",
+          "role": "rule",
+          "visible": false
+        },
+        {
+          "kind": "text",
+          "x": 64,
+          "y": 459,
+          "width": 360,
+          "height": 31,
+          "fontSize": 20,
+          "fill": {
+            "$field": "input.contrast"
+          },
+          "bold": true,
+          "text": "01     改变条件",
+          "id": "varied-n",
+          "role": "sequence",
+          "visible": false
+        },
+        {
+          "kind": "text",
+          "x": 64,
+          "y": 504,
+          "width": 360,
+          "height": 92,
+          "fontSize": 24,
+          "fill": {
+            "$field": "input.ink"
+          },
+          "bold": true,
+          "text": {
+            "$field": "input.varied"
+          },
+          "id": "varied",
+          "role": "detail",
+          "visible": false
+        },
+        {
+          "kind": "rect",
+          "x": 454,
+          "y": 437,
+          "width": 359,
+          "height": 3,
+          "fill": {
+            "$field": "input.surface"
+          },
+          "id": "barfixed",
+          "role": "rule",
+          "visible": false
+        },
+        {
+          "kind": "text",
+          "x": 454,
+          "y": 459,
+          "width": 360,
+          "height": 31,
+          "fontSize": 20,
+          "fill": {
+            "$field": "input.contrast"
+          },
+          "bold": true,
+          "text": "02     保持一致",
+          "id": "fixed-n",
+          "role": "sequence",
+          "visible": false
+        },
+        {
+          "kind": "text",
+          "x": 454,
+          "y": 504,
+          "width": 360,
+          "height": 92,
+          "fontSize": 24,
+          "fill": {
+            "$field": "input.ink"
+          },
+          "bold": true,
+          "text": {
+            "$field": "input.fixed"
+          },
+          "id": "fixed",
+          "role": "detail",
+          "visible": false
+        },
+        {
+          "kind": "rect",
+          "x": 844,
+          "y": 437,
+          "width": 359,
+          "height": 3,
+          "fill": {
+            "$field": "input.surface"
+          },
+          "id": "bartest",
+          "role": "rule",
+          "visible": false
+        },
+        {
+          "kind": "text",
+          "x": 844,
+          "y": 459,
+          "width": 360,
+          "height": 31,
+          "fontSize": 20,
+          "fill": {
+            "$field": "input.contrast"
+          },
+          "bold": true,
+          "text": "03     检查指标",
+          "id": "test-n",
+          "role": "sequence",
+          "visible": false
+        },
+        {
+          "kind": "text",
+          "x": 844,
+          "y": 504,
+          "width": 360,
+          "height": 92,
+          "fontSize": 24,
+          "fill": {
+            "$field": "input.ink"
+          },
+          "bold": true,
+          "text": {
+            "$field": "input.test"
+          },
+          "id": "test",
+          "role": "detail",
+          "visible": false
+        }
+      ]
+    },
+    "events": [
+      {
+        "id": "show/quote",
+        "kind": "value.set",
+        "target": {
+          "entity": "quote",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part1"
+      },
+      {
+        "id": "show/answer",
+        "kind": "value.set",
+        "target": {
+          "entity": "answer",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part1"
+      },
+      {
+        "id": "show/evidence",
+        "kind": "value.set",
+        "target": {
+          "entity": "evidence",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part1"
+      },
+      {
+        "id": "show/barvaried",
+        "kind": "value.set",
+        "target": {
+          "entity": "barvaried",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part2"
+      },
+      {
+        "id": "show/varied-n",
+        "kind": "value.set",
+        "target": {
+          "entity": "varied-n",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part2"
+      },
+      {
+        "id": "show/varied",
+        "kind": "value.set",
+        "target": {
+          "entity": "varied",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part2"
+      },
+      {
+        "id": "show/barfixed",
+        "kind": "value.set",
+        "target": {
+          "entity": "barfixed",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part2"
+      },
+      {
+        "id": "show/fixed-n",
+        "kind": "value.set",
+        "target": {
+          "entity": "fixed-n",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part2"
+      },
+      {
+        "id": "show/fixed",
+        "kind": "value.set",
+        "target": {
+          "entity": "fixed",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part2"
+      },
+      {
+        "id": "show/bartest",
+        "kind": "value.set",
+        "target": {
+          "entity": "bartest",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part2"
+      },
+      {
+        "id": "show/test-n",
+        "kind": "value.set",
+        "target": {
+          "entity": "test-n",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part2"
+      },
+      {
+        "id": "show/test",
+        "kind": "value.set",
+        "target": {
+          "entity": "test",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part2"
+      }
+    ],
+    "stops": [
+      {
+        "id": "part1",
+        "name": "回答问题",
+        "duration": 160
+      },
+      {
+        "id": "part2",
+        "name": "说明如何验证",
+        "duration": 160
+      }
+    ]
+  }
+}

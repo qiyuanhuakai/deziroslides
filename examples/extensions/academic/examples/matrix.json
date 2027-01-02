@@ -1,0 +1,1479 @@
+{
+  "format": "dzs.example.v1",
+  "locales": {
+    "zh": {
+      "components": [
+        {
+          "fallback": {
+            "kind": "elements",
+            "stepId": ""
+          },
+          "family": "aliasSlot_design",
+          "id": "aliasSlot_design",
+          "name": "五种方案的单位成本",
+          "parameters": [
+            {
+              "bindings": [
+                {
+                  "property": "content",
+                  "slot": "title"
+                }
+              ],
+              "default": "五种方案的单位成本",
+              "id": "heading",
+              "labelEn": "Title",
+              "labelZh": "标题",
+              "type": "text"
+            },
+            {
+              "bindings": [
+                {
+                  "property": "style.color",
+                  "slot": "series"
+                }
+              ],
+              "default": "#2457D6",
+              "id": "accent",
+              "labelEn": "Accent",
+              "labelZh": "强调色",
+              "type": "color"
+            }
+          ],
+          "slots": [
+            "series",
+            "title",
+            "rule",
+            "footer"
+          ],
+          "version": 1
+        }
+      ],
+      "datasets": [
+        {
+          "columns": [
+            {
+              "id": "name",
+              "title": "名称"
+            },
+            {
+              "id": "value",
+              "title": "数值"
+            }
+          ],
+          "id": "aliasSlot_values",
+          "rows": [
+            {
+              "id": "A",
+              "values": {
+                "name": "A",
+                "value": 46
+              }
+            },
+            {
+              "id": "B",
+              "values": {
+                "name": "B",
+                "value": 39
+              }
+            },
+            {
+              "id": "C",
+              "values": {
+                "name": "C",
+                "value": 52
+              }
+            },
+            {
+              "id": "D",
+              "values": {
+                "name": "D",
+                "value": 34
+              }
+            },
+            {
+              "id": "E",
+              "values": {
+                "name": "E",
+                "value": 48
+              }
+            }
+          ],
+          "title": "五种方案的单位成本"
+        }
+      ],
+      "entities": [
+        {
+          "id": "aliasSlot_concept",
+          "name": "五种方案的单位成本",
+          "role": "title",
+          "source": "示意数据"
+        }
+      ],
+      "meta": {
+        "themeId": "academic",
+        "title": "五种方案的单位成本",
+        "x-defaultFont": "system-ui"
+      },
+      "scenes": [
+        {
+          "arrangement": "grid",
+          "base": {
+            "elements": [
+              {
+                "content": "教学示例　/　示意数据",
+                "h": 35,
+                "id": "series",
+                "style": {
+                  "color": "#2457D6",
+                  "fontSize": 20,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 66,
+                "y": 44
+              },
+              {
+                "content": "五种方案的单位成本",
+                "h": 74,
+                "id": "title",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 42,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 1160,
+                "x": 64,
+                "y": 95
+              },
+              {
+                "h": 2,
+                "id": "rule",
+                "shape": "rect",
+                "style": {
+                  "bg": "#D7E0EF",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 1148,
+                "x": 66,
+                "y": 181
+              },
+              {
+                "content": "选择栏头查看单个方案，按住 Shift 选择两个方案进行比较。",
+                "h": 67,
+                "id": "footer",
+                "style": {
+                  "color": "#506785",
+                  "fontSize": 23,
+                  "fontWeight": 450
+                },
+                "type": "text",
+                "w": 1150,
+                "x": 66,
+                "y": 617
+              }
+            ]
+          },
+          "id": "aliasSlot_scene",
+          "instances": [
+            {
+              "componentId": "aliasSlot_design",
+              "id": "example",
+              "slots": {
+                "footer": "footer",
+                "rule": "rule",
+                "series": "series",
+                "title": "title"
+              }
+            }
+          ],
+          "linked": true,
+          "mode": "overview",
+          "occurrences": [
+            {
+              "elementId": "title",
+              "entityId": "aliasSlot_concept",
+              "id": "heading"
+            }
+          ],
+          "relations": [],
+          "steps": [],
+          "viewLayout": {
+            "gap": 16,
+            "region": {
+              "h": 357,
+              "w": 1130,
+              "x": 75,
+              "y": 218
+            }
+          },
+          "views": [
+            {
+              "id": "paneA",
+              "sceneId": "aliasSlot_viewA",
+              "title": "方案 A"
+            },
+            {
+              "id": "paneB",
+              "sceneId": "aliasSlot_viewB",
+              "title": "方案 B"
+            },
+            {
+              "id": "paneC",
+              "sceneId": "aliasSlot_viewC",
+              "title": "方案 C"
+            },
+            {
+              "id": "paneD",
+              "sceneId": "aliasSlot_viewD",
+              "title": "方案 D"
+            },
+            {
+              "id": "paneE",
+              "sceneId": "aliasSlot_viewE",
+              "title": "方案 E"
+            }
+          ]
+        },
+        {
+          "base": {
+            "elements": [
+              {
+                "content": "46",
+                "h": 226,
+                "id": "number",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 147,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 890,
+                "x": 96,
+                "y": 84
+              },
+              {
+                "h": 95,
+                "id": "bar",
+                "shape": "rect",
+                "style": {
+                  "bg": "#2457D6",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 782,
+                "x": 110,
+                "y": 355
+              },
+              {
+                "content": "单位成本（元）",
+                "h": 90,
+                "id": "units",
+                "style": {
+                  "color": "#506785",
+                  "fontSize": 54,
+                  "fontWeight": 450
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 110,
+                "y": 510
+              }
+            ]
+          },
+          "id": "aliasSlot_viewA",
+          "relations": [
+            {
+              "id": "value",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "text",
+                "property": "content",
+                "rowId": "A"
+              },
+              "targetId": "number",
+              "type": "data"
+            },
+            {
+              "id": "length",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "number",
+                "property": "w",
+                "rowId": "A",
+                "scale": 17
+              },
+              "targetId": "bar",
+              "type": "data"
+            }
+          ],
+          "steps": [],
+          "title": "A"
+        },
+        {
+          "base": {
+            "elements": [
+              {
+                "content": "39",
+                "h": 226,
+                "id": "number",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 147,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 890,
+                "x": 96,
+                "y": 84
+              },
+              {
+                "h": 95,
+                "id": "bar",
+                "shape": "rect",
+                "style": {
+                  "bg": "#137C78",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 663,
+                "x": 110,
+                "y": 355
+              },
+              {
+                "content": "单位成本（元）",
+                "h": 90,
+                "id": "units",
+                "style": {
+                  "color": "#506785",
+                  "fontSize": 54,
+                  "fontWeight": 450
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 110,
+                "y": 510
+              }
+            ]
+          },
+          "id": "aliasSlot_viewB",
+          "relations": [
+            {
+              "id": "value",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "text",
+                "property": "content",
+                "rowId": "B"
+              },
+              "targetId": "number",
+              "type": "data"
+            },
+            {
+              "id": "length",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "number",
+                "property": "w",
+                "rowId": "B",
+                "scale": 17
+              },
+              "targetId": "bar",
+              "type": "data"
+            }
+          ],
+          "steps": [],
+          "title": "B"
+        },
+        {
+          "base": {
+            "elements": [
+              {
+                "content": "52",
+                "h": 226,
+                "id": "number",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 147,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 890,
+                "x": 96,
+                "y": 84
+              },
+              {
+                "h": 95,
+                "id": "bar",
+                "shape": "rect",
+                "style": {
+                  "bg": "#D04E23",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 884,
+                "x": 110,
+                "y": 355
+              },
+              {
+                "content": "单位成本（元）",
+                "h": 90,
+                "id": "units",
+                "style": {
+                  "color": "#506785",
+                  "fontSize": 54,
+                  "fontWeight": 450
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 110,
+                "y": 510
+              }
+            ]
+          },
+          "id": "aliasSlot_viewC",
+          "relations": [
+            {
+              "id": "value",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "text",
+                "property": "content",
+                "rowId": "C"
+              },
+              "targetId": "number",
+              "type": "data"
+            },
+            {
+              "id": "length",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "number",
+                "property": "w",
+                "rowId": "C",
+                "scale": 17
+              },
+              "targetId": "bar",
+              "type": "data"
+            }
+          ],
+          "steps": [],
+          "title": "C"
+        },
+        {
+          "base": {
+            "elements": [
+              {
+                "content": "34",
+                "h": 226,
+                "id": "number",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 147,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 890,
+                "x": 96,
+                "y": 84
+              },
+              {
+                "h": 95,
+                "id": "bar",
+                "shape": "rect",
+                "style": {
+                  "bg": "#7952B3",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 578,
+                "x": 110,
+                "y": 355
+              },
+              {
+                "content": "单位成本（元）",
+                "h": 90,
+                "id": "units",
+                "style": {
+                  "color": "#506785",
+                  "fontSize": 54,
+                  "fontWeight": 450
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 110,
+                "y": 510
+              }
+            ]
+          },
+          "id": "aliasSlot_viewD",
+          "relations": [
+            {
+              "id": "value",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "text",
+                "property": "content",
+                "rowId": "D"
+              },
+              "targetId": "number",
+              "type": "data"
+            },
+            {
+              "id": "length",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "number",
+                "property": "w",
+                "rowId": "D",
+                "scale": 17
+              },
+              "targetId": "bar",
+              "type": "data"
+            }
+          ],
+          "steps": [],
+          "title": "D"
+        },
+        {
+          "base": {
+            "elements": [
+              {
+                "content": "48",
+                "h": 226,
+                "id": "number",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 147,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 890,
+                "x": 96,
+                "y": 84
+              },
+              {
+                "h": 95,
+                "id": "bar",
+                "shape": "rect",
+                "style": {
+                  "bg": "#3D638C",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 816,
+                "x": 110,
+                "y": 355
+              },
+              {
+                "content": "单位成本（元）",
+                "h": 90,
+                "id": "units",
+                "style": {
+                  "color": "#506785",
+                  "fontSize": 54,
+                  "fontWeight": 450
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 110,
+                "y": 510
+              }
+            ]
+          },
+          "id": "aliasSlot_viewE",
+          "relations": [
+            {
+              "id": "value",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "text",
+                "property": "content",
+                "rowId": "E"
+              },
+              "targetId": "number",
+              "type": "data"
+            },
+            {
+              "id": "length",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "number",
+                "property": "w",
+                "rowId": "E",
+                "scale": 17
+              },
+              "targetId": "bar",
+              "type": "data"
+            }
+          ],
+          "steps": [],
+          "title": "E"
+        }
+      ],
+      "schemaVersion": "2.0.0",
+      "sections": [
+        {
+          "id": "sec1",
+          "slideIds": [
+            "aliasSlot_page"
+          ],
+          "title": ""
+        }
+      ],
+      "slides": [
+        {
+          "background": "#F8FAFE",
+          "id": "aliasSlot_page",
+          "sceneId": "aliasSlot_scene",
+          "title": "五种方案的单位成本"
+        }
+      ],
+      "themes": [
+        {
+          "accent": "#2455b5",
+          "background": "#ffffff",
+          "chartColors": [
+            "#2455b5",
+            "#1c9980",
+            "#d88642",
+            "#9474b8",
+            "#629fc7"
+          ],
+          "id": "academic",
+          "radius": 12,
+          "shapeFill": "#D7E4FF",
+          "spacing": 24,
+          "styles": {
+            "*": {
+              "color": "#15273f",
+              "fontFamily": "system-ui",
+              "fontSize": 28,
+              "lineHeight": 1.35
+            },
+            "Annotation": {
+              "color": "#566a80",
+              "fontSize": 18,
+              "italic": true
+            },
+            "Body": {
+              "fontSize": 28
+            },
+            "Caption": {
+              "color": "#566a80",
+              "fontSize": 21
+            },
+            "Citation": {
+              "color": "#566a80",
+              "fontSize": 18
+            },
+            "Code": {
+              "fontFamily": "monospace",
+              "fontSize": 22
+            },
+            "Emphasis": {
+              "color": "#2455b5",
+              "fontSize": 31,
+              "fontWeight": 650
+            },
+            "Equation": {
+              "fontSize": 33
+            },
+            "Heading": {
+              "color": "#2455b5",
+              "fontSize": 35,
+              "fontWeight": 700
+            },
+            "Label": {
+              "color": "#2455b5",
+              "fontSize": 20,
+              "fontWeight": 600
+            },
+            "Subtitle": {
+              "color": "#566a80",
+              "fontSize": 32
+            },
+            "Title": {
+              "fontSize": 52,
+              "fontWeight": 700
+            }
+          },
+          "title": "academic"
+        }
+      ]
+    },
+    "en": {
+      "components": [
+        {
+          "fallback": {
+            "kind": "elements",
+            "stepId": ""
+          },
+          "family": "aliasSlot_design",
+          "id": "aliasSlot_design",
+          "name": "Unit cost across five designs",
+          "parameters": [
+            {
+              "bindings": [
+                {
+                  "property": "content",
+                  "slot": "title"
+                }
+              ],
+              "default": "Unit cost across five designs",
+              "id": "heading",
+              "labelEn": "Title",
+              "labelZh": "标题",
+              "type": "text"
+            },
+            {
+              "bindings": [
+                {
+                  "property": "style.color",
+                  "slot": "series"
+                }
+              ],
+              "default": "#2457D6",
+              "id": "accent",
+              "labelEn": "Accent",
+              "labelZh": "强调色",
+              "type": "color"
+            }
+          ],
+          "slots": [
+            "series",
+            "title",
+            "rule",
+            "footer"
+          ],
+          "version": 1
+        }
+      ],
+      "datasets": [
+        {
+          "columns": [
+            {
+              "id": "name",
+              "title": "Name"
+            },
+            {
+              "id": "value",
+              "title": "Value"
+            }
+          ],
+          "id": "aliasSlot_values",
+          "rows": [
+            {
+              "id": "A",
+              "values": {
+                "name": "A",
+                "value": 46
+              }
+            },
+            {
+              "id": "B",
+              "values": {
+                "name": "B",
+                "value": 39
+              }
+            },
+            {
+              "id": "C",
+              "values": {
+                "name": "C",
+                "value": 52
+              }
+            },
+            {
+              "id": "D",
+              "values": {
+                "name": "D",
+                "value": 34
+              }
+            },
+            {
+              "id": "E",
+              "values": {
+                "name": "E",
+                "value": 48
+              }
+            }
+          ],
+          "title": "Unit cost across five designs"
+        }
+      ],
+      "entities": [
+        {
+          "id": "aliasSlot_concept",
+          "name": "Unit cost across five designs",
+          "role": "title",
+          "source": "Illustrative data"
+        }
+      ],
+      "meta": {
+        "themeId": "academic",
+        "title": "Unit cost across five designs",
+        "x-defaultFont": "system-ui"
+      },
+      "scenes": [
+        {
+          "arrangement": "grid",
+          "base": {
+            "elements": [
+              {
+                "content": "TEACHING EXAMPLE    /    ILLUSTRATIVE DATA",
+                "h": 35,
+                "id": "series",
+                "style": {
+                  "color": "#2457D6",
+                  "fontSize": 20,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 66,
+                "y": 44
+              },
+              {
+                "content": "Unit cost across five designs",
+                "h": 74,
+                "id": "title",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 42,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 1160,
+                "x": 64,
+                "y": 95
+              },
+              {
+                "h": 2,
+                "id": "rule",
+                "shape": "rect",
+                "style": {
+                  "bg": "#D7E0EF",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 1148,
+                "x": 66,
+                "y": 181
+              },
+              {
+                "content": "Select a heading to focus. Shift-select two designs to compare.",
+                "h": 67,
+                "id": "footer",
+                "style": {
+                  "color": "#506785",
+                  "fontSize": 23,
+                  "fontWeight": 450
+                },
+                "type": "text",
+                "w": 1150,
+                "x": 66,
+                "y": 617
+              }
+            ]
+          },
+          "id": "aliasSlot_scene",
+          "instances": [
+            {
+              "componentId": "aliasSlot_design",
+              "id": "example",
+              "slots": {
+                "footer": "footer",
+                "rule": "rule",
+                "series": "series",
+                "title": "title"
+              }
+            }
+          ],
+          "linked": true,
+          "mode": "overview",
+          "occurrences": [
+            {
+              "elementId": "title",
+              "entityId": "aliasSlot_concept",
+              "id": "heading"
+            }
+          ],
+          "relations": [],
+          "steps": [],
+          "viewLayout": {
+            "gap": 16,
+            "region": {
+              "h": 357,
+              "w": 1130,
+              "x": 75,
+              "y": 218
+            }
+          },
+          "views": [
+            {
+              "id": "paneA",
+              "sceneId": "aliasSlot_viewA",
+              "title": "Design A"
+            },
+            {
+              "id": "paneB",
+              "sceneId": "aliasSlot_viewB",
+              "title": "Design B"
+            },
+            {
+              "id": "paneC",
+              "sceneId": "aliasSlot_viewC",
+              "title": "Design C"
+            },
+            {
+              "id": "paneD",
+              "sceneId": "aliasSlot_viewD",
+              "title": "Design D"
+            },
+            {
+              "id": "paneE",
+              "sceneId": "aliasSlot_viewE",
+              "title": "Design E"
+            }
+          ]
+        },
+        {
+          "base": {
+            "elements": [
+              {
+                "content": "46",
+                "h": 226,
+                "id": "number",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 147,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 890,
+                "x": 96,
+                "y": 84
+              },
+              {
+                "h": 95,
+                "id": "bar",
+                "shape": "rect",
+                "style": {
+                  "bg": "#2457D6",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 782,
+                "x": 110,
+                "y": 355
+              },
+              {
+                "content": "Cost per unit (CNY)",
+                "h": 90,
+                "id": "units",
+                "style": {
+                  "color": "#506785",
+                  "fontSize": 54,
+                  "fontWeight": 450
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 110,
+                "y": 510
+              }
+            ]
+          },
+          "id": "aliasSlot_viewA",
+          "relations": [
+            {
+              "id": "value",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "text",
+                "property": "content",
+                "rowId": "A"
+              },
+              "targetId": "number",
+              "type": "data"
+            },
+            {
+              "id": "length",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "number",
+                "property": "w",
+                "rowId": "A",
+                "scale": 17
+              },
+              "targetId": "bar",
+              "type": "data"
+            }
+          ],
+          "steps": [],
+          "title": "A"
+        },
+        {
+          "base": {
+            "elements": [
+              {
+                "content": "39",
+                "h": 226,
+                "id": "number",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 147,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 890,
+                "x": 96,
+                "y": 84
+              },
+              {
+                "h": 95,
+                "id": "bar",
+                "shape": "rect",
+                "style": {
+                  "bg": "#137C78",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 663,
+                "x": 110,
+                "y": 355
+              },
+              {
+                "content": "Cost per unit (CNY)",
+                "h": 90,
+                "id": "units",
+                "style": {
+                  "color": "#506785",
+                  "fontSize": 54,
+                  "fontWeight": 450
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 110,
+                "y": 510
+              }
+            ]
+          },
+          "id": "aliasSlot_viewB",
+          "relations": [
+            {
+              "id": "value",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "text",
+                "property": "content",
+                "rowId": "B"
+              },
+              "targetId": "number",
+              "type": "data"
+            },
+            {
+              "id": "length",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "number",
+                "property": "w",
+                "rowId": "B",
+                "scale": 17
+              },
+              "targetId": "bar",
+              "type": "data"
+            }
+          ],
+          "steps": [],
+          "title": "B"
+        },
+        {
+          "base": {
+            "elements": [
+              {
+                "content": "52",
+                "h": 226,
+                "id": "number",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 147,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 890,
+                "x": 96,
+                "y": 84
+              },
+              {
+                "h": 95,
+                "id": "bar",
+                "shape": "rect",
+                "style": {
+                  "bg": "#D04E23",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 884,
+                "x": 110,
+                "y": 355
+              },
+              {
+                "content": "Cost per unit (CNY)",
+                "h": 90,
+                "id": "units",
+                "style": {
+                  "color": "#506785",
+                  "fontSize": 54,
+                  "fontWeight": 450
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 110,
+                "y": 510
+              }
+            ]
+          },
+          "id": "aliasSlot_viewC",
+          "relations": [
+            {
+              "id": "value",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "text",
+                "property": "content",
+                "rowId": "C"
+              },
+              "targetId": "number",
+              "type": "data"
+            },
+            {
+              "id": "length",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "number",
+                "property": "w",
+                "rowId": "C",
+                "scale": 17
+              },
+              "targetId": "bar",
+              "type": "data"
+            }
+          ],
+          "steps": [],
+          "title": "C"
+        },
+        {
+          "base": {
+            "elements": [
+              {
+                "content": "34",
+                "h": 226,
+                "id": "number",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 147,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 890,
+                "x": 96,
+                "y": 84
+              },
+              {
+                "h": 95,
+                "id": "bar",
+                "shape": "rect",
+                "style": {
+                  "bg": "#7952B3",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 578,
+                "x": 110,
+                "y": 355
+              },
+              {
+                "content": "Cost per unit (CNY)",
+                "h": 90,
+                "id": "units",
+                "style": {
+                  "color": "#506785",
+                  "fontSize": 54,
+                  "fontWeight": 450
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 110,
+                "y": 510
+              }
+            ]
+          },
+          "id": "aliasSlot_viewD",
+          "relations": [
+            {
+              "id": "value",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "text",
+                "property": "content",
+                "rowId": "D"
+              },
+              "targetId": "number",
+              "type": "data"
+            },
+            {
+              "id": "length",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "number",
+                "property": "w",
+                "rowId": "D",
+                "scale": 17
+              },
+              "targetId": "bar",
+              "type": "data"
+            }
+          ],
+          "steps": [],
+          "title": "D"
+        },
+        {
+          "base": {
+            "elements": [
+              {
+                "content": "48",
+                "h": 226,
+                "id": "number",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 147,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 890,
+                "x": 96,
+                "y": 84
+              },
+              {
+                "h": 95,
+                "id": "bar",
+                "shape": "rect",
+                "style": {
+                  "bg": "#3D638C",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 816,
+                "x": 110,
+                "y": 355
+              },
+              {
+                "content": "Cost per unit (CNY)",
+                "h": 90,
+                "id": "units",
+                "style": {
+                  "color": "#506785",
+                  "fontSize": 54,
+                  "fontWeight": 450
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 110,
+                "y": 510
+              }
+            ]
+          },
+          "id": "aliasSlot_viewE",
+          "relations": [
+            {
+              "id": "value",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "text",
+                "property": "content",
+                "rowId": "E"
+              },
+              "targetId": "number",
+              "type": "data"
+            },
+            {
+              "id": "length",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "number",
+                "property": "w",
+                "rowId": "E",
+                "scale": 17
+              },
+              "targetId": "bar",
+              "type": "data"
+            }
+          ],
+          "steps": [],
+          "title": "E"
+        }
+      ],
+      "schemaVersion": "2.0.0",
+      "sections": [
+        {
+          "id": "sec1",
+          "slideIds": [
+            "aliasSlot_page"
+          ],
+          "title": ""
+        }
+      ],
+      "slides": [
+        {
+          "background": "#F8FAFE",
+          "id": "aliasSlot_page",
+          "sceneId": "aliasSlot_scene",
+          "title": "Unit cost across five designs"
+        }
+      ],
+      "themes": [
+        {
+          "accent": "#2455b5",
+          "background": "#ffffff",
+          "chartColors": [
+            "#2455b5",
+            "#1c9980",
+            "#d88642",
+            "#9474b8",
+            "#629fc7"
+          ],
+          "id": "academic",
+          "radius": 12,
+          "shapeFill": "#D7E4FF",
+          "spacing": 24,
+          "styles": {
+            "*": {
+              "color": "#15273f",
+              "fontFamily": "system-ui",
+              "fontSize": 28,
+              "lineHeight": 1.35
+            },
+            "Annotation": {
+              "color": "#566a80",
+              "fontSize": 18,
+              "italic": true
+            },
+            "Body": {
+              "fontSize": 28
+            },
+            "Caption": {
+              "color": "#566a80",
+              "fontSize": 21
+            },
+            "Citation": {
+              "color": "#566a80",
+              "fontSize": 18
+            },
+            "Code": {
+              "fontFamily": "monospace",
+              "fontSize": 22
+            },
+            "Emphasis": {
+              "color": "#2455b5",
+              "fontSize": 31,
+              "fontWeight": 650
+            },
+            "Equation": {
+              "fontSize": 33
+            },
+            "Heading": {
+              "color": "#2455b5",
+              "fontSize": 35,
+              "fontWeight": 700
+            },
+            "Label": {
+              "color": "#2455b5",
+              "fontSize": 20,
+              "fontWeight": 600
+            },
+            "Subtitle": {
+              "color": "#566a80",
+              "fontSize": 32
+            },
+            "Title": {
+              "fontSize": 52,
+              "fontWeight": 700
+            }
+          },
+          "title": "academic"
+        }
+      ]
+    }
+  }
+}

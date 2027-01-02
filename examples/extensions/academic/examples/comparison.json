@@ -1,0 +1,1245 @@
+{
+  "format": "dzs.example.v1",
+  "locales": {
+    "zh": {
+      "components": [
+        {
+          "fallback": {
+            "kind": "elements",
+            "stepId": ""
+          },
+          "family": "aliasSlot_design",
+          "id": "aliasSlot_design",
+          "name": "三条线路的平均等候时间",
+          "parameters": [
+            {
+              "bindings": [
+                {
+                  "property": "content",
+                  "slot": "title"
+                }
+              ],
+              "default": "三条线路的平均等候时间",
+              "id": "heading",
+              "labelEn": "Title",
+              "labelZh": "标题",
+              "type": "text"
+            },
+            {
+              "bindings": [
+                {
+                  "property": "style.color",
+                  "slot": "series"
+                }
+              ],
+              "default": "#2457D6",
+              "id": "accent",
+              "labelEn": "Accent",
+              "labelZh": "强调色",
+              "type": "color"
+            }
+          ],
+          "slots": [
+            "series",
+            "title",
+            "rule",
+            "name0",
+            "line0",
+            "val0",
+            "name1",
+            "line1",
+            "val1",
+            "name2",
+            "line2",
+            "val2",
+            "footer"
+          ],
+          "version": 1
+        }
+      ],
+      "datasets": [
+        {
+          "columns": [
+            {
+              "id": "name",
+              "title": "名称"
+            },
+            {
+              "id": "value",
+              "title": "数值"
+            }
+          ],
+          "id": "aliasSlot_values",
+          "rows": [
+            {
+              "id": "line0",
+              "values": {
+                "name": "A",
+                "value": 8
+              }
+            },
+            {
+              "id": "line1",
+              "values": {
+                "name": "B",
+                "value": 15
+              }
+            },
+            {
+              "id": "line2",
+              "values": {
+                "name": "C",
+                "value": 11
+              }
+            }
+          ],
+          "title": "三条线路的平均等候时间"
+        }
+      ],
+      "entities": [
+        {
+          "id": "aliasSlot_concept",
+          "name": "三条线路的平均等候时间",
+          "role": "title",
+          "source": "示意数据"
+        }
+      ],
+      "meta": {
+        "themeId": "academic",
+        "title": "三条线路的平均等候时间",
+        "x-defaultFont": "system-ui"
+      },
+      "scenes": [
+        {
+          "base": {
+            "elements": [
+              {
+                "content": "教学示例　/　示意数据",
+                "h": 35,
+                "id": "series",
+                "style": {
+                  "color": "#2457D6",
+                  "fontSize": 20,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 66,
+                "y": 44
+              },
+              {
+                "content": "三条线路的平均等候时间",
+                "h": 74,
+                "id": "title",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 42,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 1160,
+                "x": 64,
+                "y": 95
+              },
+              {
+                "h": 2,
+                "id": "rule",
+                "shape": "rect",
+                "style": {
+                  "bg": "#D7E0EF",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 1148,
+                "x": 66,
+                "y": 181
+              },
+              {
+                "content": "A",
+                "h": 64,
+                "id": "name0",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 34,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 80,
+                "x": 78,
+                "y": 252
+              },
+              {
+                "h": 65,
+                "id": "line0",
+                "opacity": 0.65,
+                "shape": "rect",
+                "style": {
+                  "bg": "#2457D6",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 392,
+                "x": 170,
+                "y": 247
+              },
+              {
+                "content": "8 分钟",
+                "h": 63,
+                "id": "val0",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 30,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 240,
+                "x": 587,
+                "y": 254
+              },
+              {
+                "content": "B",
+                "h": 64,
+                "id": "name1",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 34,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 80,
+                "x": 78,
+                "y": 368
+              },
+              {
+                "h": 65,
+                "id": "line1",
+                "opacity": 0.65,
+                "shape": "rect",
+                "style": {
+                  "bg": "#D04E23",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 735,
+                "x": 170,
+                "y": 363
+              },
+              {
+                "content": "15 分钟",
+                "h": 63,
+                "id": "val1",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 30,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 240,
+                "x": 930,
+                "y": 370
+              },
+              {
+                "content": "C",
+                "h": 64,
+                "id": "name2",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 34,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 80,
+                "x": 78,
+                "y": 484
+              },
+              {
+                "h": 65,
+                "id": "line2",
+                "opacity": 0.65,
+                "shape": "rect",
+                "style": {
+                  "bg": "#137C78",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 539,
+                "x": 170,
+                "y": 479
+              },
+              {
+                "content": "11 分钟",
+                "h": 63,
+                "id": "val2",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 30,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 240,
+                "x": 734,
+                "y": 486
+              },
+              {
+                "content": "条形长度与平均等候时间成正比，所有线路使用同一刻度。",
+                "h": 67,
+                "id": "footer",
+                "style": {
+                  "color": "#506785",
+                  "fontSize": 23,
+                  "fontWeight": 450
+                },
+                "type": "text",
+                "w": 1150,
+                "x": 66,
+                "y": 617
+              }
+            ]
+          },
+          "beats": [
+            {
+              "entityIds": [
+                "aliasSlot_concept"
+              ],
+              "id": "main",
+              "publicText": "条形长度与平均等候时间成正比，所有线路使用同一刻度。",
+              "stepIds": [
+                "s0",
+                "s1",
+                "s2"
+              ],
+              "title": "三条线路的平均等候时间"
+            }
+          ],
+          "id": "aliasSlot_scene",
+          "instances": [
+            {
+              "componentId": "aliasSlot_design",
+              "id": "example",
+              "slots": {
+                "footer": "footer",
+                "line0": "line0",
+                "line1": "line1",
+                "line2": "line2",
+                "name0": "name0",
+                "name1": "name1",
+                "name2": "name2",
+                "rule": "rule",
+                "series": "series",
+                "title": "title",
+                "val0": "val0",
+                "val1": "val1",
+                "val2": "val2"
+              }
+            }
+          ],
+          "occurrences": [
+            {
+              "elementId": "title",
+              "entityId": "aliasSlot_concept",
+              "id": "heading"
+            }
+          ],
+          "relations": [
+            {
+              "id": "bar0",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "number",
+                "property": "w",
+                "rowId": "line0",
+                "scale": 49
+              },
+              "targetId": "line0",
+              "type": "data"
+            },
+            {
+              "id": "label0",
+              "params": {
+                "dx": 24,
+                "dy": 7,
+                "targetU": 0,
+                "u": 1
+              },
+              "sourceId": "line0",
+              "targetId": "val0",
+              "type": "follow"
+            },
+            {
+              "id": "data_val0",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "text",
+                "property": "content",
+                "rowId": "line0",
+                "suffix": " 分钟"
+              },
+              "targetId": "val0",
+              "type": "data"
+            },
+            {
+              "id": "bar1",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "number",
+                "property": "w",
+                "rowId": "line1",
+                "scale": 49
+              },
+              "targetId": "line1",
+              "type": "data"
+            },
+            {
+              "id": "label1",
+              "params": {
+                "dx": 24,
+                "dy": 7,
+                "targetU": 0,
+                "u": 1
+              },
+              "sourceId": "line1",
+              "targetId": "val1",
+              "type": "follow"
+            },
+            {
+              "id": "data_val1",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "text",
+                "property": "content",
+                "rowId": "line1",
+                "suffix": " 分钟"
+              },
+              "targetId": "val1",
+              "type": "data"
+            },
+            {
+              "id": "bar2",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "number",
+                "property": "w",
+                "rowId": "line2",
+                "scale": 49
+              },
+              "targetId": "line2",
+              "type": "data"
+            },
+            {
+              "id": "label2",
+              "params": {
+                "dx": 24,
+                "dy": 7,
+                "targetU": 0,
+                "u": 1
+              },
+              "sourceId": "line2",
+              "targetId": "val2",
+              "type": "follow"
+            },
+            {
+              "id": "data_val2",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "text",
+                "property": "content",
+                "rowId": "line2",
+                "suffix": " 分钟"
+              },
+              "targetId": "val2",
+              "type": "data"
+            }
+          ],
+          "steps": [
+            {
+              "id": "s0",
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 280,
+                    "type": "morph"
+                  },
+                  "op_id": "focus_line0",
+                  "set": {
+                    "opacity": 1
+                  },
+                  "targetId": "line0"
+                }
+              ],
+              "title": "A"
+            },
+            {
+              "id": "s1",
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 280,
+                    "type": "morph"
+                  },
+                  "op_id": "focus_line1",
+                  "set": {
+                    "opacity": 1
+                  },
+                  "targetId": "line1"
+                }
+              ],
+              "title": "B"
+            },
+            {
+              "id": "s2",
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 280,
+                    "type": "morph"
+                  },
+                  "op_id": "focus_line2",
+                  "set": {
+                    "opacity": 1
+                  },
+                  "targetId": "line2"
+                }
+              ],
+              "title": "C"
+            }
+          ]
+        }
+      ],
+      "schemaVersion": "2.0.0",
+      "sections": [
+        {
+          "id": "sec1",
+          "slideIds": [
+            "aliasSlot_page"
+          ],
+          "title": ""
+        }
+      ],
+      "slides": [
+        {
+          "background": "#F8FAFE",
+          "id": "aliasSlot_page",
+          "sceneId": "aliasSlot_scene",
+          "title": "三条线路的平均等候时间"
+        }
+      ],
+      "themes": [
+        {
+          "accent": "#2455b5",
+          "background": "#ffffff",
+          "chartColors": [
+            "#2455b5",
+            "#1c9980",
+            "#d88642",
+            "#9474b8",
+            "#629fc7"
+          ],
+          "id": "academic",
+          "radius": 12,
+          "shapeFill": "#D7E4FF",
+          "spacing": 24,
+          "styles": {
+            "*": {
+              "color": "#15273f",
+              "fontFamily": "system-ui",
+              "fontSize": 28,
+              "lineHeight": 1.35
+            },
+            "Annotation": {
+              "color": "#566a80",
+              "fontSize": 18,
+              "italic": true
+            },
+            "Body": {
+              "fontSize": 28
+            },
+            "Caption": {
+              "color": "#566a80",
+              "fontSize": 21
+            },
+            "Citation": {
+              "color": "#566a80",
+              "fontSize": 18
+            },
+            "Code": {
+              "fontFamily": "monospace",
+              "fontSize": 22
+            },
+            "Emphasis": {
+              "color": "#2455b5",
+              "fontSize": 31,
+              "fontWeight": 650
+            },
+            "Equation": {
+              "fontSize": 33
+            },
+            "Heading": {
+              "color": "#2455b5",
+              "fontSize": 35,
+              "fontWeight": 700
+            },
+            "Label": {
+              "color": "#2455b5",
+              "fontSize": 20,
+              "fontWeight": 600
+            },
+            "Subtitle": {
+              "color": "#566a80",
+              "fontSize": 32
+            },
+            "Title": {
+              "fontSize": 52,
+              "fontWeight": 700
+            }
+          },
+          "title": "academic"
+        }
+      ]
+    },
+    "en": {
+      "components": [
+        {
+          "fallback": {
+            "kind": "elements",
+            "stepId": ""
+          },
+          "family": "aliasSlot_design",
+          "id": "aliasSlot_design",
+          "name": "Average wait by transit line",
+          "parameters": [
+            {
+              "bindings": [
+                {
+                  "property": "content",
+                  "slot": "title"
+                }
+              ],
+              "default": "Average wait by transit line",
+              "id": "heading",
+              "labelEn": "Title",
+              "labelZh": "标题",
+              "type": "text"
+            },
+            {
+              "bindings": [
+                {
+                  "property": "style.color",
+                  "slot": "series"
+                }
+              ],
+              "default": "#2457D6",
+              "id": "accent",
+              "labelEn": "Accent",
+              "labelZh": "强调色",
+              "type": "color"
+            }
+          ],
+          "slots": [
+            "series",
+            "title",
+            "rule",
+            "name0",
+            "line0",
+            "val0",
+            "name1",
+            "line1",
+            "val1",
+            "name2",
+            "line2",
+            "val2",
+            "footer"
+          ],
+          "version": 1
+        }
+      ],
+      "datasets": [
+        {
+          "columns": [
+            {
+              "id": "name",
+              "title": "Name"
+            },
+            {
+              "id": "value",
+              "title": "Value"
+            }
+          ],
+          "id": "aliasSlot_values",
+          "rows": [
+            {
+              "id": "line0",
+              "values": {
+                "name": "A",
+                "value": 8
+              }
+            },
+            {
+              "id": "line1",
+              "values": {
+                "name": "B",
+                "value": 15
+              }
+            },
+            {
+              "id": "line2",
+              "values": {
+                "name": "C",
+                "value": 11
+              }
+            }
+          ],
+          "title": "Average wait by transit line"
+        }
+      ],
+      "entities": [
+        {
+          "id": "aliasSlot_concept",
+          "name": "Average wait by transit line",
+          "role": "title",
+          "source": "Illustrative data"
+        }
+      ],
+      "meta": {
+        "themeId": "academic",
+        "title": "Average wait by transit line",
+        "x-defaultFont": "system-ui"
+      },
+      "scenes": [
+        {
+          "base": {
+            "elements": [
+              {
+                "content": "TEACHING EXAMPLE    /    ILLUSTRATIVE DATA",
+                "h": 35,
+                "id": "series",
+                "style": {
+                  "color": "#2457D6",
+                  "fontSize": 20,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 66,
+                "y": 44
+              },
+              {
+                "content": "Average wait by transit line",
+                "h": 74,
+                "id": "title",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 42,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 1160,
+                "x": 64,
+                "y": 95
+              },
+              {
+                "h": 2,
+                "id": "rule",
+                "shape": "rect",
+                "style": {
+                  "bg": "#D7E0EF",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 1148,
+                "x": 66,
+                "y": 181
+              },
+              {
+                "content": "A",
+                "h": 64,
+                "id": "name0",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 34,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 80,
+                "x": 78,
+                "y": 252
+              },
+              {
+                "h": 65,
+                "id": "line0",
+                "opacity": 0.65,
+                "shape": "rect",
+                "style": {
+                  "bg": "#2457D6",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 392,
+                "x": 170,
+                "y": 247
+              },
+              {
+                "content": "8 min",
+                "h": 63,
+                "id": "val0",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 30,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 240,
+                "x": 587,
+                "y": 254
+              },
+              {
+                "content": "B",
+                "h": 64,
+                "id": "name1",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 34,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 80,
+                "x": 78,
+                "y": 368
+              },
+              {
+                "h": 65,
+                "id": "line1",
+                "opacity": 0.65,
+                "shape": "rect",
+                "style": {
+                  "bg": "#D04E23",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 735,
+                "x": 170,
+                "y": 363
+              },
+              {
+                "content": "15 min",
+                "h": 63,
+                "id": "val1",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 30,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 240,
+                "x": 930,
+                "y": 370
+              },
+              {
+                "content": "C",
+                "h": 64,
+                "id": "name2",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 34,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 80,
+                "x": 78,
+                "y": 484
+              },
+              {
+                "h": 65,
+                "id": "line2",
+                "opacity": 0.65,
+                "shape": "rect",
+                "style": {
+                  "bg": "#137C78",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 539,
+                "x": 170,
+                "y": 479
+              },
+              {
+                "content": "11 min",
+                "h": 63,
+                "id": "val2",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 30,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 240,
+                "x": 734,
+                "y": 486
+              },
+              {
+                "content": "All bars use the same scale. A longer bar means a longer wait.",
+                "h": 67,
+                "id": "footer",
+                "style": {
+                  "color": "#506785",
+                  "fontSize": 23,
+                  "fontWeight": 450
+                },
+                "type": "text",
+                "w": 1150,
+                "x": 66,
+                "y": 617
+              }
+            ]
+          },
+          "beats": [
+            {
+              "entityIds": [
+                "aliasSlot_concept"
+              ],
+              "id": "main",
+              "publicText": "All bars use the same scale. A longer bar means a longer wait.",
+              "stepIds": [
+                "s0",
+                "s1",
+                "s2"
+              ],
+              "title": "Average wait by transit line"
+            }
+          ],
+          "id": "aliasSlot_scene",
+          "instances": [
+            {
+              "componentId": "aliasSlot_design",
+              "id": "example",
+              "slots": {
+                "footer": "footer",
+                "line0": "line0",
+                "line1": "line1",
+                "line2": "line2",
+                "name0": "name0",
+                "name1": "name1",
+                "name2": "name2",
+                "rule": "rule",
+                "series": "series",
+                "title": "title",
+                "val0": "val0",
+                "val1": "val1",
+                "val2": "val2"
+              }
+            }
+          ],
+          "occurrences": [
+            {
+              "elementId": "title",
+              "entityId": "aliasSlot_concept",
+              "id": "heading"
+            }
+          ],
+          "relations": [
+            {
+              "id": "bar0",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "number",
+                "property": "w",
+                "rowId": "line0",
+                "scale": 49
+              },
+              "targetId": "line0",
+              "type": "data"
+            },
+            {
+              "id": "label0",
+              "params": {
+                "dx": 24,
+                "dy": 7,
+                "targetU": 0,
+                "u": 1
+              },
+              "sourceId": "line0",
+              "targetId": "val0",
+              "type": "follow"
+            },
+            {
+              "id": "data_val0",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "text",
+                "property": "content",
+                "rowId": "line0",
+                "suffix": " min"
+              },
+              "targetId": "val0",
+              "type": "data"
+            },
+            {
+              "id": "bar1",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "number",
+                "property": "w",
+                "rowId": "line1",
+                "scale": 49
+              },
+              "targetId": "line1",
+              "type": "data"
+            },
+            {
+              "id": "label1",
+              "params": {
+                "dx": 24,
+                "dy": 7,
+                "targetU": 0,
+                "u": 1
+              },
+              "sourceId": "line1",
+              "targetId": "val1",
+              "type": "follow"
+            },
+            {
+              "id": "data_val1",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "text",
+                "property": "content",
+                "rowId": "line1",
+                "suffix": " min"
+              },
+              "targetId": "val1",
+              "type": "data"
+            },
+            {
+              "id": "bar2",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "number",
+                "property": "w",
+                "rowId": "line2",
+                "scale": 49
+              },
+              "targetId": "line2",
+              "type": "data"
+            },
+            {
+              "id": "label2",
+              "params": {
+                "dx": 24,
+                "dy": 7,
+                "targetU": 0,
+                "u": 1
+              },
+              "sourceId": "line2",
+              "targetId": "val2",
+              "type": "follow"
+            },
+            {
+              "id": "data_val2",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "text",
+                "property": "content",
+                "rowId": "line2",
+                "suffix": " min"
+              },
+              "targetId": "val2",
+              "type": "data"
+            }
+          ],
+          "steps": [
+            {
+              "id": "s0",
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 280,
+                    "type": "morph"
+                  },
+                  "op_id": "focus_line0",
+                  "set": {
+                    "opacity": 1
+                  },
+                  "targetId": "line0"
+                }
+              ],
+              "title": "A"
+            },
+            {
+              "id": "s1",
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 280,
+                    "type": "morph"
+                  },
+                  "op_id": "focus_line1",
+                  "set": {
+                    "opacity": 1
+                  },
+                  "targetId": "line1"
+                }
+              ],
+              "title": "B"
+            },
+            {
+              "id": "s2",
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 280,
+                    "type": "morph"
+                  },
+                  "op_id": "focus_line2",
+                  "set": {
+                    "opacity": 1
+                  },
+                  "targetId": "line2"
+                }
+              ],
+              "title": "C"
+            }
+          ]
+        }
+      ],
+      "schemaVersion": "2.0.0",
+      "sections": [
+        {
+          "id": "sec1",
+          "slideIds": [
+            "aliasSlot_page"
+          ],
+          "title": ""
+        }
+      ],
+      "slides": [
+        {
+          "background": "#F8FAFE",
+          "id": "aliasSlot_page",
+          "sceneId": "aliasSlot_scene",
+          "title": "Average wait by transit line"
+        }
+      ],
+      "themes": [
+        {
+          "accent": "#2455b5",
+          "background": "#ffffff",
+          "chartColors": [
+            "#2455b5",
+            "#1c9980",
+            "#d88642",
+            "#9474b8",
+            "#629fc7"
+          ],
+          "id": "academic",
+          "radius": 12,
+          "shapeFill": "#D7E4FF",
+          "spacing": 24,
+          "styles": {
+            "*": {
+              "color": "#15273f",
+              "fontFamily": "system-ui",
+              "fontSize": 28,
+              "lineHeight": 1.35
+            },
+            "Annotation": {
+              "color": "#566a80",
+              "fontSize": 18,
+              "italic": true
+            },
+            "Body": {
+              "fontSize": 28
+            },
+            "Caption": {
+              "color": "#566a80",
+              "fontSize": 21
+            },
+            "Citation": {
+              "color": "#566a80",
+              "fontSize": 18
+            },
+            "Code": {
+              "fontFamily": "monospace",
+              "fontSize": 22
+            },
+            "Emphasis": {
+              "color": "#2455b5",
+              "fontSize": 31,
+              "fontWeight": 650
+            },
+            "Equation": {
+              "fontSize": 33
+            },
+            "Heading": {
+              "color": "#2455b5",
+              "fontSize": 35,
+              "fontWeight": 700
+            },
+            "Label": {
+              "color": "#2455b5",
+              "fontSize": 20,
+              "fontWeight": 600
+            },
+            "Subtitle": {
+              "color": "#566a80",
+              "fontSize": 32
+            },
+            "Title": {
+              "fontSize": 52,
+              "fontWeight": 700
+            }
+          },
+          "title": "academic"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,159 @@
+{
+  "type": "object",
+  "properties": {
+    "ink": {
+      "type": "string",
+      "title": "正文颜色",
+      "default": "#123535",
+      "minLength": 1,
+      "maxLength": 9
+    },
+    "accent": {
+      "type": "string",
+      "title": "重点颜色",
+      "default": "#006F61",
+      "minLength": 1,
+      "maxLength": 9
+    },
+    "contrast": {
+      "type": "string",
+      "title": "对照颜色",
+      "default": "#A6411D",
+      "minLength": 1,
+      "maxLength": 9
+    },
+    "secondary": {
+      "type": "string",
+      "title": "辅助文字颜色",
+      "default": "#456560",
+      "minLength": 1,
+      "maxLength": 9
+    },
+    "paper": {
+      "type": "string",
+      "title": "底色",
+      "default": "#F8FAF6",
+      "minLength": 1,
+      "maxLength": 9
+    },
+    "surface": {
+      "type": "string",
+      "title": "色块填充",
+      "default": "#E4EEEA",
+      "minLength": 1,
+      "maxLength": 9
+    },
+    "title": {
+      "type": "string",
+      "title": "标题",
+      "default": "合并请求后，小任务的等待时间缩短",
+      "minLength": 1,
+      "maxLength": 27
+    },
+    "section": {
+      "type": "string",
+      "title": "栏目",
+      "default": "论文解读    /    核心发现",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "tag": {
+      "type": "string",
+      "title": "页签",
+      "default": "示例    /    01",
+      "minLength": 1,
+      "maxLength": 14
+    },
+    "source": {
+      "type": "string",
+      "title": "来源与单位",
+      "default": "教学用合成数据  ·  同一台设备，40 对小任务，计时单位为毫秒",
+      "minLength": 1,
+      "maxLength": 54
+    },
+    "measure": {
+      "type": "string",
+      "title": "指标",
+      "default": "等待时间中位数",
+      "minLength": 1,
+      "maxLength": 16
+    },
+    "result": {
+      "type": "string",
+      "title": "主要结果",
+      "default": "−42%",
+      "minLength": 1,
+      "maxLength": 7
+    },
+    "context": {
+      "type": "string",
+      "title": "比较对象",
+      "default": "从 50 ms 降至 29 ms",
+      "minLength": 1,
+      "maxLength": 22
+    },
+    "design": {
+      "type": "string",
+      "title": "研究设计",
+      "default": "同一批任务各运行两次",
+      "minLength": 1,
+      "maxLength": 20
+    },
+    "designNote": {
+      "type": "string",
+      "title": "研究设计补充",
+      "default": "一次逐条提交，一次合并提交。",
+      "minLength": 1,
+      "maxLength": 45
+    },
+    "evidence": {
+      "type": "string",
+      "title": "证据",
+      "default": "33 对任务的等待时间缩短",
+      "minLength": 1,
+      "maxLength": 20
+    },
+    "evidenceNote": {
+      "type": "string",
+      "title": "证据补充",
+      "default": "其余 7 对持平或变慢。",
+      "minLength": 1,
+      "maxLength": 45
+    },
+    "boundary": {
+      "type": "string",
+      "title": "局限",
+      "default": "实验只覆盖短任务",
+      "minLength": 1,
+      "maxLength": 20
+    },
+    "boundaryNote": {
+      "type": "string",
+      "title": "局限补充",
+      "default": "大任务的处理时间可能抵消排队收益。",
+      "minLength": 1,
+      "maxLength": 45
+    }
+  },
+  "required": [
+    "ink",
+    "accent",
+    "contrast",
+    "secondary",
+    "paper",
+    "surface",
+    "title",
+    "section",
+    "tag",
+    "source",
+    "measure",
+    "result",
+    "context",
+    "design",
+    "designNote",
+    "evidence",
+    "evidenceNote",
+    "boundary",
+    "boundaryNote"
+  ]
+}

@@ -1,0 +1,763 @@
+{
+  "schemaVersion": "1.0.0",
+  "meta": {
+    "title": "图的广度优先遍历",
+    "viewport": {
+      "width": 1280,
+      "height": 720
+    },
+    "fps": 60
+  },
+  "base": {
+    "elements": [
+      {
+        "id": "stripe",
+        "type": "shape",
+        "shape": "pill",
+        "x": 72,
+        "y": 64,
+        "w": 8,
+        "h": 26,
+        "text": "",
+        "style": {
+          "bg": "#385CDD"
+        }
+      },
+      {
+        "id": "series",
+        "type": "text",
+        "x": 96,
+        "y": 58,
+        "w": 750,
+        "h": 38,
+        "content": "图算法　 /　 GRAPH TRAVERSAL",
+        "style": {
+          "fontSize": 18,
+          "color": "#3659CA",
+          "fontWeight": 650,
+          "letterSpacing": 2
+        }
+      },
+      {
+        "id": "title",
+        "type": "text",
+        "x": 68,
+        "y": 108,
+        "w": 1182,
+        "h": 90,
+        "content": "广度优先遍历",
+        "style": {
+          "fontSize": 64,
+          "color": "#132342",
+          "fontWeight": 700
+        }
+      },
+      {
+        "id": "subtitle",
+        "type": "text",
+        "x": 73,
+        "y": 204,
+        "w": 1090,
+        "h": 46,
+        "content": "从起点 A 出发，先访问同一层的节点，再前往下一层。",
+        "style": {
+          "fontSize": 27,
+          "color": "#52647D",
+          "fontWeight": 400
+        }
+      },
+      {
+        "id": "diagram",
+        "type": "shape",
+        "shape": "rect",
+        "x": 70,
+        "y": 284,
+        "w": 739,
+        "h": 362,
+        "text": "",
+        "style": {
+          "bg": "#F3F6FC",
+          "radius": 26
+        }
+      },
+      {
+        "id": "diagramTitle",
+        "type": "text",
+        "x": 102,
+        "y": 306,
+        "w": 500,
+        "h": 35,
+        "content": "访问顺序",
+        "style": {
+          "fontSize": 20,
+          "color": "#506586",
+          "fontWeight": 600
+        }
+      },
+      {
+        "id": "A",
+        "type": "shape",
+        "shape": "ellipse",
+        "x": 150,
+        "y": 423,
+        "w": 92,
+        "h": 92,
+        "text": "A",
+        "style": {
+          "bg": "#355BE1",
+          "fontSize": 36,
+          "fontWeight": 650,
+          "color": "#ffffff",
+          "border": "#355BE1",
+          "borderWidth": 3,
+          "shadow": "sm"
+        }
+      },
+      {
+        "id": "B",
+        "type": "shape",
+        "shape": "ellipse",
+        "x": 368,
+        "y": 344,
+        "w": 92,
+        "h": 92,
+        "text": "B",
+        "style": {
+          "bg": "#ffffff",
+          "fontSize": 36,
+          "fontWeight": 650,
+          "color": "#2A3D62",
+          "border": "#CFDBEF",
+          "borderWidth": 3,
+          "shadow": "sm"
+        }
+      },
+      {
+        "id": "C",
+        "type": "shape",
+        "shape": "ellipse",
+        "x": 368,
+        "y": 510,
+        "w": 92,
+        "h": 92,
+        "text": "C",
+        "style": {
+          "bg": "#ffffff",
+          "fontSize": 36,
+          "fontWeight": 650,
+          "color": "#2A3D62",
+          "border": "#CFDBEF",
+          "borderWidth": 3,
+          "shadow": "sm"
+        }
+      },
+      {
+        "id": "D",
+        "type": "shape",
+        "shape": "ellipse",
+        "x": 600,
+        "y": 344,
+        "w": 92,
+        "h": 92,
+        "text": "D",
+        "style": {
+          "bg": "#ffffff",
+          "fontSize": 36,
+          "fontWeight": 650,
+          "color": "#2A3D62",
+          "border": "#CFDBEF",
+          "borderWidth": 3,
+          "shadow": "sm"
+        }
+      },
+      {
+        "id": "E",
+        "type": "shape",
+        "shape": "ellipse",
+        "x": 600,
+        "y": 510,
+        "w": 92,
+        "h": 92,
+        "text": "E",
+        "style": {
+          "bg": "#ffffff",
+          "fontSize": 36,
+          "fontWeight": 650,
+          "color": "#2A3D62",
+          "border": "#CFDBEF",
+          "borderWidth": 3,
+          "shadow": "sm"
+        }
+      },
+      {
+        "id": "arcAB",
+        "type": "edge",
+        "from": "A",
+        "to": "B",
+        "style": {
+          "color": "#A9BAD8",
+          "strokeWidth": 4
+        }
+      },
+      {
+        "id": "arcAC",
+        "type": "edge",
+        "from": "A",
+        "to": "C",
+        "style": {
+          "color": "#A9BAD8",
+          "strokeWidth": 4
+        }
+      },
+      {
+        "id": "arcBD",
+        "type": "edge",
+        "from": "B",
+        "to": "D",
+        "style": {
+          "color": "#A9BAD8",
+          "strokeWidth": 4
+        }
+      },
+      {
+        "id": "arcCE",
+        "type": "edge",
+        "from": "C",
+        "to": "E",
+        "style": {
+          "color": "#A9BAD8",
+          "strokeWidth": 4
+        }
+      },
+      {
+        "id": "right",
+        "type": "shape",
+        "shape": "rect",
+        "x": 837,
+        "y": 284,
+        "w": 373,
+        "h": 362,
+        "text": "",
+        "style": {
+          "bg": "#15294E",
+          "radius": 26
+        }
+      },
+      {
+        "id": "queue",
+        "type": "text",
+        "x": 876,
+        "y": 320,
+        "w": 297,
+        "h": 42,
+        "content": "队列　<span style=\"color:#93aedb\">QUEUE</span>",
+        "style": {
+          "fontSize": 23,
+          "color": "#ffffff",
+          "fontWeight": 600
+        }
+      },
+      {
+        "id": "rule",
+        "type": "shape",
+        "shape": "rect",
+        "x": 876,
+        "y": 384,
+        "w": 294,
+        "h": 2,
+        "text": "",
+        "style": {
+          "bg": "#304568"
+        }
+      },
+      {
+        "id": "slot0",
+        "type": "shape",
+        "shape": "rect",
+        "x": 876,
+        "y": 410,
+        "w": 88,
+        "h": 78,
+        "text": "A",
+        "style": {
+          "bg": "#6BE0C4",
+          "fontSize": 31,
+          "fontWeight": 650,
+          "color": "#11294C",
+          "radius": 14
+        }
+      },
+      {
+        "id": "slot1",
+        "type": "shape",
+        "shape": "rect",
+        "x": 978,
+        "y": 410,
+        "w": 88,
+        "h": 78,
+        "text": "",
+        "style": {
+          "bg": "#233B63",
+          "fontSize": 31,
+          "fontWeight": 650,
+          "color": "#11294C",
+          "radius": 14
+        }
+      },
+      {
+        "id": "slot2",
+        "type": "shape",
+        "shape": "rect",
+        "x": 1080,
+        "y": 410,
+        "w": 88,
+        "h": 78,
+        "text": "",
+        "style": {
+          "bg": "#233B63",
+          "fontSize": 31,
+          "fontWeight": 650,
+          "color": "#11294C",
+          "radius": 14
+        }
+      },
+      {
+        "id": "hint",
+        "type": "text",
+        "x": 877,
+        "y": 522,
+        "w": 288,
+        "h": 88,
+        "content": "起点 A 入队。<br>等待访问它的邻居。",
+        "style": {
+          "fontSize": 23,
+          "color": "#E1EAFB",
+          "fontWeight": 400
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "id": "step_1",
+      "title": "展开起点 A",
+      "note": "观察 **A** 的两条出边。把 B 和 C 依次放入队列。",
+      "ops": [
+        {
+          "op_id": "op_1",
+          "action": "update",
+          "targetId": "hint",
+          "at": 0,
+          "set": {
+            "content": "访问 A 的邻居。<br>B、C 按顺序入队。"
+          },
+          "anim": {
+            "type": "morph",
+            "duration": 550
+          }
+        },
+        {
+          "op_id": "op_2",
+          "action": "update",
+          "targetId": "slot0",
+          "at": 0,
+          "set": {
+            "text": "B",
+            "style": {
+              "bg": "#6BE0C4"
+            }
+          },
+          "anim": {
+            "type": "morph",
+            "duration": 550
+          }
+        },
+        {
+          "op_id": "op_3",
+          "action": "update",
+          "targetId": "slot1",
+          "at": 0,
+          "set": {
+            "text": "C",
+            "style": {
+              "bg": "#6BE0C4"
+            }
+          },
+          "anim": {
+            "type": "morph",
+            "duration": 550
+          }
+        },
+        {
+          "op_id": "op_4",
+          "action": "update",
+          "targetId": "slot2",
+          "at": 0,
+          "set": {
+            "text": "",
+            "style": {
+              "bg": "#233B63"
+            }
+          },
+          "anim": {
+            "type": "morph",
+            "duration": 550
+          }
+        },
+        {
+          "op_id": "op_5",
+          "action": "update",
+          "targetId": "B",
+          "at": 0,
+          "set": {
+            "style": {
+              "bg": "#355BE1",
+              "color": "#ffffff",
+              "border": "#355BE1"
+            }
+          },
+          "anim": {
+            "type": "highlight",
+            "duration": 550
+          }
+        },
+        {
+          "op_id": "op_6",
+          "action": "update",
+          "targetId": "C",
+          "at": 180,
+          "set": {
+            "style": {
+              "bg": "#355BE1",
+              "color": "#ffffff",
+              "border": "#355BE1"
+            }
+          },
+          "anim": {
+            "type": "highlight",
+            "duration": 550
+          }
+        },
+        {
+          "op_id": "op_7",
+          "action": "update",
+          "targetId": "arcAB",
+          "at": 0,
+          "set": {
+            "style": {
+              "color": "#345BDE"
+            }
+          },
+          "anim": {
+            "type": "morph",
+            "duration": 550
+          }
+        },
+        {
+          "op_id": "op_8",
+          "action": "update",
+          "targetId": "arcAC",
+          "at": 0,
+          "set": {
+            "style": {
+              "color": "#345BDE"
+            }
+          },
+          "anim": {
+            "type": "morph",
+            "duration": 550
+          }
+        }
+      ]
+    },
+    {
+      "id": "step_2",
+      "title": "访问 B",
+      "note": "取出队首 **B**。还有哪些节点没有被发现？",
+      "ops": [
+        {
+          "op_id": "op_9",
+          "action": "update",
+          "targetId": "hint",
+          "at": 0,
+          "set": {
+            "content": "B 出队。<br>把 D 加到队尾。"
+          },
+          "anim": {
+            "type": "morph",
+            "duration": 550
+          }
+        },
+        {
+          "op_id": "op_10",
+          "action": "update",
+          "targetId": "slot0",
+          "at": 0,
+          "set": {
+            "text": "C",
+            "style": {
+              "bg": "#6BE0C4"
+            }
+          },
+          "anim": {
+            "type": "morph",
+            "duration": 550
+          }
+        },
+        {
+          "op_id": "op_11",
+          "action": "update",
+          "targetId": "slot1",
+          "at": 0,
+          "set": {
+            "text": "D",
+            "style": {
+              "bg": "#6BE0C4"
+            }
+          },
+          "anim": {
+            "type": "morph",
+            "duration": 550
+          }
+        },
+        {
+          "op_id": "op_12",
+          "action": "update",
+          "targetId": "slot2",
+          "at": 0,
+          "set": {
+            "text": "",
+            "style": {
+              "bg": "#233B63"
+            }
+          },
+          "anim": {
+            "type": "morph",
+            "duration": 550
+          }
+        },
+        {
+          "op_id": "op_13",
+          "action": "update",
+          "targetId": "D",
+          "at": 0,
+          "set": {
+            "style": {
+              "bg": "#355BE1",
+              "color": "#ffffff",
+              "border": "#355BE1"
+            }
+          },
+          "anim": {
+            "type": "highlight",
+            "duration": 550
+          }
+        },
+        {
+          "op_id": "op_14",
+          "action": "update",
+          "targetId": "arcBD",
+          "at": 0,
+          "set": {
+            "style": {
+              "color": "#345BDE"
+            }
+          },
+          "anim": {
+            "type": "morph",
+            "duration": 550
+          }
+        }
+      ]
+    },
+    {
+      "id": "step_3",
+      "title": "访问 C",
+      "note": "取出 **C**。第二层的两个节点现在都在队列里。",
+      "ops": [
+        {
+          "op_id": "op_15",
+          "action": "update",
+          "targetId": "hint",
+          "at": 0,
+          "set": {
+            "content": "C 出队。<br>把 E 加到队尾。"
+          },
+          "anim": {
+            "type": "morph",
+            "duration": 550
+          }
+        },
+        {
+          "op_id": "op_16",
+          "action": "update",
+          "targetId": "slot0",
+          "at": 0,
+          "set": {
+            "text": "D",
+            "style": {
+              "bg": "#6BE0C4"
+            }
+          },
+          "anim": {
+            "type": "morph",
+            "duration": 550
+          }
+        },
+        {
+          "op_id": "op_17",
+          "action": "update",
+          "targetId": "slot1",
+          "at": 0,
+          "set": {
+            "text": "E",
+            "style": {
+              "bg": "#6BE0C4"
+            }
+          },
+          "anim": {
+            "type": "morph",
+            "duration": 550
+          }
+        },
+        {
+          "op_id": "op_18",
+          "action": "update",
+          "targetId": "slot2",
+          "at": 0,
+          "set": {
+            "text": "",
+            "style": {
+              "bg": "#233B63"
+            }
+          },
+          "anim": {
+            "type": "morph",
+            "duration": 550
+          }
+        },
+        {
+          "op_id": "op_19",
+          "action": "update",
+          "targetId": "E",
+          "at": 0,
+          "set": {
+            "style": {
+              "bg": "#355BE1",
+              "color": "#ffffff",
+              "border": "#355BE1"
+            }
+          },
+          "anim": {
+            "type": "highlight",
+            "duration": 550
+          }
+        },
+        {
+          "op_id": "op_20",
+          "action": "update",
+          "targetId": "arcCE",
+          "at": 0,
+          "set": {
+            "style": {
+              "color": "#345BDE"
+            }
+          },
+          "anim": {
+            "type": "morph",
+            "duration": 550
+          }
+        }
+      ]
+    },
+    {
+      "id": "step_4",
+      "title": "完成遍历",
+      "note": "按顺序读出 **A → B → C → D → E**。",
+      "ops": [
+        {
+          "op_id": "op_21",
+          "action": "update",
+          "targetId": "hint",
+          "at": 0,
+          "set": {
+            "content": "队列已空。<br>所有节点均已访问。"
+          },
+          "anim": {
+            "type": "morph",
+            "duration": 550
+          }
+        },
+        {
+          "op_id": "op_22",
+          "action": "update",
+          "targetId": "slot0",
+          "at": 0,
+          "set": {
+            "text": "",
+            "style": {
+              "bg": "#233B63"
+            }
+          },
+          "anim": {
+            "type": "morph",
+            "duration": 550
+          }
+        },
+        {
+          "op_id": "op_23",
+          "action": "update",
+          "targetId": "slot1",
+          "at": 0,
+          "set": {
+            "text": "",
+            "style": {
+              "bg": "#233B63"
+            }
+          },
+          "anim": {
+            "type": "morph",
+            "duration": 550
+          }
+        },
+        {
+          "op_id": "op_24",
+          "action": "update",
+          "targetId": "slot2",
+          "at": 0,
+          "set": {
+            "text": "",
+            "style": {
+              "bg": "#233B63"
+            }
+          },
+          "anim": {
+            "type": "morph",
+            "duration": 550
+          }
+        },
+        {
+          "op_id": "overview",
+          "action": "camera",
+          "at": 0,
+          "scope": "step-only",
+          "to": {
+            "zoom": 1.36,
+            "x": 473,
+            "y": 418,
+            "tiltX": 16
+          },
+          "anim": {
+            "type": "camera3d"
+          }
+        }
+      ]
+    },
+    {
+      "id": "step_5",
+      "title": "回顾访问顺序",
+      "note": "回到总览，确认队列为空。",
+      "ops": []
+    }
+  ]
+}

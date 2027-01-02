@@ -1,0 +1,159 @@
+{
+  "type": "object",
+  "properties": {
+    "ink": {
+      "type": "string",
+      "title": "正文颜色",
+      "default": "#123535",
+      "minLength": 1,
+      "maxLength": 9
+    },
+    "accent": {
+      "type": "string",
+      "title": "重点颜色",
+      "default": "#006F61",
+      "minLength": 1,
+      "maxLength": 9
+    },
+    "contrast": {
+      "type": "string",
+      "title": "对照颜色",
+      "default": "#A6411D",
+      "minLength": 1,
+      "maxLength": 9
+    },
+    "secondary": {
+      "type": "string",
+      "title": "辅助文字颜色",
+      "default": "#456560",
+      "minLength": 1,
+      "maxLength": 9
+    },
+    "paper": {
+      "type": "string",
+      "title": "底色",
+      "default": "#F8FAF6",
+      "minLength": 1,
+      "maxLength": 9
+    },
+    "surface": {
+      "type": "string",
+      "title": "色块填充",
+      "default": "#E4EEEA",
+      "minLength": 1,
+      "maxLength": 9
+    },
+    "title": {
+      "type": "string",
+      "title": "标题",
+      "default": "两种提交方式的取舍",
+      "minLength": 1,
+      "maxLength": 27
+    },
+    "section": {
+      "type": "string",
+      "title": "栏目",
+      "default": "方法比较    /    对照设计",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "tag": {
+      "type": "string",
+      "title": "页签",
+      "default": "示例    /    02",
+      "minLength": 1,
+      "maxLength": 14
+    },
+    "source": {
+      "type": "string",
+      "title": "来源与单位",
+      "default": "教学用合成数据  ·  同一台设备，40 对小任务，计时单位为毫秒",
+      "minLength": 1,
+      "maxLength": 54
+    },
+    "a": {
+      "type": "string",
+      "title": "方法 A 名称",
+      "default": "逐条提交",
+      "minLength": 1,
+      "maxLength": 15
+    },
+    "a0": {
+      "type": "string",
+      "title": "方法 A 操作",
+      "default": "每来一个任务，发送一次请求",
+      "minLength": 1,
+      "maxLength": 20
+    },
+    "a1": {
+      "type": "string",
+      "title": "方法 A 优势",
+      "default": "无需等待同一批的其他任务。",
+      "minLength": 1,
+      "maxLength": 20
+    },
+    "a2": {
+      "type": "string",
+      "title": "方法 A 代价",
+      "default": "请求频繁，队列更长。",
+      "minLength": 1,
+      "maxLength": 20
+    },
+    "b": {
+      "type": "string",
+      "title": "方法 B 名称",
+      "default": "合并提交",
+      "minLength": 1,
+      "maxLength": 15
+    },
+    "b0": {
+      "type": "string",
+      "title": "方法 B 操作",
+      "default": "凑齐一批任务后发送一次请求",
+      "minLength": 1,
+      "maxLength": 20
+    },
+    "b1": {
+      "type": "string",
+      "title": "方法 B 优势",
+      "default": "减少往返，降低排队开销。",
+      "minLength": 1,
+      "maxLength": 20
+    },
+    "b2": {
+      "type": "string",
+      "title": "方法 B 代价",
+      "default": "任务稀疏时，凑批会带来等待。",
+      "minLength": 1,
+      "maxLength": 20
+    },
+    "choice": {
+      "type": "string",
+      "title": "选择依据",
+      "default": "高并发时优先合并，低负载时设置最长等待时间。",
+      "minLength": 1,
+      "maxLength": 41
+    }
+  },
+  "required": [
+    "ink",
+    "accent",
+    "contrast",
+    "secondary",
+    "paper",
+    "surface",
+    "title",
+    "section",
+    "tag",
+    "source",
+    "a",
+    "a0",
+    "a1",
+    "a2",
+    "b",
+    "b0",
+    "b1",
+    "b2",
+    "choice"
+  ]
+}

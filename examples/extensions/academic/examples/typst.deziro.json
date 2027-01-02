@@ -1,0 +1,1288 @@
+{
+  "schemaVersion": "2.0.0",
+  "meta": {
+    "title": "两组阶梯的和 · Typst 公式演示",
+    "viewport": {
+      "width": 1280,
+      "height": 720
+    },
+    "themeId": "sums",
+    "x-defaultFont": "system-ui"
+  },
+  "themes": [
+    {
+      "id": "sums",
+      "title": "青绿与珊瑚",
+      "accent": "#00695D",
+      "background": "#FCF8F1",
+      "styles": {
+        "*": {
+          "fontFamily": "system-ui",
+          "fontSize": 26,
+          "color": "#132A38",
+          "lineHeight": 1.32
+        }
+      }
+    }
+  ],
+  "sections": [
+    {
+      "id": "proof",
+      "title": "用图形求和",
+      "slideIds": [
+        "pairs",
+        "general"
+      ]
+    }
+  ],
+  "slides": [
+    {
+      "id": "pairs",
+      "sceneId": "pairs_scene",
+      "title": "把两组阶梯拼成一个矩形",
+      "note": "先看青色阶梯。每一行比上一行多一个点。前进一步补上橙色副本，六行各七个点。再前进一步，把总数除以二。双击右侧独立公式查看 Typst 源码。",
+      "background": "#101E2D"
+    },
+    {
+      "id": "general",
+      "sceneId": "general_scene",
+      "title": "前 n 个正整数的和",
+      "note": "正文第一段使用文本框默认 Typst。中间一段在同一文本框混排 Typst 和 LaTeX。右侧求和符号是独立公式。双击文字查看行内写法。",
+      "background": "#FCF8F1"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "pairs_scene",
+      "title": "把两组阶梯拼成一个矩形",
+      "base": {
+        "elements": [
+          {
+            "id": "sequence_a",
+            "x": 66,
+            "y": 55,
+            "w": 9,
+            "h": 9,
+            "type": "shape",
+            "shape": "rect",
+            "style": {
+              "bg": "#55DBC1",
+              "radius": 0
+            }
+          },
+          {
+            "id": "sequence_b",
+            "x": 81,
+            "y": 46,
+            "w": 9,
+            "h": 18,
+            "type": "shape",
+            "shape": "rect",
+            "style": {
+              "bg": "#55DBC1",
+              "radius": 0
+            }
+          },
+          {
+            "id": "sequence_c",
+            "x": 96,
+            "y": 37,
+            "w": 9,
+            "h": 27,
+            "type": "shape",
+            "shape": "rect",
+            "style": {
+              "bg": "#55DBC1",
+              "radius": 0
+            }
+          },
+          {
+            "id": "subject",
+            "x": 125,
+            "y": 34,
+            "w": 610,
+            "h": 38,
+            "type": "text",
+            "role": "Body",
+            "style": {
+              "fontSize": 20,
+              "fontWeight": 690,
+              "color": "#55DBC1"
+            },
+            "content": "数列求和    /    图形证明"
+          },
+          {
+            "id": "counter",
+            "x": 1087,
+            "y": 34,
+            "w": 124,
+            "h": 38,
+            "type": "text",
+            "role": "Body",
+            "style": {
+              "fontSize": 18,
+              "fontWeight": 600,
+              "color": "#B1C4D5",
+              "align": "right"
+            },
+            "content": "01    /    02"
+          },
+          {
+            "id": "rule",
+            "x": 66,
+            "y": 90,
+            "w": 1148,
+            "h": 1.5,
+            "type": "shape",
+            "shape": "rect",
+            "style": {
+              "bg": "#375165",
+              "radius": 0
+            }
+          },
+          {
+            "id": "headline",
+            "x": 62,
+            "y": 104,
+            "w": 1146,
+            "h": 90,
+            "type": "text",
+            "role": "Body",
+            "style": {
+              "fontSize": 50,
+              "fontWeight": 760,
+              "color": "#FCF8F1"
+            },
+            "content": "把两组阶梯拼成一个矩形"
+          },
+          {
+            "id": "r1_c1",
+            "x": 122,
+            "y": 215,
+            "w": 36,
+            "h": 36,
+            "type": "shape",
+            "shape": "ellipse",
+            "style": {
+              "bg": "#55DBC1",
+              "radius": 0
+            }
+          },
+          {
+            "id": "r2_c1",
+            "x": 122,
+            "y": 275,
+            "w": 36,
+            "h": 36,
+            "type": "shape",
+            "shape": "ellipse",
+            "style": {
+              "bg": "#55DBC1",
+              "radius": 0
+            }
+          },
+          {
+            "id": "r2_c2",
+            "x": 182,
+            "y": 275,
+            "w": 36,
+            "h": 36,
+            "type": "shape",
+            "shape": "ellipse",
+            "style": {
+              "bg": "#55DBC1",
+              "radius": 0
+            }
+          },
+          {
+            "id": "r3_c1",
+            "x": 122,
+            "y": 335,
+            "w": 36,
+            "h": 36,
+            "type": "shape",
+            "shape": "ellipse",
+            "style": {
+              "bg": "#55DBC1",
+              "radius": 0
+            }
+          },
+          {
+            "id": "r3_c2",
+            "x": 182,
+            "y": 335,
+            "w": 36,
+            "h": 36,
+            "type": "shape",
+            "shape": "ellipse",
+            "style": {
+              "bg": "#55DBC1",
+              "radius": 0
+            }
+          },
+          {
+            "id": "r3_c3",
+            "x": 242,
+            "y": 335,
+            "w": 36,
+            "h": 36,
+            "type": "shape",
+            "shape": "ellipse",
+            "style": {
+              "bg": "#55DBC1",
+              "radius": 0
+            }
+          },
+          {
+            "id": "r4_c1",
+            "x": 122,
+            "y": 395,
+            "w": 36,
+            "h": 36,
+            "type": "shape",
+            "shape": "ellipse",
+            "style": {
+              "bg": "#55DBC1",
+              "radius": 0
+            }
+          },
+          {
+            "id": "r4_c2",
+            "x": 182,
+            "y": 395,
+            "w": 36,
+            "h": 36,
+            "type": "shape",
+            "shape": "ellipse",
+            "style": {
+              "bg": "#55DBC1",
+              "radius": 0
+            }
+          },
+          {
+            "id": "r4_c3",
+            "x": 242,
+            "y": 395,
+            "w": 36,
+            "h": 36,
+            "type": "shape",
+            "shape": "ellipse",
+            "style": {
+              "bg": "#55DBC1",
+              "radius": 0
+            }
+          },
+          {
+            "id": "r4_c4",
+            "x": 302,
+            "y": 395,
+            "w": 36,
+            "h": 36,
+            "type": "shape",
+            "shape": "ellipse",
+            "style": {
+              "bg": "#55DBC1",
+              "radius": 0
+            }
+          },
+          {
+            "id": "r5_c1",
+            "x": 122,
+            "y": 455,
+            "w": 36,
+            "h": 36,
+            "type": "shape",
+            "shape": "ellipse",
+            "style": {
+              "bg": "#55DBC1",
+              "radius": 0
+            }
+          },
+          {
+            "id": "r5_c2",
+            "x": 182,
+            "y": 455,
+            "w": 36,
+            "h": 36,
+            "type": "shape",
+            "shape": "ellipse",
+            "style": {
+              "bg": "#55DBC1",
+              "radius": 0
+            }
+          },
+          {
+            "id": "r5_c3",
+            "x": 242,
+            "y": 455,
+            "w": 36,
+            "h": 36,
+            "type": "shape",
+            "shape": "ellipse",
+            "style": {
+              "bg": "#55DBC1",
+              "radius": 0
+            }
+          },
+          {
+            "id": "r5_c4",
+            "x": 302,
+            "y": 455,
+            "w": 36,
+            "h": 36,
+            "type": "shape",
+            "shape": "ellipse",
+            "style": {
+              "bg": "#55DBC1",
+              "radius": 0
+            }
+          },
+          {
+            "id": "r5_c5",
+            "x": 362,
+            "y": 455,
+            "w": 36,
+            "h": 36,
+            "type": "shape",
+            "shape": "ellipse",
+            "style": {
+              "bg": "#55DBC1",
+              "radius": 0
+            }
+          },
+          {
+            "id": "r6_c1",
+            "x": 122,
+            "y": 515,
+            "w": 36,
+            "h": 36,
+            "type": "shape",
+            "shape": "ellipse",
+            "style": {
+              "bg": "#55DBC1",
+              "radius": 0
+            }
+          },
+          {
+            "id": "r6_c2",
+            "x": 182,
+            "y": 515,
+            "w": 36,
+            "h": 36,
+            "type": "shape",
+            "shape": "ellipse",
+            "style": {
+              "bg": "#55DBC1",
+              "radius": 0
+            }
+          },
+          {
+            "id": "r6_c3",
+            "x": 242,
+            "y": 515,
+            "w": 36,
+            "h": 36,
+            "type": "shape",
+            "shape": "ellipse",
+            "style": {
+              "bg": "#55DBC1",
+              "radius": 0
+            }
+          },
+          {
+            "id": "r6_c4",
+            "x": 302,
+            "y": 515,
+            "w": 36,
+            "h": 36,
+            "type": "shape",
+            "shape": "ellipse",
+            "style": {
+              "bg": "#55DBC1",
+              "radius": 0
+            }
+          },
+          {
+            "id": "r6_c5",
+            "x": 362,
+            "y": 515,
+            "w": 36,
+            "h": 36,
+            "type": "shape",
+            "shape": "ellipse",
+            "style": {
+              "bg": "#55DBC1",
+              "radius": 0
+            }
+          },
+          {
+            "id": "r6_c6",
+            "x": 422,
+            "y": 515,
+            "w": 36,
+            "h": 36,
+            "type": "shape",
+            "shape": "ellipse",
+            "style": {
+              "bg": "#55DBC1",
+              "radius": 0
+            }
+          },
+          {
+            "id": "left_key",
+            "x": 116,
+            "y": 601,
+            "w": 226,
+            "h": 44,
+            "type": "text",
+            "role": "Body",
+            "style": {
+              "fontSize": 21,
+              "fontWeight": 600,
+              "color": "#55DBC1"
+            },
+            "content": "●  原来的阶梯"
+          },
+          {
+            "id": "start_intro",
+            "x": 655,
+            "y": 205,
+            "w": 545,
+            "h": 49,
+            "type": "text",
+            "role": "Body",
+            "style": {
+              "fontSize": 26,
+              "fontWeight": 550,
+              "color": "#FCF8F1"
+            },
+            "content": "青色阶梯从 1 个点开始，每行多 1 个。"
+          },
+          {
+            "id": "six_sum",
+            "x": 621,
+            "y": 275,
+            "w": 587,
+            "h": 86,
+            "type": "equation",
+            "role": "Equation",
+            "source": "S_6 = 1 + 2 + 3 + 4 + 5 + 6",
+            "style": {
+              "fontSize": 31,
+              "color": "#55DBC1"
+            },
+            "data": {
+              "display": true,
+              "syntax": "typst"
+            }
+          },
+          {
+            "id": "explanation",
+            "x": 656,
+            "y": 374,
+            "w": 545,
+            "h": 94,
+            "type": "text",
+            "role": "Body",
+            "style": {
+              "fontSize": 25,
+              "fontWeight": 480,
+              "color": "#B1C4D5"
+            },
+            "content": "把这组点复制一份，旋转 180°，\n恰好能补全右上方的空位。"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "id": "duplicate",
+          "ops": [
+            {
+              "action": "create",
+              "op_id": "add_r1_c2",
+              "at": 260,
+              "element": {
+                "id": "r1_c2",
+                "x": 182,
+                "y": 215,
+                "w": 36,
+                "h": 36,
+                "type": "shape",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#FFAB73",
+                  "radius": 0
+                }
+              },
+              "anim": {
+                "type": "fade",
+                "duration": 170
+              }
+            },
+            {
+              "action": "create",
+              "op_id": "add_r1_c3",
+              "at": 236,
+              "element": {
+                "id": "r1_c3",
+                "x": 242,
+                "y": 215,
+                "w": 36,
+                "h": 36,
+                "type": "shape",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#FFAB73",
+                  "radius": 0
+                }
+              },
+              "anim": {
+                "type": "fade",
+                "duration": 170
+              }
+            },
+            {
+              "action": "create",
+              "op_id": "add_r1_c4",
+              "at": 212,
+              "element": {
+                "id": "r1_c4",
+                "x": 302,
+                "y": 215,
+                "w": 36,
+                "h": 36,
+                "type": "shape",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#FFAB73",
+                  "radius": 0
+                }
+              },
+              "anim": {
+                "type": "fade",
+                "duration": 170
+              }
+            },
+            {
+              "action": "create",
+              "op_id": "add_r1_c5",
+              "at": 188,
+              "element": {
+                "id": "r1_c5",
+                "x": 362,
+                "y": 215,
+                "w": 36,
+                "h": 36,
+                "type": "shape",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#FFAB73",
+                  "radius": 0
+                }
+              },
+              "anim": {
+                "type": "fade",
+                "duration": 170
+              }
+            },
+            {
+              "action": "create",
+              "op_id": "add_r1_c6",
+              "at": 164,
+              "element": {
+                "id": "r1_c6",
+                "x": 422,
+                "y": 215,
+                "w": 36,
+                "h": 36,
+                "type": "shape",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#FFAB73",
+                  "radius": 0
+                }
+              },
+              "anim": {
+                "type": "fade",
+                "duration": 170
+              }
+            },
+            {
+              "action": "create",
+              "op_id": "add_r1_c7",
+              "at": 140,
+              "element": {
+                "id": "r1_c7",
+                "x": 482,
+                "y": 215,
+                "w": 36,
+                "h": 36,
+                "type": "shape",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#FFAB73",
+                  "radius": 0
+                }
+              },
+              "anim": {
+                "type": "fade",
+                "duration": 170
+              }
+            },
+            {
+              "action": "create",
+              "op_id": "add_r2_c3",
+              "at": 208,
+              "element": {
+                "id": "r2_c3",
+                "x": 242,
+                "y": 275,
+                "w": 36,
+                "h": 36,
+                "type": "shape",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#FFAB73",
+                  "radius": 0
+                }
+              },
+              "anim": {
+                "type": "fade",
+                "duration": 170
+              }
+            },
+            {
+              "action": "create",
+              "op_id": "add_r2_c4",
+              "at": 184,
+              "element": {
+                "id": "r2_c4",
+                "x": 302,
+                "y": 275,
+                "w": 36,
+                "h": 36,
+                "type": "shape",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#FFAB73",
+                  "radius": 0
+                }
+              },
+              "anim": {
+                "type": "fade",
+                "duration": 170
+              }
+            },
+            {
+              "action": "create",
+              "op_id": "add_r2_c5",
+              "at": 160,
+              "element": {
+                "id": "r2_c5",
+                "x": 362,
+                "y": 275,
+                "w": 36,
+                "h": 36,
+                "type": "shape",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#FFAB73",
+                  "radius": 0
+                }
+              },
+              "anim": {
+                "type": "fade",
+                "duration": 170
+              }
+            },
+            {
+              "action": "create",
+              "op_id": "add_r2_c6",
+              "at": 136,
+              "element": {
+                "id": "r2_c6",
+                "x": 422,
+                "y": 275,
+                "w": 36,
+                "h": 36,
+                "type": "shape",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#FFAB73",
+                  "radius": 0
+                }
+              },
+              "anim": {
+                "type": "fade",
+                "duration": 170
+              }
+            },
+            {
+              "action": "create",
+              "op_id": "add_r2_c7",
+              "at": 112,
+              "element": {
+                "id": "r2_c7",
+                "x": 482,
+                "y": 275,
+                "w": 36,
+                "h": 36,
+                "type": "shape",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#FFAB73",
+                  "radius": 0
+                }
+              },
+              "anim": {
+                "type": "fade",
+                "duration": 170
+              }
+            },
+            {
+              "action": "create",
+              "op_id": "add_r3_c4",
+              "at": 156,
+              "element": {
+                "id": "r3_c4",
+                "x": 302,
+                "y": 335,
+                "w": 36,
+                "h": 36,
+                "type": "shape",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#FFAB73",
+                  "radius": 0
+                }
+              },
+              "anim": {
+                "type": "fade",
+                "duration": 170
+              }
+            },
+            {
+              "action": "create",
+              "op_id": "add_r3_c5",
+              "at": 132,
+              "element": {
+                "id": "r3_c5",
+                "x": 362,
+                "y": 335,
+                "w": 36,
+                "h": 36,
+                "type": "shape",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#FFAB73",
+                  "radius": 0
+                }
+              },
+              "anim": {
+                "type": "fade",
+                "duration": 170
+              }
+            },
+            {
+              "action": "create",
+              "op_id": "add_r3_c6",
+              "at": 108,
+              "element": {
+                "id": "r3_c6",
+                "x": 422,
+                "y": 335,
+                "w": 36,
+                "h": 36,
+                "type": "shape",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#FFAB73",
+                  "radius": 0
+                }
+              },
+              "anim": {
+                "type": "fade",
+                "duration": 170
+              }
+            },
+            {
+              "action": "create",
+              "op_id": "add_r3_c7",
+              "at": 84,
+              "element": {
+                "id": "r3_c7",
+                "x": 482,
+                "y": 335,
+                "w": 36,
+                "h": 36,
+                "type": "shape",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#FFAB73",
+                  "radius": 0
+                }
+              },
+              "anim": {
+                "type": "fade",
+                "duration": 170
+              }
+            },
+            {
+              "action": "create",
+              "op_id": "add_r4_c5",
+              "at": 104,
+              "element": {
+                "id": "r4_c5",
+                "x": 362,
+                "y": 395,
+                "w": 36,
+                "h": 36,
+                "type": "shape",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#FFAB73",
+                  "radius": 0
+                }
+              },
+              "anim": {
+                "type": "fade",
+                "duration": 170
+              }
+            },
+            {
+              "action": "create",
+              "op_id": "add_r4_c6",
+              "at": 80,
+              "element": {
+                "id": "r4_c6",
+                "x": 422,
+                "y": 395,
+                "w": 36,
+                "h": 36,
+                "type": "shape",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#FFAB73",
+                  "radius": 0
+                }
+              },
+              "anim": {
+                "type": "fade",
+                "duration": 170
+              }
+            },
+            {
+              "action": "create",
+              "op_id": "add_r4_c7",
+              "at": 56,
+              "element": {
+                "id": "r4_c7",
+                "x": 482,
+                "y": 395,
+                "w": 36,
+                "h": 36,
+                "type": "shape",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#FFAB73",
+                  "radius": 0
+                }
+              },
+              "anim": {
+                "type": "fade",
+                "duration": 170
+              }
+            },
+            {
+              "action": "create",
+              "op_id": "add_r5_c6",
+              "at": 52,
+              "element": {
+                "id": "r5_c6",
+                "x": 422,
+                "y": 455,
+                "w": 36,
+                "h": 36,
+                "type": "shape",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#FFAB73",
+                  "radius": 0
+                }
+              },
+              "anim": {
+                "type": "fade",
+                "duration": 170
+              }
+            },
+            {
+              "action": "create",
+              "op_id": "add_r5_c7",
+              "at": 28,
+              "element": {
+                "id": "r5_c7",
+                "x": 482,
+                "y": 455,
+                "w": 36,
+                "h": 36,
+                "type": "shape",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#FFAB73",
+                  "radius": 0
+                }
+              },
+              "anim": {
+                "type": "fade",
+                "duration": 170
+              }
+            },
+            {
+              "action": "create",
+              "op_id": "add_r6_c7",
+              "at": 0,
+              "element": {
+                "id": "r6_c7",
+                "x": 482,
+                "y": 515,
+                "w": 36,
+                "h": 36,
+                "type": "shape",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#FFAB73",
+                  "radius": 0
+                }
+              },
+              "anim": {
+                "type": "fade",
+                "duration": 170
+              }
+            },
+            {
+              "action": "create",
+              "op_id": "add_right_key",
+              "at": 270,
+              "element": {
+                "id": "right_key",
+                "x": 363,
+                "y": 601,
+                "w": 234,
+                "h": 44,
+                "type": "text",
+                "role": "Body",
+                "style": {
+                  "fontSize": 21,
+                  "fontWeight": 600,
+                  "color": "#FFAB73"
+                },
+                "content": "●  旋转后的副本"
+              },
+              "anim": {
+                "type": "fade",
+                "duration": 230
+              }
+            },
+            {
+              "op_id": "explain_width",
+              "action": "update",
+              "at": 398,
+              "targetId": "explanation",
+              "set": {
+                "content": "每行都有 7 个点，6 行共 42 个点。\n原来的阶梯正好占一半。"
+              },
+              "anim": {
+                "type": "morph",
+                "duration": 0
+              }
+            },
+            {
+              "action": "create",
+              "op_id": "add_both",
+              "at": 414,
+              "element": {
+                "id": "both",
+                "x": 660,
+                "y": 470,
+                "w": 510,
+                "h": 120,
+                "type": "equation",
+                "role": "Equation",
+                "source": "2 S_6 = 6 times 7 = 42",
+                "style": {
+                  "fontSize": 36,
+                  "color": "#FFAB73"
+                },
+                "data": {
+                  "display": true,
+                  "syntax": "typst"
+                }
+              },
+              "anim": {
+                "type": "fade",
+                "duration": 230
+              }
+            }
+          ]
+        },
+        {
+          "id": "halve",
+          "ops": [
+            {
+              "op_id": "divide_both",
+              "action": "update",
+              "at": 0,
+              "targetId": "both",
+              "set": {
+                "source": "S_6 = (6 times 7) / 2 = 21"
+              },
+              "anim": {
+                "type": "morph",
+                "duration": 0
+              }
+            },
+            {
+              "action": "create",
+              "op_id": "add_outcome",
+              "at": 100,
+              "element": {
+                "id": "outcome",
+                "x": 662,
+                "y": 600,
+                "w": 523,
+                "h": 48,
+                "type": "text",
+                "role": "Body",
+                "style": {
+                  "fontSize": 26,
+                  "fontWeight": 620,
+                  "color": "#FCF8F1"
+                },
+                "content": "前 6 个正整数之和是 $typst: 21$。"
+              },
+              "anim": {
+                "type": "fade",
+                "duration": 230
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "general_scene",
+      "title": "前 n 个正整数的和",
+      "base": {
+        "elements": [
+          {
+            "id": "sequence_a",
+            "x": 66,
+            "y": 55,
+            "w": 9,
+            "h": 9,
+            "type": "shape",
+            "shape": "rect",
+            "style": {
+              "bg": "#00695D",
+              "radius": 0
+            }
+          },
+          {
+            "id": "sequence_b",
+            "x": 81,
+            "y": 46,
+            "w": 9,
+            "h": 18,
+            "type": "shape",
+            "shape": "rect",
+            "style": {
+              "bg": "#00695D",
+              "radius": 0
+            }
+          },
+          {
+            "id": "sequence_c",
+            "x": 96,
+            "y": 37,
+            "w": 9,
+            "h": 27,
+            "type": "shape",
+            "shape": "rect",
+            "style": {
+              "bg": "#00695D",
+              "radius": 0
+            }
+          },
+          {
+            "id": "subject",
+            "x": 125,
+            "y": 34,
+            "w": 610,
+            "h": 38,
+            "type": "text",
+            "role": "Body",
+            "style": {
+              "fontSize": 20,
+              "fontWeight": 690,
+              "color": "#00695D"
+            },
+            "content": "数列求和    /    一般式"
+          },
+          {
+            "id": "counter",
+            "x": 1087,
+            "y": 34,
+            "w": 124,
+            "h": 38,
+            "type": "text",
+            "role": "Body",
+            "style": {
+              "fontSize": 18,
+              "fontWeight": 600,
+              "color": "#00695D",
+              "align": "right"
+            },
+            "content": "02    /    02"
+          },
+          {
+            "id": "rule",
+            "x": 66,
+            "y": 90,
+            "w": 1148,
+            "h": 1.5,
+            "type": "shape",
+            "shape": "rect",
+            "style": {
+              "bg": "#B5CAC8",
+              "radius": 0
+            }
+          },
+          {
+            "id": "general_title",
+            "x": 62,
+            "y": 108,
+            "w": 1156,
+            "h": 87,
+            "type": "text",
+            "role": "Body",
+            "style": {
+              "fontSize": 49,
+              "fontWeight": 760,
+              "color": "#132A38"
+            },
+            "content": "把六行阶梯推广到 $typst: n$ 行"
+          },
+          {
+            "id": "caption",
+            "x": 68,
+            "y": 212,
+            "w": 1098,
+            "h": 77,
+            "type": "text",
+            "role": "Body",
+            "style": {
+              "fontSize": 28,
+              "fontWeight": 530,
+              "color": "#132A38",
+              "mathSyntax": "typst"
+            },
+            "content": "设 $n$ 为正整数。第 $k$ 行原有 $k$ 个点，另一组补上 $n + 1 - k$ 个。"
+          },
+          {
+            "id": "rows",
+            "x": 69,
+            "y": 308,
+            "w": 528,
+            "h": 99,
+            "type": "text",
+            "role": "Body",
+            "style": {
+              "fontSize": 25,
+              "fontWeight": 500,
+              "color": "#132A38"
+            },
+            "content": "拼好后，每行都有 $typst: n+1$ 个点。\n共 $latex: n$ 行，点数是原来的两倍。"
+          },
+          {
+            "id": "double",
+            "x": 98,
+            "y": 422,
+            "w": 452,
+            "h": 111,
+            "type": "equation",
+            "role": "Equation",
+            "source": "2 S_n = n (n + 1)",
+            "style": {
+              "fontSize": 38,
+              "color": "#AA4515"
+            },
+            "data": {
+              "display": true,
+              "syntax": "typst"
+            }
+          },
+          {
+            "id": "mid",
+            "x": 611,
+            "y": 311,
+            "w": 1.7,
+            "h": 233,
+            "type": "shape",
+            "shape": "rect",
+            "style": {
+              "bg": "#ADC6C0",
+              "radius": 0
+            }
+          },
+          {
+            "id": "formula",
+            "x": 661,
+            "y": 345,
+            "w": 516,
+            "h": 169,
+            "type": "equation",
+            "role": "Equation",
+            "source": "S_n = sum_(k=1)^n k = (n (n+1)) / 2",
+            "style": {
+              "fontSize": 35,
+              "color": "#00695D"
+            },
+            "data": {
+              "display": true,
+              "syntax": "typst"
+            }
+          },
+          {
+            "id": "foot_rule",
+            "x": 66,
+            "y": 591,
+            "w": 1148,
+            "h": 1.5,
+            "type": "shape",
+            "shape": "rect",
+            "style": {
+              "bg": "#B5CAC8",
+              "radius": 0
+            }
+          },
+          {
+            "id": "example",
+            "x": 69,
+            "y": 602,
+            "w": 1115,
+            "h": 92,
+            "type": "text",
+            "role": "Body",
+            "style": {
+              "fontSize": 24,
+              "fontWeight": 550,
+              "color": "#132A38"
+            },
+            "content": "例如 $typst: n=100$ 时，前 100 个正整数的和是 $typst: (100 times 101) / 2 = 5050$。"
+          }
+        ]
+      },
+      "steps": []
+    }
+  ]
+}

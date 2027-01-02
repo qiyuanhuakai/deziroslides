@@ -1,0 +1,1373 @@
+{
+  "format": "dzs.example.v1",
+  "locales": {
+    "zh": {
+      "components": [
+        {
+          "fallback": {
+            "kind": "elements",
+            "stepId": ""
+          },
+          "family": "aliasSlot_design",
+          "id": "aliasSlot_design",
+          "name": "齿轮半径决定传动比",
+          "parameters": [
+            {
+              "bindings": [
+                {
+                  "property": "content",
+                  "slot": "title"
+                }
+              ],
+              "default": "齿轮半径决定传动比",
+              "id": "heading",
+              "labelEn": "Title",
+              "labelZh": "标题",
+              "type": "text"
+            },
+            {
+              "bindings": [
+                {
+                  "property": "style.color",
+                  "slot": "series"
+                }
+              ],
+              "default": "#2457D6",
+              "id": "accent",
+              "labelEn": "Accent",
+              "labelZh": "强调色",
+              "type": "color"
+            }
+          ],
+          "slots": [
+            "series",
+            "title",
+            "rule",
+            "gear0",
+            "mark0_0",
+            "mark0_1",
+            "mark0_2",
+            "mark0_3",
+            "gear1",
+            "mark1_0",
+            "mark1_1",
+            "mark1_2",
+            "mark1_3",
+            "ratio",
+            "caption",
+            "footer"
+          ],
+          "version": 1
+        }
+      ],
+      "datasets": [
+        {
+          "columns": [
+            {
+              "id": "name",
+              "title": "名称"
+            },
+            {
+              "id": "value",
+              "title": "数值"
+            }
+          ],
+          "id": "aliasSlot_values",
+          "rows": [
+            {
+              "id": "ratio",
+              "values": {
+                "name": "ratio",
+                "value": "2 : 1"
+              }
+            }
+          ],
+          "title": "齿轮半径决定传动比"
+        }
+      ],
+      "entities": [
+        {
+          "id": "aliasSlot_concept",
+          "name": "齿轮半径决定传动比",
+          "role": "title",
+          "source": "示意数据"
+        }
+      ],
+      "meta": {
+        "themeId": "academic",
+        "title": "齿轮半径决定传动比",
+        "x-defaultFont": "system-ui"
+      },
+      "scenes": [
+        {
+          "base": {
+            "elements": [
+              {
+                "content": "教学示例　/　示意数据",
+                "h": 35,
+                "id": "series",
+                "style": {
+                  "color": "#2457D6",
+                  "fontSize": 20,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 66,
+                "y": 44
+              },
+              {
+                "content": "齿轮半径决定传动比",
+                "h": 74,
+                "id": "title",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 42,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 1160,
+                "x": 64,
+                "y": 95
+              },
+              {
+                "h": 2,
+                "id": "rule",
+                "shape": "rect",
+                "style": {
+                  "bg": "#D7E0EF",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 1148,
+                "x": 66,
+                "y": 181
+              },
+              {
+                "h": 336,
+                "id": "gear0",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#2457D6",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "2r",
+                "type": "shape",
+                "w": 336,
+                "x": 177,
+                "y": 220
+              },
+              {
+                "h": 8,
+                "id": "mark0_0",
+                "shape": "rect",
+                "style": {
+                  "bg": "#FFFFFF",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 8,
+                "x": 341,
+                "y": 240
+              },
+              {
+                "h": 8,
+                "id": "mark0_1",
+                "shape": "rect",
+                "style": {
+                  "bg": "#FFFFFF",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 8,
+                "x": 485,
+                "y": 384
+              },
+              {
+                "h": 8,
+                "id": "mark0_2",
+                "shape": "rect",
+                "style": {
+                  "bg": "#FFFFFF",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 8,
+                "x": 341,
+                "y": 528
+              },
+              {
+                "h": 8,
+                "id": "mark0_3",
+                "shape": "rect",
+                "style": {
+                  "bg": "#FFFFFF",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 8,
+                "x": 197,
+                "y": 384
+              },
+              {
+                "h": 168,
+                "id": "gear1",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#D04E23",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "r",
+                "type": "shape",
+                "w": 168,
+                "x": 513,
+                "y": 304
+              },
+              {
+                "h": 8,
+                "id": "mark1_0",
+                "shape": "rect",
+                "style": {
+                  "bg": "#FFFFFF",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 8,
+                "x": 593,
+                "y": 324
+              },
+              {
+                "h": 8,
+                "id": "mark1_1",
+                "shape": "rect",
+                "style": {
+                  "bg": "#FFFFFF",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 8,
+                "x": 653,
+                "y": 384
+              },
+              {
+                "h": 8,
+                "id": "mark1_2",
+                "shape": "rect",
+                "style": {
+                  "bg": "#FFFFFF",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 8,
+                "x": 593,
+                "y": 444
+              },
+              {
+                "h": 8,
+                "id": "mark1_3",
+                "shape": "rect",
+                "style": {
+                  "bg": "#FFFFFF",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 8,
+                "x": 533,
+                "y": 384
+              },
+              {
+                "content": "2 : 1",
+                "h": 115,
+                "id": "ratio",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 72,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 310,
+                "x": 834,
+                "y": 318
+              },
+              {
+                "content": "节圆半径之比",
+                "h": 65,
+                "id": "caption",
+                "style": {
+                  "color": "#506785",
+                  "fontSize": 27,
+                  "fontWeight": 450
+                },
+                "type": "text",
+                "w": 360,
+                "x": 835,
+                "y": 438
+              },
+              {
+                "content": "节圆相切处线速度相同，小轮转速是大轮的两倍。",
+                "h": 67,
+                "id": "footer",
+                "style": {
+                  "color": "#506785",
+                  "fontSize": 23,
+                  "fontWeight": 450
+                },
+                "type": "text",
+                "w": 1150,
+                "x": 66,
+                "y": 617
+              }
+            ]
+          },
+          "beats": [
+            {
+              "entityIds": [
+                "aliasSlot_concept"
+              ],
+              "id": "main",
+              "publicText": "节圆相切处线速度相同，小轮转速是大轮的两倍。",
+              "stepIds": [
+                "camera0",
+                "camera1"
+              ],
+              "title": "齿轮半径决定传动比"
+            }
+          ],
+          "id": "aliasSlot_scene",
+          "instances": [
+            {
+              "componentId": "aliasSlot_design",
+              "id": "example",
+              "slots": {
+                "caption": "caption",
+                "footer": "footer",
+                "gear0": "gear0",
+                "gear1": "gear1",
+                "mark0_0": "mark0_0",
+                "mark0_1": "mark0_1",
+                "mark0_2": "mark0_2",
+                "mark0_3": "mark0_3",
+                "mark1_0": "mark1_0",
+                "mark1_1": "mark1_1",
+                "mark1_2": "mark1_2",
+                "mark1_3": "mark1_3",
+                "ratio": "ratio",
+                "rule": "rule",
+                "series": "series",
+                "title": "title"
+              }
+            }
+          ],
+          "occurrences": [
+            {
+              "elementId": "title",
+              "entityId": "aliasSlot_concept",
+              "id": "heading"
+            }
+          ],
+          "relations": [
+            {
+              "id": "data_ratio",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "text",
+                "property": "content",
+                "rowId": "ratio",
+                "suffix": ""
+              },
+              "targetId": "ratio",
+              "type": "data"
+            }
+          ],
+          "steps": [
+            {
+              "id": "camera0",
+              "ops": [
+                {
+                  "action": "camera",
+                  "anim": {
+                    "duration": 680,
+                    "type": "camera3d"
+                  },
+                  "op_id": "camera0",
+                  "to": {
+                    "x": 513,
+                    "y": 388,
+                    "zoom": 2.35
+                  }
+                }
+              ],
+              "title": "观察接触点"
+            },
+            {
+              "id": "camera1",
+              "ops": [
+                {
+                  "action": "camera",
+                  "anim": {
+                    "duration": 680,
+                    "type": "camera3d"
+                  },
+                  "op_id": "camera1",
+                  "to": {
+                    "x": 640,
+                    "y": 360,
+                    "zoom": 1
+                  }
+                }
+              ],
+              "title": "回到全图"
+            }
+          ]
+        }
+      ],
+      "schemaVersion": "2.0.0",
+      "sections": [
+        {
+          "id": "sec1",
+          "slideIds": [
+            "aliasSlot_page"
+          ],
+          "title": ""
+        }
+      ],
+      "slides": [
+        {
+          "background": "#F8FAFE",
+          "id": "aliasSlot_page",
+          "sceneId": "aliasSlot_scene",
+          "title": "齿轮半径决定传动比"
+        }
+      ],
+      "themes": [
+        {
+          "accent": "#2455b5",
+          "background": "#ffffff",
+          "chartColors": [
+            "#2455b5",
+            "#1c9980",
+            "#d88642",
+            "#9474b8",
+            "#629fc7"
+          ],
+          "id": "academic",
+          "radius": 12,
+          "shapeFill": "#D7E4FF",
+          "spacing": 24,
+          "styles": {
+            "*": {
+              "color": "#15273f",
+              "fontFamily": "system-ui",
+              "fontSize": 28,
+              "lineHeight": 1.35
+            },
+            "Annotation": {
+              "color": "#566a80",
+              "fontSize": 18,
+              "italic": true
+            },
+            "Body": {
+              "fontSize": 28
+            },
+            "Caption": {
+              "color": "#566a80",
+              "fontSize": 21
+            },
+            "Citation": {
+              "color": "#566a80",
+              "fontSize": 18
+            },
+            "Code": {
+              "fontFamily": "monospace",
+              "fontSize": 22
+            },
+            "Emphasis": {
+              "color": "#2455b5",
+              "fontSize": 31,
+              "fontWeight": 650
+            },
+            "Equation": {
+              "fontSize": 33
+            },
+            "Heading": {
+              "color": "#2455b5",
+              "fontSize": 35,
+              "fontWeight": 700
+            },
+            "Label": {
+              "color": "#2455b5",
+              "fontSize": 20,
+              "fontWeight": 600
+            },
+            "Subtitle": {
+              "color": "#566a80",
+              "fontSize": 32
+            },
+            "Title": {
+              "fontSize": 52,
+              "fontWeight": 700
+            }
+          },
+          "title": "academic"
+        }
+      ],
+      "x-visualIntent": [
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "caption",
+          "id": "lens_1_caption",
+          "sceneId": "aliasSlot_scene",
+          "signature": "ffa85d6fcfd2da2f063ce946a63b4688d775d850f3ccf59b6918d175fe6a16d8",
+          "step": 1
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "footer",
+          "id": "lens_1_footer",
+          "sceneId": "aliasSlot_scene",
+          "signature": "1d786a86fa150bb2a2270eb22117fc3e5ab07e47f00ed754ea5d43e02170009b",
+          "step": 1
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "gear0",
+          "id": "lens_1_gear0",
+          "sceneId": "aliasSlot_scene",
+          "signature": "805179bd63cb91849f9af25c01d8cb492172ecf5baa12eb661d5e2cb47977a4e",
+          "step": 1
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "mark0_3",
+          "id": "lens_1_mark0_3",
+          "sceneId": "aliasSlot_scene",
+          "signature": "5e11d3689f2085719f8d5de8584dba5f3187344e508501b23f742fc85140a419",
+          "step": 1
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "ratio",
+          "id": "lens_1_ratio",
+          "sceneId": "aliasSlot_scene",
+          "signature": "70ecc9561d50d3046ca4e090f90361e3e7fc95dc3dc5e1200cbf4dfd2133ed79",
+          "step": 1
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "rule",
+          "id": "lens_1_rule",
+          "sceneId": "aliasSlot_scene",
+          "signature": "93a43c23a59e7548ed528279c6a19b9c2b964b8c6b6368a4315eacb83bf6f9c8",
+          "step": 1
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "series",
+          "id": "lens_1_series",
+          "sceneId": "aliasSlot_scene",
+          "signature": "cb7484a1582e1fbc5263273a62bbc6c13f57580dfa165f5c6207ab6d616eb33f",
+          "step": 1
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "title",
+          "id": "lens_1_title",
+          "sceneId": "aliasSlot_scene",
+          "signature": "cbda9a8f6d94af12101a26ba374abb4639b92e1de3c6502147fdf1b847f95890",
+          "step": 1
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "caption",
+          "id": "lens_2_caption",
+          "sceneId": "aliasSlot_scene",
+          "signature": "6d73f12239cf1229492fa834217154001a897af72fc5a4d63fe2ca0ecd54b15d",
+          "step": 2
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "footer",
+          "id": "lens_2_footer",
+          "sceneId": "aliasSlot_scene",
+          "signature": "fab0fbcd81d5ef9e0060a012e601d177ffa306c07969f84e5a4650a9c373ff11",
+          "step": 2
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "gear0",
+          "id": "lens_2_gear0",
+          "sceneId": "aliasSlot_scene",
+          "signature": "a8892a2d8252fdb140b0f7a253ca8a7cf020278d6c3215df383c6448b6aeecc6",
+          "step": 2
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "mark0_3",
+          "id": "lens_2_mark0_3",
+          "sceneId": "aliasSlot_scene",
+          "signature": "366fda4d26fb82daa836cb65e5d888fc8337989cd800d1e8b136ef3766138a45",
+          "step": 2
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "ratio",
+          "id": "lens_2_ratio",
+          "sceneId": "aliasSlot_scene",
+          "signature": "7b3f9461de4038c5a7038c064221d294194f2ad468e73fbe55ddef70cbb0fec1",
+          "step": 2
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "rule",
+          "id": "lens_2_rule",
+          "sceneId": "aliasSlot_scene",
+          "signature": "a890eae08e2e9635b9f72775f2c8997db2d619baa63dfda4dc428b9baebdff83",
+          "step": 2
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "series",
+          "id": "lens_2_series",
+          "sceneId": "aliasSlot_scene",
+          "signature": "636de4aa07e4b2c3cb12c91b9acda06e163e14fdbc531127619623c31c5e6a4e",
+          "step": 2
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "title",
+          "id": "lens_2_title",
+          "sceneId": "aliasSlot_scene",
+          "signature": "9d5397a889e6a23efbd4077988373ebc61cc33f7420e2688feef9f002fda48a6",
+          "step": 2
+        }
+      ]
+    },
+    "en": {
+      "components": [
+        {
+          "fallback": {
+            "kind": "elements",
+            "stepId": ""
+          },
+          "family": "aliasSlot_design",
+          "id": "aliasSlot_design",
+          "name": "Gear radius sets the speed ratio",
+          "parameters": [
+            {
+              "bindings": [
+                {
+                  "property": "content",
+                  "slot": "title"
+                }
+              ],
+              "default": "Gear radius sets the speed ratio",
+              "id": "heading",
+              "labelEn": "Title",
+              "labelZh": "标题",
+              "type": "text"
+            },
+            {
+              "bindings": [
+                {
+                  "property": "style.color",
+                  "slot": "series"
+                }
+              ],
+              "default": "#2457D6",
+              "id": "accent",
+              "labelEn": "Accent",
+              "labelZh": "强调色",
+              "type": "color"
+            }
+          ],
+          "slots": [
+            "series",
+            "title",
+            "rule",
+            "gear0",
+            "mark0_0",
+            "mark0_1",
+            "mark0_2",
+            "mark0_3",
+            "gear1",
+            "mark1_0",
+            "mark1_1",
+            "mark1_2",
+            "mark1_3",
+            "ratio",
+            "caption",
+            "footer"
+          ],
+          "version": 1
+        }
+      ],
+      "datasets": [
+        {
+          "columns": [
+            {
+              "id": "name",
+              "title": "Name"
+            },
+            {
+              "id": "value",
+              "title": "Value"
+            }
+          ],
+          "id": "aliasSlot_values",
+          "rows": [
+            {
+              "id": "ratio",
+              "values": {
+                "name": "ratio",
+                "value": "2 : 1"
+              }
+            }
+          ],
+          "title": "Gear radius sets the speed ratio"
+        }
+      ],
+      "entities": [
+        {
+          "id": "aliasSlot_concept",
+          "name": "Gear radius sets the speed ratio",
+          "role": "title",
+          "source": "Illustrative data"
+        }
+      ],
+      "meta": {
+        "themeId": "academic",
+        "title": "Gear radius sets the speed ratio",
+        "x-defaultFont": "system-ui"
+      },
+      "scenes": [
+        {
+          "base": {
+            "elements": [
+              {
+                "content": "TEACHING EXAMPLE    /    ILLUSTRATIVE DATA",
+                "h": 35,
+                "id": "series",
+                "style": {
+                  "color": "#2457D6",
+                  "fontSize": 20,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 66,
+                "y": 44
+              },
+              {
+                "content": "Gear radius sets the speed ratio",
+                "h": 74,
+                "id": "title",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 42,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 1160,
+                "x": 64,
+                "y": 95
+              },
+              {
+                "h": 2,
+                "id": "rule",
+                "shape": "rect",
+                "style": {
+                  "bg": "#D7E0EF",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 1148,
+                "x": 66,
+                "y": 181
+              },
+              {
+                "h": 336,
+                "id": "gear0",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#2457D6",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "2r",
+                "type": "shape",
+                "w": 336,
+                "x": 177,
+                "y": 220
+              },
+              {
+                "h": 8,
+                "id": "mark0_0",
+                "shape": "rect",
+                "style": {
+                  "bg": "#FFFFFF",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 8,
+                "x": 341,
+                "y": 240
+              },
+              {
+                "h": 8,
+                "id": "mark0_1",
+                "shape": "rect",
+                "style": {
+                  "bg": "#FFFFFF",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 8,
+                "x": 485,
+                "y": 384
+              },
+              {
+                "h": 8,
+                "id": "mark0_2",
+                "shape": "rect",
+                "style": {
+                  "bg": "#FFFFFF",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 8,
+                "x": 341,
+                "y": 528
+              },
+              {
+                "h": 8,
+                "id": "mark0_3",
+                "shape": "rect",
+                "style": {
+                  "bg": "#FFFFFF",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 8,
+                "x": 197,
+                "y": 384
+              },
+              {
+                "h": 168,
+                "id": "gear1",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#D04E23",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "r",
+                "type": "shape",
+                "w": 168,
+                "x": 513,
+                "y": 304
+              },
+              {
+                "h": 8,
+                "id": "mark1_0",
+                "shape": "rect",
+                "style": {
+                  "bg": "#FFFFFF",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 8,
+                "x": 593,
+                "y": 324
+              },
+              {
+                "h": 8,
+                "id": "mark1_1",
+                "shape": "rect",
+                "style": {
+                  "bg": "#FFFFFF",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 8,
+                "x": 653,
+                "y": 384
+              },
+              {
+                "h": 8,
+                "id": "mark1_2",
+                "shape": "rect",
+                "style": {
+                  "bg": "#FFFFFF",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 8,
+                "x": 593,
+                "y": 444
+              },
+              {
+                "h": 8,
+                "id": "mark1_3",
+                "shape": "rect",
+                "style": {
+                  "bg": "#FFFFFF",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 8,
+                "x": 533,
+                "y": 384
+              },
+              {
+                "content": "2 : 1",
+                "h": 115,
+                "id": "ratio",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 72,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 310,
+                "x": 834,
+                "y": 318
+              },
+              {
+                "content": "Pitch radius ratio",
+                "h": 65,
+                "id": "caption",
+                "style": {
+                  "color": "#506785",
+                  "fontSize": 27,
+                  "fontWeight": 450
+                },
+                "type": "text",
+                "w": 360,
+                "x": 835,
+                "y": 438
+              },
+              {
+                "content": "Equal tangential speed at contact makes the smaller wheel spin twice as fast.",
+                "h": 67,
+                "id": "footer",
+                "style": {
+                  "color": "#506785",
+                  "fontSize": 23,
+                  "fontWeight": 450
+                },
+                "type": "text",
+                "w": 1150,
+                "x": 66,
+                "y": 617
+              }
+            ]
+          },
+          "beats": [
+            {
+              "entityIds": [
+                "aliasSlot_concept"
+              ],
+              "id": "main",
+              "publicText": "Equal tangential speed at contact makes the smaller wheel spin twice as fast.",
+              "stepIds": [
+                "camera0",
+                "camera1"
+              ],
+              "title": "Gear radius sets the speed ratio"
+            }
+          ],
+          "id": "aliasSlot_scene",
+          "instances": [
+            {
+              "componentId": "aliasSlot_design",
+              "id": "example",
+              "slots": {
+                "caption": "caption",
+                "footer": "footer",
+                "gear0": "gear0",
+                "gear1": "gear1",
+                "mark0_0": "mark0_0",
+                "mark0_1": "mark0_1",
+                "mark0_2": "mark0_2",
+                "mark0_3": "mark0_3",
+                "mark1_0": "mark1_0",
+                "mark1_1": "mark1_1",
+                "mark1_2": "mark1_2",
+                "mark1_3": "mark1_3",
+                "ratio": "ratio",
+                "rule": "rule",
+                "series": "series",
+                "title": "title"
+              }
+            }
+          ],
+          "occurrences": [
+            {
+              "elementId": "title",
+              "entityId": "aliasSlot_concept",
+              "id": "heading"
+            }
+          ],
+          "relations": [
+            {
+              "id": "data_ratio",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "text",
+                "property": "content",
+                "rowId": "ratio",
+                "suffix": ""
+              },
+              "targetId": "ratio",
+              "type": "data"
+            }
+          ],
+          "steps": [
+            {
+              "id": "camera0",
+              "ops": [
+                {
+                  "action": "camera",
+                  "anim": {
+                    "duration": 680,
+                    "type": "camera3d"
+                  },
+                  "op_id": "camera0",
+                  "to": {
+                    "x": 513,
+                    "y": 388,
+                    "zoom": 2.35
+                  }
+                }
+              ],
+              "title": "Contact point"
+            },
+            {
+              "id": "camera1",
+              "ops": [
+                {
+                  "action": "camera",
+                  "anim": {
+                    "duration": 680,
+                    "type": "camera3d"
+                  },
+                  "op_id": "camera1",
+                  "to": {
+                    "x": 640,
+                    "y": 360,
+                    "zoom": 1
+                  }
+                }
+              ],
+              "title": "Overview"
+            }
+          ]
+        }
+      ],
+      "schemaVersion": "2.0.0",
+      "sections": [
+        {
+          "id": "sec1",
+          "slideIds": [
+            "aliasSlot_page"
+          ],
+          "title": ""
+        }
+      ],
+      "slides": [
+        {
+          "background": "#F8FAFE",
+          "id": "aliasSlot_page",
+          "sceneId": "aliasSlot_scene",
+          "title": "Gear radius sets the speed ratio"
+        }
+      ],
+      "themes": [
+        {
+          "accent": "#2455b5",
+          "background": "#ffffff",
+          "chartColors": [
+            "#2455b5",
+            "#1c9980",
+            "#d88642",
+            "#9474b8",
+            "#629fc7"
+          ],
+          "id": "academic",
+          "radius": 12,
+          "shapeFill": "#D7E4FF",
+          "spacing": 24,
+          "styles": {
+            "*": {
+              "color": "#15273f",
+              "fontFamily": "system-ui",
+              "fontSize": 28,
+              "lineHeight": 1.35
+            },
+            "Annotation": {
+              "color": "#566a80",
+              "fontSize": 18,
+              "italic": true
+            },
+            "Body": {
+              "fontSize": 28
+            },
+            "Caption": {
+              "color": "#566a80",
+              "fontSize": 21
+            },
+            "Citation": {
+              "color": "#566a80",
+              "fontSize": 18
+            },
+            "Code": {
+              "fontFamily": "monospace",
+              "fontSize": 22
+            },
+            "Emphasis": {
+              "color": "#2455b5",
+              "fontSize": 31,
+              "fontWeight": 650
+            },
+            "Equation": {
+              "fontSize": 33
+            },
+            "Heading": {
+              "color": "#2455b5",
+              "fontSize": 35,
+              "fontWeight": 700
+            },
+            "Label": {
+              "color": "#2455b5",
+              "fontSize": 20,
+              "fontWeight": 600
+            },
+            "Subtitle": {
+              "color": "#566a80",
+              "fontSize": 32
+            },
+            "Title": {
+              "fontSize": 52,
+              "fontWeight": 700
+            }
+          },
+          "title": "academic"
+        }
+      ],
+      "x-visualIntent": [
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "caption",
+          "id": "lens_1_caption",
+          "sceneId": "aliasSlot_scene",
+          "signature": "15d60b438ebf0e84095adb6f9d596cd69203edffb90f5712365b448f0e184678",
+          "step": 1
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "footer",
+          "id": "lens_1_footer",
+          "sceneId": "aliasSlot_scene",
+          "signature": "704f76f50f975b477b1d5657c4f159e20be46641496e20cadedda6c14147d48a",
+          "step": 1
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "gear0",
+          "id": "lens_1_gear0",
+          "sceneId": "aliasSlot_scene",
+          "signature": "805179bd63cb91849f9af25c01d8cb492172ecf5baa12eb661d5e2cb47977a4e",
+          "step": 1
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "mark0_3",
+          "id": "lens_1_mark0_3",
+          "sceneId": "aliasSlot_scene",
+          "signature": "5e11d3689f2085719f8d5de8584dba5f3187344e508501b23f742fc85140a419",
+          "step": 1
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "ratio",
+          "id": "lens_1_ratio",
+          "sceneId": "aliasSlot_scene",
+          "signature": "70ecc9561d50d3046ca4e090f90361e3e7fc95dc3dc5e1200cbf4dfd2133ed79",
+          "step": 1
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "rule",
+          "id": "lens_1_rule",
+          "sceneId": "aliasSlot_scene",
+          "signature": "93a43c23a59e7548ed528279c6a19b9c2b964b8c6b6368a4315eacb83bf6f9c8",
+          "step": 1
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "series",
+          "id": "lens_1_series",
+          "sceneId": "aliasSlot_scene",
+          "signature": "2162343a8efeb10d1b454ce4aea80ff5619cec36c48d6f7ed03243faa50173f2",
+          "step": 1
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "title",
+          "id": "lens_1_title",
+          "sceneId": "aliasSlot_scene",
+          "signature": "09dec3195f69931c97749a39f933c7edbef2f7c37aaacfc20da635c93d0ee386",
+          "step": 1
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "caption",
+          "id": "lens_2_caption",
+          "sceneId": "aliasSlot_scene",
+          "signature": "35c8b95e5d5175e909ac21ca3abca57b64b1b2ac055ba55fc04626d9748a04d9",
+          "step": 2
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "footer",
+          "id": "lens_2_footer",
+          "sceneId": "aliasSlot_scene",
+          "signature": "44cc68f253556c4e01973842d181fed55d8a5e559d07b2fbaff8a87ebe1aa751",
+          "step": 2
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "gear0",
+          "id": "lens_2_gear0",
+          "sceneId": "aliasSlot_scene",
+          "signature": "a8892a2d8252fdb140b0f7a253ca8a7cf020278d6c3215df383c6448b6aeecc6",
+          "step": 2
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "mark0_3",
+          "id": "lens_2_mark0_3",
+          "sceneId": "aliasSlot_scene",
+          "signature": "366fda4d26fb82daa836cb65e5d888fc8337989cd800d1e8b136ef3766138a45",
+          "step": 2
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "ratio",
+          "id": "lens_2_ratio",
+          "sceneId": "aliasSlot_scene",
+          "signature": "7b3f9461de4038c5a7038c064221d294194f2ad468e73fbe55ddef70cbb0fec1",
+          "step": 2
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "rule",
+          "id": "lens_2_rule",
+          "sceneId": "aliasSlot_scene",
+          "signature": "a890eae08e2e9635b9f72775f2c8997db2d619baa63dfda4dc428b9baebdff83",
+          "step": 2
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "series",
+          "id": "lens_2_series",
+          "sceneId": "aliasSlot_scene",
+          "signature": "cbcf5c3fd07e2691d99d5e4d40ad5196bfa5c4df69e05356b5626380f7ac03b5",
+          "step": 2
+        },
+        {
+          "code": "OUTSIDE_PAGE",
+          "elementId": "title",
+          "id": "lens_2_title",
+          "sceneId": "aliasSlot_scene",
+          "signature": "aab7941e0e65325f4edc9cc65390b547f5c7626463b165fbcfae989cb1930f9f",
+          "step": 2
+        }
+      ]
+    }
+  }
+}

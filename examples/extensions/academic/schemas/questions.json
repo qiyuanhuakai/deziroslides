@@ -1,0 +1,127 @@
+{
+  "type": "object",
+  "properties": {
+    "ink": {
+      "type": "string",
+      "title": "正文颜色",
+      "default": "#123535",
+      "minLength": 1,
+      "maxLength": 9
+    },
+    "accent": {
+      "type": "string",
+      "title": "重点颜色",
+      "default": "#006F61",
+      "minLength": 1,
+      "maxLength": 9
+    },
+    "contrast": {
+      "type": "string",
+      "title": "对照颜色",
+      "default": "#A6411D",
+      "minLength": 1,
+      "maxLength": 9
+    },
+    "secondary": {
+      "type": "string",
+      "title": "辅助文字颜色",
+      "default": "#456560",
+      "minLength": 1,
+      "maxLength": 9
+    },
+    "paper": {
+      "type": "string",
+      "title": "底色",
+      "default": "#F8FAF6",
+      "minLength": 1,
+      "maxLength": 9
+    },
+    "surface": {
+      "type": "string",
+      "title": "色块填充",
+      "default": "#E4EEEA",
+      "minLength": 1,
+      "maxLength": 9
+    },
+    "title": {
+      "type": "string",
+      "title": "标题",
+      "default": "任务很少时，合并提交仍有优势吗？",
+      "minLength": 1,
+      "maxLength": 27
+    },
+    "section": {
+      "type": "string",
+      "title": "栏目",
+      "default": "答疑补充    /    讨论边界",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "tag": {
+      "type": "string",
+      "title": "页签",
+      "default": "示例    /    04",
+      "minLength": 1,
+      "maxLength": 14
+    },
+    "source": {
+      "type": "string",
+      "title": "来源与单位",
+      "default": "教学用合成数据  ·  同一台设备，40 对小任务，计时单位为毫秒",
+      "minLength": 1,
+      "maxLength": 54
+    },
+    "answer": {
+      "type": "string",
+      "title": "直接回答",
+      "default": "未必。请求越稀疏，等齐一批的时间就越长。",
+      "minLength": 1,
+      "maxLength": 28
+    },
+    "evidence": {
+      "type": "string",
+      "title": "现有证据",
+      "default": "当前结果来自连续提交的 40 对短任务，不能直接外推到稀疏请求。",
+      "minLength": 1,
+      "maxLength": 44
+    },
+    "varied": {
+      "type": "string",
+      "title": "改变条件",
+      "default": "逐级延长任务到达间隔",
+      "minLength": 1,
+      "maxLength": 25
+    },
+    "fixed": {
+      "type": "string",
+      "title": "保持一致",
+      "default": "固定任务内容和批量上限",
+      "minLength": 1,
+      "maxLength": 25
+    },
+    "test": {
+      "type": "string",
+      "title": "检查指标",
+      "default": "比较中位数与第 95 百分位数",
+      "minLength": 1,
+      "maxLength": 25
+    }
+  },
+  "required": [
+    "ink",
+    "accent",
+    "contrast",
+    "secondary",
+    "paper",
+    "surface",
+    "title",
+    "section",
+    "tag",
+    "source",
+    "answer",
+    "evidence",
+    "varied",
+    "fixed",
+    "test"
+  ]
+}

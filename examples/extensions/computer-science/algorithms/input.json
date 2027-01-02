@@ -1,0 +1,41 @@
+{
+  "type": "object",
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "value": {
+            "type": "integer",
+            "minimum": -999,
+            "maximum": 999
+          }
+        },
+        "required": [
+          "id",
+          "value"
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 16,
+      "uniqueBy": "id"
+    },
+    "method": {
+      "type": "string",
+      "enum": [
+        "insertion",
+        "bubble"
+      ]
+    }
+  },
+  "required": [
+    "items",
+    "method"
+  ]
+}

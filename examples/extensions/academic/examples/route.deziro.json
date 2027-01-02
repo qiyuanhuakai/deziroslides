@@ -1,0 +1,245 @@
+{
+  "schemaVersion": "2.0.0",
+  "meta": {
+    "title": "Moving through space",
+    "viewport": {
+      "width": 1280,
+      "height": 720
+    },
+    "fps": 60
+  },
+  "sections": [
+    {
+      "id": "start",
+      "title": "Position",
+      "slideIds": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "id": "end",
+      "title": "Landing",
+      "slideIds": [
+        "C"
+      ]
+    }
+  ],
+  "slides": [
+    {
+      "id": "A",
+      "title": "Origin",
+      "sceneId": "sceneA"
+    },
+    {
+      "id": "B",
+      "title": "Motion",
+      "sceneId": "sceneB",
+      "transition": {
+        "type": "morph",
+        "duration": 600
+      }
+    },
+    {
+      "id": "C",
+      "title": "Rest",
+      "sceneId": "sceneC"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "sceneA",
+      "base": {
+        "elements": [
+          {
+            "id": "group",
+            "type": "group",
+            "x": 88,
+            "y": 200,
+            "rotateZ": 0,
+            "pivotX": 150,
+            "pivotY": 150
+          },
+          {
+            "id": "orb",
+            "continuityId": "common",
+            "type": "shape",
+            "shape": "ellipse",
+            "parentId": "group",
+            "x": 0,
+            "y": 0,
+            "w": 300,
+            "h": 300,
+            "text": "●",
+            "style": {
+              "fill": "#3754d1",
+              "color": "#ffffff",
+              "fontSize": 72
+            }
+          },
+          {
+            "id": "title",
+            "type": "text",
+            "x": 84,
+            "y": 56,
+            "w": 1080,
+            "h": 78,
+            "content": "Origin",
+            "style": {
+              "fontSize": 48,
+              "fontWeight": 700,
+              "color": "#10223c"
+            }
+          }
+        ]
+      },
+      "steps": []
+    },
+    {
+      "id": "sceneB",
+      "base": {
+        "elements": [
+          {
+            "id": "group",
+            "type": "group",
+            "x": 620,
+            "y": 200,
+            "rotateZ": 30,
+            "pivotX": 150,
+            "pivotY": 150
+          },
+          {
+            "id": "orb",
+            "continuityId": "common",
+            "type": "shape",
+            "shape": "ellipse",
+            "parentId": "group",
+            "x": 0,
+            "y": 0,
+            "w": 300,
+            "h": 300,
+            "text": "●",
+            "style": {
+              "fill": "#068577",
+              "color": "#ffffff",
+              "fontSize": 72
+            }
+          },
+          {
+            "id": "title",
+            "type": "text",
+            "x": 84,
+            "y": 56,
+            "w": 1080,
+            "h": 78,
+            "content": "Motion",
+            "style": {
+              "fontSize": 48,
+              "fontWeight": 700,
+              "color": "#10223c"
+            }
+          }
+        ]
+      },
+      "steps": [
+        {
+          "id": "move0",
+          "title": "Lift",
+          "ops": [
+            {
+              "op_id": "position0",
+              "action": "update",
+              "targetId": "group",
+              "at": 0,
+              "set": {
+                "y": 112,
+                "rotateZ": 45
+              },
+              "anim": {
+                "type": "morph",
+                "duration": 240
+              }
+            }
+          ]
+        },
+        {
+          "id": "move1",
+          "title": "Lower",
+          "ops": [
+            {
+              "op_id": "position1",
+              "action": "update",
+              "targetId": "group",
+              "at": 0,
+              "set": {
+                "y": 320,
+                "rotateZ": 60
+              },
+              "anim": {
+                "type": "morph",
+                "duration": 240
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sceneC",
+      "base": {
+        "elements": [
+          {
+            "id": "group",
+            "type": "group",
+            "x": 896,
+            "y": 200,
+            "rotateZ": 0,
+            "pivotX": 150,
+            "pivotY": 150
+          },
+          {
+            "id": "orb",
+            "continuityId": "common",
+            "type": "shape",
+            "shape": "ellipse",
+            "parentId": "group",
+            "x": 0,
+            "y": 0,
+            "w": 300,
+            "h": 300,
+            "text": "●",
+            "style": {
+              "fill": "#bf4723",
+              "color": "#ffffff",
+              "fontSize": 72
+            }
+          },
+          {
+            "id": "title",
+            "type": "text",
+            "x": 84,
+            "y": 56,
+            "w": 1080,
+            "h": 78,
+            "content": "Rest",
+            "style": {
+              "fontSize": 48,
+              "fontWeight": 700,
+              "color": "#10223c"
+            }
+          }
+        ]
+      },
+      "steps": []
+    }
+  ],
+  "routes": [
+    {
+      "id": "short",
+      "slideIds": [
+        "A",
+        "C"
+      ]
+    }
+  ]
+}

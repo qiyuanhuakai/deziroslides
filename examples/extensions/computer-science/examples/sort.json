@@ -1,0 +1,4261 @@
+{
+  "format": "dzs.example.v1",
+  "locales": {
+    "zh": {
+      "components": [
+        {
+          "atomic": false,
+          "fallback": {
+            "kind": "elements",
+            "stepId": ""
+          },
+          "family": "aliasSlot_model",
+          "id": "aliasSlot_model",
+          "name": "排序讲解",
+          "parameters": [
+            {
+              "bindings": [
+                {
+                  "property": "style.color",
+                  "slot": "title"
+                }
+              ],
+              "default": "#F3F7FF",
+              "id": "titleInk",
+              "label": "标题颜色",
+              "type": "color"
+            }
+          ],
+          "slots": [
+            "title",
+            "explain"
+          ],
+          "version": 1
+        }
+      ],
+      "meta": {
+        "themeId": "academic",
+        "title": "稳定排序保留相等元素的原始顺序",
+        "x-defaultFont": "system-ui"
+      },
+      "scenes": [
+        {
+          "algorithm": {
+            "events": [
+              {
+                "a": "A",
+                "b": "B",
+                "id": "compare_A_B",
+                "kind": "compare",
+                "order": [
+                  "A",
+                  "B",
+                  "C",
+                  "D"
+                ]
+              },
+              {
+                "a": "A",
+                "b": "B",
+                "id": "move_A_B",
+                "kind": "move",
+                "order": [
+                  "B",
+                  "A",
+                  "C",
+                  "D"
+                ]
+              },
+              {
+                "a": "B",
+                "id": "insert_B",
+                "kind": "insert",
+                "order": [
+                  "B",
+                  "A",
+                  "C",
+                  "D"
+                ]
+              },
+              {
+                "a": "A",
+                "b": "C",
+                "id": "compare_A_C",
+                "kind": "compare",
+                "order": [
+                  "B",
+                  "A",
+                  "C",
+                  "D"
+                ]
+              },
+              {
+                "a": "C",
+                "id": "insert_C",
+                "kind": "insert",
+                "order": [
+                  "B",
+                  "A",
+                  "C",
+                  "D"
+                ]
+              },
+              {
+                "a": "C",
+                "b": "D",
+                "id": "compare_C_D",
+                "kind": "compare",
+                "order": [
+                  "B",
+                  "A",
+                  "C",
+                  "D"
+                ]
+              },
+              {
+                "a": "C",
+                "b": "D",
+                "id": "move_C_D",
+                "kind": "move",
+                "order": [
+                  "B",
+                  "A",
+                  "D",
+                  "C"
+                ]
+              },
+              {
+                "a": "A",
+                "b": "D",
+                "id": "compare_A_D",
+                "kind": "compare",
+                "order": [
+                  "B",
+                  "A",
+                  "D",
+                  "C"
+                ]
+              },
+              {
+                "a": "A",
+                "b": "D",
+                "id": "move_A_D",
+                "kind": "move",
+                "order": [
+                  "B",
+                  "D",
+                  "A",
+                  "C"
+                ]
+              },
+              {
+                "a": "B",
+                "b": "D",
+                "id": "compare_B_D",
+                "kind": "compare",
+                "order": [
+                  "B",
+                  "D",
+                  "A",
+                  "C"
+                ]
+              },
+              {
+                "a": "D",
+                "id": "insert_D",
+                "kind": "insert",
+                "order": [
+                  "B",
+                  "D",
+                  "A",
+                  "C"
+                ]
+              },
+              {
+                "id": "done",
+                "kind": "done",
+                "order": [
+                  "B",
+                  "D",
+                  "A",
+                  "C"
+                ]
+              }
+            ],
+            "input": [
+              {
+                "id": "A",
+                "value": 3
+              },
+              {
+                "id": "B",
+                "value": 1
+              },
+              {
+                "id": "C",
+                "value": 3
+              },
+              {
+                "id": "D",
+                "value": 2
+              }
+            ],
+            "inputDigest": "76a529583c5f53c3d2c8a2e248ed00f6f9fff9d00e1db46721802906699b2cfe",
+            "kind": "insertion",
+            "language": "zh",
+            "route": "full",
+            "version": 1
+          },
+          "base": {
+            "elements": [
+              {
+                "content": "算法    /    插入排序",
+                "h": 38,
+                "id": "section",
+                "style": {
+                  "color": "#64E1C8",
+                  "fontSize": 24,
+                  "fontWeight": 650
+                },
+                "type": "text",
+                "w": 1148,
+                "x": 68,
+                "y": 42
+              },
+              {
+                "content": "稳定排序保留相等元素的原始顺序",
+                "h": 67,
+                "id": "title",
+                "style": {
+                  "color": "#F3F7FF",
+                  "fontSize": 41,
+                  "fontWeight": 710
+                },
+                "type": "text",
+                "w": 1152,
+                "x": 65,
+                "y": 82
+              },
+              {
+                "h": 2,
+                "id": "line",
+                "shape": "rect",
+                "style": {
+                  "bg": "#28425D",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 1144,
+                "x": 68,
+                "y": 167
+              },
+              {
+                "content": "数据项    /    字母标记原始身份",
+                "h": 39,
+                "id": "arrayCaption",
+                "style": {
+                  "color": "#A4BEDB",
+                  "fontSize": 24,
+                  "fontWeight": 570
+                },
+                "type": "text",
+                "w": 675,
+                "x": 68,
+                "y": 183
+              },
+              {
+                "h": 94,
+                "id": "item_A",
+                "name": "A · 3",
+                "shape": "rect",
+                "style": {
+                  "bg": "#174366",
+                  "color": "#EFF8FF",
+                  "fontSize": 55,
+                  "fontWeight": 680,
+                  "padding": 0,
+                  "radius": 16,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "text": "3",
+                "type": "shape",
+                "w": 141,
+                "x": 100,
+                "y": 302
+              },
+              {
+                "content": "A",
+                "h": 36,
+                "id": "identity_A",
+                "style": {
+                  "color": "#70DDCB",
+                  "fontSize": 25,
+                  "fontWeight": 680,
+                  "textAlign": "center"
+                },
+                "type": "text",
+                "w": 141,
+                "x": 100,
+                "y": 398
+              },
+              {
+                "h": 94,
+                "id": "item_B",
+                "name": "B · 1",
+                "shape": "rect",
+                "style": {
+                  "bg": "#174366",
+                  "color": "#EFF8FF",
+                  "fontSize": 55,
+                  "fontWeight": 680,
+                  "padding": 0,
+                  "radius": 16,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "text": "1",
+                "type": "shape",
+                "w": 141,
+                "x": 254,
+                "y": 302
+              },
+              {
+                "content": "B",
+                "h": 36,
+                "id": "identity_B",
+                "style": {
+                  "color": "#70DDCB",
+                  "fontSize": 25,
+                  "fontWeight": 680,
+                  "textAlign": "center"
+                },
+                "type": "text",
+                "w": 141,
+                "x": 254,
+                "y": 398
+              },
+              {
+                "h": 94,
+                "id": "item_C",
+                "name": "C · 3",
+                "shape": "rect",
+                "style": {
+                  "bg": "#174366",
+                  "color": "#EFF8FF",
+                  "fontSize": 55,
+                  "fontWeight": 680,
+                  "padding": 0,
+                  "radius": 16,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "text": "3",
+                "type": "shape",
+                "w": 141,
+                "x": 408,
+                "y": 302
+              },
+              {
+                "content": "C",
+                "h": 36,
+                "id": "identity_C",
+                "style": {
+                  "color": "#70DDCB",
+                  "fontSize": 25,
+                  "fontWeight": 680,
+                  "textAlign": "center"
+                },
+                "type": "text",
+                "w": 141,
+                "x": 408,
+                "y": 398
+              },
+              {
+                "h": 94,
+                "id": "item_D",
+                "name": "D · 2",
+                "shape": "rect",
+                "style": {
+                  "bg": "#174366",
+                  "color": "#EFF8FF",
+                  "fontSize": 55,
+                  "fontWeight": 680,
+                  "padding": 0,
+                  "radius": 16,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "text": "2",
+                "type": "shape",
+                "w": 141,
+                "x": 562,
+                "y": 302
+              },
+              {
+                "content": "D",
+                "h": 36,
+                "id": "identity_D",
+                "style": {
+                  "color": "#70DDCB",
+                  "fontSize": 25,
+                  "fontWeight": 680,
+                  "textAlign": "center"
+                },
+                "type": "text",
+                "w": 141,
+                "x": 562,
+                "y": 398
+              },
+              {
+                "h": 6,
+                "id": "focusLeft",
+                "opacity": 0,
+                "shape": "rect",
+                "style": {
+                  "bg": "#FFCB79",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 141,
+                "x": 100,
+                "y": 285
+              },
+              {
+                "h": 6,
+                "id": "focusRight",
+                "opacity": 0,
+                "shape": "rect",
+                "style": {
+                  "bg": "#FFCB79",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 141,
+                "x": 100,
+                "y": 285
+              },
+              {
+                "h": 389,
+                "id": "traceSeparator",
+                "shape": "rect",
+                "style": {
+                  "bg": "#2C455F",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 2,
+                "x": 774,
+                "y": 215
+              },
+              {
+                "content": "比较次数",
+                "h": 38,
+                "id": "counterLabel",
+                "style": {
+                  "color": "#A4BEDB",
+                  "fontSize": 24,
+                  "fontWeight": 540
+                },
+                "type": "text",
+                "w": 344,
+                "x": 818,
+                "y": 207
+              },
+              {
+                "content": "0",
+                "h": 78,
+                "id": "counter",
+                "style": {
+                  "color": "#FFCB79",
+                  "fontSize": 49,
+                  "fontWeight": 700
+                },
+                "type": "text",
+                "w": 360,
+                "x": 818,
+                "y": 247
+              },
+              {
+                "h": 51,
+                "id": "cursor",
+                "opacity": 0,
+                "shape": "rect",
+                "style": {
+                  "bg": "#1E4158",
+                  "radius": 8
+                },
+                "text": "",
+                "type": "shape",
+                "w": 395,
+                "x": 815,
+                "y": 352
+              },
+              {
+                "content": "01    比较相邻元素",
+                "h": 46,
+                "id": "line_0",
+                "style": {
+                  "color": "#DEEEFC",
+                  "fontSize": 24,
+                  "fontWeight": 580
+                },
+                "type": "text",
+                "w": 382,
+                "x": 828,
+                "y": 354
+              },
+              {
+                "content": "02    较大的元素右移",
+                "h": 46,
+                "id": "line_1",
+                "style": {
+                  "color": "#DEEEFC",
+                  "fontSize": 24,
+                  "fontWeight": 580
+                },
+                "type": "text",
+                "w": 382,
+                "x": 828,
+                "y": 416
+              },
+              {
+                "content": "03    插入当前元素",
+                "h": 46,
+                "id": "line_2",
+                "style": {
+                  "color": "#DEEEFC",
+                  "fontSize": 24,
+                  "fontWeight": 580
+                },
+                "type": "text",
+                "w": 382,
+                "x": 828,
+                "y": 478
+              },
+              {
+                "content": "04    排序完成",
+                "h": 46,
+                "id": "line_3",
+                "style": {
+                  "color": "#DEEEFC",
+                  "fontSize": 24,
+                  "fontWeight": 580
+                },
+                "type": "text",
+                "w": 382,
+                "x": 828,
+                "y": 540
+              },
+              {
+                "content": "从左到右，把每个元素插入前面的有序区间。",
+                "h": 92,
+                "id": "explain",
+                "style": {
+                  "color": "#F3F7FF",
+                  "fontSize": 27,
+                  "fontWeight": 570
+                },
+                "type": "text",
+                "w": 682,
+                "x": 68,
+                "y": 511
+              },
+              {
+                "content": "精讲    /    显示每次比较和移动",
+                "h": 48,
+                "id": "route",
+                "style": {
+                  "color": "#90AAC7",
+                  "fontSize": 24,
+                  "fontWeight": 470
+                },
+                "type": "text",
+                "w": 1150,
+                "x": 68,
+                "y": 614
+              }
+            ]
+          },
+          "id": "aliasSlot_scene",
+          "instances": [
+            {
+              "componentId": "aliasSlot_model",
+              "id": "model",
+              "slots": {
+                "explain": "explain",
+                "title": "title"
+              }
+            }
+          ],
+          "steps": [
+            {
+              "id": "event_compare_A_B",
+              "minDurationMs": 480,
+              "motion": [
+                {
+                  "at": 0,
+                  "color": "#FFCB79",
+                  "durationMs": 480,
+                  "id": "mark_event_compare_A_B",
+                  "kind": "surround",
+                  "targets": [
+                    "item_A",
+                    "item_B"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 230,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_B_cursor",
+                  "set": {
+                    "opacity": 1,
+                    "y": 352
+                  },
+                  "targetId": "cursor"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_B_counter",
+                  "set": {
+                    "content": "1"
+                  },
+                  "targetId": "counter"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_B_explain",
+                  "set": {
+                    "content": "比较 3 (A) 和 1 (B)。"
+                  },
+                  "targetId": "explain"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_B_focusLeft",
+                  "set": {
+                    "opacity": 1,
+                    "x": 100
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_B_focusRight",
+                  "set": {
+                    "opacity": 1,
+                    "x": 254
+                  },
+                  "targetId": "focusRight"
+                }
+              ],
+              "title": "比较 3 (A) 和 1 (B)。"
+            },
+            {
+              "id": "event_move_A_B",
+              "minDurationMs": 480,
+              "motion": [
+                {
+                  "at": 0,
+                  "blend": "add",
+                  "durationMs": 480,
+                  "id": "lane_0_event_move_A_B",
+                  "keys": [
+                    {
+                      "ease": "smooth",
+                      "t": 0,
+                      "value": 0
+                    },
+                    {
+                      "t": 0.22,
+                      "value": -72
+                    },
+                    {
+                      "ease": "smooth",
+                      "t": 0.78,
+                      "value": -72
+                    },
+                    {
+                      "t": 1,
+                      "value": 0
+                    }
+                  ],
+                  "kind": "keyframes",
+                  "property": "y",
+                  "targets": [
+                    "item_B",
+                    "identity_B"
+                  ],
+                  "version": 1
+                },
+                {
+                  "at": 0,
+                  "blend": "add",
+                  "durationMs": 480,
+                  "id": "lane_1_event_move_A_B",
+                  "keys": [
+                    {
+                      "ease": "smooth",
+                      "t": 0,
+                      "value": 0
+                    },
+                    {
+                      "t": 0.22,
+                      "value": 72
+                    },
+                    {
+                      "ease": "smooth",
+                      "t": 0.78,
+                      "value": 72
+                    },
+                    {
+                      "t": 1,
+                      "value": 0
+                    }
+                  ],
+                  "kind": "keyframes",
+                  "property": "y",
+                  "targets": [
+                    "item_A",
+                    "identity_A"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 230,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_A_B_cursor",
+                  "set": {
+                    "opacity": 1,
+                    "y": 414
+                  },
+                  "targetId": "cursor"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_A_B_counter",
+                  "set": {
+                    "content": "1"
+                  },
+                  "targetId": "counter"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_A_B_explain",
+                  "set": {
+                    "content": "3 (A) 较大，向右移一位。"
+                  },
+                  "targetId": "explain"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 45,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_A_B_hide_focusLeft",
+                  "set": {
+                    "opacity": 0
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 55,
+                    "type": "morph"
+                  },
+                  "at": 425,
+                  "op_id": "event_move_A_B_focusLeft",
+                  "set": {
+                    "opacity": 1,
+                    "x": 254
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 45,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_A_B_hide_focusRight",
+                  "set": {
+                    "opacity": 0
+                  },
+                  "targetId": "focusRight"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 55,
+                    "type": "morph"
+                  },
+                  "at": 425,
+                  "op_id": "event_move_A_B_focusRight",
+                  "set": {
+                    "opacity": 1,
+                    "x": 100
+                  },
+                  "targetId": "focusRight"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 270,
+                    "type": "morph"
+                  },
+                  "at": 105,
+                  "op_id": "event_move_A_B_item_B",
+                  "set": {
+                    "x": 100
+                  },
+                  "targetId": "item_B"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 270,
+                    "type": "morph"
+                  },
+                  "at": 105,
+                  "op_id": "event_move_A_B_identity_B",
+                  "set": {
+                    "x": 100
+                  },
+                  "targetId": "identity_B"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 270,
+                    "type": "morph"
+                  },
+                  "at": 105,
+                  "op_id": "event_move_A_B_item_A",
+                  "set": {
+                    "x": 254
+                  },
+                  "targetId": "item_A"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 270,
+                    "type": "morph"
+                  },
+                  "at": 105,
+                  "op_id": "event_move_A_B_identity_A",
+                  "set": {
+                    "x": 254
+                  },
+                  "targetId": "identity_A"
+                }
+              ],
+              "title": "3 (A) 较大，向右移一位。"
+            },
+            {
+              "id": "event_insert_B",
+              "minDurationMs": 480,
+              "motion": [
+                {
+                  "at": 0,
+                  "color": "#FFCB79",
+                  "durationMs": 480,
+                  "id": "mark_event_insert_B",
+                  "kind": "surround",
+                  "targets": [
+                    "item_B"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 230,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_B_cursor",
+                  "set": {
+                    "opacity": 1,
+                    "y": 476
+                  },
+                  "targetId": "cursor"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_B_counter",
+                  "set": {
+                    "content": "1"
+                  },
+                  "targetId": "counter"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_B_explain",
+                  "set": {
+                    "content": "1 (B) 已就位，左侧区间已有序。"
+                  },
+                  "targetId": "explain"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_B_focusLeft",
+                  "set": {
+                    "opacity": 1,
+                    "x": 100
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_B_focusRight",
+                  "set": {
+                    "opacity": 0
+                  },
+                  "targetId": "focusRight"
+                }
+              ],
+              "title": "1 (B) 已就位，左侧区间已有序。"
+            },
+            {
+              "id": "event_compare_A_C",
+              "minDurationMs": 480,
+              "motion": [
+                {
+                  "at": 0,
+                  "color": "#FFCB79",
+                  "durationMs": 480,
+                  "id": "mark_event_compare_A_C",
+                  "kind": "surround",
+                  "targets": [
+                    "item_A",
+                    "item_C"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 230,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_C_cursor",
+                  "set": {
+                    "opacity": 1,
+                    "y": 352
+                  },
+                  "targetId": "cursor"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_C_counter",
+                  "set": {
+                    "content": "2"
+                  },
+                  "targetId": "counter"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_C_explain",
+                  "set": {
+                    "content": "比较 3 (A) 和 3 (C)。 两者相等，保留原顺序。"
+                  },
+                  "targetId": "explain"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_C_focusLeft",
+                  "set": {
+                    "opacity": 1,
+                    "x": 254
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_C_focusRight",
+                  "set": {
+                    "opacity": 1,
+                    "x": 408
+                  },
+                  "targetId": "focusRight"
+                }
+              ],
+              "title": "比较 3 (A) 和 3 (C)。 两者相等，保留原顺序。"
+            },
+            {
+              "id": "event_insert_C",
+              "minDurationMs": 480,
+              "motion": [
+                {
+                  "at": 0,
+                  "color": "#FFCB79",
+                  "durationMs": 480,
+                  "id": "mark_event_insert_C",
+                  "kind": "surround",
+                  "targets": [
+                    "item_C"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 230,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_C_cursor",
+                  "set": {
+                    "opacity": 1,
+                    "y": 476
+                  },
+                  "targetId": "cursor"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_C_counter",
+                  "set": {
+                    "content": "2"
+                  },
+                  "targetId": "counter"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_C_explain",
+                  "set": {
+                    "content": "3 (C) 已就位，左侧区间已有序。"
+                  },
+                  "targetId": "explain"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_C_focusLeft",
+                  "set": {
+                    "opacity": 1,
+                    "x": 408
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_C_focusRight",
+                  "set": {
+                    "opacity": 0
+                  },
+                  "targetId": "focusRight"
+                }
+              ],
+              "title": "3 (C) 已就位，左侧区间已有序。"
+            },
+            {
+              "id": "event_compare_C_D",
+              "minDurationMs": 480,
+              "motion": [
+                {
+                  "at": 0,
+                  "color": "#FFCB79",
+                  "durationMs": 480,
+                  "id": "mark_event_compare_C_D",
+                  "kind": "surround",
+                  "targets": [
+                    "item_C",
+                    "item_D"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 230,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_C_D_cursor",
+                  "set": {
+                    "opacity": 1,
+                    "y": 352
+                  },
+                  "targetId": "cursor"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_C_D_counter",
+                  "set": {
+                    "content": "3"
+                  },
+                  "targetId": "counter"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_C_D_explain",
+                  "set": {
+                    "content": "比较 3 (C) 和 2 (D)。"
+                  },
+                  "targetId": "explain"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_C_D_focusLeft",
+                  "set": {
+                    "opacity": 1,
+                    "x": 408
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_C_D_focusRight",
+                  "set": {
+                    "opacity": 1,
+                    "x": 562
+                  },
+                  "targetId": "focusRight"
+                }
+              ],
+              "title": "比较 3 (C) 和 2 (D)。"
+            },
+            {
+              "id": "event_move_C_D",
+              "minDurationMs": 480,
+              "motion": [
+                {
+                  "at": 0,
+                  "blend": "add",
+                  "durationMs": 480,
+                  "id": "lane_0_event_move_C_D",
+                  "keys": [
+                    {
+                      "ease": "smooth",
+                      "t": 0,
+                      "value": 0
+                    },
+                    {
+                      "t": 0.22,
+                      "value": -72
+                    },
+                    {
+                      "ease": "smooth",
+                      "t": 0.78,
+                      "value": -72
+                    },
+                    {
+                      "t": 1,
+                      "value": 0
+                    }
+                  ],
+                  "kind": "keyframes",
+                  "property": "y",
+                  "targets": [
+                    "item_D",
+                    "identity_D"
+                  ],
+                  "version": 1
+                },
+                {
+                  "at": 0,
+                  "blend": "add",
+                  "durationMs": 480,
+                  "id": "lane_1_event_move_C_D",
+                  "keys": [
+                    {
+                      "ease": "smooth",
+                      "t": 0,
+                      "value": 0
+                    },
+                    {
+                      "t": 0.22,
+                      "value": 72
+                    },
+                    {
+                      "ease": "smooth",
+                      "t": 0.78,
+                      "value": 72
+                    },
+                    {
+                      "t": 1,
+                      "value": 0
+                    }
+                  ],
+                  "kind": "keyframes",
+                  "property": "y",
+                  "targets": [
+                    "item_C",
+                    "identity_C"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 230,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_C_D_cursor",
+                  "set": {
+                    "opacity": 1,
+                    "y": 414
+                  },
+                  "targetId": "cursor"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_C_D_counter",
+                  "set": {
+                    "content": "3"
+                  },
+                  "targetId": "counter"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_C_D_explain",
+                  "set": {
+                    "content": "3 (C) 较大，向右移一位。"
+                  },
+                  "targetId": "explain"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 45,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_C_D_hide_focusLeft",
+                  "set": {
+                    "opacity": 0
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 55,
+                    "type": "morph"
+                  },
+                  "at": 425,
+                  "op_id": "event_move_C_D_focusLeft",
+                  "set": {
+                    "opacity": 1,
+                    "x": 562
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 45,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_C_D_hide_focusRight",
+                  "set": {
+                    "opacity": 0
+                  },
+                  "targetId": "focusRight"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 55,
+                    "type": "morph"
+                  },
+                  "at": 425,
+                  "op_id": "event_move_C_D_focusRight",
+                  "set": {
+                    "opacity": 1,
+                    "x": 408
+                  },
+                  "targetId": "focusRight"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 270,
+                    "type": "morph"
+                  },
+                  "at": 105,
+                  "op_id": "event_move_C_D_item_D",
+                  "set": {
+                    "x": 408
+                  },
+                  "targetId": "item_D"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 270,
+                    "type": "morph"
+                  },
+                  "at": 105,
+                  "op_id": "event_move_C_D_identity_D",
+                  "set": {
+                    "x": 408
+                  },
+                  "targetId": "identity_D"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 270,
+                    "type": "morph"
+                  },
+                  "at": 105,
+                  "op_id": "event_move_C_D_item_C",
+                  "set": {
+                    "x": 562
+                  },
+                  "targetId": "item_C"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 270,
+                    "type": "morph"
+                  },
+                  "at": 105,
+                  "op_id": "event_move_C_D_identity_C",
+                  "set": {
+                    "x": 562
+                  },
+                  "targetId": "identity_C"
+                }
+              ],
+              "title": "3 (C) 较大，向右移一位。"
+            },
+            {
+              "id": "event_compare_A_D",
+              "minDurationMs": 480,
+              "motion": [
+                {
+                  "at": 0,
+                  "color": "#FFCB79",
+                  "durationMs": 480,
+                  "id": "mark_event_compare_A_D",
+                  "kind": "surround",
+                  "targets": [
+                    "item_A",
+                    "item_D"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 230,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_D_cursor",
+                  "set": {
+                    "opacity": 1,
+                    "y": 352
+                  },
+                  "targetId": "cursor"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_D_counter",
+                  "set": {
+                    "content": "4"
+                  },
+                  "targetId": "counter"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_D_explain",
+                  "set": {
+                    "content": "比较 3 (A) 和 2 (D)。"
+                  },
+                  "targetId": "explain"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_D_focusLeft",
+                  "set": {
+                    "opacity": 1,
+                    "x": 254
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_D_focusRight",
+                  "set": {
+                    "opacity": 1,
+                    "x": 408
+                  },
+                  "targetId": "focusRight"
+                }
+              ],
+              "title": "比较 3 (A) 和 2 (D)。"
+            },
+            {
+              "id": "event_move_A_D",
+              "minDurationMs": 480,
+              "motion": [
+                {
+                  "at": 0,
+                  "blend": "add",
+                  "durationMs": 480,
+                  "id": "lane_0_event_move_A_D",
+                  "keys": [
+                    {
+                      "ease": "smooth",
+                      "t": 0,
+                      "value": 0
+                    },
+                    {
+                      "t": 0.22,
+                      "value": -72
+                    },
+                    {
+                      "ease": "smooth",
+                      "t": 0.78,
+                      "value": -72
+                    },
+                    {
+                      "t": 1,
+                      "value": 0
+                    }
+                  ],
+                  "kind": "keyframes",
+                  "property": "y",
+                  "targets": [
+                    "item_D",
+                    "identity_D"
+                  ],
+                  "version": 1
+                },
+                {
+                  "at": 0,
+                  "blend": "add",
+                  "durationMs": 480,
+                  "id": "lane_1_event_move_A_D",
+                  "keys": [
+                    {
+                      "ease": "smooth",
+                      "t": 0,
+                      "value": 0
+                    },
+                    {
+                      "t": 0.22,
+                      "value": 72
+                    },
+                    {
+                      "ease": "smooth",
+                      "t": 0.78,
+                      "value": 72
+                    },
+                    {
+                      "t": 1,
+                      "value": 0
+                    }
+                  ],
+                  "kind": "keyframes",
+                  "property": "y",
+                  "targets": [
+                    "item_A",
+                    "identity_A"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 230,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_A_D_cursor",
+                  "set": {
+                    "opacity": 1,
+                    "y": 414
+                  },
+                  "targetId": "cursor"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_A_D_counter",
+                  "set": {
+                    "content": "4"
+                  },
+                  "targetId": "counter"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_A_D_explain",
+                  "set": {
+                    "content": "3 (A) 较大，向右移一位。"
+                  },
+                  "targetId": "explain"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 45,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_A_D_hide_focusLeft",
+                  "set": {
+                    "opacity": 0
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 55,
+                    "type": "morph"
+                  },
+                  "at": 425,
+                  "op_id": "event_move_A_D_focusLeft",
+                  "set": {
+                    "opacity": 1,
+                    "x": 408
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 45,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_A_D_hide_focusRight",
+                  "set": {
+                    "opacity": 0
+                  },
+                  "targetId": "focusRight"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 55,
+                    "type": "morph"
+                  },
+                  "at": 425,
+                  "op_id": "event_move_A_D_focusRight",
+                  "set": {
+                    "opacity": 1,
+                    "x": 254
+                  },
+                  "targetId": "focusRight"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 270,
+                    "type": "morph"
+                  },
+                  "at": 105,
+                  "op_id": "event_move_A_D_item_D",
+                  "set": {
+                    "x": 254
+                  },
+                  "targetId": "item_D"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 270,
+                    "type": "morph"
+                  },
+                  "at": 105,
+                  "op_id": "event_move_A_D_identity_D",
+                  "set": {
+                    "x": 254
+                  },
+                  "targetId": "identity_D"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 270,
+                    "type": "morph"
+                  },
+                  "at": 105,
+                  "op_id": "event_move_A_D_item_A",
+                  "set": {
+                    "x": 408
+                  },
+                  "targetId": "item_A"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 270,
+                    "type": "morph"
+                  },
+                  "at": 105,
+                  "op_id": "event_move_A_D_identity_A",
+                  "set": {
+                    "x": 408
+                  },
+                  "targetId": "identity_A"
+                }
+              ],
+              "title": "3 (A) 较大，向右移一位。"
+            },
+            {
+              "id": "event_compare_B_D",
+              "minDurationMs": 480,
+              "motion": [
+                {
+                  "at": 0,
+                  "color": "#FFCB79",
+                  "durationMs": 480,
+                  "id": "mark_event_compare_B_D",
+                  "kind": "surround",
+                  "targets": [
+                    "item_B",
+                    "item_D"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 230,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_B_D_cursor",
+                  "set": {
+                    "opacity": 1,
+                    "y": 352
+                  },
+                  "targetId": "cursor"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_B_D_counter",
+                  "set": {
+                    "content": "5"
+                  },
+                  "targetId": "counter"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_B_D_explain",
+                  "set": {
+                    "content": "比较 1 (B) 和 2 (D)。"
+                  },
+                  "targetId": "explain"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_B_D_focusLeft",
+                  "set": {
+                    "opacity": 1,
+                    "x": 100
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_B_D_focusRight",
+                  "set": {
+                    "opacity": 1,
+                    "x": 254
+                  },
+                  "targetId": "focusRight"
+                }
+              ],
+              "title": "比较 1 (B) 和 2 (D)。"
+            },
+            {
+              "id": "event_insert_D",
+              "minDurationMs": 480,
+              "motion": [
+                {
+                  "at": 0,
+                  "color": "#FFCB79",
+                  "durationMs": 480,
+                  "id": "mark_event_insert_D",
+                  "kind": "surround",
+                  "targets": [
+                    "item_D"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 230,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_D_cursor",
+                  "set": {
+                    "opacity": 1,
+                    "y": 476
+                  },
+                  "targetId": "cursor"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_D_counter",
+                  "set": {
+                    "content": "5"
+                  },
+                  "targetId": "counter"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_D_explain",
+                  "set": {
+                    "content": "2 (D) 已就位，左侧区间已有序。"
+                  },
+                  "targetId": "explain"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_D_focusLeft",
+                  "set": {
+                    "opacity": 1,
+                    "x": 254
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_D_focusRight",
+                  "set": {
+                    "opacity": 0
+                  },
+                  "targetId": "focusRight"
+                }
+              ],
+              "title": "2 (D) 已就位，左侧区间已有序。"
+            },
+            {
+              "id": "event_done",
+              "minDurationMs": 480,
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 230,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_done_cursor",
+                  "set": {
+                    "opacity": 1,
+                    "y": 538
+                  },
+                  "targetId": "cursor"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_done_counter",
+                  "set": {
+                    "content": "5"
+                  },
+                  "targetId": "counter"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_done_explain",
+                  "set": {
+                    "content": "数组已有序。相等元素保持了输入时的顺序。"
+                  },
+                  "targetId": "explain"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_done_focusLeft",
+                  "set": {
+                    "opacity": 0
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_done_focusRight",
+                  "set": {
+                    "opacity": 0
+                  },
+                  "targetId": "focusRight"
+                }
+              ],
+              "title": "数组已有序。相等元素保持了输入时的顺序。"
+            }
+          ]
+        }
+      ],
+      "schemaVersion": "2.0.0",
+      "sections": [
+        {
+          "id": "sec1",
+          "slideIds": [
+            "aliasSlot_page"
+          ],
+          "title": ""
+        }
+      ],
+      "slides": [
+        {
+          "background": "#0B1525",
+          "id": "aliasSlot_page",
+          "sceneId": "aliasSlot_scene",
+          "title": "稳定排序保留相等元素的原始顺序"
+        }
+      ],
+      "themes": [
+        {
+          "accent": "#2455b5",
+          "background": "#ffffff",
+          "chartColors": [
+            "#2455b5",
+            "#1c9980",
+            "#d88642",
+            "#9474b8",
+            "#629fc7"
+          ],
+          "id": "academic",
+          "radius": 12,
+          "shapeFill": "#D7E4FF",
+          "spacing": 24,
+          "styles": {
+            "*": {
+              "color": "#15273f",
+              "fontFamily": "system-ui",
+              "fontSize": 28,
+              "lineHeight": 1.35
+            },
+            "Annotation": {
+              "color": "#566a80",
+              "fontSize": 18,
+              "italic": true
+            },
+            "Body": {
+              "fontSize": 28
+            },
+            "Caption": {
+              "color": "#566a80",
+              "fontSize": 21
+            },
+            "Citation": {
+              "color": "#566a80",
+              "fontSize": 18
+            },
+            "Code": {
+              "fontFamily": "monospace",
+              "fontSize": 22
+            },
+            "Emphasis": {
+              "color": "#2455b5",
+              "fontSize": 31,
+              "fontWeight": 650
+            },
+            "Equation": {
+              "fontSize": 33
+            },
+            "Heading": {
+              "color": "#2455b5",
+              "fontSize": 35,
+              "fontWeight": 700
+            },
+            "Label": {
+              "color": "#2455b5",
+              "fontSize": 20,
+              "fontWeight": 600
+            },
+            "Subtitle": {
+              "color": "#566a80",
+              "fontSize": 32
+            },
+            "Title": {
+              "fontSize": 52,
+              "fontWeight": 700
+            }
+          },
+          "title": "academic"
+        }
+      ]
+    },
+    "en": {
+      "components": [
+        {
+          "atomic": false,
+          "fallback": {
+            "kind": "elements",
+            "stepId": ""
+          },
+          "family": "aliasSlot_model",
+          "id": "aliasSlot_model",
+          "name": "Sorting lesson",
+          "parameters": [
+            {
+              "bindings": [
+                {
+                  "property": "style.color",
+                  "slot": "title"
+                }
+              ],
+              "default": "#F3F7FF",
+              "id": "titleInk",
+              "label": "Title color",
+              "type": "color"
+            }
+          ],
+          "slots": [
+            "title",
+            "explain"
+          ],
+          "version": 1
+        }
+      ],
+      "meta": {
+        "themeId": "academic",
+        "title": "Stable sorts keep equal keys in order",
+        "x-defaultFont": "system-ui"
+      },
+      "scenes": [
+        {
+          "algorithm": {
+            "events": [
+              {
+                "a": "A",
+                "b": "B",
+                "id": "compare_A_B",
+                "kind": "compare",
+                "order": [
+                  "A",
+                  "B",
+                  "C",
+                  "D"
+                ]
+              },
+              {
+                "a": "A",
+                "b": "B",
+                "id": "move_A_B",
+                "kind": "move",
+                "order": [
+                  "B",
+                  "A",
+                  "C",
+                  "D"
+                ]
+              },
+              {
+                "a": "B",
+                "id": "insert_B",
+                "kind": "insert",
+                "order": [
+                  "B",
+                  "A",
+                  "C",
+                  "D"
+                ]
+              },
+              {
+                "a": "A",
+                "b": "C",
+                "id": "compare_A_C",
+                "kind": "compare",
+                "order": [
+                  "B",
+                  "A",
+                  "C",
+                  "D"
+                ]
+              },
+              {
+                "a": "C",
+                "id": "insert_C",
+                "kind": "insert",
+                "order": [
+                  "B",
+                  "A",
+                  "C",
+                  "D"
+                ]
+              },
+              {
+                "a": "C",
+                "b": "D",
+                "id": "compare_C_D",
+                "kind": "compare",
+                "order": [
+                  "B",
+                  "A",
+                  "C",
+                  "D"
+                ]
+              },
+              {
+                "a": "C",
+                "b": "D",
+                "id": "move_C_D",
+                "kind": "move",
+                "order": [
+                  "B",
+                  "A",
+                  "D",
+                  "C"
+                ]
+              },
+              {
+                "a": "A",
+                "b": "D",
+                "id": "compare_A_D",
+                "kind": "compare",
+                "order": [
+                  "B",
+                  "A",
+                  "D",
+                  "C"
+                ]
+              },
+              {
+                "a": "A",
+                "b": "D",
+                "id": "move_A_D",
+                "kind": "move",
+                "order": [
+                  "B",
+                  "D",
+                  "A",
+                  "C"
+                ]
+              },
+              {
+                "a": "B",
+                "b": "D",
+                "id": "compare_B_D",
+                "kind": "compare",
+                "order": [
+                  "B",
+                  "D",
+                  "A",
+                  "C"
+                ]
+              },
+              {
+                "a": "D",
+                "id": "insert_D",
+                "kind": "insert",
+                "order": [
+                  "B",
+                  "D",
+                  "A",
+                  "C"
+                ]
+              },
+              {
+                "id": "done",
+                "kind": "done",
+                "order": [
+                  "B",
+                  "D",
+                  "A",
+                  "C"
+                ]
+              }
+            ],
+            "input": [
+              {
+                "id": "A",
+                "value": 3
+              },
+              {
+                "id": "B",
+                "value": 1
+              },
+              {
+                "id": "C",
+                "value": 3
+              },
+              {
+                "id": "D",
+                "value": 2
+              }
+            ],
+            "inputDigest": "76a529583c5f53c3d2c8a2e248ed00f6f9fff9d00e1db46721802906699b2cfe",
+            "kind": "insertion",
+            "language": "en",
+            "route": "full",
+            "version": 1
+          },
+          "base": {
+            "elements": [
+              {
+                "content": "ALGORITHMS    /    INSERTION SORT",
+                "h": 38,
+                "id": "section",
+                "style": {
+                  "color": "#64E1C8",
+                  "fontSize": 24,
+                  "fontWeight": 650
+                },
+                "type": "text",
+                "w": 1148,
+                "x": 68,
+                "y": 42
+              },
+              {
+                "content": "Stable sorts keep equal keys in order",
+                "h": 67,
+                "id": "title",
+                "style": {
+                  "color": "#F3F7FF",
+                  "fontSize": 41,
+                  "fontWeight": 710
+                },
+                "type": "text",
+                "w": 1152,
+                "x": 65,
+                "y": 82
+              },
+              {
+                "h": 2,
+                "id": "line",
+                "shape": "rect",
+                "style": {
+                  "bg": "#28425D",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 1144,
+                "x": 68,
+                "y": 167
+              },
+              {
+                "content": "ARRAY    /    LETTERS TRACK EACH ITEM",
+                "h": 39,
+                "id": "arrayCaption",
+                "style": {
+                  "color": "#A4BEDB",
+                  "fontSize": 24,
+                  "fontWeight": 570
+                },
+                "type": "text",
+                "w": 675,
+                "x": 68,
+                "y": 183
+              },
+              {
+                "h": 94,
+                "id": "item_A",
+                "name": "A · 3",
+                "shape": "rect",
+                "style": {
+                  "bg": "#174366",
+                  "color": "#EFF8FF",
+                  "fontSize": 55,
+                  "fontWeight": 680,
+                  "padding": 0,
+                  "radius": 16,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "text": "3",
+                "type": "shape",
+                "w": 141,
+                "x": 100,
+                "y": 302
+              },
+              {
+                "content": "A",
+                "h": 36,
+                "id": "identity_A",
+                "style": {
+                  "color": "#70DDCB",
+                  "fontSize": 25,
+                  "fontWeight": 680,
+                  "textAlign": "center"
+                },
+                "type": "text",
+                "w": 141,
+                "x": 100,
+                "y": 398
+              },
+              {
+                "h": 94,
+                "id": "item_B",
+                "name": "B · 1",
+                "shape": "rect",
+                "style": {
+                  "bg": "#174366",
+                  "color": "#EFF8FF",
+                  "fontSize": 55,
+                  "fontWeight": 680,
+                  "padding": 0,
+                  "radius": 16,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "text": "1",
+                "type": "shape",
+                "w": 141,
+                "x": 254,
+                "y": 302
+              },
+              {
+                "content": "B",
+                "h": 36,
+                "id": "identity_B",
+                "style": {
+                  "color": "#70DDCB",
+                  "fontSize": 25,
+                  "fontWeight": 680,
+                  "textAlign": "center"
+                },
+                "type": "text",
+                "w": 141,
+                "x": 254,
+                "y": 398
+              },
+              {
+                "h": 94,
+                "id": "item_C",
+                "name": "C · 3",
+                "shape": "rect",
+                "style": {
+                  "bg": "#174366",
+                  "color": "#EFF8FF",
+                  "fontSize": 55,
+                  "fontWeight": 680,
+                  "padding": 0,
+                  "radius": 16,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "text": "3",
+                "type": "shape",
+                "w": 141,
+                "x": 408,
+                "y": 302
+              },
+              {
+                "content": "C",
+                "h": 36,
+                "id": "identity_C",
+                "style": {
+                  "color": "#70DDCB",
+                  "fontSize": 25,
+                  "fontWeight": 680,
+                  "textAlign": "center"
+                },
+                "type": "text",
+                "w": 141,
+                "x": 408,
+                "y": 398
+              },
+              {
+                "h": 94,
+                "id": "item_D",
+                "name": "D · 2",
+                "shape": "rect",
+                "style": {
+                  "bg": "#174366",
+                  "color": "#EFF8FF",
+                  "fontSize": 55,
+                  "fontWeight": 680,
+                  "padding": 0,
+                  "radius": 16,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "text": "2",
+                "type": "shape",
+                "w": 141,
+                "x": 562,
+                "y": 302
+              },
+              {
+                "content": "D",
+                "h": 36,
+                "id": "identity_D",
+                "style": {
+                  "color": "#70DDCB",
+                  "fontSize": 25,
+                  "fontWeight": 680,
+                  "textAlign": "center"
+                },
+                "type": "text",
+                "w": 141,
+                "x": 562,
+                "y": 398
+              },
+              {
+                "h": 6,
+                "id": "focusLeft",
+                "opacity": 0,
+                "shape": "rect",
+                "style": {
+                  "bg": "#FFCB79",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 141,
+                "x": 100,
+                "y": 285
+              },
+              {
+                "h": 6,
+                "id": "focusRight",
+                "opacity": 0,
+                "shape": "rect",
+                "style": {
+                  "bg": "#FFCB79",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 141,
+                "x": 100,
+                "y": 285
+              },
+              {
+                "h": 389,
+                "id": "traceSeparator",
+                "shape": "rect",
+                "style": {
+                  "bg": "#2C455F",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 2,
+                "x": 774,
+                "y": 215
+              },
+              {
+                "content": "COMPARISONS",
+                "h": 38,
+                "id": "counterLabel",
+                "style": {
+                  "color": "#A4BEDB",
+                  "fontSize": 24,
+                  "fontWeight": 540
+                },
+                "type": "text",
+                "w": 344,
+                "x": 818,
+                "y": 207
+              },
+              {
+                "content": "0",
+                "h": 78,
+                "id": "counter",
+                "style": {
+                  "color": "#FFCB79",
+                  "fontSize": 49,
+                  "fontWeight": 700
+                },
+                "type": "text",
+                "w": 360,
+                "x": 818,
+                "y": 247
+              },
+              {
+                "h": 51,
+                "id": "cursor",
+                "opacity": 0,
+                "shape": "rect",
+                "style": {
+                  "bg": "#1E4158",
+                  "radius": 8
+                },
+                "text": "",
+                "type": "shape",
+                "w": 395,
+                "x": 815,
+                "y": 352
+              },
+              {
+                "content": "01    Compare neighbors",
+                "h": 46,
+                "id": "line_0",
+                "style": {
+                  "color": "#DEEEFC",
+                  "fontSize": 24,
+                  "fontWeight": 580
+                },
+                "type": "text",
+                "w": 382,
+                "x": 828,
+                "y": 354
+              },
+              {
+                "content": "02    Shift larger items right",
+                "h": 46,
+                "id": "line_1",
+                "style": {
+                  "color": "#DEEEFC",
+                  "fontSize": 24,
+                  "fontWeight": 580
+                },
+                "type": "text",
+                "w": 382,
+                "x": 828,
+                "y": 416
+              },
+              {
+                "content": "03    Insert the item",
+                "h": 46,
+                "id": "line_2",
+                "style": {
+                  "color": "#DEEEFC",
+                  "fontSize": 24,
+                  "fontWeight": 580
+                },
+                "type": "text",
+                "w": 382,
+                "x": 828,
+                "y": 478
+              },
+              {
+                "content": "04    Finish the sort",
+                "h": 46,
+                "id": "line_3",
+                "style": {
+                  "color": "#DEEEFC",
+                  "fontSize": 24,
+                  "fontWeight": 580
+                },
+                "type": "text",
+                "w": 382,
+                "x": 828,
+                "y": 540
+              },
+              {
+                "content": "Insert each item into the sorted prefix.",
+                "h": 92,
+                "id": "explain",
+                "style": {
+                  "color": "#F3F7FF",
+                  "fontSize": 27,
+                  "fontWeight": 570
+                },
+                "type": "text",
+                "w": 682,
+                "x": 68,
+                "y": 511
+              },
+              {
+                "content": "Detailed    /    Each comparison and move",
+                "h": 48,
+                "id": "route",
+                "style": {
+                  "color": "#90AAC7",
+                  "fontSize": 24,
+                  "fontWeight": 470
+                },
+                "type": "text",
+                "w": 1150,
+                "x": 68,
+                "y": 614
+              }
+            ]
+          },
+          "id": "aliasSlot_scene",
+          "instances": [
+            {
+              "componentId": "aliasSlot_model",
+              "id": "model",
+              "slots": {
+                "explain": "explain",
+                "title": "title"
+              }
+            }
+          ],
+          "steps": [
+            {
+              "id": "event_compare_A_B",
+              "minDurationMs": 480,
+              "motion": [
+                {
+                  "at": 0,
+                  "color": "#FFCB79",
+                  "durationMs": 480,
+                  "id": "mark_event_compare_A_B",
+                  "kind": "surround",
+                  "targets": [
+                    "item_A",
+                    "item_B"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 230,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_B_cursor",
+                  "set": {
+                    "opacity": 1,
+                    "y": 352
+                  },
+                  "targetId": "cursor"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_B_counter",
+                  "set": {
+                    "content": "1"
+                  },
+                  "targetId": "counter"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_B_explain",
+                  "set": {
+                    "content": "Compare 3 (A) with 1 (B)."
+                  },
+                  "targetId": "explain"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_B_focusLeft",
+                  "set": {
+                    "opacity": 1,
+                    "x": 100
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_B_focusRight",
+                  "set": {
+                    "opacity": 1,
+                    "x": 254
+                  },
+                  "targetId": "focusRight"
+                }
+              ],
+              "title": "Compare 3 (A) with 1 (B)."
+            },
+            {
+              "id": "event_move_A_B",
+              "minDurationMs": 480,
+              "motion": [
+                {
+                  "at": 0,
+                  "blend": "add",
+                  "durationMs": 480,
+                  "id": "lane_0_event_move_A_B",
+                  "keys": [
+                    {
+                      "ease": "smooth",
+                      "t": 0,
+                      "value": 0
+                    },
+                    {
+                      "t": 0.22,
+                      "value": -72
+                    },
+                    {
+                      "ease": "smooth",
+                      "t": 0.78,
+                      "value": -72
+                    },
+                    {
+                      "t": 1,
+                      "value": 0
+                    }
+                  ],
+                  "kind": "keyframes",
+                  "property": "y",
+                  "targets": [
+                    "item_B",
+                    "identity_B"
+                  ],
+                  "version": 1
+                },
+                {
+                  "at": 0,
+                  "blend": "add",
+                  "durationMs": 480,
+                  "id": "lane_1_event_move_A_B",
+                  "keys": [
+                    {
+                      "ease": "smooth",
+                      "t": 0,
+                      "value": 0
+                    },
+                    {
+                      "t": 0.22,
+                      "value": 72
+                    },
+                    {
+                      "ease": "smooth",
+                      "t": 0.78,
+                      "value": 72
+                    },
+                    {
+                      "t": 1,
+                      "value": 0
+                    }
+                  ],
+                  "kind": "keyframes",
+                  "property": "y",
+                  "targets": [
+                    "item_A",
+                    "identity_A"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 230,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_A_B_cursor",
+                  "set": {
+                    "opacity": 1,
+                    "y": 414
+                  },
+                  "targetId": "cursor"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_A_B_counter",
+                  "set": {
+                    "content": "1"
+                  },
+                  "targetId": "counter"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_A_B_explain",
+                  "set": {
+                    "content": "Shift the larger item 3 (A) one position right."
+                  },
+                  "targetId": "explain"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 45,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_A_B_hide_focusLeft",
+                  "set": {
+                    "opacity": 0
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 55,
+                    "type": "morph"
+                  },
+                  "at": 425,
+                  "op_id": "event_move_A_B_focusLeft",
+                  "set": {
+                    "opacity": 1,
+                    "x": 254
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 45,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_A_B_hide_focusRight",
+                  "set": {
+                    "opacity": 0
+                  },
+                  "targetId": "focusRight"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 55,
+                    "type": "morph"
+                  },
+                  "at": 425,
+                  "op_id": "event_move_A_B_focusRight",
+                  "set": {
+                    "opacity": 1,
+                    "x": 100
+                  },
+                  "targetId": "focusRight"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 270,
+                    "type": "morph"
+                  },
+                  "at": 105,
+                  "op_id": "event_move_A_B_item_B",
+                  "set": {
+                    "x": 100
+                  },
+                  "targetId": "item_B"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 270,
+                    "type": "morph"
+                  },
+                  "at": 105,
+                  "op_id": "event_move_A_B_identity_B",
+                  "set": {
+                    "x": 100
+                  },
+                  "targetId": "identity_B"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 270,
+                    "type": "morph"
+                  },
+                  "at": 105,
+                  "op_id": "event_move_A_B_item_A",
+                  "set": {
+                    "x": 254
+                  },
+                  "targetId": "item_A"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 270,
+                    "type": "morph"
+                  },
+                  "at": 105,
+                  "op_id": "event_move_A_B_identity_A",
+                  "set": {
+                    "x": 254
+                  },
+                  "targetId": "identity_A"
+                }
+              ],
+              "title": "Shift the larger item 3 (A) one position right."
+            },
+            {
+              "id": "event_insert_B",
+              "minDurationMs": 480,
+              "motion": [
+                {
+                  "at": 0,
+                  "color": "#FFCB79",
+                  "durationMs": 480,
+                  "id": "mark_event_insert_B",
+                  "kind": "surround",
+                  "targets": [
+                    "item_B"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 230,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_B_cursor",
+                  "set": {
+                    "opacity": 1,
+                    "y": 476
+                  },
+                  "targetId": "cursor"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_B_counter",
+                  "set": {
+                    "content": "1"
+                  },
+                  "targetId": "counter"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_B_explain",
+                  "set": {
+                    "content": "Insert 1 (B). The prefix is now sorted."
+                  },
+                  "targetId": "explain"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_B_focusLeft",
+                  "set": {
+                    "opacity": 1,
+                    "x": 100
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_B_focusRight",
+                  "set": {
+                    "opacity": 0
+                  },
+                  "targetId": "focusRight"
+                }
+              ],
+              "title": "Insert 1 (B). The prefix is now sorted."
+            },
+            {
+              "id": "event_compare_A_C",
+              "minDurationMs": 480,
+              "motion": [
+                {
+                  "at": 0,
+                  "color": "#FFCB79",
+                  "durationMs": 480,
+                  "id": "mark_event_compare_A_C",
+                  "kind": "surround",
+                  "targets": [
+                    "item_A",
+                    "item_C"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 230,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_C_cursor",
+                  "set": {
+                    "opacity": 1,
+                    "y": 352
+                  },
+                  "targetId": "cursor"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_C_counter",
+                  "set": {
+                    "content": "2"
+                  },
+                  "targetId": "counter"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_C_explain",
+                  "set": {
+                    "content": "Compare 3 (A) with 3 (C). Equal keys stay in order."
+                  },
+                  "targetId": "explain"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_C_focusLeft",
+                  "set": {
+                    "opacity": 1,
+                    "x": 254
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_C_focusRight",
+                  "set": {
+                    "opacity": 1,
+                    "x": 408
+                  },
+                  "targetId": "focusRight"
+                }
+              ],
+              "title": "Compare 3 (A) with 3 (C). Equal keys stay in order."
+            },
+            {
+              "id": "event_insert_C",
+              "minDurationMs": 480,
+              "motion": [
+                {
+                  "at": 0,
+                  "color": "#FFCB79",
+                  "durationMs": 480,
+                  "id": "mark_event_insert_C",
+                  "kind": "surround",
+                  "targets": [
+                    "item_C"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 230,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_C_cursor",
+                  "set": {
+                    "opacity": 1,
+                    "y": 476
+                  },
+                  "targetId": "cursor"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_C_counter",
+                  "set": {
+                    "content": "2"
+                  },
+                  "targetId": "counter"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_C_explain",
+                  "set": {
+                    "content": "Insert 3 (C). The prefix is now sorted."
+                  },
+                  "targetId": "explain"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_C_focusLeft",
+                  "set": {
+                    "opacity": 1,
+                    "x": 408
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_C_focusRight",
+                  "set": {
+                    "opacity": 0
+                  },
+                  "targetId": "focusRight"
+                }
+              ],
+              "title": "Insert 3 (C). The prefix is now sorted."
+            },
+            {
+              "id": "event_compare_C_D",
+              "minDurationMs": 480,
+              "motion": [
+                {
+                  "at": 0,
+                  "color": "#FFCB79",
+                  "durationMs": 480,
+                  "id": "mark_event_compare_C_D",
+                  "kind": "surround",
+                  "targets": [
+                    "item_C",
+                    "item_D"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 230,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_C_D_cursor",
+                  "set": {
+                    "opacity": 1,
+                    "y": 352
+                  },
+                  "targetId": "cursor"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_C_D_counter",
+                  "set": {
+                    "content": "3"
+                  },
+                  "targetId": "counter"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_C_D_explain",
+                  "set": {
+                    "content": "Compare 3 (C) with 2 (D)."
+                  },
+                  "targetId": "explain"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_C_D_focusLeft",
+                  "set": {
+                    "opacity": 1,
+                    "x": 408
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_C_D_focusRight",
+                  "set": {
+                    "opacity": 1,
+                    "x": 562
+                  },
+                  "targetId": "focusRight"
+                }
+              ],
+              "title": "Compare 3 (C) with 2 (D)."
+            },
+            {
+              "id": "event_move_C_D",
+              "minDurationMs": 480,
+              "motion": [
+                {
+                  "at": 0,
+                  "blend": "add",
+                  "durationMs": 480,
+                  "id": "lane_0_event_move_C_D",
+                  "keys": [
+                    {
+                      "ease": "smooth",
+                      "t": 0,
+                      "value": 0
+                    },
+                    {
+                      "t": 0.22,
+                      "value": -72
+                    },
+                    {
+                      "ease": "smooth",
+                      "t": 0.78,
+                      "value": -72
+                    },
+                    {
+                      "t": 1,
+                      "value": 0
+                    }
+                  ],
+                  "kind": "keyframes",
+                  "property": "y",
+                  "targets": [
+                    "item_D",
+                    "identity_D"
+                  ],
+                  "version": 1
+                },
+                {
+                  "at": 0,
+                  "blend": "add",
+                  "durationMs": 480,
+                  "id": "lane_1_event_move_C_D",
+                  "keys": [
+                    {
+                      "ease": "smooth",
+                      "t": 0,
+                      "value": 0
+                    },
+                    {
+                      "t": 0.22,
+                      "value": 72
+                    },
+                    {
+                      "ease": "smooth",
+                      "t": 0.78,
+                      "value": 72
+                    },
+                    {
+                      "t": 1,
+                      "value": 0
+                    }
+                  ],
+                  "kind": "keyframes",
+                  "property": "y",
+                  "targets": [
+                    "item_C",
+                    "identity_C"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 230,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_C_D_cursor",
+                  "set": {
+                    "opacity": 1,
+                    "y": 414
+                  },
+                  "targetId": "cursor"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_C_D_counter",
+                  "set": {
+                    "content": "3"
+                  },
+                  "targetId": "counter"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_C_D_explain",
+                  "set": {
+                    "content": "Shift the larger item 3 (C) one position right."
+                  },
+                  "targetId": "explain"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 45,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_C_D_hide_focusLeft",
+                  "set": {
+                    "opacity": 0
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 55,
+                    "type": "morph"
+                  },
+                  "at": 425,
+                  "op_id": "event_move_C_D_focusLeft",
+                  "set": {
+                    "opacity": 1,
+                    "x": 562
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 45,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_C_D_hide_focusRight",
+                  "set": {
+                    "opacity": 0
+                  },
+                  "targetId": "focusRight"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 55,
+                    "type": "morph"
+                  },
+                  "at": 425,
+                  "op_id": "event_move_C_D_focusRight",
+                  "set": {
+                    "opacity": 1,
+                    "x": 408
+                  },
+                  "targetId": "focusRight"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 270,
+                    "type": "morph"
+                  },
+                  "at": 105,
+                  "op_id": "event_move_C_D_item_D",
+                  "set": {
+                    "x": 408
+                  },
+                  "targetId": "item_D"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 270,
+                    "type": "morph"
+                  },
+                  "at": 105,
+                  "op_id": "event_move_C_D_identity_D",
+                  "set": {
+                    "x": 408
+                  },
+                  "targetId": "identity_D"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 270,
+                    "type": "morph"
+                  },
+                  "at": 105,
+                  "op_id": "event_move_C_D_item_C",
+                  "set": {
+                    "x": 562
+                  },
+                  "targetId": "item_C"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 270,
+                    "type": "morph"
+                  },
+                  "at": 105,
+                  "op_id": "event_move_C_D_identity_C",
+                  "set": {
+                    "x": 562
+                  },
+                  "targetId": "identity_C"
+                }
+              ],
+              "title": "Shift the larger item 3 (C) one position right."
+            },
+            {
+              "id": "event_compare_A_D",
+              "minDurationMs": 480,
+              "motion": [
+                {
+                  "at": 0,
+                  "color": "#FFCB79",
+                  "durationMs": 480,
+                  "id": "mark_event_compare_A_D",
+                  "kind": "surround",
+                  "targets": [
+                    "item_A",
+                    "item_D"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 230,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_D_cursor",
+                  "set": {
+                    "opacity": 1,
+                    "y": 352
+                  },
+                  "targetId": "cursor"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_D_counter",
+                  "set": {
+                    "content": "4"
+                  },
+                  "targetId": "counter"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_D_explain",
+                  "set": {
+                    "content": "Compare 3 (A) with 2 (D)."
+                  },
+                  "targetId": "explain"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_D_focusLeft",
+                  "set": {
+                    "opacity": 1,
+                    "x": 254
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_A_D_focusRight",
+                  "set": {
+                    "opacity": 1,
+                    "x": 408
+                  },
+                  "targetId": "focusRight"
+                }
+              ],
+              "title": "Compare 3 (A) with 2 (D)."
+            },
+            {
+              "id": "event_move_A_D",
+              "minDurationMs": 480,
+              "motion": [
+                {
+                  "at": 0,
+                  "blend": "add",
+                  "durationMs": 480,
+                  "id": "lane_0_event_move_A_D",
+                  "keys": [
+                    {
+                      "ease": "smooth",
+                      "t": 0,
+                      "value": 0
+                    },
+                    {
+                      "t": 0.22,
+                      "value": -72
+                    },
+                    {
+                      "ease": "smooth",
+                      "t": 0.78,
+                      "value": -72
+                    },
+                    {
+                      "t": 1,
+                      "value": 0
+                    }
+                  ],
+                  "kind": "keyframes",
+                  "property": "y",
+                  "targets": [
+                    "item_D",
+                    "identity_D"
+                  ],
+                  "version": 1
+                },
+                {
+                  "at": 0,
+                  "blend": "add",
+                  "durationMs": 480,
+                  "id": "lane_1_event_move_A_D",
+                  "keys": [
+                    {
+                      "ease": "smooth",
+                      "t": 0,
+                      "value": 0
+                    },
+                    {
+                      "t": 0.22,
+                      "value": 72
+                    },
+                    {
+                      "ease": "smooth",
+                      "t": 0.78,
+                      "value": 72
+                    },
+                    {
+                      "t": 1,
+                      "value": 0
+                    }
+                  ],
+                  "kind": "keyframes",
+                  "property": "y",
+                  "targets": [
+                    "item_A",
+                    "identity_A"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 230,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_A_D_cursor",
+                  "set": {
+                    "opacity": 1,
+                    "y": 414
+                  },
+                  "targetId": "cursor"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_A_D_counter",
+                  "set": {
+                    "content": "4"
+                  },
+                  "targetId": "counter"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_A_D_explain",
+                  "set": {
+                    "content": "Shift the larger item 3 (A) one position right."
+                  },
+                  "targetId": "explain"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 45,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_A_D_hide_focusLeft",
+                  "set": {
+                    "opacity": 0
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 55,
+                    "type": "morph"
+                  },
+                  "at": 425,
+                  "op_id": "event_move_A_D_focusLeft",
+                  "set": {
+                    "opacity": 1,
+                    "x": 408
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 45,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_move_A_D_hide_focusRight",
+                  "set": {
+                    "opacity": 0
+                  },
+                  "targetId": "focusRight"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 55,
+                    "type": "morph"
+                  },
+                  "at": 425,
+                  "op_id": "event_move_A_D_focusRight",
+                  "set": {
+                    "opacity": 1,
+                    "x": 254
+                  },
+                  "targetId": "focusRight"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 270,
+                    "type": "morph"
+                  },
+                  "at": 105,
+                  "op_id": "event_move_A_D_item_D",
+                  "set": {
+                    "x": 254
+                  },
+                  "targetId": "item_D"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 270,
+                    "type": "morph"
+                  },
+                  "at": 105,
+                  "op_id": "event_move_A_D_identity_D",
+                  "set": {
+                    "x": 254
+                  },
+                  "targetId": "identity_D"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 270,
+                    "type": "morph"
+                  },
+                  "at": 105,
+                  "op_id": "event_move_A_D_item_A",
+                  "set": {
+                    "x": 408
+                  },
+                  "targetId": "item_A"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 270,
+                    "type": "morph"
+                  },
+                  "at": 105,
+                  "op_id": "event_move_A_D_identity_A",
+                  "set": {
+                    "x": 408
+                  },
+                  "targetId": "identity_A"
+                }
+              ],
+              "title": "Shift the larger item 3 (A) one position right."
+            },
+            {
+              "id": "event_compare_B_D",
+              "minDurationMs": 480,
+              "motion": [
+                {
+                  "at": 0,
+                  "color": "#FFCB79",
+                  "durationMs": 480,
+                  "id": "mark_event_compare_B_D",
+                  "kind": "surround",
+                  "targets": [
+                    "item_B",
+                    "item_D"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 230,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_B_D_cursor",
+                  "set": {
+                    "opacity": 1,
+                    "y": 352
+                  },
+                  "targetId": "cursor"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_B_D_counter",
+                  "set": {
+                    "content": "5"
+                  },
+                  "targetId": "counter"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_B_D_explain",
+                  "set": {
+                    "content": "Compare 1 (B) with 2 (D)."
+                  },
+                  "targetId": "explain"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_B_D_focusLeft",
+                  "set": {
+                    "opacity": 1,
+                    "x": 100
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_compare_B_D_focusRight",
+                  "set": {
+                    "opacity": 1,
+                    "x": 254
+                  },
+                  "targetId": "focusRight"
+                }
+              ],
+              "title": "Compare 1 (B) with 2 (D)."
+            },
+            {
+              "id": "event_insert_D",
+              "minDurationMs": 480,
+              "motion": [
+                {
+                  "at": 0,
+                  "color": "#FFCB79",
+                  "durationMs": 480,
+                  "id": "mark_event_insert_D",
+                  "kind": "surround",
+                  "targets": [
+                    "item_D"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 230,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_D_cursor",
+                  "set": {
+                    "opacity": 1,
+                    "y": 476
+                  },
+                  "targetId": "cursor"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_D_counter",
+                  "set": {
+                    "content": "5"
+                  },
+                  "targetId": "counter"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_D_explain",
+                  "set": {
+                    "content": "Insert 2 (D). The prefix is now sorted."
+                  },
+                  "targetId": "explain"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_D_focusLeft",
+                  "set": {
+                    "opacity": 1,
+                    "x": 254
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_insert_D_focusRight",
+                  "set": {
+                    "opacity": 0
+                  },
+                  "targetId": "focusRight"
+                }
+              ],
+              "title": "Insert 2 (D). The prefix is now sorted."
+            },
+            {
+              "id": "event_done",
+              "minDurationMs": 480,
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 230,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_done_cursor",
+                  "set": {
+                    "opacity": 1,
+                    "y": 538
+                  },
+                  "targetId": "cursor"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_done_counter",
+                  "set": {
+                    "content": "5"
+                  },
+                  "targetId": "counter"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_done_explain",
+                  "set": {
+                    "content": "Sorted. Equal items retain their original order."
+                  },
+                  "targetId": "explain"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_done_focusLeft",
+                  "set": {
+                    "opacity": 0
+                  },
+                  "targetId": "focusLeft"
+                },
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 160,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "event_done_focusRight",
+                  "set": {
+                    "opacity": 0
+                  },
+                  "targetId": "focusRight"
+                }
+              ],
+              "title": "Sorted. Equal items retain their original order."
+            }
+          ]
+        }
+      ],
+      "schemaVersion": "2.0.0",
+      "sections": [
+        {
+          "id": "sec1",
+          "slideIds": [
+            "aliasSlot_page"
+          ],
+          "title": ""
+        }
+      ],
+      "slides": [
+        {
+          "background": "#0B1525",
+          "id": "aliasSlot_page",
+          "sceneId": "aliasSlot_scene",
+          "title": "Stable sorts keep equal keys in order"
+        }
+      ],
+      "themes": [
+        {
+          "accent": "#2455b5",
+          "background": "#ffffff",
+          "chartColors": [
+            "#2455b5",
+            "#1c9980",
+            "#d88642",
+            "#9474b8",
+            "#629fc7"
+          ],
+          "id": "academic",
+          "radius": 12,
+          "shapeFill": "#D7E4FF",
+          "spacing": 24,
+          "styles": {
+            "*": {
+              "color": "#15273f",
+              "fontFamily": "system-ui",
+              "fontSize": 28,
+              "lineHeight": 1.35
+            },
+            "Annotation": {
+              "color": "#566a80",
+              "fontSize": 18,
+              "italic": true
+            },
+            "Body": {
+              "fontSize": 28
+            },
+            "Caption": {
+              "color": "#566a80",
+              "fontSize": 21
+            },
+            "Citation": {
+              "color": "#566a80",
+              "fontSize": 18
+            },
+            "Code": {
+              "fontFamily": "monospace",
+              "fontSize": 22
+            },
+            "Emphasis": {
+              "color": "#2455b5",
+              "fontSize": 31,
+              "fontWeight": 650
+            },
+            "Equation": {
+              "fontSize": 33
+            },
+            "Heading": {
+              "color": "#2455b5",
+              "fontSize": 35,
+              "fontWeight": 700
+            },
+            "Label": {
+              "color": "#2455b5",
+              "fontSize": 20,
+              "fontWeight": 600
+            },
+            "Subtitle": {
+              "color": "#566a80",
+              "fontSize": 32
+            },
+            "Title": {
+              "fontSize": 52,
+              "fontWeight": 700
+            }
+          },
+          "title": "academic"
+        }
+      ]
+    }
+  }
+}

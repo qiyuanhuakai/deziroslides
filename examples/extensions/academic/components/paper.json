@@ -1,0 +1,423 @@
+{
+  "format": "rules.v1",
+  "result": {
+    "title": {
+      "$field": "input.title"
+    },
+    "background": {
+      "$field": "input.paper"
+    },
+    "width": 1280,
+    "height": 720,
+    "initial": {
+      "entities": [
+        {
+          "kind": "rect",
+          "x": 0,
+          "y": 0,
+          "width": 1280,
+          "height": 720,
+          "fill": {
+            "$field": "input.paper"
+          },
+          "id": "paper",
+          "role": "background"
+        },
+        {
+          "kind": "rect",
+          "x": 64,
+          "y": 44,
+          "width": 30,
+          "height": 6,
+          "fill": {
+            "$field": "input.accent"
+          },
+          "id": "tab",
+          "role": "rule"
+        },
+        {
+          "kind": "text",
+          "x": 107,
+          "y": 29,
+          "width": 720,
+          "height": 32,
+          "fontSize": 21,
+          "fill": {
+            "$field": "input.accent"
+          },
+          "bold": true,
+          "text": {
+            "$field": "input.section"
+          },
+          "id": "label",
+          "role": "label"
+        },
+        {
+          "kind": "text",
+          "x": 1052,
+          "y": 29,
+          "width": 168,
+          "height": 29,
+          "fontSize": 19,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "bold": true,
+          "text": {
+            "$field": "input.tag"
+          },
+          "id": "number",
+          "role": "number"
+        },
+        {
+          "kind": "text",
+          "x": 62,
+          "y": 78,
+          "width": 1160,
+          "height": 62,
+          "fontSize": 40,
+          "fill": {
+            "$field": "input.ink"
+          },
+          "bold": true,
+          "text": {
+            "$field": "input.title"
+          },
+          "id": "headline",
+          "role": "title"
+        },
+        {
+          "kind": "rect",
+          "x": 64,
+          "y": 159,
+          "width": 1152,
+          "height": 2,
+          "fill": {
+            "$field": "input.surface"
+          },
+          "id": "divider",
+          "role": "rule"
+        },
+        {
+          "kind": "rect",
+          "x": 64,
+          "y": 630,
+          "width": 1152,
+          "height": 2,
+          "fill": {
+            "$field": "input.surface"
+          },
+          "id": "source-rule",
+          "role": "rule"
+        },
+        {
+          "kind": "text",
+          "x": 64,
+          "y": 648,
+          "width": 1152,
+          "height": 29,
+          "fontSize": 19,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "bold": false,
+          "text": {
+            "$field": "input.source"
+          },
+          "id": "source",
+          "role": "citation"
+        },
+        {
+          "kind": "text",
+          "x": 64,
+          "y": 216,
+          "width": 410,
+          "height": 34,
+          "fontSize": 22,
+          "fill": {
+            "$field": "input.accent"
+          },
+          "bold": true,
+          "text": {
+            "$field": "input.measure"
+          },
+          "id": "metric-label",
+          "role": "metric-label"
+        },
+        {
+          "kind": "text",
+          "x": 58,
+          "y": 262,
+          "width": 462,
+          "height": 151,
+          "fontSize": 98,
+          "fill": {
+            "$field": "input.accent"
+          },
+          "bold": true,
+          "text": {
+            "$field": "input.result"
+          },
+          "id": "metric",
+          "role": "result"
+        },
+        {
+          "kind": "text",
+          "x": 66,
+          "y": 452,
+          "width": 388,
+          "height": 95,
+          "fontSize": 26,
+          "fill": {
+            "$field": "input.ink"
+          },
+          "bold": false,
+          "text": {
+            "$field": "input.context"
+          },
+          "id": "context",
+          "role": "context"
+        },
+        {
+          "kind": "rect",
+          "x": 507,
+          "y": 216,
+          "width": 2,
+          "height": 336,
+          "fill": {
+            "$field": "input.surface"
+          },
+          "id": "separator",
+          "role": "rule"
+        },
+        {
+          "kind": "text",
+          "x": 556,
+          "y": 205,
+          "width": 55,
+          "height": 32,
+          "fontSize": 21,
+          "fill": {
+            "$field": "input.accent"
+          },
+          "bold": true,
+          "text": "01",
+          "id": "design-n",
+          "role": "sequence"
+        },
+        {
+          "kind": "text",
+          "x": 623,
+          "y": 200,
+          "width": 594,
+          "height": 43,
+          "fontSize": 28,
+          "fill": {
+            "$field": "input.ink"
+          },
+          "bold": true,
+          "text": {
+            "$field": "input.design"
+          },
+          "id": "design",
+          "role": "evidence"
+        },
+        {
+          "kind": "text",
+          "x": 623,
+          "y": 250,
+          "width": 594,
+          "height": 70,
+          "fontSize": 22,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "bold": false,
+          "text": {
+            "$field": "input.designNote"
+          },
+          "id": "design-body",
+          "role": "detail"
+        },
+        {
+          "kind": "text",
+          "x": 556,
+          "y": 342,
+          "width": 55,
+          "height": 32,
+          "fontSize": 21,
+          "fill": {
+            "$field": "input.accent"
+          },
+          "bold": true,
+          "text": "02",
+          "id": "evidence-n",
+          "role": "sequence",
+          "visible": false
+        },
+        {
+          "kind": "text",
+          "x": 623,
+          "y": 337,
+          "width": 594,
+          "height": 43,
+          "fontSize": 28,
+          "fill": {
+            "$field": "input.ink"
+          },
+          "bold": true,
+          "text": {
+            "$field": "input.evidence"
+          },
+          "id": "evidence",
+          "role": "evidence",
+          "visible": false
+        },
+        {
+          "kind": "text",
+          "x": 623,
+          "y": 387,
+          "width": 594,
+          "height": 70,
+          "fontSize": 22,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "bold": false,
+          "text": {
+            "$field": "input.evidenceNote"
+          },
+          "id": "evidence-body",
+          "role": "detail",
+          "visible": false
+        },
+        {
+          "kind": "text",
+          "x": 556,
+          "y": 479,
+          "width": 55,
+          "height": 32,
+          "fontSize": 21,
+          "fill": {
+            "$field": "input.contrast"
+          },
+          "bold": true,
+          "text": "03",
+          "id": "boundary-n",
+          "role": "sequence",
+          "visible": false
+        },
+        {
+          "kind": "text",
+          "x": 623,
+          "y": 474,
+          "width": 594,
+          "height": 43,
+          "fontSize": 28,
+          "fill": {
+            "$field": "input.ink"
+          },
+          "bold": true,
+          "text": {
+            "$field": "input.boundary"
+          },
+          "id": "boundary",
+          "role": "evidence",
+          "visible": false
+        },
+        {
+          "kind": "text",
+          "x": 623,
+          "y": 524,
+          "width": 594,
+          "height": 70,
+          "fontSize": 22,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "bold": false,
+          "text": {
+            "$field": "input.boundaryNote"
+          },
+          "id": "boundary-body",
+          "role": "detail",
+          "visible": false
+        }
+      ]
+    },
+    "events": [
+      {
+        "id": "show/evidence-n",
+        "kind": "value.set",
+        "target": {
+          "entity": "evidence-n",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part1"
+      },
+      {
+        "id": "show/evidence",
+        "kind": "value.set",
+        "target": {
+          "entity": "evidence",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part1"
+      },
+      {
+        "id": "show/evidence-body",
+        "kind": "value.set",
+        "target": {
+          "entity": "evidence-body",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part1"
+      },
+      {
+        "id": "show/boundary-n",
+        "kind": "value.set",
+        "target": {
+          "entity": "boundary-n",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part2"
+      },
+      {
+        "id": "show/boundary",
+        "kind": "value.set",
+        "target": {
+          "entity": "boundary",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part2"
+      },
+      {
+        "id": "show/boundary-body",
+        "kind": "value.set",
+        "target": {
+          "entity": "boundary-body",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part2"
+      }
+    ],
+    "stops": [
+      {
+        "id": "part1",
+        "name": "给出对照证据",
+        "duration": 160
+      },
+      {
+        "id": "part2",
+        "name": "说明适用范围",
+        "duration": 160
+      }
+    ]
+  }
+}

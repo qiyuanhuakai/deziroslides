@@ -1,0 +1,669 @@
+{
+  "format": "rules.v1",
+  "result": {
+    "title": {
+      "$field": "input.title"
+    },
+    "background": {
+      "$field": "input.paper"
+    },
+    "width": 1280,
+    "height": 720,
+    "initial": {
+      "entities": [
+        {
+          "kind": "rect",
+          "x": 0,
+          "y": 0,
+          "width": 1280,
+          "height": 720,
+          "fill": {
+            "$field": "input.paper"
+          },
+          "id": "paper",
+          "role": "background"
+        },
+        {
+          "kind": "rect",
+          "x": 64,
+          "y": 44,
+          "width": 30,
+          "height": 6,
+          "fill": {
+            "$field": "input.accent"
+          },
+          "id": "tab",
+          "role": "rule"
+        },
+        {
+          "kind": "text",
+          "x": 107,
+          "y": 29,
+          "width": 720,
+          "height": 32,
+          "fontSize": 21,
+          "fill": {
+            "$field": "input.accent"
+          },
+          "bold": true,
+          "text": {
+            "$field": "input.section"
+          },
+          "id": "label",
+          "role": "label"
+        },
+        {
+          "kind": "text",
+          "x": 1052,
+          "y": 29,
+          "width": 168,
+          "height": 29,
+          "fontSize": 19,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "bold": true,
+          "text": {
+            "$field": "input.tag"
+          },
+          "id": "number",
+          "role": "number"
+        },
+        {
+          "kind": "text",
+          "x": 62,
+          "y": 78,
+          "width": 1160,
+          "height": 62,
+          "fontSize": 40,
+          "fill": {
+            "$field": "input.ink"
+          },
+          "bold": true,
+          "text": {
+            "$field": "input.title"
+          },
+          "id": "headline",
+          "role": "title"
+        },
+        {
+          "kind": "rect",
+          "x": 64,
+          "y": 159,
+          "width": 1152,
+          "height": 2,
+          "fill": {
+            "$field": "input.surface"
+          },
+          "id": "divider",
+          "role": "rule"
+        },
+        {
+          "kind": "rect",
+          "x": 64,
+          "y": 630,
+          "width": 1152,
+          "height": 2,
+          "fill": {
+            "$field": "input.surface"
+          },
+          "id": "source-rule",
+          "role": "rule"
+        },
+        {
+          "kind": "text",
+          "x": 64,
+          "y": 648,
+          "width": 1152,
+          "height": 29,
+          "fontSize": 19,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "bold": false,
+          "text": {
+            "$field": "input.source"
+          },
+          "id": "source",
+          "role": "citation"
+        },
+        {
+          "kind": "text",
+          "x": 64,
+          "y": 209,
+          "width": 548,
+          "height": 37,
+          "fontSize": 24,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "bold": true,
+          "text": {
+            "$field": "input.measure"
+          },
+          "id": "measure",
+          "role": "measure"
+        },
+        {
+          "kind": "text",
+          "x": 64,
+          "y": 284,
+          "width": 85,
+          "height": 34,
+          "fontSize": 22,
+          "fill": {
+            "$field": "input.ink"
+          },
+          "bold": true,
+          "text": {
+            "$field": "input.name0"
+          },
+          "id": "group0",
+          "role": "group"
+        },
+        {
+          "kind": "rect",
+          "x": 178,
+          "y": 282,
+          "width": {
+            "$op": "mul",
+            "args": [
+              4.15,
+              {
+                "$field": "input.ms0"
+              }
+            ]
+          },
+          "height": 42,
+          "fill": {
+            "$field": "input.contrast"
+          },
+          "id": "bar0",
+          "role": "bar",
+          "visible": false
+        },
+        {
+          "kind": "text",
+          "x": 619,
+          "y": 282,
+          "width": 110,
+          "height": 37,
+          "fontSize": 24,
+          "fill": {
+            "$field": "input.ink"
+          },
+          "bold": true,
+          "text": {
+            "$op": "concat",
+            "args": [
+              {
+                "$field": "input.ms0"
+              },
+              " ms"
+            ]
+          },
+          "id": "reading0",
+          "role": "reading",
+          "visible": false
+        },
+        {
+          "kind": "text",
+          "x": 64,
+          "y": 387,
+          "width": 85,
+          "height": 34,
+          "fontSize": 22,
+          "fill": {
+            "$field": "input.ink"
+          },
+          "bold": true,
+          "text": {
+            "$field": "input.name1"
+          },
+          "id": "group1",
+          "role": "group"
+        },
+        {
+          "kind": "rect",
+          "x": 178,
+          "y": 385,
+          "width": {
+            "$op": "mul",
+            "args": [
+              4.15,
+              {
+                "$field": "input.ms1"
+              }
+            ]
+          },
+          "height": 42,
+          "fill": {
+            "$field": "input.accent"
+          },
+          "id": "bar1",
+          "role": "bar",
+          "visible": false
+        },
+        {
+          "kind": "text",
+          "x": 619,
+          "y": 385,
+          "width": 110,
+          "height": 37,
+          "fontSize": 24,
+          "fill": {
+            "$field": "input.ink"
+          },
+          "bold": true,
+          "text": {
+            "$op": "concat",
+            "args": [
+              {
+                "$field": "input.ms1"
+              },
+              " ms"
+            ]
+          },
+          "id": "reading1",
+          "role": "reading",
+          "visible": false
+        },
+        {
+          "kind": "rect",
+          "x": 178.0,
+          "y": 477,
+          "width": 2,
+          "height": 9,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "id": "tick0",
+          "role": "rule"
+        },
+        {
+          "kind": "text",
+          "x": 170.0,
+          "y": 492,
+          "width": 72,
+          "height": 28,
+          "fontSize": 18,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "bold": false,
+          "text": "0",
+          "id": "ticklabel0",
+          "role": "scale"
+        },
+        {
+          "kind": "rect",
+          "x": 281.75,
+          "y": 477,
+          "width": 2,
+          "height": 9,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "id": "tick1",
+          "role": "rule"
+        },
+        {
+          "kind": "text",
+          "x": 273.75,
+          "y": 492,
+          "width": 72,
+          "height": 28,
+          "fontSize": 18,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "bold": false,
+          "text": "25",
+          "id": "ticklabel1",
+          "role": "scale"
+        },
+        {
+          "kind": "rect",
+          "x": 385.5,
+          "y": 477,
+          "width": 2,
+          "height": 9,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "id": "tick2",
+          "role": "rule"
+        },
+        {
+          "kind": "text",
+          "x": 377.5,
+          "y": 492,
+          "width": 72,
+          "height": 28,
+          "fontSize": 18,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "bold": false,
+          "text": "50",
+          "id": "ticklabel2",
+          "role": "scale"
+        },
+        {
+          "kind": "rect",
+          "x": 489.25,
+          "y": 477,
+          "width": 2,
+          "height": 9,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "id": "tick3",
+          "role": "rule"
+        },
+        {
+          "kind": "text",
+          "x": 481.25,
+          "y": 492,
+          "width": 72,
+          "height": 28,
+          "fontSize": 18,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "bold": false,
+          "text": "75",
+          "id": "ticklabel3",
+          "role": "scale"
+        },
+        {
+          "kind": "rect",
+          "x": 593.0,
+          "y": 477,
+          "width": 2,
+          "height": 9,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "id": "tick4",
+          "role": "rule"
+        },
+        {
+          "kind": "text",
+          "x": 585.0,
+          "y": 492,
+          "width": 72,
+          "height": 28,
+          "fontSize": 18,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "bold": false,
+          "text": "100",
+          "id": "ticklabel4",
+          "role": "scale"
+        },
+        {
+          "kind": "rect",
+          "x": 178,
+          "y": 475,
+          "width": 417,
+          "height": 2,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "id": "base",
+          "role": "rule"
+        },
+        {
+          "kind": "rect",
+          "x": 760,
+          "y": 218,
+          "width": 2,
+          "height": 322,
+          "fill": {
+            "$field": "input.surface"
+          },
+          "id": "divider-v",
+          "role": "rule"
+        },
+        {
+          "kind": "text",
+          "x": 808,
+          "y": 210,
+          "width": 410,
+          "height": 34,
+          "fontSize": 22,
+          "fill": {
+            "$field": "input.accent"
+          },
+          "bold": true,
+          "text": "可支持的结论",
+          "id": "report0",
+          "role": "label",
+          "visible": false
+        },
+        {
+          "kind": "text",
+          "x": 808,
+          "y": 259,
+          "width": 410,
+          "height": 120,
+          "fontSize": 25,
+          "fill": {
+            "$field": "input.ink"
+          },
+          "bold": false,
+          "text": {
+            "$op": "if",
+            "args": [
+              {
+                "$op": "eq",
+                "args": [
+                  {
+                    "$op": "sub",
+                    "args": [
+                      {
+                        "$field": "input.ms0"
+                      },
+                      {
+                        "$field": "input.ms1"
+                      }
+                    ]
+                  },
+                  0
+                ]
+              },
+              "两组的等待时间中位数相同。",
+              {
+                "$op": "concat",
+                "args": [
+                  {
+                    "$field": "input.name1"
+                  },
+                  "组的中位数比",
+                  {
+                    "$field": "input.name0"
+                  },
+                  "组",
+                  {
+                    "$op": "if",
+                    "args": [
+                      {
+                        "$op": "gt",
+                        "args": [
+                          {
+                            "$op": "sub",
+                            "args": [
+                              {
+                                "$field": "input.ms0"
+                              },
+                              {
+                                "$field": "input.ms1"
+                              }
+                            ]
+                          },
+                          0
+                        ]
+                      },
+                      "低 ",
+                      "高 "
+                    ]
+                  },
+                  {
+                    "$op": "abs",
+                    "args": [
+                      {
+                        "$op": "sub",
+                        "args": [
+                          {
+                            "$field": "input.ms0"
+                          },
+                          {
+                            "$field": "input.ms1"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  " ms。"
+                ]
+              }
+            ]
+          },
+          "id": "detail0",
+          "role": "evidence",
+          "visible": false
+        },
+        {
+          "kind": "text",
+          "x": 808,
+          "y": 397,
+          "width": 410,
+          "height": 34,
+          "fontSize": 22,
+          "fill": {
+            "$field": "input.contrast"
+          },
+          "bold": true,
+          "text": "尚不能推断",
+          "id": "report1",
+          "role": "label",
+          "visible": false
+        },
+        {
+          "kind": "text",
+          "x": 808,
+          "y": 446,
+          "width": 410,
+          "height": 120,
+          "fontSize": 25,
+          "fill": {
+            "$field": "input.ink"
+          },
+          "bold": false,
+          "text": {
+            "$field": "input.point1"
+          },
+          "id": "detail1",
+          "role": "evidence",
+          "visible": false
+        }
+      ]
+    },
+    "events": [
+      {
+        "id": "show/bar0",
+        "kind": "value.set",
+        "target": {
+          "entity": "bar0",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part1"
+      },
+      {
+        "id": "show/reading0",
+        "kind": "value.set",
+        "target": {
+          "entity": "reading0",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part1"
+      },
+      {
+        "id": "show/bar1",
+        "kind": "value.set",
+        "target": {
+          "entity": "bar1",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part1"
+      },
+      {
+        "id": "show/reading1",
+        "kind": "value.set",
+        "target": {
+          "entity": "reading1",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part1"
+      },
+      {
+        "id": "show/report0",
+        "kind": "value.set",
+        "target": {
+          "entity": "report0",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part1"
+      },
+      {
+        "id": "show/detail0",
+        "kind": "value.set",
+        "target": {
+          "entity": "detail0",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part1"
+      },
+      {
+        "id": "show/report1",
+        "kind": "value.set",
+        "target": {
+          "entity": "report1",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part2"
+      },
+      {
+        "id": "show/detail1",
+        "kind": "value.set",
+        "target": {
+          "entity": "detail1",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part2"
+      }
+    ],
+    "stops": [
+      {
+        "id": "part1",
+        "name": "比较两组中位数",
+        "duration": 160
+      },
+      {
+        "id": "part2",
+        "name": "补充尚未测量的情况",
+        "duration": 160
+      }
+    ]
+  }
+}

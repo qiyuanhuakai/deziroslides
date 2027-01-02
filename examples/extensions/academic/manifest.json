@@ -1,0 +1,300 @@
+{
+  "format": "dzsp",
+  "format_version": 1,
+  "id": "org.deziro.academic",
+  "version": "1.0.0",
+  "display_name": {
+    "zh": "学术演示",
+    "en": "Academic"
+  },
+  "license_file": "LICENSE",
+  "requires": {
+    "capabilities": []
+  },
+  "dependencies": [],
+  "exports": [
+    {
+      "id": "flow",
+      "kind": "example",
+      "path": "examples/flow.json",
+      "output": "dzs.example.v1",
+      "display_name": {
+        "zh": "一份订单如何进入配送环节",
+        "en": "How an order reaches dispatch"
+      },
+      "keywords": [
+        "flow",
+        "academic"
+      ],
+      "portability": "portable"
+    },
+    {
+      "id": "comparison",
+      "kind": "example",
+      "path": "examples/comparison.json",
+      "output": "dzs.example.v1",
+      "display_name": {
+        "zh": "三条线路的平均等候时间",
+        "en": "Average wait by transit line"
+      },
+      "keywords": [
+        "comparison",
+        "academic"
+      ],
+      "portability": "portable"
+    },
+    {
+      "id": "matrix",
+      "kind": "example",
+      "path": "examples/matrix.json",
+      "output": "dzs.example.v1",
+      "display_name": {
+        "zh": "五种方案的单位成本",
+        "en": "Unit cost across five designs"
+      },
+      "keywords": [
+        "matrix",
+        "academic"
+      ],
+      "portability": "portable"
+    },
+    {
+      "id": "summary",
+      "kind": "example",
+      "path": "examples/summary.json",
+      "output": "dzs.example.v1",
+      "display_name": {
+        "zh": "实验室用电的三个变化",
+        "en": "Three changes in lab energy use"
+      },
+      "keywords": [
+        "summary",
+        "academic"
+      ],
+      "portability": "portable"
+    },
+    {
+      "id": "camera",
+      "kind": "example",
+      "path": "examples/camera.json",
+      "output": "dzs.example.v1",
+      "display_name": {
+        "zh": "齿轮半径决定传动比",
+        "en": "Gear radius sets the speed ratio"
+      },
+      "keywords": [
+        "camera",
+        "academic"
+      ],
+      "portability": "portable"
+    },
+    {
+      "id": "traversal",
+      "kind": "example",
+      "output": "dzs.document.v1",
+      "path": "examples/traversal.deziro.json",
+      "display_name": {
+        "zh": "图的广度优先遍历",
+        "en": "Traversal"
+      },
+      "keywords": [
+        "traversal",
+        "legacy"
+      ],
+      "portability": "portable"
+    },
+    {
+      "id": "geometry",
+      "kind": "example",
+      "output": "dzs.document.v1",
+      "path": "examples/geometry.deziro.json",
+      "display_name": {
+        "zh": "画一个半圆，至少要几段直线？",
+        "en": "Geometry"
+      },
+      "keywords": [
+        "geometry",
+        "legacy"
+      ],
+      "portability": "portable"
+    },
+    {
+      "id": "explore",
+      "kind": "example",
+      "output": "dzs.document.v1",
+      "path": "examples/explore.deziro.json",
+      "display_name": {
+        "zh": "轨道与刻度",
+        "en": "Explore"
+      },
+      "keywords": [
+        "explore",
+        "legacy"
+      ],
+      "portability": "portable"
+    },
+    {
+      "id": "typst",
+      "kind": "example",
+      "output": "dzs.document.v1",
+      "path": "examples/typst.deziro.json",
+      "display_name": {
+        "zh": "两组阶梯的和 · Typst 公式演示",
+        "en": "Typst"
+      },
+      "keywords": [
+        "typst",
+        "legacy"
+      ],
+      "portability": "portable"
+    },
+    {
+      "id": "route",
+      "kind": "example",
+      "output": "dzs.document.v1",
+      "path": "examples/route.deziro.json",
+      "display_name": {
+        "zh": "Moving through space",
+        "en": "Route"
+      },
+      "keywords": [
+        "route",
+        "legacy"
+      ],
+      "portability": "portable"
+    },
+    {
+      "id": "paper",
+      "kind": "recipe",
+      "path": "components/paper.json",
+      "schema": "schemas/paper.json",
+      "display_name": {
+        "zh": "论文解读",
+        "en": "Paper review"
+      },
+      "description": "替换研究问题、核心数字、证据和局限。先讲结果，再给出局限。",
+      "keywords": [
+        "模板",
+        "学术",
+        "template",
+        "论文解读"
+      ],
+      "output": "events.v1",
+      "requires": {
+        "capabilities": [
+          "events.v1"
+        ]
+      },
+      "editable": [
+        "text",
+        "fill",
+        "x",
+        "y",
+        "duration"
+      ],
+      "portability": "portable",
+      "guide": "agent/paper.md",
+      "preview": "previews/paper.png"
+    },
+    {
+      "id": "methods",
+      "kind": "recipe",
+      "path": "components/methods.json",
+      "schema": "schemas/methods.json",
+      "display_name": {
+        "zh": "方法比较",
+        "en": "Method comparison"
+      },
+      "description": "替换两种方法、步骤、收益和限制。按共同维度比较两列，第二次停顿给出选择依据。",
+      "keywords": [
+        "模板",
+        "学术",
+        "template",
+        "方法比较"
+      ],
+      "output": "events.v1",
+      "requires": {
+        "capabilities": [
+          "events.v1"
+        ]
+      },
+      "editable": [
+        "text",
+        "fill",
+        "x",
+        "y",
+        "duration"
+      ],
+      "portability": "portable",
+      "guide": "agent/methods.md",
+      "preview": "previews/methods.png"
+    },
+    {
+      "id": "discussion",
+      "kind": "recipe",
+      "path": "components/discussion.json",
+      "schema": "schemas/discussion.json",
+      "display_name": {
+        "zh": "结果讨论",
+        "en": "Results and limitations"
+      },
+      "description": "两个条形和读数共用数值输入，单位为 ms。中位数差值自动计算，再讨论未覆盖的尾部延迟。",
+      "keywords": [
+        "模板",
+        "学术",
+        "template",
+        "结果讨论"
+      ],
+      "output": "events.v1",
+      "requires": {
+        "capabilities": [
+          "events.v1"
+        ]
+      },
+      "editable": [
+        "text",
+        "fill",
+        "x",
+        "y",
+        "duration"
+      ],
+      "portability": "portable",
+      "guide": "agent/discussion.md",
+      "preview": "previews/discussion.png"
+    },
+    {
+      "id": "questions",
+      "kind": "recipe",
+      "path": "components/questions.json",
+      "schema": "schemas/questions.json",
+      "display_name": {
+        "zh": "答疑补充",
+        "en": "Questions and answers"
+      },
+      "description": "替换提问、简答、边界条件与下一项验证。问题常驻，按两次停顿补充回答和验证方案。",
+      "keywords": [
+        "模板",
+        "学术",
+        "template",
+        "答疑补充"
+      ],
+      "output": "events.v1",
+      "requires": {
+        "capabilities": [
+          "events.v1"
+        ]
+      },
+      "editable": [
+        "text",
+        "fill",
+        "x",
+        "y",
+        "duration"
+      ],
+      "portability": "portable",
+      "guide": "agent/questions.md",
+      "preview": "previews/questions.png"
+    }
+  ],
+  "checksums": "checksums.json"
+}

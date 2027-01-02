@@ -1,0 +1,67 @@
+{
+  "format": "dzsp",
+  "format_version": 1,
+  "id": "org.deziro.computer-science",
+  "version": "1.0.0",
+  "display_name": {
+    "zh": "计算机科学",
+    "en": "Computer science"
+  },
+  "license_file": "LICENSE",
+  "requires": {
+    "capabilities": []
+  },
+  "dependencies": [],
+  "exports": [
+    {
+      "id": "sort",
+      "kind": "example",
+      "path": "examples/sort.json",
+      "output": "dzs.example.v1",
+      "display_name": {
+        "zh": "稳定排序保留相等元素的原始顺序",
+        "en": "Stable sorts keep equal keys in order"
+      },
+      "keywords": [
+        "sort",
+        "computer-science"
+      ],
+      "portability": "portable"
+    },
+    {
+      "id": "sortCompare",
+      "kind": "example",
+      "path": "examples/sortCompare.json",
+      "output": "dzs.example.v1",
+      "display_name": {
+        "zh": "稳定排序可以有不同的比较顺序",
+        "en": "Stable sorts can compare different pairs"
+      },
+      "keywords": [
+        "sortCompare",
+        "computer-science"
+      ],
+      "portability": "portable"
+    },
+    {
+      "id": "trace",
+      "kind": "generator",
+      "path": "algorithms/trace.lua",
+      "schema": "algorithms/input.json",
+      "output": "records.v1",
+      "output_schema": "algorithms/output.json",
+      "display_name": {
+        "zh": "生成稳定排序的事件",
+        "en": "Generate a stable sorting trace"
+      },
+      "portability": "portable",
+      "entry": "generate",
+      "requires": {
+        "capabilities": [
+          "lua.generator.v1"
+        ]
+      }
+    }
+  ],
+  "checksums": "checksums.json"
+}

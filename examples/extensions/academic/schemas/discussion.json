@@ -1,0 +1,137 @@
+{
+  "type": "object",
+  "properties": {
+    "ink": {
+      "type": "string",
+      "title": "正文颜色",
+      "default": "#123535",
+      "minLength": 1,
+      "maxLength": 9
+    },
+    "accent": {
+      "type": "string",
+      "title": "重点颜色",
+      "default": "#006F61",
+      "minLength": 1,
+      "maxLength": 9
+    },
+    "contrast": {
+      "type": "string",
+      "title": "对照颜色",
+      "default": "#A6411D",
+      "minLength": 1,
+      "maxLength": 9
+    },
+    "secondary": {
+      "type": "string",
+      "title": "辅助文字颜色",
+      "default": "#456560",
+      "minLength": 1,
+      "maxLength": 9
+    },
+    "paper": {
+      "type": "string",
+      "title": "底色",
+      "default": "#F8FAF6",
+      "minLength": 1,
+      "maxLength": 9
+    },
+    "surface": {
+      "type": "string",
+      "title": "色块填充",
+      "default": "#E4EEEA",
+      "minLength": 1,
+      "maxLength": 9
+    },
+    "title": {
+      "type": "string",
+      "title": "标题",
+      "default": "典型等待时间与尾部延迟需要分别评估",
+      "minLength": 1,
+      "maxLength": 27
+    },
+    "section": {
+      "type": "string",
+      "title": "栏目",
+      "default": "结果讨论    /    数据与解释",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "tag": {
+      "type": "string",
+      "title": "页签",
+      "default": "示例    /    03",
+      "minLength": 1,
+      "maxLength": 14
+    },
+    "source": {
+      "type": "string",
+      "title": "来源与单位",
+      "default": "教学用合成数据  ·  同一台设备，40 对小任务，计时单位为毫秒",
+      "minLength": 1,
+      "maxLength": 54
+    },
+    "measure": {
+      "type": "string",
+      "title": "纵列说明",
+      "default": "等待时间中位数",
+      "minLength": 1,
+      "maxLength": 20
+    },
+    "ms0": {
+      "type": "integer",
+      "title": "逐条耗时",
+      "default": 50,
+      "minimum": 1,
+      "maximum": 100,
+      "unit": "ms"
+    },
+    "name0": {
+      "type": "string",
+      "title": "组别 1",
+      "default": "逐条",
+      "minLength": 1,
+      "maxLength": 3
+    },
+    "ms1": {
+      "type": "integer",
+      "title": "合并耗时",
+      "default": 29,
+      "minimum": 1,
+      "maximum": 100,
+      "unit": "ms"
+    },
+    "name1": {
+      "type": "string",
+      "title": "组别 2",
+      "default": "合并",
+      "minLength": 1,
+      "maxLength": 3
+    },
+    "point1": {
+      "type": "string",
+      "title": "尚不能推断",
+      "default": "要评估等待较久的请求，还需查看第 95 百分位数。",
+      "minLength": 1,
+      "maxLength": 42
+    }
+  },
+  "required": [
+    "ink",
+    "accent",
+    "contrast",
+    "secondary",
+    "paper",
+    "surface",
+    "title",
+    "section",
+    "tag",
+    "source",
+    "measure",
+    "ms0",
+    "name0",
+    "ms1",
+    "name1",
+    "point1"
+  ]
+}

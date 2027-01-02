@@ -1,0 +1,536 @@
+{
+  "format": "rules.v1",
+  "result": {
+    "title": {
+      "$field": "input.title"
+    },
+    "background": {
+      "$field": "input.paper"
+    },
+    "width": 1280,
+    "height": 720,
+    "initial": {
+      "entities": [
+        {
+          "kind": "rect",
+          "x": 0,
+          "y": 0,
+          "width": 1280,
+          "height": 720,
+          "fill": {
+            "$field": "input.paper"
+          },
+          "id": "paper",
+          "role": "background"
+        },
+        {
+          "kind": "rect",
+          "x": 64,
+          "y": 44,
+          "width": 30,
+          "height": 6,
+          "fill": {
+            "$field": "input.accent"
+          },
+          "id": "tab",
+          "role": "rule"
+        },
+        {
+          "kind": "text",
+          "x": 107,
+          "y": 29,
+          "width": 720,
+          "height": 32,
+          "fontSize": 21,
+          "fill": {
+            "$field": "input.accent"
+          },
+          "bold": true,
+          "text": {
+            "$field": "input.section"
+          },
+          "id": "label",
+          "role": "label"
+        },
+        {
+          "kind": "text",
+          "x": 1052,
+          "y": 29,
+          "width": 168,
+          "height": 29,
+          "fontSize": 19,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "bold": true,
+          "text": {
+            "$field": "input.tag"
+          },
+          "id": "number",
+          "role": "number"
+        },
+        {
+          "kind": "text",
+          "x": 62,
+          "y": 78,
+          "width": 1160,
+          "height": 62,
+          "fontSize": 40,
+          "fill": {
+            "$field": "input.ink"
+          },
+          "bold": true,
+          "text": {
+            "$field": "input.title"
+          },
+          "id": "headline",
+          "role": "title"
+        },
+        {
+          "kind": "rect",
+          "x": 64,
+          "y": 159,
+          "width": 1152,
+          "height": 2,
+          "fill": {
+            "$field": "input.surface"
+          },
+          "id": "divider",
+          "role": "rule"
+        },
+        {
+          "kind": "rect",
+          "x": 64,
+          "y": 630,
+          "width": 1152,
+          "height": 2,
+          "fill": {
+            "$field": "input.surface"
+          },
+          "id": "source-rule",
+          "role": "rule"
+        },
+        {
+          "kind": "text",
+          "x": 64,
+          "y": 648,
+          "width": 1152,
+          "height": 29,
+          "fontSize": 19,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "bold": false,
+          "text": {
+            "$field": "input.source"
+          },
+          "id": "source",
+          "role": "citation"
+        },
+        {
+          "kind": "rect",
+          "x": 64,
+          "y": 205,
+          "width": 5,
+          "height": 45,
+          "fill": {
+            "$field": "input.accent"
+          },
+          "id": "a-marker",
+          "role": "rule"
+        },
+        {
+          "kind": "text",
+          "x": 88,
+          "y": 196,
+          "width": 515,
+          "height": 49,
+          "fontSize": 32,
+          "fill": {
+            "$field": "input.accent"
+          },
+          "bold": true,
+          "text": {
+            "$field": "input.a"
+          },
+          "id": "a",
+          "role": "method"
+        },
+        {
+          "kind": "text",
+          "x": 64,
+          "y": 293,
+          "width": 66,
+          "height": 31,
+          "fontSize": 20,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "bold": true,
+          "text": "操作",
+          "id": "a-key0",
+          "role": "criterion"
+        },
+        {
+          "kind": "text",
+          "x": 144,
+          "y": 290,
+          "width": 466,
+          "height": 55,
+          "fontSize": 23,
+          "fill": {
+            "$field": "input.ink"
+          },
+          "bold": false,
+          "text": {
+            "$field": "input.a0"
+          },
+          "id": "a-value0",
+          "role": "detail"
+        },
+        {
+          "kind": "text",
+          "x": 64,
+          "y": 362,
+          "width": 66,
+          "height": 31,
+          "fontSize": 20,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "bold": true,
+          "text": "优势",
+          "id": "a-key1",
+          "role": "criterion"
+        },
+        {
+          "kind": "text",
+          "x": 144,
+          "y": 359,
+          "width": 466,
+          "height": 55,
+          "fontSize": 23,
+          "fill": {
+            "$field": "input.ink"
+          },
+          "bold": false,
+          "text": {
+            "$field": "input.a1"
+          },
+          "id": "a-value1",
+          "role": "detail"
+        },
+        {
+          "kind": "text",
+          "x": 64,
+          "y": 431,
+          "width": 66,
+          "height": 31,
+          "fontSize": 20,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "bold": true,
+          "text": "代价",
+          "id": "a-key2",
+          "role": "criterion"
+        },
+        {
+          "kind": "text",
+          "x": 144,
+          "y": 428,
+          "width": 466,
+          "height": 55,
+          "fontSize": 23,
+          "fill": {
+            "$field": "input.ink"
+          },
+          "bold": false,
+          "text": {
+            "$field": "input.a2"
+          },
+          "id": "a-value2",
+          "role": "detail"
+        },
+        {
+          "kind": "rect",
+          "x": 666,
+          "y": 205,
+          "width": 5,
+          "height": 45,
+          "fill": {
+            "$field": "input.contrast"
+          },
+          "id": "b-marker",
+          "role": "rule",
+          "visible": false
+        },
+        {
+          "kind": "text",
+          "x": 690,
+          "y": 196,
+          "width": 515,
+          "height": 49,
+          "fontSize": 32,
+          "fill": {
+            "$field": "input.contrast"
+          },
+          "bold": true,
+          "text": {
+            "$field": "input.b"
+          },
+          "id": "b",
+          "role": "method",
+          "visible": false
+        },
+        {
+          "kind": "text",
+          "x": 666,
+          "y": 293,
+          "width": 66,
+          "height": 31,
+          "fontSize": 20,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "bold": true,
+          "text": "操作",
+          "id": "b-key0",
+          "role": "criterion",
+          "visible": false
+        },
+        {
+          "kind": "text",
+          "x": 746,
+          "y": 290,
+          "width": 466,
+          "height": 55,
+          "fontSize": 23,
+          "fill": {
+            "$field": "input.ink"
+          },
+          "bold": false,
+          "text": {
+            "$field": "input.b0"
+          },
+          "id": "b-value0",
+          "role": "detail",
+          "visible": false
+        },
+        {
+          "kind": "text",
+          "x": 666,
+          "y": 362,
+          "width": 66,
+          "height": 31,
+          "fontSize": 20,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "bold": true,
+          "text": "优势",
+          "id": "b-key1",
+          "role": "criterion",
+          "visible": false
+        },
+        {
+          "kind": "text",
+          "x": 746,
+          "y": 359,
+          "width": 466,
+          "height": 55,
+          "fontSize": 23,
+          "fill": {
+            "$field": "input.ink"
+          },
+          "bold": false,
+          "text": {
+            "$field": "input.b1"
+          },
+          "id": "b-value1",
+          "role": "detail",
+          "visible": false
+        },
+        {
+          "kind": "text",
+          "x": 666,
+          "y": 431,
+          "width": 66,
+          "height": 31,
+          "fontSize": 20,
+          "fill": {
+            "$field": "input.secondary"
+          },
+          "bold": true,
+          "text": "代价",
+          "id": "b-key2",
+          "role": "criterion",
+          "visible": false
+        },
+        {
+          "kind": "text",
+          "x": 746,
+          "y": 428,
+          "width": 466,
+          "height": 55,
+          "fontSize": 23,
+          "fill": {
+            "$field": "input.ink"
+          },
+          "bold": false,
+          "text": {
+            "$field": "input.b2"
+          },
+          "id": "b-value2",
+          "role": "detail",
+          "visible": false
+        },
+        {
+          "kind": "rect",
+          "x": 64,
+          "y": 520,
+          "width": 1152,
+          "height": 72,
+          "fill": {
+            "$field": "input.surface"
+          },
+          "id": "footplate",
+          "role": "rule",
+          "visible": false
+        },
+        {
+          "kind": "text",
+          "x": 89,
+          "y": 536,
+          "width": 1090,
+          "height": 38,
+          "fontSize": 25,
+          "fill": {
+            "$field": "input.ink"
+          },
+          "bold": true,
+          "text": {
+            "$field": "input.choice"
+          },
+          "id": "choice",
+          "role": "conclusion",
+          "visible": false
+        }
+      ]
+    },
+    "events": [
+      {
+        "id": "show/b-marker",
+        "kind": "value.set",
+        "target": {
+          "entity": "b-marker",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part1"
+      },
+      {
+        "id": "show/b",
+        "kind": "value.set",
+        "target": {
+          "entity": "b",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part1"
+      },
+      {
+        "id": "show/b-key0",
+        "kind": "value.set",
+        "target": {
+          "entity": "b-key0",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part1"
+      },
+      {
+        "id": "show/b-value0",
+        "kind": "value.set",
+        "target": {
+          "entity": "b-value0",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part1"
+      },
+      {
+        "id": "show/b-key1",
+        "kind": "value.set",
+        "target": {
+          "entity": "b-key1",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part1"
+      },
+      {
+        "id": "show/b-value1",
+        "kind": "value.set",
+        "target": {
+          "entity": "b-value1",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part1"
+      },
+      {
+        "id": "show/b-key2",
+        "kind": "value.set",
+        "target": {
+          "entity": "b-key2",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part1"
+      },
+      {
+        "id": "show/b-value2",
+        "kind": "value.set",
+        "target": {
+          "entity": "b-value2",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part1"
+      },
+      {
+        "id": "show/footplate",
+        "kind": "value.set",
+        "target": {
+          "entity": "footplate",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part2"
+      },
+      {
+        "id": "show/choice",
+        "kind": "value.set",
+        "target": {
+          "entity": "choice",
+          "field": "visible"
+        },
+        "value": true,
+        "milestone": "part2"
+      }
+    ],
+    "stops": [
+      {
+        "id": "part1",
+        "name": "比较逐条与合并提交",
+        "duration": 160
+      },
+      {
+        "id": "part2",
+        "name": "给出选择依据",
+        "duration": 160
+      }
+    ]
+  }
+}

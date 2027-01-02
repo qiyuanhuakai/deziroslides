@@ -1,0 +1,1189 @@
+{
+  "format": "dzs.example.v1",
+  "locales": {
+    "zh": {
+      "components": [
+        {
+          "fallback": {
+            "kind": "elements",
+            "stepId": ""
+          },
+          "family": "aliasSlot_design",
+          "id": "aliasSlot_design",
+          "name": "一份订单如何进入配送环节",
+          "parameters": [
+            {
+              "bindings": [
+                {
+                  "property": "content",
+                  "slot": "title"
+                }
+              ],
+              "default": "一份订单如何进入配送环节",
+              "id": "heading",
+              "labelEn": "Title",
+              "labelZh": "标题",
+              "type": "text"
+            },
+            {
+              "bindings": [
+                {
+                  "property": "style.color",
+                  "slot": "series"
+                }
+              ],
+              "default": "#2457D6",
+              "id": "accent",
+              "labelEn": "Accent",
+              "labelZh": "强调色",
+              "type": "color"
+            }
+          ],
+          "slots": [
+            "series",
+            "title",
+            "rule",
+            "step1",
+            "part1",
+            "value1",
+            "step2",
+            "part2",
+            "value2",
+            "step3",
+            "part3",
+            "value3",
+            "footer"
+          ],
+          "version": 1
+        }
+      ],
+      "datasets": [
+        {
+          "columns": [
+            {
+              "id": "name",
+              "title": "名称"
+            },
+            {
+              "id": "value",
+              "title": "数值"
+            }
+          ],
+          "id": "aliasSlot_values",
+          "rows": [
+            {
+              "id": "part1",
+              "values": {
+                "name": "下单",
+                "value": "核对收货信息"
+              }
+            },
+            {
+              "id": "part2",
+              "values": {
+                "name": "分拣",
+                "value": "按目的地分组"
+              }
+            },
+            {
+              "id": "part3",
+              "values": {
+                "name": "发货",
+                "value": "交接给承运人"
+              }
+            }
+          ],
+          "title": "一份订单如何进入配送环节"
+        }
+      ],
+      "entities": [
+        {
+          "id": "aliasSlot_concept",
+          "name": "一份订单如何进入配送环节",
+          "role": "title",
+          "source": "示意数据"
+        }
+      ],
+      "meta": {
+        "themeId": "academic",
+        "title": "一份订单如何进入配送环节",
+        "x-defaultFont": "system-ui"
+      },
+      "scenes": [
+        {
+          "base": {
+            "elements": [
+              {
+                "content": "教学示例　/　示意数据",
+                "h": 35,
+                "id": "series",
+                "style": {
+                  "color": "#2457D6",
+                  "fontSize": 20,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 66,
+                "y": 44
+              },
+              {
+                "content": "一份订单如何进入配送环节",
+                "h": 74,
+                "id": "title",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 42,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 1160,
+                "x": 64,
+                "y": 95
+              },
+              {
+                "h": 2,
+                "id": "rule",
+                "shape": "rect",
+                "style": {
+                  "bg": "#D7E0EF",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 1148,
+                "x": 66,
+                "y": 181
+              },
+              {
+                "content": "01",
+                "h": 47,
+                "id": "step1",
+                "style": {
+                  "color": "#506785",
+                  "fontSize": 24,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 260,
+                "x": 70,
+                "y": 252
+              },
+              {
+                "h": 98,
+                "id": "part1",
+                "opacity": 0.6,
+                "shape": "rect",
+                "style": {
+                  "bg": "#2457D6",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "下单",
+                "type": "shape",
+                "w": 320,
+                "x": 70,
+                "y": 322
+              },
+              {
+                "content": "核对收货信息",
+                "h": 88,
+                "id": "value1",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 26,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 355,
+                "x": 70,
+                "y": 455
+              },
+              {
+                "content": "02",
+                "h": 47,
+                "id": "step2",
+                "style": {
+                  "color": "#506785",
+                  "fontSize": 24,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 260,
+                "x": 474,
+                "y": 252
+              },
+              {
+                "h": 98,
+                "id": "part2",
+                "opacity": 0.6,
+                "shape": "rect",
+                "style": {
+                  "bg": "#137C78",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "分拣",
+                "type": "shape",
+                "w": 320,
+                "x": 474,
+                "y": 322
+              },
+              {
+                "content": "按目的地分组",
+                "h": 88,
+                "id": "value2",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 26,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 355,
+                "x": 474,
+                "y": 455
+              },
+              {
+                "from": "part1",
+                "id": "edge2",
+                "style": {
+                  "stroke": "#6D84A4",
+                  "strokeWidth": 3
+                },
+                "to": "part2",
+                "type": "edge"
+              },
+              {
+                "content": "03",
+                "h": 47,
+                "id": "step3",
+                "style": {
+                  "color": "#506785",
+                  "fontSize": 24,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 260,
+                "x": 878,
+                "y": 252
+              },
+              {
+                "h": 98,
+                "id": "part3",
+                "opacity": 0.6,
+                "shape": "rect",
+                "style": {
+                  "bg": "#D04E23",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "发货",
+                "type": "shape",
+                "w": 320,
+                "x": 878,
+                "y": 322
+              },
+              {
+                "content": "交接给承运人",
+                "h": 88,
+                "id": "value3",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 26,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 355,
+                "x": 878,
+                "y": 455
+              },
+              {
+                "from": "part2",
+                "id": "edge3",
+                "style": {
+                  "stroke": "#6D84A4",
+                  "strokeWidth": 3
+                },
+                "to": "part3",
+                "type": "edge"
+              },
+              {
+                "content": "每个箭头表示一次责任交接。",
+                "h": 67,
+                "id": "footer",
+                "style": {
+                  "color": "#506785",
+                  "fontSize": 23,
+                  "fontWeight": 450
+                },
+                "type": "text",
+                "w": 1150,
+                "x": 66,
+                "y": 617
+              }
+            ]
+          },
+          "beats": [
+            {
+              "entityIds": [
+                "aliasSlot_concept"
+              ],
+              "id": "main",
+              "publicText": "每个箭头表示一次责任交接。",
+              "stepIds": [
+                "s1",
+                "s2",
+                "s3"
+              ],
+              "title": "一份订单如何进入配送环节"
+            }
+          ],
+          "id": "aliasSlot_scene",
+          "instances": [
+            {
+              "componentId": "aliasSlot_design",
+              "id": "example",
+              "slots": {
+                "footer": "footer",
+                "part1": "part1",
+                "part2": "part2",
+                "part3": "part3",
+                "rule": "rule",
+                "series": "series",
+                "step1": "step1",
+                "step2": "step2",
+                "step3": "step3",
+                "title": "title",
+                "value1": "value1",
+                "value2": "value2",
+                "value3": "value3"
+              }
+            }
+          ],
+          "occurrences": [
+            {
+              "elementId": "title",
+              "entityId": "aliasSlot_concept",
+              "id": "heading"
+            }
+          ],
+          "relations": [
+            {
+              "id": "data_value1",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "text",
+                "property": "content",
+                "rowId": "part1",
+                "suffix": ""
+              },
+              "targetId": "value1",
+              "type": "data"
+            },
+            {
+              "id": "tag1",
+              "params": {
+                "dy": 133
+              },
+              "sourceId": "part1",
+              "targetId": "value1",
+              "type": "follow"
+            },
+            {
+              "id": "data_value2",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "text",
+                "property": "content",
+                "rowId": "part2",
+                "suffix": ""
+              },
+              "targetId": "value2",
+              "type": "data"
+            },
+            {
+              "id": "tag2",
+              "params": {
+                "dy": 133
+              },
+              "sourceId": "part2",
+              "targetId": "value2",
+              "type": "follow"
+            },
+            {
+              "id": "data_value3",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "text",
+                "property": "content",
+                "rowId": "part3",
+                "suffix": ""
+              },
+              "targetId": "value3",
+              "type": "data"
+            },
+            {
+              "id": "tag3",
+              "params": {
+                "dy": 133
+              },
+              "sourceId": "part3",
+              "targetId": "value3",
+              "type": "follow"
+            }
+          ],
+          "steps": [
+            {
+              "id": "s1",
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 280,
+                    "type": "morph"
+                  },
+                  "op_id": "focus_part1",
+                  "set": {
+                    "opacity": 1
+                  },
+                  "targetId": "part1"
+                }
+              ],
+              "title": "下单"
+            },
+            {
+              "id": "s2",
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 280,
+                    "type": "morph"
+                  },
+                  "op_id": "focus_part2",
+                  "set": {
+                    "opacity": 1
+                  },
+                  "targetId": "part2"
+                }
+              ],
+              "title": "分拣"
+            },
+            {
+              "id": "s3",
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 280,
+                    "type": "morph"
+                  },
+                  "op_id": "focus_part3",
+                  "set": {
+                    "opacity": 1
+                  },
+                  "targetId": "part3"
+                }
+              ],
+              "title": "发货"
+            }
+          ]
+        }
+      ],
+      "schemaVersion": "2.0.0",
+      "sections": [
+        {
+          "id": "sec1",
+          "slideIds": [
+            "aliasSlot_page"
+          ],
+          "title": ""
+        }
+      ],
+      "slides": [
+        {
+          "background": "#F8FAFE",
+          "id": "aliasSlot_page",
+          "sceneId": "aliasSlot_scene",
+          "title": "一份订单如何进入配送环节"
+        }
+      ],
+      "themes": [
+        {
+          "accent": "#2455b5",
+          "background": "#ffffff",
+          "chartColors": [
+            "#2455b5",
+            "#1c9980",
+            "#d88642",
+            "#9474b8",
+            "#629fc7"
+          ],
+          "id": "academic",
+          "radius": 12,
+          "shapeFill": "#D7E4FF",
+          "spacing": 24,
+          "styles": {
+            "*": {
+              "color": "#15273f",
+              "fontFamily": "system-ui",
+              "fontSize": 28,
+              "lineHeight": 1.35
+            },
+            "Annotation": {
+              "color": "#566a80",
+              "fontSize": 18,
+              "italic": true
+            },
+            "Body": {
+              "fontSize": 28
+            },
+            "Caption": {
+              "color": "#566a80",
+              "fontSize": 21
+            },
+            "Citation": {
+              "color": "#566a80",
+              "fontSize": 18
+            },
+            "Code": {
+              "fontFamily": "monospace",
+              "fontSize": 22
+            },
+            "Emphasis": {
+              "color": "#2455b5",
+              "fontSize": 31,
+              "fontWeight": 650
+            },
+            "Equation": {
+              "fontSize": 33
+            },
+            "Heading": {
+              "color": "#2455b5",
+              "fontSize": 35,
+              "fontWeight": 700
+            },
+            "Label": {
+              "color": "#2455b5",
+              "fontSize": 20,
+              "fontWeight": 600
+            },
+            "Subtitle": {
+              "color": "#566a80",
+              "fontSize": 32
+            },
+            "Title": {
+              "fontSize": 52,
+              "fontWeight": 700
+            }
+          },
+          "title": "academic"
+        }
+      ]
+    },
+    "en": {
+      "components": [
+        {
+          "fallback": {
+            "kind": "elements",
+            "stepId": ""
+          },
+          "family": "aliasSlot_design",
+          "id": "aliasSlot_design",
+          "name": "How an order reaches dispatch",
+          "parameters": [
+            {
+              "bindings": [
+                {
+                  "property": "content",
+                  "slot": "title"
+                }
+              ],
+              "default": "How an order reaches dispatch",
+              "id": "heading",
+              "labelEn": "Title",
+              "labelZh": "标题",
+              "type": "text"
+            },
+            {
+              "bindings": [
+                {
+                  "property": "style.color",
+                  "slot": "series"
+                }
+              ],
+              "default": "#2457D6",
+              "id": "accent",
+              "labelEn": "Accent",
+              "labelZh": "强调色",
+              "type": "color"
+            }
+          ],
+          "slots": [
+            "series",
+            "title",
+            "rule",
+            "step1",
+            "part1",
+            "value1",
+            "step2",
+            "part2",
+            "value2",
+            "step3",
+            "part3",
+            "value3",
+            "footer"
+          ],
+          "version": 1
+        }
+      ],
+      "datasets": [
+        {
+          "columns": [
+            {
+              "id": "name",
+              "title": "Name"
+            },
+            {
+              "id": "value",
+              "title": "Value"
+            }
+          ],
+          "id": "aliasSlot_values",
+          "rows": [
+            {
+              "id": "part1",
+              "values": {
+                "name": "Order",
+                "value": "Check the address"
+              }
+            },
+            {
+              "id": "part2",
+              "values": {
+                "name": "Sort",
+                "value": "Group by destination"
+              }
+            },
+            {
+              "id": "part3",
+              "values": {
+                "name": "Dispatch",
+                "value": "Hand off to a carrier"
+              }
+            }
+          ],
+          "title": "How an order reaches dispatch"
+        }
+      ],
+      "entities": [
+        {
+          "id": "aliasSlot_concept",
+          "name": "How an order reaches dispatch",
+          "role": "title",
+          "source": "Illustrative data"
+        }
+      ],
+      "meta": {
+        "themeId": "academic",
+        "title": "How an order reaches dispatch",
+        "x-defaultFont": "system-ui"
+      },
+      "scenes": [
+        {
+          "base": {
+            "elements": [
+              {
+                "content": "TEACHING EXAMPLE    /    ILLUSTRATIVE DATA",
+                "h": 35,
+                "id": "series",
+                "style": {
+                  "color": "#2457D6",
+                  "fontSize": 20,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 66,
+                "y": 44
+              },
+              {
+                "content": "How an order reaches dispatch",
+                "h": 74,
+                "id": "title",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 42,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 1160,
+                "x": 64,
+                "y": 95
+              },
+              {
+                "h": 2,
+                "id": "rule",
+                "shape": "rect",
+                "style": {
+                  "bg": "#D7E0EF",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "",
+                "type": "shape",
+                "w": 1148,
+                "x": 66,
+                "y": 181
+              },
+              {
+                "content": "01",
+                "h": 47,
+                "id": "step1",
+                "style": {
+                  "color": "#506785",
+                  "fontSize": 24,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 260,
+                "x": 70,
+                "y": 252
+              },
+              {
+                "h": 98,
+                "id": "part1",
+                "opacity": 0.6,
+                "shape": "rect",
+                "style": {
+                  "bg": "#2457D6",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "Order",
+                "type": "shape",
+                "w": 320,
+                "x": 70,
+                "y": 322
+              },
+              {
+                "content": "Check the address",
+                "h": 88,
+                "id": "value1",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 26,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 355,
+                "x": 70,
+                "y": 455
+              },
+              {
+                "content": "02",
+                "h": 47,
+                "id": "step2",
+                "style": {
+                  "color": "#506785",
+                  "fontSize": 24,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 260,
+                "x": 474,
+                "y": 252
+              },
+              {
+                "h": 98,
+                "id": "part2",
+                "opacity": 0.6,
+                "shape": "rect",
+                "style": {
+                  "bg": "#137C78",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "Sort",
+                "type": "shape",
+                "w": 320,
+                "x": 474,
+                "y": 322
+              },
+              {
+                "content": "Group by destination",
+                "h": 88,
+                "id": "value2",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 26,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 355,
+                "x": 474,
+                "y": 455
+              },
+              {
+                "from": "part1",
+                "id": "edge2",
+                "style": {
+                  "stroke": "#6D84A4",
+                  "strokeWidth": 3
+                },
+                "to": "part2",
+                "type": "edge"
+              },
+              {
+                "content": "03",
+                "h": 47,
+                "id": "step3",
+                "style": {
+                  "color": "#506785",
+                  "fontSize": 24,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 260,
+                "x": 878,
+                "y": 252
+              },
+              {
+                "h": 98,
+                "id": "part3",
+                "opacity": 0.6,
+                "shape": "rect",
+                "style": {
+                  "bg": "#D04E23",
+                  "color": "#FFFFFF",
+                  "fontSize": 30,
+                  "fontWeight": 650,
+                  "radius": 12
+                },
+                "text": "Dispatch",
+                "type": "shape",
+                "w": 320,
+                "x": 878,
+                "y": 322
+              },
+              {
+                "content": "Hand off to a carrier",
+                "h": 88,
+                "id": "value3",
+                "style": {
+                  "color": "#152943",
+                  "fontSize": 26,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 355,
+                "x": 878,
+                "y": 455
+              },
+              {
+                "from": "part2",
+                "id": "edge3",
+                "style": {
+                  "stroke": "#6D84A4",
+                  "strokeWidth": 3
+                },
+                "to": "part3",
+                "type": "edge"
+              },
+              {
+                "content": "Each arrow marks a handoff.",
+                "h": 67,
+                "id": "footer",
+                "style": {
+                  "color": "#506785",
+                  "fontSize": 23,
+                  "fontWeight": 450
+                },
+                "type": "text",
+                "w": 1150,
+                "x": 66,
+                "y": 617
+              }
+            ]
+          },
+          "beats": [
+            {
+              "entityIds": [
+                "aliasSlot_concept"
+              ],
+              "id": "main",
+              "publicText": "Each arrow marks a handoff.",
+              "stepIds": [
+                "s1",
+                "s2",
+                "s3"
+              ],
+              "title": "How an order reaches dispatch"
+            }
+          ],
+          "id": "aliasSlot_scene",
+          "instances": [
+            {
+              "componentId": "aliasSlot_design",
+              "id": "example",
+              "slots": {
+                "footer": "footer",
+                "part1": "part1",
+                "part2": "part2",
+                "part3": "part3",
+                "rule": "rule",
+                "series": "series",
+                "step1": "step1",
+                "step2": "step2",
+                "step3": "step3",
+                "title": "title",
+                "value1": "value1",
+                "value2": "value2",
+                "value3": "value3"
+              }
+            }
+          ],
+          "occurrences": [
+            {
+              "elementId": "title",
+              "entityId": "aliasSlot_concept",
+              "id": "heading"
+            }
+          ],
+          "relations": [
+            {
+              "id": "data_value1",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "text",
+                "property": "content",
+                "rowId": "part1",
+                "suffix": ""
+              },
+              "targetId": "value1",
+              "type": "data"
+            },
+            {
+              "id": "tag1",
+              "params": {
+                "dy": 133
+              },
+              "sourceId": "part1",
+              "targetId": "value1",
+              "type": "follow"
+            },
+            {
+              "id": "data_value2",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "text",
+                "property": "content",
+                "rowId": "part2",
+                "suffix": ""
+              },
+              "targetId": "value2",
+              "type": "data"
+            },
+            {
+              "id": "tag2",
+              "params": {
+                "dy": 133
+              },
+              "sourceId": "part2",
+              "targetId": "value2",
+              "type": "follow"
+            },
+            {
+              "id": "data_value3",
+              "params": {
+                "columnId": "value",
+                "datasetId": "aliasSlot_values",
+                "format": "text",
+                "property": "content",
+                "rowId": "part3",
+                "suffix": ""
+              },
+              "targetId": "value3",
+              "type": "data"
+            },
+            {
+              "id": "tag3",
+              "params": {
+                "dy": 133
+              },
+              "sourceId": "part3",
+              "targetId": "value3",
+              "type": "follow"
+            }
+          ],
+          "steps": [
+            {
+              "id": "s1",
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 280,
+                    "type": "morph"
+                  },
+                  "op_id": "focus_part1",
+                  "set": {
+                    "opacity": 1
+                  },
+                  "targetId": "part1"
+                }
+              ],
+              "title": "Order"
+            },
+            {
+              "id": "s2",
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 280,
+                    "type": "morph"
+                  },
+                  "op_id": "focus_part2",
+                  "set": {
+                    "opacity": 1
+                  },
+                  "targetId": "part2"
+                }
+              ],
+              "title": "Sort"
+            },
+            {
+              "id": "s3",
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 280,
+                    "type": "morph"
+                  },
+                  "op_id": "focus_part3",
+                  "set": {
+                    "opacity": 1
+                  },
+                  "targetId": "part3"
+                }
+              ],
+              "title": "Dispatch"
+            }
+          ]
+        }
+      ],
+      "schemaVersion": "2.0.0",
+      "sections": [
+        {
+          "id": "sec1",
+          "slideIds": [
+            "aliasSlot_page"
+          ],
+          "title": ""
+        }
+      ],
+      "slides": [
+        {
+          "background": "#F8FAFE",
+          "id": "aliasSlot_page",
+          "sceneId": "aliasSlot_scene",
+          "title": "How an order reaches dispatch"
+        }
+      ],
+      "themes": [
+        {
+          "accent": "#2455b5",
+          "background": "#ffffff",
+          "chartColors": [
+            "#2455b5",
+            "#1c9980",
+            "#d88642",
+            "#9474b8",
+            "#629fc7"
+          ],
+          "id": "academic",
+          "radius": 12,
+          "shapeFill": "#D7E4FF",
+          "spacing": 24,
+          "styles": {
+            "*": {
+              "color": "#15273f",
+              "fontFamily": "system-ui",
+              "fontSize": 28,
+              "lineHeight": 1.35
+            },
+            "Annotation": {
+              "color": "#566a80",
+              "fontSize": 18,
+              "italic": true
+            },
+            "Body": {
+              "fontSize": 28
+            },
+            "Caption": {
+              "color": "#566a80",
+              "fontSize": 21
+            },
+            "Citation": {
+              "color": "#566a80",
+              "fontSize": 18
+            },
+            "Code": {
+              "fontFamily": "monospace",
+              "fontSize": 22
+            },
+            "Emphasis": {
+              "color": "#2455b5",
+              "fontSize": 31,
+              "fontWeight": 650
+            },
+            "Equation": {
+              "fontSize": 33
+            },
+            "Heading": {
+              "color": "#2455b5",
+              "fontSize": 35,
+              "fontWeight": 700
+            },
+            "Label": {
+              "color": "#2455b5",
+              "fontSize": 20,
+              "fontWeight": 600
+            },
+            "Subtitle": {
+              "color": "#566a80",
+              "fontSize": 32
+            },
+            "Title": {
+              "fontSize": 52,
+              "fontWeight": 700
+            }
+          },
+          "title": "academic"
+        }
+      ]
+    }
+  }
+}
