@@ -23,6 +23,7 @@ func TestProjectionAndCoveredHandle(t *testing.T) {
 			t.Fatal(e)
 		}
 		d.Observations = []stage.Observation{{Scene: "scene", Width: 1280, Height: 720, Items: []stage.Measurement{
+			{ID: "boundary", Kind: "text", Size: 24, Projected: 15.999999, Box: stage.Box{250, 10, 44, 24}, Alpha: 1},
 			{ID: "value", Kind: "text", Size: 24, Projected: 24, Box: stage.Box{10, 10, 40, 24}, Alpha: 1},
 			{ID: "point30", Kind: "shape", Interactive: true, Keyboard: true, Box: stage.Box{90, 90, 10, 10}, Alpha: 1},
 			{ID: "box", Kind: "shape", Z: 2, Opaque: true, Box: stage.Box{90, 90, 18, 18}, Alpha: 1},

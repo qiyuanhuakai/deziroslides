@@ -2,8 +2,8 @@ package dzs
 
 import "github.com/qiyuanhuakai/deziroslides/internal/trajectory"
 
-// Only scene.steps[].motion[] can contain compact paths. Do not reinterpret
-// a "path" property in extensions, datasets, presets or other user content.
+// Visit only action geometry and scene.base.elements[].appearance.geometry.
+// A property called "points" or "path" elsewhere is ordinary user data.
 type recordField byte
 
 const (
@@ -17,11 +17,21 @@ const (
 	shapeKeys
 	shapeKey
 	vertices
+	keyframes
+	baseField
+	elementList
+	elementField
+	appearanceField
+	geometryField
+	staticVertices
 )
 
 func (at recordField) field(k string) recordField {
 	switch at {
 	case sceneField:
+		if k == "base" {
+			return baseField
+		}
 		if k == "steps" {
 			return stepList
 		}
@@ -29,7 +39,26 @@ func (at recordField) field(k string) recordField {
 		if k == "motion" {
 			return actionList
 		}
+	case baseField:
+		if k == "elements" {
+			return elementList
+		}
+	case elementField:
+		if k == "appearance" {
+			return appearanceField
+		}
+	case appearanceField:
+		if k == "geometry" {
+			return geometryField
+		}
+	case geometryField:
+		if k == "points" {
+			return staticVertices
+		}
 	case actionField:
+		if k == "keys" {
+			return keyframes
+		}
 		if k == "shapeKeys" {
 			return shapeKeys
 		}
@@ -83,7 +112,7 @@ func (d *decoder) coordinates(count, depth int, at recordField) *trajectory.Path
 		return 0, 0, false
 	}
 	var path *trajectory.Path
-	if at == vertices {
+	if at == vertices || at == staticVertices {
 		if width == 2 {
 			path = trajectory.ReadVertices(count, next)
 		}
@@ -95,4 +124,57 @@ func (d *decoder) coordinates(count, depth int, at recordField) *trajectory.Path
 		d.b = probe.b
 	}
 	return path
+}
+
+func (at recordField) item() recordField {
+	switch at {
+	case stepList:
+		return stepField
+	case actionList:
+		return actionField
+	case shapeKeys:
+		return shapeKey
+	case elementList:
+		return elementField
+	}
+	return ordinary
+}
+
+// Older archives encode each key as an individual map. Feed small maps
+// directly into the same validated columns as compact archives. Map keys,
+// duplicate checks, values and extension budgets use the normal decoder.
+// Commit the cursor only on success; otherwise decode the full JSON tree.
+func (d *decoder) keyTrack(count, depth int, at recordField) trajectory.Track {
+	if count < 2 || depth+2 > d.depth || count > d.nodes/5 {
+		return nil
+	}
+	probe := *d
+	row := make(Object, 4)
+	next := func(_ int) map[string]any {
+		if len(probe.b) == 0 || probe.b[0] < 0x82 || probe.b[0] > 0x84 {
+			return nil
+		}
+		size := int(probe.b[0] & 15)
+		probe.nodes--
+		probe.b = probe.b[1:]
+		if size > probe.nodes || size > len(probe.b)/2 {
+			return nil
+		}
+		clear(row)
+		fields, err := probe.mapFields(row, size, depth+1, at.item())
+		if err != nil {
+			return nil
+		}
+		return fields
+	}
+	if at == shapeKeys {
+		if t := trajectory.ReadContours(count, next); t != nil {
+			d.nodes, d.b, d.words = probe.nodes, probe.b, probe.words
+			return t
+		}
+	} else if t := trajectory.ReadLinear(count, next); t != nil {
+		d.nodes, d.b, d.words = probe.nodes, probe.b, probe.words
+		return t
+	}
+	return nil
 }

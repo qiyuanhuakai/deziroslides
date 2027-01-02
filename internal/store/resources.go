@@ -184,41 +184,57 @@ func inspectAsset(a O, path string, full bool) error {
 // decoder. Codec availability depends on the platform. The original image
 // remains the poster whenever a movie cannot play.
 func movieContainer(raw []byte) bool {
-	if len(raw) < 16 || string(raw[4:8]) != "ftyp" {
+	return movieBoxes(bytes.NewReader(raw), int64(len(raw)))
+}
+
+// A verified stored movie or an in-memory file already has a checked
+// length. Read its box headers without copying the media again. A normal
+// archive stream still validates every byte through its final EOF.
+func movieBoxes(r io.Reader, left int64) bool {
+	var header [16]byte
+	first, index, media := true, false, false
+	for left > 0 {
+		if _, e := io.ReadFull(r, header[:8]); e != nil {
+			return false
+		}
+		typ := string(header[4:8])
+		if first && typ != "ftyp" {
+			return false
+		}
+		first = false
+		size := int64(binary.BigEndian.Uint32(header[:4]))
+		offset := int64(8)
+		if size == 0 {
+			size = left
+		} else if size == 1 {
+			if _, e := io.ReadFull(r, header[8:]); e != nil {
+				return false
+			}
+			size = int64(binary.BigEndian.Uint64(header[8:]))
+			offset = 16
+		}
+		if size < offset || size > left || typ == "ftyp" && size-offset < 8 {
+			return false
+		}
+		if typ == "moov" && size-offset >= 8 {
+			index = true
+		}
+		if typ == "mdat" && size > offset {
+			media = true
+		}
+		if src, ok := r.(io.Seeker); ok {
+			if _, err := src.Seek(size-offset, io.SeekCurrent); err != nil {
+				return false
+			}
+		} else if _, err := io.CopyN(io.Discard, r, size-offset); err != nil {
+			return false
+		}
+		left -= size
+	}
+	if _, err := r.Read(header[:1]); err != io.EOF || !index || !media {
 		return false
 	}
-	index, media := false, false
-	for len(raw) > 0 {
-		if len(raw) < 8 {
-			return false
-		}
-		size := uint64(binary.BigEndian.Uint32(raw))
-		header := uint64(8)
-		if size == 0 {
-			size = uint64(len(raw))
-		} else if size == 1 {
-			if len(raw) < 16 {
-				return false
-			}
-			header = 16
-			size = binary.BigEndian.Uint64(raw[8:])
-		}
-		if size < header || size > uint64(len(raw)) {
-			return false
-		}
-		switch string(raw[4:8]) {
-		case "ftyp":
-			if size-header < 8 {
-				return false
-			}
-		case "moov":
-			index = index || size-header >= 8
-		case "mdat":
-			media = media || size > header
-		}
-		raw = raw[size:]
-	}
-	return index && media
+	return true
 }
 
 func (b *Book) validateResources(d O, old *Plan) error {
@@ -368,50 +384,40 @@ func PublicAsset(a O) O {
 
 // Validate a stream's box boundaries without allocating an entire movie.
 func checkMovieStream(b *dzs.Blob, path, id string) error {
+	if src := b.VerifiedReader(); src != nil {
+		if !movieBoxes(src, src.Size()) {
+			return issue("CORRUPT_ASSET", path, id)
+		}
+		return nil
+	}
 	r, w := io.Pipe()
 	go func() { _ = w.CloseWithError(b.Stream(w)) }()
 	defer r.Close()
-	left := b.Size()
-	var header [16]byte
-	first, index, media := true, false, false
-	for left > 0 {
-		if _, e := io.ReadFull(r, header[:8]); e != nil {
-			return issue("CORRUPT_ASSET", path, id)
-		}
-		typ := string(header[4:8])
-		if first && typ != "ftyp" {
-			return issue("CORRUPT_ASSET", path, id)
-		}
-		first = false
-		size := int64(binary.BigEndian.Uint32(header[:4]))
-		offset := int64(8)
-		if size == 0 {
-			size = left
-		} else if size == 1 {
-			if _, e := io.ReadFull(r, header[8:]); e != nil {
-				return issue("CORRUPT_ASSET", path, id)
-			}
-			size = int64(binary.BigEndian.Uint64(header[8:]))
-			offset = 16
-		}
-		if size < offset || size > left || typ == "ftyp" && size-offset < 8 {
-			return issue("CORRUPT_ASSET", path, id)
-		}
-		if typ == "moov" && size-offset >= 8 {
-			index = true
-		}
-		if typ == "mdat" && size > offset {
-			media = true
-		}
-		if _, err := io.CopyN(io.Discard, r, size-offset); err != nil {
-			return issue("CORRUPT_ASSET", path, id)
-		}
-		left -= size
-	}
-	if _, err := r.Read(header[:1]); err != io.EOF || !index || !media {
+	if !movieBoxes(r, b.Size()) {
 		return issue("CORRUPT_ASSET", path, id)
 	}
 	return nil
+}
+
+// VerifiedMovie returns only a projected, checked, uncompressed MP4
+// section. No pass-through for content such as SVG that needs rewriting.
+func VerifiedMovie(a O) (*io.SectionReader, error) {
+	wrapped, ok := a["data"].(renderAsset)
+	if !ok || a["mediaType"] != "video/mp4" || wrapped.record["mediaType"] != "video/mp4" {
+		return nil, nil
+	}
+	blob, ok := wrapped.record["data"].(*dzs.Blob)
+	if !ok {
+		return nil, nil
+	}
+	r := blob.VerifiedReader()
+	if r == nil {
+		return nil, nil
+	}
+	if err := checkAsset(wrapped.record, "/assets"); err != nil {
+		return nil, err
+	}
+	return r, nil
 }
 
 type renderAsset struct{ record O }

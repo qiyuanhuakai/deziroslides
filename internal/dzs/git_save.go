@@ -96,7 +96,7 @@ func (p *Package) SaveGit(ctx context.Context, t Transaction, d Object) error {
 		}
 		return add(n, buf.Bytes(), hash)
 	}
-	source, err := splitGit(obj(m), index, func(row Object) (Object, error) { return records[str(row["path"])], nil }, emit)
+	source, err := splitGit(obj(m), index, func(row Object) (Object, error) { return records[str(row["path"])], nil }, emit, func(n string, data []byte) error { return add(n, data, Sum(data)) })
 	if err != nil {
 		return err
 	}

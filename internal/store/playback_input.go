@@ -38,15 +38,26 @@ func LoadPlayback(data []byte, l dzs.Limits, route string) (*Plan, error) {
 			err = ValidateMedia(doc)
 		}
 	} else {
-		a, e := dzs.OpenReader(bytes.NewReader(data), int64(len(data)), l)
+		a, e := dzs.OpenSnapshot(data, l)
 		if e != nil {
 			return nil, e
 		}
-		// OpenReader holds no file handle. Close discards decompressed entries,
+		// The snapshot holds no file handle. Close discards decompressed entries,
 		// which are read again on demand from the immutable bytes.
 		defer a.Close()
-		p, err = compileRecords(a, true, nil, true)
+		return LoadPlaybackArchive(a, route)
 	}
+	return publicPlayback(p, route, err)
+}
+
+// LoadPlaybackArchive checks the entire author file before projecting
+// public playback. The caller owns the archive and its backing storage.
+func LoadPlaybackArchive(a *dzs.Archive, route string) (*Plan, error) {
+	p, err := compileRecords(a, true, nil, true)
+	return publicPlayback(p, route, err)
+}
+
+func publicPlayback(p *Plan, route string, err error) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
@@ -55,7 +66,7 @@ func LoadPlayback(data []byte, l dzs.Limits, route string) (*Plan, error) {
 			return nil, err
 		}
 	}
-	p, err = p.Playback(false)
+	p, err = p.InteractivePlayback(true)
 	if err != nil {
 		return nil, err
 	}

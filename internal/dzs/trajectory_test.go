@@ -157,3 +157,64 @@ func TestVertexDecoderHasIdenticalLimitsAndFallback(t *testing.T) {
 		}
 	}
 }
+
+func TestKeyMapsUseIdenticalLimitsAndFallback(t *testing.T) {
+	xy := []any{Object{"x": 0.0, "y": 1.0}, Object{"x": 0.1234, "y": 0.1}}
+	for _, tc := range []struct {
+		at   recordField
+		rows []any
+		ok   bool
+	}{
+		{keyframes, []any{Object{"t": 0, "value": .5}, Object{"t": 1, "value": 3}}, true},
+		{keyframes, []any{Object{"t": 0, "value": "#123abc"}, Object{"t": 1, "value": "#0123FF"}}, true},
+		{keyframes, []any{Object{"t": 0, "value": xy[0]}, Object{"t": 1, "value": xy[1]}}, true},
+		{keyframes, []any{Object{"t": 0, "value": .5}, Object{"t": 1, "value": 3, "ease": "custom"}}, false},
+		{keyframes, []any{Object{"t": 0, "value": .5}, Object{"t": 0, "value": 3}}, false},
+		{shapeKeys, []any{Object{"t": 0, "points": xy}, Object{"t": 1, "points": xy, "closed": false, "keepStart": true}}, true},
+		{shapeKeys, []any{Object{"t": 0, "points": xy}, Object{"t": 1, "points": xy, "other": false}}, false},
+	} {
+		raw, err := Marshal(tc.rows)
+		if err != nil {
+			t.Fatal(err)
+		}
+		check := func(data []byte, depth, nodes int) {
+			t.Helper()
+			ref := decoder{b: data, depth: depth, nodes: nodes}
+			got := ref
+			_, e1 := ref.value(0, ordinary)
+			b, e2 := got.value(0, tc.at)
+			if fmt.Sprint(e1) != fmt.Sprint(e2) || ref.nodes != got.nodes || !bytes.Equal(ref.b, got.b) {
+				t.Fatalf("different decode %d/%d, %v/%v, nodes %d/%d", depth, nodes, e1, e2, ref.nodes, got.nodes)
+			}
+			if e1 == nil {
+				out, e := Marshal(b)
+				if e != nil || !bytes.Equal(out, raw) {
+					t.Fatal("track changed on round trip", e)
+				}
+				if _, ok := b.(trajectory.Track); ok != tc.ok {
+					t.Fatalf("packed=%v, want %v for %#v", ok, tc.ok, tc.rows)
+				}
+			}
+		}
+		for i := 0; i <= len(raw); i++ {
+			check(raw[:i], 8, 500)
+		}
+		for i := 0; i <= 64; i++ {
+			check(raw, 8, i)
+		}
+		for i := 0; i < 6; i++ {
+			check(raw, i, 500)
+		}
+		mutable, err := decodeRecord(raw, 8, tc.at, false, true)
+		if _, ok := mutable.([]any); err != nil || !ok {
+			t.Fatal("mutable load did not yield editable keys", err)
+		}
+	}
+}
+
+func TestKeyMapRejectsDuplicateFields(t *testing.T) {
+	raw := []byte{0x92, 0x82, 0xa1, 't', 0, 0xa1, 't', 1, 0x82, 0xa1, 't', 1, 0xa1, 'v', 2}
+	if _, err := unmarshal(raw, 10, keyframes); err == nil {
+		t.Fatal("duplicate field accepted")
+	}
+}

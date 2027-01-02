@@ -1,0 +1,273 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DZSP v1 manifest",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "dzsp"
+    },
+    "format_version": {
+      "const": 1
+    },
+    "id": {
+      "$ref": "#/$defs/packageId"
+    },
+    "version": {
+      "type": "string",
+      "maxLength": 96,
+      "pattern": "^\\d+\\.\\d+\\.\\d+([+-][0-9A-Za-z+.-]+)?$"
+    },
+    "display_name": {
+      "$ref": "#/$defs/localized"
+    },
+    "license_file": {
+      "$ref": "#/$defs/filePath"
+    },
+    "requires": {
+      "$ref": "#/$defs/requirements"
+    },
+    "dependencies": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/dependency"
+      },
+      "maxItems": 64,
+      "minItems": 0
+    },
+    "exports": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/export"
+      },
+      "maxItems": 1024,
+      "minItems": 1
+    },
+    "checksums": {
+      "const": "checksums.json"
+    },
+    "renames": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/key"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/key"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "format_version",
+    "id",
+    "version",
+    "display_name",
+    "license_file",
+    "exports",
+    "checksums"
+  ],
+  "$defs": {
+    "key": {
+      "type": "string",
+      "maxLength": 127,
+      "pattern": "^(?!.*\\.\\.)(?!.*\\.$)[A-Za-z0-9_][A-Za-z0-9_.-]*$"
+    },
+    "filePath": {
+      "type": "string",
+      "maxLength": 512,
+      "pattern": "^(?!.*\\.\\.)(?!.*\\.(?:/|$))[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}(?:/[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}){0,16}$"
+    },
+    "packageId": {
+      "type": "string",
+      "maxLength": 127,
+      "pattern": "^[a-z0-9_][a-z0-9_-]*(?:\\.[a-z0-9_][a-z0-9_-]*)+$"
+    },
+    "localized": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/key"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "maxLength": 256
+      },
+      "minProperties": 1,
+      "maxProperties": 64
+    },
+    "requirements": {
+      "type": "object",
+      "properties": {
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/key"
+          },
+          "maxItems": 256,
+          "minItems": 0,
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "dependency": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/packageId"
+        },
+        "version_range": {
+          "type": "string",
+          "maxLength": 256
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "version_range"
+      ]
+    },
+    "asset": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/filePath"
+        },
+        "kind": {
+          "enum": [
+            "asset",
+            "style",
+            "guide",
+            "test",
+            "dataset"
+          ]
+        },
+        "license": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "credit": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "no_redistribution": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "kind"
+      ]
+    },
+    "export": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/key"
+        },
+        "kind": {
+          "enum": [
+            "component",
+            "generator",
+            "rule",
+            "recipe",
+            "style",
+            "scene",
+            "template",
+            "example",
+            "asset",
+            "guide",
+            "test",
+            "mapping",
+            "events",
+            "handler",
+            "dataset"
+          ]
+        },
+        "path": {
+          "$ref": "#/$defs/filePath"
+        },
+        "display_name": {
+          "$ref": "#/$defs/localized"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "schema": {
+          "$ref": "#/$defs/filePath"
+        },
+        "output": {
+          "$ref": "#/$defs/key"
+        },
+        "output_schema": {
+          "$ref": "#/$defs/filePath"
+        },
+        "portability": {
+          "enum": [
+            "portable",
+            "static",
+            "host"
+          ]
+        },
+        "keywords": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "maxItems": 256,
+          "minItems": 0
+        },
+        "guide": {
+          "$ref": "#/$defs/filePath"
+        },
+        "preview": {
+          "$ref": "#/$defs/filePath"
+        },
+        "sample": {
+          "$ref": "#/$defs/filePath"
+        },
+        "editable": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/key"
+          },
+          "maxItems": 512,
+          "minItems": 0
+        },
+        "requires": {
+          "$ref": "#/$defs/requirements"
+        },
+        "entry": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "uses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/asset"
+          },
+          "maxItems": 512,
+          "minItems": 0
+        },
+        "playback": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 127
+        },
+        "definition": {
+          "$ref": "#/$defs/filePath"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "path",
+        "portability",
+        "output"
+      ]
+    }
+  }
+}

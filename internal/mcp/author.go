@@ -57,12 +57,17 @@ func (s *Service) authorRead(ctx context.Context, r store.Snapshot, name string,
 		return nil, problem("NOT_FOUND", "route", route)
 	}
 	switch name {
+	case "preview_lua", "get_lua_source", "search_package_exports", "get_package_export", "inspect_dataset":
+		return s.extensionRead(ctx, r, name, a, out)
 	case "get_authoring_context", "query_semantics":
 		f := maps.Clone(a)
 		if f == nil {
 			f = O{}
 		}
 		if name == "get_authoring_context" {
+			if err := s.contextChanges(r, a, out); err != nil {
+				return nil, err
+			}
 			if s.Selection != nil {
 				out["selection"] = s.Selection()
 			}
@@ -71,6 +76,7 @@ func (s *Service) authorRead(ctx context.Context, r store.Snapshot, name string,
 					f["scene_id"] = sid
 				}
 			}
+			s.addPackageInfo(r, out, store.Str(f["scene_id"]))
 			out["target"] = keys(f, "scene_id slide_id component_id step_id element_id route")
 			out["task"] = s.author.guard
 			out["default_mode"] = "direct"
@@ -136,25 +142,7 @@ func (s *Service) authorRead(ctx context.Context, r store.Snapshot, name string,
 			reviewSummary(review, out)
 		}
 	case "preflight_changes":
-		p, _, err := s.prepare(r, a)
-		if err != nil {
-			return nil, err
-		}
-		if s.author.baseline == nil {
-			s.author.baseline = &r
-			s.author.automatic = !store.Has(a, "mode") && s.author.guard.Mode == ""
-		}
-		s.author.ticket = p
-		s.author.guard = p.Task
-		s.author.expires = time.Now().Add(30 * time.Minute)
-		addSummary(p, out)
-		delete(out, "proposal_id")
-		out["preflight_id"] = p.Digest
-		out["ready"] = p.Task.Mode == "direct"
-		out["persisted"] = false
-		if s.author.automatic && p.Task.Mode == "proposal" {
-			out["mode_reason"] = "multiple_groups_or_shared_impact"
-		}
+		return s.preflight(ctx, r, a, out)
 	case "inspect_visuals":
 		return s.inspect(ctx, r, a)
 	default:
@@ -173,7 +161,7 @@ func groupIDs(p *store.Proposal, a O) []string {
 	return ids
 }
 func reviewSummary(v *store.Comparison, o O) {
-	o["conflicts"] = v.Conflicts
+	o["conflicts"] = publicConflicts(v.Conflicts)
 	o["review_digest"] = v.Digest
 	o["warnings"] = v.Warnings
 	o["changed_fields"] = len(v.Changes)
@@ -308,10 +296,10 @@ func narrative(r store.Snapshot, a, out O) (O, error) {
 	out["persisted"] = false
 	return out, nil
 }
-func (s *Service) prepare(r store.Snapshot, a O, previous ...*store.Proposal) (*store.Proposal, *store.Plan, error) {
+func (s *Service) preflightTask(a O) (store.Task, error) {
 	var task store.Task
 	if !decodeArgs(a, &task) {
-		return nil, nil, invalid("task_id")
+		return store.Task{}, invalid("task_id")
 	}
 	guard := s.author.guard
 	if guard.ID != "" {
@@ -320,13 +308,21 @@ func (s *Service) prepare(r store.Snapshot, a O, previous ...*store.Proposal) (*
 		_ = json.Unmarshal(raw, &fields)
 		for _, k := range strings.Fields("task_id scope mode task_constraints") {
 			if store.Has(a, k) && store.Digest(a[k]) != store.Digest(fields[k]) {
-				return nil, nil, problem("TASK_MISMATCH", k, guard.ID)
+				return store.Task{}, problem("TASK_MISMATCH", k, guard.ID)
 			}
 		}
 		task = guard
 	}
 	if err := store.ValidateTask(task); err != nil {
-		return nil, nil, err
+		return store.Task{}, err
+	}
+
+	return task, nil
+}
+func (s *Service) prepare(ctx context.Context, r store.Snapshot, a O, previous ...*store.Proposal) (*store.Proposal, *store.Plan, error) {
+	task, taskErr := s.preflightTask(a)
+	if taskErr != nil {
+		return nil, nil, taskErr
 	}
 	if store.Has(a, "operations") && store.Has(a, "groups") {
 		return nil, nil, invalid("groups")
@@ -342,6 +338,9 @@ func (s *Service) prepare(r store.Snapshot, a O, previous ...*store.Proposal) (*
 		groups = data.Groups
 	} else {
 		groups = []store.ChangeGroup{{ID: "changes", Title: task.Reason, Operations: store.List(a["operations"])}}
+	}
+	if err := s.expandPackages(ctx, r, groups, task); err != nil {
+		return nil, nil, err
 	}
 	if len(previous) > 0 && previous[0] != nil {
 		return previous[0].Amend(r, groups)
@@ -392,13 +391,18 @@ func (s *Service) inspect(ctx context.Context, r store.Snapshot, a O) (O, error)
 			return nil, problem("PREFLIGHT_REQUIRED", "preflight_id")
 		}
 	}
-	if p != nil {
+	if p != nil && s.author.ticket == p && s.author.sealed && p.Base != r.Revision {
+		return nil, problem("CONFLICT", "expected_revision")
+	}
+	if p != nil && p == s.author.ticket && s.author.checked != nil && p.Base == r.Revision && len(store.List(a["group_ids"])) == 0 {
+		r.Plan = s.author.checked
+	} else if p != nil {
 		v, err := p.Review(r, groupIDs(p, a), nil)
 		if err != nil {
 			return nil, err
 		}
 		if len(v.Conflicts) > 0 {
-			return O{"ok": false, "conflicts": v.Conflicts}, nil
+			return O{"ok": false, "conflicts": publicConflicts(v.Conflicts)}, nil
 		}
 		r.Plan = v.Plan
 	}
@@ -437,8 +441,11 @@ func (s *Service) inspect(ctx context.Context, r store.Snapshot, a O) (O, error)
 			return nil, err
 		}
 		maps.Copy(out, report)
-	} else if a["capture"] != true {
+	} else if a["capture"] != true && !store.Has(a, "frames") {
 		return nil, problem("LAYOUT_UNAVAILABLE", "target")
+	}
+	if store.Has(a, "frames") {
+		return s.inspectFrames(ctx, r, a, out)
 	}
 	if a["capture"] == true {
 		req := maps.Clone(a)
@@ -454,5 +461,44 @@ func (s *Service) inspect(ctx context.Context, r store.Snapshot, a O) (O, error)
 		}
 		out["preview"] = preview
 	}
+	return out, nil
+}
+
+func (s *Service) preflight(ctx context.Context, r store.Snapshot, a, out O) (O, error) {
+	packages := packageOperations(a)
+	var generation string
+	if packages {
+		generation = s.grantFingerprint()
+	}
+	p, checked, err := s.prepare(ctx, r, a)
+	if err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if packages && (r.Revision != p.Base || r.Revision != s.Store.Read().Revision || generation != s.grantFingerprint()) {
+		return nil, problem("CONFLICT", "expected_revision")
+	}
+	if s.author.baseline == nil {
+		s.author.baseline = &r
+		s.author.automatic = !store.Has(a, "mode") && s.author.guard.Mode == ""
+	}
+	s.author.ticket = p
+	s.author.checked = checked
+	s.author.sealed = packages
+	s.author.reviewOnly = false
+	s.author.generation = generation
+	s.author.guard = p.Task
+	s.author.expires = time.Now().Add(30 * time.Minute)
+	addSummary(p, out)
+	delete(out, "proposal_id")
+	out["preflight_id"] = p.Digest
+	out["ready"] = p.Task.Mode == "direct"
+	out["persisted"] = false
+	if s.author.automatic && p.Task.Mode == "proposal" {
+		out["mode_reason"] = "multiple_groups_or_shared_impact"
+	}
+
 	return out, nil
 }

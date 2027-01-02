@@ -77,8 +77,17 @@ func (p Package) plan(ctx context.Context, d Object) ([]item, []byte, error) {
 		sizes[i.name] = info
 		return nil
 	}
+	packed := false
 	structure := func(n string, v Object) error {
-		b, err := Marshal(v)
+		var b []byte
+		var err error
+		if strings.HasPrefix(n, "scenes/") && !p.LegacyStorage {
+			var changed bool
+			b, changed, err = marshalScene(v)
+			packed = packed || changed
+		} else {
+			b, err = Marshal(v)
+		}
 		if err != nil {
 			return err
 		}
@@ -178,6 +187,9 @@ func (p Package) plan(ctx context.Context, d Object) ([]item, []byte, error) {
 	if err = updateFeatures(m, d); err != nil {
 		return nil, nil, err
 	}
+	if packed {
+		m["requiredFeatures"] = append(array(m["requiredFeatures"]), Storage)
+	}
 	if title := cleanTitle(str(obj(d["meta"])["title"])); title != "" {
 		m["title"] = title
 	}
@@ -205,6 +217,9 @@ func (p Package) plan(ctx context.Context, d Object) ([]item, []byte, error) {
 						covers = false
 						break
 					}
+				}
+				if key == "requiredFeatures" && slices.Contains(original, Storage) != packed {
+					covers = false
 				}
 				if covers && original != nil {
 					m[key] = original

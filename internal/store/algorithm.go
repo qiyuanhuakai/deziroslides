@@ -48,7 +48,14 @@ func buildTrace(old, cmd O) (O, []string, error) {
 		if Has(cmd, "events") {
 			return nil, nil, issue("INVALID_ARGUMENT", "/events")
 		}
-		m["events"] = sortTrace(rows, m["kind"] == "bubble")
+		if m["kind"] != old["kind"] || Digest(rows) != old["inputDigest"] {
+			record := Obj(Obj(cmd["recorded"])[Str(m["kind"])])
+			if record == nil || record["inputDigest"] != Digest(rows) {
+				return nil, nil, issue("ALGORITHM_SOURCE_REQUIRED", "/input", "org.deziro.computer-science/trace")
+			}
+			m["events"] = clone(record["events"])
+			m["x-source"] = clone(record["origin"])
+		}
 	case "trace":
 		if Has(cmd, "events") {
 			if old["kind"] == "trace" && Digest(rows) != old["inputDigest"] && Digest(cmd["events"]) == Digest(old["events"]) {

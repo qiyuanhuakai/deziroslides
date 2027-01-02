@@ -1,4 +1,4 @@
-# DeziroSlides v0.5.0-rc.6 quick start
+# DeziroSlides v0.5.0 quick start
 
 [Interactive lessons](../../../docs/interactive.en.md) · `dzs new sine.dzs --example sine --language en`
 
@@ -6,16 +6,18 @@ Use `dzs mcp --help` for client setup. Grant an existing output folder with `dzs
 
 ## Run the examples
 
-Run in a writable directory with the installed CLI. The last two commands run [three complete MCP examples](../../../scripts/mcp-workflows.mjs) with Node.js 22 or later. The script works on its own synthetic files in a temporary folder.
+The sine example uses the [mathematics package](../../../docs/library.md). A blank presentation needs no extra package. Save the code in the [Lua guide](../../../docs/lua.md) as `figure.lua` in a writable directory.
 
 ```sh
-dzs new demo.dzs --example flow --language en
+dzs new demo.dzs
 dzs validate demo.dzs --visual --json
-root="$(dirname "$(dirname "$(dirname "$(dzs --skill-path)")")")"
-node "$root/scripts/mcp-workflows.mjs" "$(command -v dzs)"
+dzs run figure.lua -o curve.dzs
 ```
 
-Start each session with `get_capabilities({"file_protocol":"dzs/1.0"})`. Check `authoring.tools`, `export_enabled` and the file grant. Read `document_id` and `revision`. Pass them as `document_id` and `expected_revision`. Give each new authoring write its own `request_id`. Use actual selectors from the active file. Headless sessions have no canvas selection.
+For a scripted preview, start `dzs mcp --allow-lua --lua-source figure=PATH/figure.lua --output-dir out` with an existing directory. Pass `language="lua"`, `source_ref="figure"`, `new_document=true`, `document_id`, `expected_revision` and `mode="direct"` to `preview_lua` in an untouched blank session. Use `inspect_visuals` with the returned ticket and sample step 1 at 0, 1200 and 2400 ms. Release each preview. Check the result before committing with `apply_changes` and saving via `save_as`. Edits to a binding need its scene, ID and source digest. Request separate permission to read its source. See [protocol examples](../../../docs/lua.md).
+
+
+Start each session with `get_capabilities({"file_protocol":"dzs/1.0","detail":"summary"})`. Check `authoring.tools`, `export_enabled` and the file grant. Read `document_id` and `revision`. Pass them as `document_id` and `expected_revision`. Give each new authoring write its own `request_id`. Use actual selectors from the active file. Headless sessions have no canvas selection.
 
 ## 1. Start from a brief
 
@@ -45,7 +47,7 @@ For a named source route, supply `source_route` and optionally `preserve_routes`
 
 ### Edit the equation in the second step
 
-Copy the [sum example](../../../examples/typst.deziro.json) into a writable folder. Save this array as `changes.json`. Run `dzs apply typst.deziro.json edited.dzs --commands changes.json --dry-run` there. Remove `--dry-run` to write a new document. The MCP server accepts the same `commands` with the current revision.
+With the academic package installed, run `dzs new typst.dzs --example typst`. Save this array as `changes.json`. Run `dzs apply typst.dzs edited.dzs --commands changes.json --dry-run` there. Remove `--dry-run` to write a new document. The MCP server accepts the same `commands` with the current revision.
 
 ```json
 [

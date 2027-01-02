@@ -1,0 +1,76 @@
+{
+  "id": "results",
+  "key": "row_id",
+  "columns": {
+    "row_id": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i",
+      "j",
+      "k",
+      "l"
+    ],
+    "group": [
+      "current",
+      "control",
+      "current",
+      "control",
+      "current",
+      "control",
+      "current",
+      "control",
+      "current",
+      "control",
+      "current",
+      "control"
+    ],
+    "x": [
+      184,
+      202,
+      362,
+      382,
+      554,
+      584,
+      726,
+      738,
+      906,
+      926,
+      1078,
+      1100
+    ],
+    "y": [
+      432,
+      459,
+      378,
+      427,
+      405,
+      447,
+      328,
+      366,
+      281,
+      335,
+      222,
+      291
+    ],
+    "selected": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  }
+}

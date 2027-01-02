@@ -20,14 +20,15 @@ import (
 )
 
 type Archive struct {
-	Meta    Object
-	Index   Object
-	Files   map[string]*zip.File
-	Limits  Limits
-	Source  *os.File
-	cache   *Cache
-	indexMu sync.Mutex
-	indexed bool
+	Meta     Object
+	Index    Object
+	Files    map[string]*zip.File
+	Limits   Limits
+	Source   *os.File
+	cache    *Cache
+	indexMu  sync.Mutex
+	indexed  bool
+	snapshot *snapshot
 }
 type Info struct {
 	Format          string `json:"format"`
@@ -257,6 +258,9 @@ func (a *Archive) Stream(name string, w io.Writer) error {
 	if f.UncompressedSize64 > uint64(a.Limits.size(name)) {
 		return limit(name)
 	}
+	if w == io.Discard && a.snapshot != nil && a.snapshot.has(a, name) {
+		return nil
+	}
 	r, e := f.Open()
 	if e != nil {
 		return badDigest(name)
@@ -270,22 +274,41 @@ func (a *Archive) Stream(name string, w io.Writer) error {
 	if e != nil || n != int64(f.UncompressedSize64) || name != Manifest && (a.digest(name) != hex.EncodeToString(sum.Sum(nil)) || number(obj(obj(a.Meta["entries"])[name])["size"]) != float64(n)) {
 		return badDigest(name)
 	}
+	if a.snapshot != nil && name != Manifest {
+		a.snapshot.remember(a, name)
+	}
 	return nil
 }
 func (a *Archive) Bytes(name string) ([]byte, error) {
-	var b bytes.Buffer
-	if e := a.Stream(name, &b); e != nil {
+	return a.readInto(name, new(bytes.Buffer))
+}
+
+// readInto lends bytes until this buffer is reused. The archive itself
+// never retains scratch space or shares it with concurrent readers.
+func (a *Archive) readInto(name string, b *bytes.Buffer) ([]byte, error) {
+	b.Reset()
+	// checkZIP and the per-kind limits already bound the declared size.
+	// Cap the eager allocation for corrupt or very large entries.
+	if f := a.Files[name]; f != nil {
+		b.Grow(int(min(f.UncompressedSize64, 8<<20)))
+	}
+	if e := a.Stream(name, b); e != nil {
 		return nil, e
 	}
 	return b.Bytes(), nil
 }
-func (a *Archive) Object(n string) (Object, error) { return a.object(n, ordinary) }
-func (a *Archive) object(n string, at recordField) (Object, error) {
-	b, e := a.Bytes(n)
+func (a *Archive) Object(n string) (Object, error) { return a.object(n, ordinary, new(bytes.Buffer)) }
+func (a *Archive) object(n string, at recordField, scratch *bytes.Buffer) (Object, error) {
+	b, e := a.readInto(n, scratch)
 	if e != nil {
 		return nil, e
 	}
-	x, e := unmarshal(b, a.Limits.Depth, at)
+	columns := strings.HasPrefix(n, "scenes/") && numbered.MatchString(n) && slices.Contains(array(a.Meta["requiredFeatures"]), Storage)
+	mutable := at != sceneField
+	if columns {
+		at = sceneField
+	}
+	x, e := decodeRecord(b, a.Limits.Depth, at, columns, mutable)
 	if Is(e, "LIMIT_EXCEEDED") {
 		return nil, limit(n)
 	}

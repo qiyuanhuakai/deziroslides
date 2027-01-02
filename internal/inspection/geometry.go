@@ -69,7 +69,9 @@ func (r *report) visuals() {
 				// Authored CSS font size stays independent of the device. The
 				// projected threshold includes both camera scale and letterboxing.
 				projected := m.Projected * viewportScale
-				if m.Size > 0 && projected < minimum {
+				// A float32 projection can turn an exact 16px glyph into
+				// 15.999999px. Keep the check finer than the reported 0.01px.
+				if m.Size > 0 && projected+1e-5 < minimum {
 					add("PROJECTED_SMALL", "review", .91, O{"projectedPx": round(projected), "minProjectedPx": minimum, "sizePx": m.Size})
 				}
 				if m.Contrast > 0 && m.Contrast < 3 && m.Projected > 0 {

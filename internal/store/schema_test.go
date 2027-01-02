@@ -5,8 +5,38 @@ package store
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
+
+func TestFreshPresentationMatchesValidatedMigration(t *testing.T) {
+	original := Blank()
+	want, err := Migrate(original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want["themes"] = []any{Theme("academic")}
+	Obj(want["meta"])["themeId"] = "academic"
+	Obj(want["meta"])["x-defaultFont"] = "system-ui"
+	got := NewPresentation()
+	if !reflect.DeepEqual(got, want) || !reflect.DeepEqual(original, Blank()) {
+		t.Fatal("blank initialization or migration changed the document")
+	}
+	if _, err := Compile(got); err != nil {
+		t.Fatal(err)
+	}
+	Obj(Obj(List(got["scenes"])[0])["base"])["elements"] = "invalid"
+	if _, err := Compile(got); err == nil {
+		t.Fatal("accepted invalid presentation")
+	}
+	if !reflect.DeepEqual(NewPresentation(), want) {
+		t.Fatal("shared mutable blank content")
+	}
+	original["base"] = "invalid"
+	if _, err := Migrate(original); err == nil {
+		t.Fatal("accepted invalid legacy scene")
+	}
+}
 
 // Opening a file from the shell can make its directory the current directory.
 // Compile fresh schemas so sync.OnceValue cannot hide a startup failure.

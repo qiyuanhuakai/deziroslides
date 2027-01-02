@@ -1,4 +1,4 @@
-# DeziroSlides v0.5.0-rc.6 快速上手
+# DeziroSlides v0.5.0 快速上手
 
 [交互式讲解](../../../docs/interactive.md) · `dzs new sine.dzs --example sine --language zh`
 
@@ -6,16 +6,15 @@
 
 ## 直接试跑
 
-下面的 PowerShell 命令适用于已安装的 Windows 版本。在可写目录运行。前两条使用应用本身，最后两条用 Node.js 22 或更新版本执行 [三个示例的完整请求](../../../scripts/mcp-workflows.mjs)。
+空白文稿无需组件包。已安装[数学包](../../../docs/library.md)时可用上方的 sine 示例。将 [Lua 创作](../../../docs/lua.md)中的代码保存为 `figure.lua`，在同一目录运行以下命令。
 
 ```powershell
-dzs new demo.dzs --example flow --language zh
+dzs new demo.dzs
 dzs validate demo.dzs --visual --json
-$root = Split-Path (Split-Path (Split-Path (dzs --skill-path)))
-node (Join-Path $root "scripts/mcp-workflows.mjs") (Get-Command dzs -CommandType Application | Select-Object -First 1 -ExpandProperty Source)
+dzs run figure.lua -o curve.dzs
 ```
 
-每个会话先请求 `get_capabilities({"file_protocol":"dzs/1.0"})`。确认 `authoring.tools`、`export_enabled`、`files` 和输出权限。把结果中的 `document_id` 与 `revision` 分别作为 `document_id` 与 `expected_revision`。所有新增的会话写请求另带唯一的 `request_id`。下文的 ID 来自这套示例，处理其他文稿以实际查询为准。
+每个会话先请求 `get_capabilities({"file_protocol":"dzs/1.0","detail":"summary"})`。确认 `authoring.tools`、`export_enabled`、`files` 和输出权限。把结果中的 `document_id` 与 `revision` 分别作为 `document_id` 与 `expected_revision`。所有新增的会话写请求另带唯一的 `request_id`。下文的 ID 来自这套示例，处理其他文稿以实际查询为准。
 
 ## 1. 首次创建
 
@@ -45,7 +44,7 @@ node (Join-Path $root "scripts/mcp-workflows.mjs") (Get-Command dzs -CommandType
 
 ### 修改第二步正在显示的公式
 
-把[阶梯求和](../../../examples/typst.deziro.json)复制到可写目录。将下列数组保存为 `changes.json`。在同一目录运行 `dzs apply typst.deziro.json edited.dzs --commands changes.json --dry-run` 预检，去掉 `--dry-run` 后写入新文稿。MCP 使用相同的 `commands` 数组和当前修订。
+安装学术包后运行 `dzs new typst.dzs --example typst`。将下列数组保存为 `changes.json`。在同一目录运行 `dzs apply typst.dzs edited.dzs --commands changes.json --dry-run` 预检，去掉 `--dry-run` 后写入新文稿。MCP 使用相同的 `commands` 数组和当前修订。
 
 ```json
 [

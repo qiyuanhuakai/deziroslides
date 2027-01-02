@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/qiyuanhuakai/deziroslides/internal/compose"
 	"github.com/qiyuanhuakai/deziroslides/internal/dzs"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
@@ -252,6 +253,10 @@ func (s *Service) fileCall(ctx context.Context, name string, r store.Snapshot, a
 		v := p.Book.Get(k+"s", id)
 		if v == nil {
 			return nil, invalid(k + "_id")
+		}
+		if k == "scene" && store.Has(v, compose.Bindings) {
+			v = maps.Clone(v)
+			delete(v, compose.Bindings)
 		}
 		out[k] = v
 	case "list_assets":

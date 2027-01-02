@@ -1,6 +1,9 @@
 package store
 
 import (
+	"github.com/qiyuanhuakai/deziroslides/internal/lessonpacks/tracegen"
+	"github.com/qiyuanhuakai/deziroslides/internal/pkgmanager"
+	"github.com/qiyuanhuakai/deziroslides/luahost"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -39,6 +42,7 @@ func TestAlgorithmTraceRebuild(t *testing.T) {
 	original := Digest(before.Doc)
 	sc := Find(before.Doc, "scenes", "scene")
 	cmd := O{"type": "rebuild_algorithm", "scene_id": "scene", "input": append([]any{0.}, List(Obj(sc["algorithm"])["input"])...)}
+	cmd = prepareTestTrace(t, doc, cmd)
 	candidate, err := RebuildAlgorithm(sc, cmd)
 	if err != nil || len(candidate.Review) > 0 {
 		t.Fatal(err, candidate.Review)
@@ -76,6 +80,7 @@ func TestAlgorithmUnkeyedInsertion(t *testing.T) {
 	doc := manualSort(t)
 	sc := Find(doc, "scenes", "scene")
 	cmd := O{"input": []any{0., 3., 1., 3., 2.}}
+	cmd = prepareTestTrace(t, doc, cmd)
 	change, err := RebuildAlgorithm(sc, cmd)
 	if err != nil {
 		t.Fatal(err)
@@ -114,6 +119,7 @@ func TestAlgorithmCandidateReview(t *testing.T) {
 	original := Digest(db.Read().Doc)
 	sc := Find(doc, "scenes", "scene")
 	cmd := O{"type": "rebuild_algorithm", "scene_id": "scene", "input": []any{3., 2., 3., 4.}}
+	cmd = prepareTestTrace(t, doc, cmd)
 	draft, err := RebuildAlgorithm(sc, cmd)
 	if err != nil {
 		t.Fatal(err)
@@ -194,6 +200,7 @@ func TestAlgorithmPair(t *testing.T) {
 	}
 	state := db.Read()
 	cmd := O{"type": "rebuild_algorithm", "scene_id": "scene", "input": append([]any{0.}, List(Obj(right["algorithm"])["input"])...), "alignment": "compare"}
+	cmd = prepareTestTrace(t, state.Doc, cmd)
 	plan, info, err := PreviewAlgorithm(state.Plan, cmd)
 	if err != nil || info["requires_review"] != false || len(List(info["stops"])) < 6 {
 		t.Fatal(info, err)
@@ -217,4 +224,48 @@ func TestAlgorithmPair(t *testing.T) {
 	if !db.History(false) || Digest(db.Read().Doc) != before {
 		t.Fatal("one undo must restore both sides")
 	}
+}
+
+func prepareTestTrace(t *testing.T, doc, cmd O) O {
+	t.Helper()
+	input := With(cmd, O{"scene_id": "scene"})
+	if _, err := PrepareAlgorithm(doc, input, nil); err == nil {
+		t.Fatal("changed input without grant")
+	}
+	req, err := PrepareAlgorithm(doc, input, tracegen.Compute(t.Context(), pkgmanager.User(), luahost.Run))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return req
+}
+func TestSavedTraceWithoutProvider(t *testing.T) {
+	doc := manualSort(t)
+	t.Setenv("DZS_PACKAGE_DIR", t.TempDir())
+	t.Setenv("DZS_DISABLE_LUA", "1")
+	plan, err := Compile(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := plan.Playback(false); err != nil {
+		t.Fatal(err)
+	}
+	cmd, err := PrepareAlgorithm(doc, O{"scene_id": "scene", "route": "brief"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := PreviewAlgorithm(plan, cmd); err != nil {
+		t.Fatal(err)
+	}
+	model := Obj(Find(doc, "scenes", "scene")["algorithm"])
+	for _, v := range List(model["events"]) {
+		ev := Obj(v)
+		if ev["kind"] == "move" {
+			ev["order"] = algorithmOrder(List(model["input"]))
+			if checkTrace(model) == nil {
+				t.Fatal("inconsistent move accepted")
+			}
+			return
+		}
+	}
+	t.Fatal("no move")
 }

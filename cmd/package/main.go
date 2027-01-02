@@ -31,6 +31,10 @@ func main() {
 	if len(os.Args) < 3 {
 		log.Fatal("package <version> <target> ... | package verify <manifest> <archive>")
 	}
+	if len(os.Args) == 4 && os.Args[1] == "verify-catalog" {
+		must(verifyCatalog(os.Args[2], os.Args[3], updates.PublicKey()))
+		return
+	}
 	if os.Args[1] == "verify" {
 		if len(os.Args) != 4 {
 			log.Fatal("package verify <manifest> <archive>")
@@ -66,6 +70,9 @@ func main() {
 	}
 	must(os.MkdirAll("dist", 0755))
 	now := time.Now().UTC().Truncate(time.Second)
+	catalog, err := signCatalog(ver, "dist", key, now)
+	must(err)
+	save("packages.json", catalog)
 	for _, target := range os.Args[2:] {
 		archive, err := makeArchive(target, now, os.ReadFile)
 		must(err)

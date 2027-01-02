@@ -3,10 +3,10 @@ package store
 import (
 	"html"
 	"maps"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // Ranges are half-open Unicode code point offsets in the displayed text.
@@ -114,7 +114,29 @@ func editRange(node, c O) (O, error) {
 	return O{key: out.String()}, nil
 }
 
-var safeFamily = regexp.MustCompile(`^[\pL\pM\pN ._+-]{1,128}$`)
+// A bounded scan keeps the CSS allow-list local to the actual edit. A
+// repeated Unicode class in a one-pass regexp builds 128 large rune tables
+// even in processes that never edit text.
+func safeFamily(s string) bool {
+	count, visible := 0, false
+	for _, r := range s {
+		count++
+		if count > 128 {
+			return false
+		}
+		switch r {
+		case ' ':
+			continue
+		case '.', '_', '+', '-':
+		default:
+			if !unicode.IsLetter(r) && !unicode.IsNumber(r) && !unicode.IsMark(r) {
+				return false
+			}
+		}
+		visible = true
+	}
+	return visible
+}
 
 func inlineFormat(patch O) (string, bool) {
 	var css []string
@@ -123,7 +145,7 @@ func inlineFormat(patch O) (string, bool) {
 		s := Str(v)
 		switch name {
 		case "fontFamily":
-			if !safeFamily.MatchString(s) || strings.TrimSpace(s) == "" {
+			if !safeFamily(s) {
 				return "", false
 			}
 			css = append(css, "font-family:"+s)

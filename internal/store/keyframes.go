@@ -5,6 +5,8 @@ import (
 	"math"
 	"regexp"
 	"strings"
+
+	"github.com/qiyuanhuakai/deziroslides/internal/trajectory"
 )
 
 // The same property descriptors are embedded in the player, the editor and
@@ -114,6 +116,29 @@ func validateProperty(a O, st, prev Step, path string) error {
 		}
 		if err := validateKeyTimes(source, path+"/preset"); err != nil {
 			return err
+		}
+	}
+	if k, ok := a["keys"].(*trajectory.Linear); ok {
+		// Packing guarantees the clock and a uniform row structure. The
+		// property, blend mode and component ranges are still contextual.
+		switch {
+		case !k.IsColor() && !k.XY() && spec["type"] == "number":
+			for i := range k.Len() {
+				if !keyNumber(spec, k.X(i, 0), add) {
+					return issue("KEYFRAME_VALUE", fmt.Sprintf("%s/keys/%d/value", path, i), id, property)
+				}
+			}
+			return nil
+		case k.IsColor() && spec["type"] == "color":
+			return nil
+		case k.XY() && property == "position":
+			x, y := KeyframeSpec("x"), KeyframeSpec("y")
+			for i := range k.Len() {
+				if !keyNumber(x, k.X(i, 0), add) || !keyNumber(y, k.Y(i, 0), add) {
+					return issue("KEYFRAME_VALUE", fmt.Sprintf("%s/keys/%d/value", path, i), id, property)
+				}
+			}
+			return nil
 		}
 	}
 	keys := List(a["keys"])

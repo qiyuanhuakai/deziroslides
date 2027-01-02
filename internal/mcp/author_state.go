@@ -11,22 +11,30 @@ import (
 	"sync"
 	"time"
 
+	"github.com/qiyuanhuakai/deziroslides/internal/compose"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 )
 
 type taskState struct {
 	sync.Mutex
-	doc       string
-	bound     string
-	owner     string
-	ticket    *store.Proposal
-	baseline  *store.Snapshot
-	expired   bool
-	automatic bool
-	guard     store.Task
-	expires   time.Time
-	saved     map[string]bool
-	done      map[string]O
+	memo       compose.Memo
+	memoKey    string
+	doc        string
+	recent     []seenRevision
+	bound      string
+	owner      string
+	ticket     *store.Proposal
+	checked    *store.Plan
+	sealed     bool
+	reviewOnly bool
+	generation string
+	baseline   *store.Snapshot
+	expired    bool
+	automatic  bool
+	guard      store.Task
+	expires    time.Time
+	saved      map[string]bool
+	done       map[string]O
 }
 
 func (s *Service) cache() store.ReviewCache {
@@ -37,6 +45,12 @@ func (s *Service) cache() store.ReviewCache {
 }
 func (a *taskState) clearPreview() {
 	a.ticket = nil
+	a.memo = compose.Memo{}
+	a.memoKey = ""
+	a.checked = nil
+	a.sealed = false
+	a.reviewOnly = false
+	a.generation = ""
 	a.baseline = nil
 	a.automatic = false
 	a.expired = false
@@ -45,6 +59,7 @@ func (s *Service) active(r store.Snapshot) *taskState {
 	a := &s.author
 	if doc := r.DocumentID(); doc != a.doc {
 		a.doc = doc
+		a.recent = nil
 		a.clearPreview()
 		a.guard = store.Task{}
 		a.saved = map[string]bool{}
@@ -82,6 +97,15 @@ func problem(code, path string, ids ...string) error {
 	return &store.Problem{Code: code, Path: "/" + path, IDs: ids}
 }
 func (s *Service) Call(ctx context.Context, name string, a O) (O, error) {
+	switch name {
+	case "mutate_scene", "validate_commands", "preflight_changes", "create_proposal", "apply_motion", "preflight_motion":
+		if reservedBinding(a) {
+			return nil, problem("PROTECTED_FIELD", "x-authoring")
+		}
+		if name == "create_proposal" && packageOperations(a) {
+			return nil, problem("PREFLIGHT_REQUIRED", "preflight_id")
+		}
+	}
 	writes := slices.Contains([]string{"history", "mutate_scene", "apply_motion", "save_as", "save_document", "insert_scene", "create_template", "extract_scene", "instantiate_template", "export_document"}, name)
 	if authorTools[name] == "" && !writes && name != "validate_commands" && name != "preflight_motion" {
 		return s.call(ctx, name, a, s.Store.Read())
@@ -106,7 +130,7 @@ func (s *Service) Call(ctx context.Context, name string, a O) (O, error) {
 		return nil, problem("DOCUMENT_MISMATCH", "document_id")
 	}
 	mutating := slices.Contains([]string{"create_proposal", "apply_changes", "resolve_proposal", "end_task"}, name)
-	if mutating || name == "get_change_status" || name == "preflight_changes" {
+	if mutating || name == "get_change_status" || name == "preflight_changes" || name == "preview_lua" || name == "get_lua_source" {
 		if a["document_id"] != state.doc {
 			return nil, problem("DOCUMENT_MISMATCH", "document_id")
 		}
@@ -120,7 +144,7 @@ func (s *Service) Call(ctx context.Context, name string, a O) (O, error) {
 		}
 		return s.once(ctx, r, name, a)
 	}
-	if store.Has(a, "expected_revision") || name == "preflight_changes" {
+	if store.Has(a, "expected_revision") || name == "preflight_changes" || name == "preview_lua" || name == "get_lua_source" {
 		if store.Num(a["expected_revision"], -1) != float64(r.Revision) {
 			return nil, problem("CONFLICT", "expected_revision")
 		}

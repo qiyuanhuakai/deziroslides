@@ -57,39 +57,6 @@ func comparisonTimeline(a, b O, mode string, tx func(string, string) string) (st
 	return
 }
 
-func (l *lesson) sortingPair() {
-	t := l.tx
-	l.head(t("算法    /    同一组数据", "ALGORITHMS    /    THE SAME INPUT"), t("稳定排序可以有不同的比较顺序", "Stable sorts can compare different pairs"))
-	l.member(l.text("progress", t("两边使用相同的输入。字母标记原始位置。", "Same input. Letters mark the original positions."), 64, 527, 1165, 47, 27, "#F3F7FF", 630))
-	l.member(l.text("principle", t("每次交换相邻的逆序元素，逆序对总数减一。相等元素不交换。", "Each adjacent swap removes one inversion. Equal values never swap."), 66, 574, 1145, 36, 22, "#A4BEDB", 490))
-	l.params = append(l.params, O{"id": "focusInk", "type": "color", "label": t("结论颜色", "Summary color"), "default": "#F3F7FF", "bindings": []any{O{"slot": "progress", "property": "style.color"}}})
-	l.finish(t("对照讲解", "Comparison"))
-	sc := l.scene
-	sc["mode"] = "pair"
-	sc["arrangement"] = "row"
-	sc["linked"] = true
-	sc["viewLayout"] = O{"region": O{"x": 48., "y": 196., "w": 1184., "h": 323.}, "gap": 18., "head": 46.}
-	sc["algorithmComparison"] = O{"version": 1., "alignment": "move"}
-	var views []any
-	var scenes [2]O
-	for i, kind := range []string{"insertion", "bubble"} {
-		id := l.prefix + kind
-		// Keep both sets of cards live and editable. Only their timelines
-		// are linked, so a hand edit to one card stays local to that view.
-		model, _, _ := buildTrace(nil, O{"kind": kind, "language": t("zh", "en"), "input": []any{3., 1., 3., 2.}})
-		elements, steps := sortingBaseline(model)
-		title := []string{t("插入排序", "Insertion sort"), t("冒泡排序", "Bubble sort")}[i]
-		scenes[i] = O{"id": id, "title": title, "background": "#132841", "base": O{"elements": elements}, "steps": steps, "algorithm": model}
-		l.doc["scenes"] = append(List(l.doc["scenes"]), scenes[i])
-		views = append(views, O{"id": kind, "sceneId": id, "title": title, "region": O{"x": 32., "y": 179., "w": 1216., "h": 440.}, "accent": []string{"#70DDCB", "#FFCB79"}[i]})
-	}
-	steps, stages, ranges := comparisonTimeline(scenes[0], scenes[1], "move", t)
-	for i, r := range ranges {
-		Obj(views[i])["stages"] = r
-	}
-	sc["steps"], sc["stages"], sc["views"] = steps, stages, views
-}
-
 func pairedSources(doc, sc O) ([]O, error) {
 	cfg := Obj(sc["algorithmComparison"])
 	views := List(sc["views"])

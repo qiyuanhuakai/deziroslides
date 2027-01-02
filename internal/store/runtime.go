@@ -42,7 +42,7 @@ func pruneAnnotations(v any) (any, bool) { return pruneRecord(v, false) }
 func playbackField(k string) bool {
 	if strings.HasPrefix(k, "x-") {
 		switch k {
-		case "x-timeFields", "x-alt", "x-anchor", "x-appearance", "x-assetId", "x-autoFit", "x-billboard", "x-caption", "x-cells", "x-chartColors", "x-codeLines", "x-constraints", "x-continuityId", "x-crop", "x-data", "x-dataset", "x-datasetId", "x-fit", "x-kind", "x-language", "x-layerId", "x-layout", "x-mask", "x-master", "x-name", "x-number", "x-plane", "x-planeId", "x-role", "x-screenFixed", "x-semanticZoom", "x-slice", "x-source":
+		case "x-timeFields", "x-alt", "x-anchor", "x-appearance", "x-assetId", "x-autoFit", "x-billboard", "x-caption", "x-cells", "x-chartColors", "x-codeLines", "x-constraints", "x-continuityId", "x-crop", "x-data", "x-dataset", "x-datasetId", "x-fit", "x-gridCursor", "x-kind", "x-language", "x-layerId", "x-layout", "x-mask", "x-master", "x-name", "x-number", "x-plane", "x-planeId", "x-role", "x-screenFixed", "x-semanticZoom", "x-slice", "x-source":
 			return true
 		}
 		return false

@@ -26,7 +26,14 @@ func schemaFor(name string) *js.Schema {
 	}
 	c := js.NewCompiler()
 	c.UseLoader(js.SchemeURLLoader{}) // Never load schemas from disk or the network.
-	for file, src := range map[string][]byte{"deziro.schema.json": schema.Document, "deziro-v2.schema.json": schema.Presentation, "motion.schema.json": schema.Motion} {
+	// A projected scene uses the self-contained v1 schema. Only the
+	// presentation has cross-file references to motion and scene types.
+	files := map[string][]byte{"deziro.schema.json": schema.Document}
+	if name == "deziro-v2.schema.json" || name == "motion.schema.json" {
+		files["deziro-v2.schema.json"] = schema.Presentation
+		files["motion.schema.json"] = schema.Motion
+	}
+	for file, src := range files {
 		doc, err := js.UnmarshalJSON(bytes.NewReader(src))
 		if err != nil {
 			panic(err)
@@ -42,7 +49,7 @@ func schemaFor(name string) *js.Schema {
 				preferTaggedUnion(defs, "enterExit", "type", "fade")
 			}
 			patch := Obj(defs["patch"])
-			for _, key := range strings.Fields("appearance lockAspect codeLines source language data assetId datasetId crop mask fit caption alt semanticZoom billboard screenFixed anchor") {
+			for _, key := range strings.Fields("appearance lockAspect codeLines source language data gridCursor assetId datasetId crop mask fit caption alt semanticZoom billboard screenFixed anchor") {
 				patch["anyOf"] = append(List(patch["anyOf"]), O{"required": []any{"x-" + key}})
 			}
 		}

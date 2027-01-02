@@ -208,6 +208,9 @@ func readTree(dir string, source Object) (Object, Package, error) {
 		if e != nil || !info.Mode().IsRegular() {
 			return nil, unsafePath()
 		}
+		if git && gitLuaPath.MatchString(n) && info.Size() > maxAuthorBytes {
+			return nil, limit(n)
+		}
 		if info.Size() > l.size(binaryName(n)) || info.Size() > budget {
 			return nil, limit(n)
 		}
@@ -318,6 +321,9 @@ func readTree(dir string, source Object) (Object, Package, error) {
 			}
 			if git {
 				if k == "scenes" {
+					if err := joinSources(rec, read); err != nil {
+						return nil, p, err
+					}
 					if err := joinSteps(rec, readObject); err != nil {
 						return nil, p, err
 					}

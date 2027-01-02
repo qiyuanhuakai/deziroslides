@@ -1,6 +1,7 @@
 package dzs
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"maps"
@@ -21,7 +22,9 @@ type Package struct {
 	Previews            map[string][]byte
 	jsonSource, jsonSum string
 	omitJSONPreviews    bool
-	git                 *gitBaseline
+	// LegacyStorage writes ordinary DZS 1.0 maps without the numeric extensions.
+	LegacyStorage bool
+	git           *gitBaseline
 }
 
 func New(kind string) Package { return Package{Kind: kind, ID: uuid.NewString(), Created: Writer} }
@@ -161,18 +164,22 @@ func (a *Archive) readIndex(recovering bool) error {
 	return nil
 }
 
-func (a *Archive) Record(row Object) (Object, error) { return a.record(row, ordinary) }
+func (a *Archive) Record(row Object) (Object, error) {
+	return a.record(row, ordinary, new(bytes.Buffer))
+}
 
 // EditorScene uses the same compact motion decoder on first paint and
 // during background indexing. General-purpose Record returns mutable JSON.
-func (a *Archive) EditorScene(row Object) (Object, error) { return a.record(row, sceneField) }
+func (a *Archive) EditorScene(row Object) (Object, error) {
+	return a.record(row, sceneField, new(bytes.Buffer))
+}
 
-func (a *Archive) record(row Object, at recordField) (Object, error) {
+func (a *Archive) record(row Object, at recordField, scratch *bytes.Buffer) (Object, error) {
 	name := str(row["path"])
 	if !numbered.MatchString(name) {
 		return nil, invalid(Document)
 	}
-	o, err := a.object(name, at)
+	o, err := a.object(name, at, scratch)
 	if err != nil {
 		return nil, err
 	}
@@ -205,6 +212,10 @@ func (a *Archive) materialize(ctx context.Context, compact bool) (Object, error)
 	if e := a.ReadIndex(); e != nil {
 		return nil, e
 	}
+	// decodeRecord takes ownership of strings and typed columns. Reuse
+	// decompression space across successive records, but never lend the
+	// scratch bytes to the lazy assets or keep them on the open document.
+	var scratch bytes.Buffer
 	doc := maps.Clone(obj(a.Index["header"]))
 	for _, k := range records {
 		if !has(a.Index, k) {
@@ -219,7 +230,7 @@ func (a *Archive) materialize(ctx context.Context, compact bool) (Object, error)
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
-			o, e := a.record(obj(v), at)
+			o, e := a.record(obj(v), at, &scratch)
 			if e != nil {
 				return nil, e
 			}

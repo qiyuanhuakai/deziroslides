@@ -102,8 +102,8 @@ func (s *Store) ChangeScene(rev uint64, scene string, edit func(O, *Plan) error)
 }
 
 // ChangeProperties is for property/offset patches only. Mutable records are
-// still private. Dense coordinate arrays remain immutable; callers that edit
-// individual path points must use ChangeScene instead.
+// still private. Dense coordinates and keyframes stay immutable. Use
+// ChangeScene to edit their individual rows.
 func (s *Store) ChangeProperties(rev uint64, scene string, edit func(O, *Plan) error) (uint64, error) {
 	return s.editScene(rev, sceneDraft{id: scene, keepPaths: true}, edit)
 }

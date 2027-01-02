@@ -3,13 +3,17 @@ package store
 import (
 	"fmt"
 	"math"
+
+	"github.com/qiyuanhuakai/deziroslides/internal/trajectory"
 )
 
 // The renderer never has to guess whether a subpath has a start or whether
 // a partial mapping applies to this particular pair of keys.
 func checkShapePath(a O, st, prev State, path string) error {
-	targets, keys := motionIDs(a, "targets"), List(a["shapeKeys"])
-	if a["kind"] != "shapePath" || len(targets) != 1 || len(keys) < 2 || len(keys) > 128 {
+	targets := motionIDs(a, "targets")
+	fixed, _ := a["shapeKeys"].(*trajectory.Contours)
+	keys, _ := a["shapeKeys"].([]any)
+	if a["kind"] != "shapePath" || len(targets) != 1 || fixed == nil && (len(keys) < 2 || len(keys) > 128) {
 		return issue("MOTION_PATH", path+"/shapeKeys", Str(a["id"]))
 	}
 	node := st.Elements[targets[0]]
@@ -18,6 +22,14 @@ func checkShapePath(a O, st, prev State, path string) error {
 	}
 	if node["type"] != "shape" || node["shape"] != "freeform" && node["shape"] != "polyline" {
 		return issue("MOTION_TARGET", path+"/targets", targets[0])
+	}
+	if fixed != nil {
+		// The columns have a checked clock, fixed vertex count and no
+		// subpaths or handles. Preserve the original cumulative limit.
+		if i := 8192 / fixed.Path(0).Len(); i < fixed.Len() {
+			return issue("MOTION_PATH", fmt.Sprintf("%s/shapeKeys/%d/points", path, i))
+		}
+		return nil
 	}
 	prior, total, last := 0, 0, -1.
 	for i, raw := range keys {

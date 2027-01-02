@@ -1,10 +1,12 @@
 package dzs
 
 import (
+	"bytes"
 	"encoding/base64"
-	"github.com/qiyuanhuakai/deziroslides/internal/resource"
 	"io"
 	"runtime"
+
+	"github.com/qiyuanhuakai/deziroslides/internal/resource"
 )
 
 // Cache owns only raw, verified bytes. Leases pin visible entries until the
@@ -56,10 +58,35 @@ func (b *Blob) Size() int64 {
 	}
 	return 0
 }
+
+// Acquire returns read-only bytes until release. A stored entry in an
+// immutable snapshot is pinned by the archive and needs no cache copy.
 func (b *Blob) Acquire() ([]byte, func(), error) {
-	return b.archive.cache.take(b.name, func() ([]byte, error) { return b.archive.Bytes(b.name) })
+	if data, ok := b.snapshotBytes(); ok {
+		return data, func() {}, nil
+	}
+	return b.archive.cache.take(b.name, func() ([]byte, error) {
+		if r := b.VerifiedReader(); r != nil {
+			data := make([]byte, r.Size())
+			if _, err := io.ReadFull(r, data); err != nil {
+				return nil, badDigest(b.name)
+			}
+			return data, nil
+		}
+		return b.archive.Bytes(b.name)
+	})
 }
-func (b *Blob) Stream(w io.Writer) error { return b.archive.Stream(b.name, w) }
+func (b *Blob) Stream(w io.Writer) error {
+	if data, ok := b.snapshotBytes(); ok {
+		_, err := bytes.NewReader(data).WriteTo(w)
+		return err
+	}
+	if r := b.VerifiedReader(); r != nil {
+		_, err := io.CopyN(w, r, r.Size())
+		return err
+	}
+	return b.archive.Stream(b.name, w)
+}
 
 // JSON is only materialized at legacy JSON or renderer transport boundaries.
 func (b *Blob) MarshalJSON() ([]byte, error) {

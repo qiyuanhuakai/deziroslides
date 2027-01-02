@@ -88,7 +88,7 @@ func treeName(name string, git bool) bool {
 	if mediaName.MatchString(name) || extensionName.MatchString(name) {
 		return safeName(name)
 	}
-	if !gitPath.MatchString(name) || !filepath.IsLocal(name) {
+	if (!gitPath.MatchString(name) && !gitLuaPath.MatchString(name)) || !filepath.IsLocal(name) {
 		return false
 	}
 	for _, part := range strings.Split(name, "/") {
@@ -232,7 +232,9 @@ func (a *Archive) ExportGit(ctx context.Context, entry string) error {
 	emit := func(n string, v Object) error {
 		return put(n, func(w io.Writer) error { return pretty(w, v) })
 	}
-	source, e := splitGit(a.Meta, a.Index, a.Record, emit)
+	source, e := splitGit(a.Meta, a.Index, a.Record, emit, func(n string, data []byte) error {
+		return put(n, func(w io.Writer) error { _, err := w.Write(data); return err })
+	})
 	if e != nil {
 		return e
 	}
@@ -253,7 +255,7 @@ func (a *Archive) ExportGit(ctx context.Context, entry string) error {
 }
 
 // Export and incremental saves use the same representation and stable paths.
-func splitGit(meta, index Object, load func(Object) (Object, error), emit func(string, Object) error) (Object, error) {
+func splitGit(meta, index Object, load func(Object) (Object, error), emit func(string, Object) error, emitText func(string, []byte) error) (Object, error) {
 	m := skip(meta, "cover", "title", "entries", "pageCount", "assetCount", "modifiedWith", sourceKey)
 	m["entry"] = textName(Document)
 	extra := Object{}
@@ -301,6 +303,10 @@ func splitGit(meta, index Object, load func(Object) (Object, error), emit func(s
 			row["path"] = n
 			rows = append(rows, row)
 			if kind == "scenes" {
+				record, err = splitSources(record, emitText)
+				if err != nil {
+					return nil, err
+				}
 				if steps := array(record["steps"]); steps != nil {
 					record = maps.Clone(record)
 					record["steps"] = slices.Clone(steps)

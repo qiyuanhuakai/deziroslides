@@ -77,6 +77,17 @@ func (s *Service) authorWrite(ctx context.Context, r store.Snapshot, name string
 		if p == nil || p.Digest != a["preflight_id"] {
 			return nil, problem("PREFLIGHT_REQUIRED", "preflight_id")
 		}
+		if state.sealed {
+			if p.Base != r.Revision {
+				return nil, problem("CONFLICT", "expected_revision")
+			}
+			if state.reviewOnly && name == "apply_changes" {
+				return nil, problem("REQUIRES_REVIEW", "preflight_id")
+			}
+			if state.generation != s.grantFingerprint() {
+				return nil, problem("PREFLIGHT_EXPIRED", "preflight_id")
+			}
+		}
 		if name == "apply_changes" && p.Task.Mode != "direct" {
 			return nil, problem("PROPOSAL_REQUIRED", "mode")
 		}
@@ -160,7 +171,7 @@ func (s *Service) authorWrite(ctx context.Context, r store.Snapshot, name string
 			}
 			state.guard = old.Task
 		}
-		p, _, e := s.prepare(r, a, old)
+		p, _, e := s.prepare(ctx, r, a, old)
 		if e != nil {
 			return nil, e
 		}

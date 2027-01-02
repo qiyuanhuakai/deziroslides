@@ -146,73 +146,90 @@ func algorithmOrder(input []any) []any {
 	}
 	return ids
 }
-func insertionTrace(input []any) []any { return sortTrace(input, false) }
 
-// Each adjacent exchange removes exactly one inversion in either algorithm.
-// Bubble scans right to left, so even the first exchanges need not coincide.
-func sortTrace(input []any, bubble bool) []any {
-	events := []any{}
-	seen := map[string]int{}
-	order := algorithmOrder(input)
+// Legacy event IDs are also object/step references. Preserve their spelling
+// independently from how the events were generated.
+func traceKey(row O, seen map[string]int) string {
+	k, a, b := Str(row["kind"]), row["a"], row["b"]
+	key := k
+	if a != nil {
+		key += "_" + Str(a)
+	}
+	if b != nil {
+		key += "_" + Str(b)
+	}
+	if len(key) > 58 || a != nil && strings.Contains(Str(a), "_") || b != nil && strings.Contains(Str(b), "_") {
+		key = k + "_" + Digest([]any{a, b})[:20]
+	}
+	seen[key]++
+	if seen[key] > 1 {
+		key += fmt.Sprintf("_%d", seen[key])
+	}
+	return key
+}
+
+// Verify recorded facts without running an algorithm or requiring an
+// installation. Identity, adjacent transitions and stability are observable.
+func recordedOrder(input, events []any) bool {
+	prior := algorithmOrder(input)
 	values := map[any]float64{}
-	for _, v := range input {
-		r := Obj(v)
-		values[r["id"]] = Num(r["value"], 0)
+	for _, r := range input {
+		e := Obj(r)
+		values[e["id"]] = Num(e["value"], 0)
 	}
-	emit := func(k string, a, b any) {
-		key := k
-		if a != nil {
-			key += "_" + Str(a)
+	seen := map[string]int{}
+	var pending O
+	for _, v := range events {
+		e := Obj(v)
+		order := List(e["order"])
+		a, b := e["a"], e["b"]
+		if e["id"] != traceKey(e, seen) {
+			return false
 		}
-		if b != nil {
-			key += "_" + Str(b)
+		if pending != nil && e["kind"] != "move" {
+			return false
 		}
-		if len(key) > 58 || a != nil && strings.Contains(Str(a), "_") || b != nil && strings.Contains(Str(b), "_") {
-			key = k + "_" + Digest([]any{a, b})[:20]
+		if e["kind"] != "move" && !slices.Equal(order, prior) {
+			return false
 		}
-		seen[key]++
-		if seen[key] > 1 {
-			key += fmt.Sprintf("_%d", seen[key])
-		}
-		e := O{"kind": k, "id": key, "order": slices.Clone(order)}
-		if a != nil {
-			e["a"] = a
-		}
-		if b != nil {
-			e["b"] = b
-		}
-		events = append(events, e)
-	}
-	if bubble {
-		for i := 0; i+1 < len(order); i++ {
-			for j := len(order) - 1; j > i; j-- {
-				left, right := order[j-1], order[j]
-				emit("compare", left, right)
-				if values[left] > values[right] {
-					order[j], order[j-1] = left, right
-					emit("move", left, right)
+		switch e["kind"] {
+		case "move":
+			if pending == nil || pending["a"] != a || pending["b"] != b {
+				return false
+			}
+			for i, key := range prior {
+				expected := key
+				if key == a {
+					expected = b
+				} else if key == b {
+					expected = a
+				}
+				if order[i] != expected {
+					return false
 				}
 			}
-			emit("insert", order[i], nil)
-		}
-		emit("done", nil, nil)
-		return events
-	}
-	for i := 1; i < len(order); i++ {
-		key := order[i]
-		for j := i; j > 0; j-- {
-			left := order[j-1]
-			emit("compare", left, key)
-			if values[left] <= values[key] {
-				break
+			pending = nil
+		case "compare":
+			j := slices.Index(prior, a)
+			if j < 0 || j+1 >= len(prior) || prior[j+1] != b {
+				return false
 			}
-			order[j], order[j-1] = order[j-1], order[j]
-			emit("move", left, key)
+			if values[a] > values[b] {
+				pending = e
+			}
+		case "done":
+			if a != nil || b != nil {
+				return false
+			}
+			for i := 1; i < len(order); i++ {
+				if values[order[i-1]] > values[order[i]] {
+					return false
+				}
+			}
 		}
-		emit("insert", key, nil)
+		prior = order
 	}
-	emit("done", nil, nil)
-	return events
+	return pending == nil
 }
 
 // External programs supply facts, never executable code. Each state is a
@@ -294,7 +311,7 @@ func checkTrace(model O) error {
 	if err := validateTrace(input, ev); err != nil {
 		return err
 	}
-	if model["kind"] != "trace" && Digest(sortTrace(input, model["kind"] == "bubble")) != Digest(ev) {
+	if model["kind"] != "trace" && !recordedOrder(input, ev) {
 		return issue("ALGORITHM_STALE", "/algorithm/events")
 	}
 	_, err := narrativeEvents(model)

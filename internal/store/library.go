@@ -75,15 +75,30 @@ func collectReview(d O, file dzs.Package) Review {
 		}
 	}
 	walk(d)
-	for _, v := range List(d["scenes"]) {
-		s := Obj(v)
-		if len(List(s["steps"])) > 0 || len(Obj(Obj(s["base"])["camera"])) > 0 || len(List(s["views"])) > 0 || len(List(s["planes"])) > 0 || len(List(s["layers"])) > 0 || len(List(s["stages"])) > 0 || len(List(s["events"])) > 0 || len(List(s["bindings"])) > 0 || len(List(s["diagrams"])) > 0 || len(List(s["simulations"])) > 0 || len(List(s["composites"])) > 0 || len(List(s["generators"])) > 0 || len(List(s["containers"])) > 0 {
-			r.RequiresTimeline = true
-		}
-	}
-	r.RequiresTimeline = r.RequiresTimeline || len(List(d["scenes"])) > 1
+	r.RequiresTimeline = requiresTimeline(d)
 	return r
 }
+
+func requiresTimeline(d O) bool {
+	scenes := List(d["scenes"])
+	if len(scenes) > 1 {
+		return true
+	}
+	for _, v := range scenes {
+		s := Obj(v)
+		if len(List(s["steps"])) > 0 || len(Obj(Obj(s["base"])["camera"])) > 0 || len(List(s["views"])) > 0 || len(List(s["planes"])) > 0 || len(List(s["layers"])) > 0 || len(List(s["stages"])) > 0 || len(List(s["events"])) > 0 || len(List(s["bindings"])) > 0 || len(List(s["diagrams"])) > 0 || len(List(s["simulations"])) > 0 || len(List(s["composites"])) > 0 || len(List(s["generators"])) > 0 || len(List(s["containers"])) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// InlineComponent reports whether insert can flatten the selection without
+// discarding its own timeline. This is a structural test, not a content scan.
+func (p *Project) InlineComponent() bool {
+	return p != nil && p.Origin.Container.Entry["mode"] == "component" && !requiresTimeline(p.Doc)
+}
+
 func finishBundle(d O, file dzs.Package, issues []Problem) (*Bundle, error) {
 	rev := collectReview(d, file)
 	rev.Issues = issues

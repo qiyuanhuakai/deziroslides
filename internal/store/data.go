@@ -63,6 +63,17 @@ func Ensure(o O, k string) O {
 func clone(v any) any { return cloneValue(v, false) }
 func cloneValue(v any, keepPaths bool) any {
 	switch x := v.(type) {
+	case trajectory.Track:
+		if keepPaths {
+			return x
+		}
+		rows := x.JSONList()
+		if c, ok := x.(*trajectory.Contours); ok {
+			for i, row := range rows {
+				Obj(row)["points"] = c.Path(i).JSONList()
+			}
+		}
+		return rows
 	case *trajectory.Path:
 		if keepPaths {
 			return x

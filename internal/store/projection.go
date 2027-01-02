@@ -6,6 +6,8 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"github.com/qiyuanhuakai/deziroslides/internal/marks"
 )
 
 // Keep the authoring model intact. Compile resolved styles, layouts, rich
@@ -112,7 +114,9 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 	if bg != "" {
 		meta["x-background"] = bg
 	}
-	base := Copy(Obj(scene["base"]))
+	// Lowering mutates the element maps but never their immutable geometry.
+	// Preserve the same vertex buffer in the editable and projected scenes.
+	base := copyObject(Obj(scene["base"]), true)
 	if master != nil && slide != nil && slide["hideMaster"] != true {
 		decor := b.masterElements(doc, slide, master)
 		base["elements"] = append(decor, List(base["elements"])...)
@@ -161,6 +165,7 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 		}
 		base["elements"] = append(elements, List(base["elements"])...)
 	}
+	var replays map[string]*marks.Replay
 	process := func(o O, where string) error {
 		id := Str(o["id"])
 		if err := b.resolveReference(sid, o); err != nil {
@@ -224,7 +229,21 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 				}
 			}
 		}
-		if key := Str(o["x-datasetId"]); key != "" {
+		if cfg := Obj(o["x-data"]); o["x-kind"] == "chart" && (cfg["chartType"] == "marks" || cfg["chartType"] == "matrix") {
+			ix, err := marks.Open(cfg)
+			if err != nil {
+				k := Str(cfg["chartType"])
+				return &Problem{Code: "INVALID_" + strings.ToUpper(k), Path: where + "/data/" + k, IDs: []string{sid, id}, Detail: err.Error()}
+			}
+			if replays == nil {
+				replays = map[string]*marks.Replay{}
+			}
+			replays[id] = ix
+			if Has(o, "x-gridCursor") && !ix.Accepts(o["x-gridCursor"]) {
+				return issue("INVALID_GRID_CURSOR", where+"/x-gridCursor", sid, id)
+			}
+			o["x-dataset"] = O{"columns": []any{}, "rows": []any{}}
+		} else if key := Str(o["x-datasetId"]); key != "" {
 			data := b.Get("datasets", key)
 			if data == nil {
 				return issue("DANGLING_DATASET", where+"/datasetId", id, key)
@@ -302,9 +321,15 @@ func (b *Book) project(doc, scene O, path string) (O, error) {
 					if err := process(tmp, fmt.Sprintf("%s/steps/%d/ops/%d/set", path, i, j)); err != nil {
 						return nil, err
 					}
+					if Has(set, "x-data") && Obj(set["x-data"])["chartType"] != "matrix" && Obj(set["x-data"])["chartType"] != "marks" {
+						delete(replays, Str(op["targetId"]))
+					}
 					if Has(tmp, "x-dataset") {
 						set["x-dataset"] = tmp["x-dataset"]
 					}
+				}
+				if Has(set, "x-gridCursor") && !replays[Str(op["targetId"])].Accepts(set["x-gridCursor"]) {
+					return nil, issue("INVALID_GRID_CURSOR", fmt.Sprintf("%s/steps/%d/ops/%d/set/x-gridCursor", path, i, j), sid, Str(step["id"]), Str(op["targetId"]))
 				}
 			}
 		}

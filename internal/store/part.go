@@ -56,9 +56,6 @@ func ChartPartStyle(cfg O, key string, delta O) O {
 
 func editPart(local, node, c, dataset O) error {
 	bad := func(s string) error { return issue("INVALID_COMMAND", "/edit_part/"+s) }
-	if dataset == nil {
-		return bad("element_id")
-	}
 	kind, row, col := Str(c["part"]), Str(c["row_id"]), Str(c["column_id"])
 	if Has(c, "row_id") && row == "" || Has(c, "column_id") && col == "" {
 		return bad("part")
@@ -72,10 +69,15 @@ func editPart(local, node, c, dataset O) error {
 	if !table && cfg["transpose"] == true {
 		colAxis, rowAxis = rowAxis, colAxis
 	}
-	if col != "" && Find(dataset, colAxis, col) == nil {
+	if domain := EmbeddedParts(cfg); domain != nil && !table {
+		if kind != "point" && kind != "chartArea" || kind == "point" && !domain.Contains(col, row) {
+			return bad("part")
+		}
+	} else if dataset == nil {
+		return bad("element_id")
+	} else if col != "" && Find(dataset, colAxis, col) == nil {
 		return bad("column_id")
-	}
-	if row != "" && Find(dataset, rowAxis, row) == nil {
+	} else if row != "" && Find(dataset, rowAxis, row) == nil {
 		n, err := strconv.ParseFloat(row, 64)
 		if err != nil || !isFiniteGrid(n) || (kind != "xTick" && kind != "yTick") {
 			return bad("row_id")

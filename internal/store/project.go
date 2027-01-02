@@ -115,6 +115,11 @@ func IsJSONFile(f *os.File) bool {
 		}
 	}
 }
+
+// OpenForExport performs full validation while retaining the same compact,
+// immutable trajectory representation used by the editor and local player.
+func OpenForExport(path string) (*Project, error) { return openProject(path, true, false, true) }
+
 func OpenProject(path string, full bool) (*Project, error) { return OpenProjectMode(path, full, false) }
 func OpenProjectMode(path string, full, inspectMismatch bool) (*Project, error) {
 	return openProject(path, full, inspectMismatch, false)

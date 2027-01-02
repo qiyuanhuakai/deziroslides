@@ -7,6 +7,7 @@ import (
 )
 
 const (
+	Storage     = "storage.series.v1"
 	ShapePath   = "motion.contours.v1"
 	Algorithm   = "science.events.v1"
 	Semantics   = "authoring.semantics.v1"
@@ -32,7 +33,7 @@ const (
 func Supported(features []any) bool {
 	for _, v := range features {
 		switch v {
-		case Semantics, Components, Protections, Controls, Recording, Timeline, Keyframes, Sequence, Direct, Geometry, SpaceMap, Layout, Decoration, Diagrams, Generators, Simulations, Composites, Parameters, Algorithm, ShapePath:
+		case Storage, Semantics, Components, Protections, Controls, Recording, Timeline, Keyframes, Sequence, Direct, Geometry, SpaceMap, Layout, Decoration, Diagrams, Generators, Simulations, Composites, Parameters, Algorithm, ShapePath:
 		default:
 			return false
 		}

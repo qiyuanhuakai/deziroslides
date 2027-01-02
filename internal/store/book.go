@@ -20,21 +20,23 @@ func Migrate(doc O) (O, error) {
 	if doc["schemaVersion"] == PresentationVersion {
 		return doc, nil
 	}
-	d := Copy(doc)
+	return wrapScene(Copy(doc)), nil
+}
+
+// wrapScene takes ownership of a fresh blank scene or a validated copy.
+// The returned presentation still enters the normal v2 compiler.
+func wrapScene(d O) O {
 	d["schemaVersion"] = PresentationVersion
 	d["sections"] = []any{O{"id": "sec1", "title": "", "slideIds": []any{"p1"}}}
 	d["slides"] = []any{O{"id": "p1", "title": Str(Obj(d["meta"])["title"]), "sceneId": "s1"}}
 	d["scenes"] = []any{O{"id": "s1", "base": d["base"], "steps": d["steps"]}}
 	delete(d, "base")
 	delete(d, "steps")
-	return d, nil
+	return d
 }
 
 func NewPresentation() O {
-	d, err := Migrate(Blank())
-	if err != nil {
-		panic(err)
-	}
+	d := wrapScene(Blank())
 	d["themes"] = []any{Theme("academic")}
 	Obj(d["meta"])["themeId"] = "academic"
 	// Let the platform choose fonts for the writing system, including

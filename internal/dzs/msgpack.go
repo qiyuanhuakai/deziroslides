@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"unicode/utf8"
 
+	"github.com/qiyuanhuakai/deziroslides/internal/series"
 	"github.com/qiyuanhuakai/deziroslides/internal/trajectory"
 )
 
@@ -30,7 +31,12 @@ func Marshal(value any) ([]byte, error) {
 	return e.b, nil
 }
 
-type encoder struct{ b []byte }
+type encoder struct {
+	scratch series.Scratch
+	b       []byte
+	columns bool
+	saved   int
+}
 
 func (e *encoder) put(marker byte, v uint64, n int) {
 	e.b = append(e.b, marker)
@@ -111,8 +117,16 @@ func (e *encoder) numeric(v float64) error {
 	return nil
 }
 func (e *encoder) encode(v any, depth int) error {
+	return e.value(v, depth, ordinary)
+}
+func (e *encoder) value(v any, depth int, at recordField) error {
 	if depth > 128 || len(e.b) > 128<<20 {
 		return limit("/structure")
+	}
+	if e.columns && at != ordinary {
+		if done, err := e.storage(v, depth, at); done || err != nil {
+			return err
+		}
 	}
 	switch t := v.(type) {
 	case nil:
@@ -131,7 +145,14 @@ func (e *encoder) encode(v any, depth int) error {
 			if err := e.text(k); err != nil {
 				return err
 			}
-			if err := e.encode(t[k], depth+1); err != nil {
+			if err := e.value(t[k], depth+1, at.field(k)); err != nil {
+				return err
+			}
+		}
+	case trajectory.Track:
+		e.count(t.Len(), 0x90)
+		for i := range t.Len() {
+			if err := e.value(t.Row(i), depth+1, at.item()); err != nil {
 				return err
 			}
 		}
@@ -155,7 +176,7 @@ func (e *encoder) encode(v any, depth int) error {
 	case []any:
 		e.count(len(t), 0x90)
 		for _, it := range t {
-			if err := e.encode(it, depth+1); err != nil {
+			if err := e.value(it, depth+1, at.item()); err != nil {
 				return err
 			}
 		}
@@ -196,16 +217,21 @@ func (e *encoder) encode(v any, depth int) error {
 }
 
 type decoder struct {
+	scratch series.Scratch
 	// A dense slide repeats the same keys and easing names thousands of
 	// times. Share short, immutable values within this one record only.
-	words        map[string]any
-	b            []byte
-	depth, nodes int
+	words            map[string]any
+	b                []byte
+	depth, nodes     int
+	columns, mutable bool
 }
 
 func Unmarshal(b []byte, depth int) (any, error) { return unmarshal(b, depth, ordinary) }
 func unmarshal(b []byte, depth int, at recordField) (any, error) {
-	d := decoder{b: b, depth: depth, nodes: 8 << 20}
+	return decodeRecord(b, depth, at, false, false)
+}
+func decodeRecord(b []byte, depth int, at recordField, columns, mutable bool) (any, error) {
+	d := decoder{b: b, depth: depth, nodes: 8 << 20, columns: columns, mutable: mutable}
 	v, err := d.value(0, at)
 	if err != nil {
 		return nil, err
@@ -289,6 +315,8 @@ func (d *decoder) value(depth int, at recordField) (any, error) {
 		return nil, nil
 	case c == 0xc2 || c == 0xc3:
 		return c == 0xc3, nil
+	case c >= 0xc7 && c <= 0xc9 && d.columns:
+		return d.storage(c, depth, at)
 	case c >= 0xca && c <= 0xd3:
 		return d.number(c)
 	case c >= 0xd9 && c <= 0xdf:
@@ -342,19 +370,17 @@ func (d *decoder) value(depth int, at recordField) (any, error) {
 		return string(p), nil
 	}
 	if typ == 'a' {
-		if at == pointList || at == vertices {
+		if !d.mutable && (at == pointList || at == vertices || at == staticVertices) {
 			if path := d.coordinates(count, depth, at); path != nil {
 				return path, nil
 			}
 		}
-		child := ordinary
-		if at == stepList {
-			child = stepField
-		} else if at == actionList {
-			child = actionField
-		} else if at == shapeKeys {
-			child = shapeKey
+		if !d.mutable && (at == shapeKeys || at == keyframes) {
+			if track := d.keyTrack(count, depth, at); track != nil {
+				return track, nil
+			}
 		}
+		child := at.item()
 		a := make([]any, 0, min(count, 2048))
 		for range count {
 			v, err := d.value(depth+1, child)
@@ -368,7 +394,10 @@ func (d *decoder) value(depth int, at recordField) (any, error) {
 	if count > len(d.b)/2 {
 		return nil, invalid("/length")
 	}
-	o := make(Object, min(count, 2048))
+	return d.mapFields(make(Object, min(count, 2048)), count, depth, at)
+}
+
+func (d *decoder) mapFields(o Object, count, depth int, at recordField) (Object, error) {
 	for range count {
 		k, err := d.value(depth+1, ordinary)
 		if err != nil {

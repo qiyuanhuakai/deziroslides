@@ -12,6 +12,7 @@ import (
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
+	"github.com/qiyuanhuakai/deziroslides/internal/compose"
 	"github.com/qiyuanhuakai/deziroslides/internal/progress"
 	"github.com/qiyuanhuakai/deziroslides/internal/store"
 	"golang.org/x/net/html"
@@ -19,6 +20,7 @@ import (
 
 type O = store.O
 type Service struct {
+	Lua           LuaAccess
 	author        taskState
 	AuthorPolicy  func() store.Task
 	Reviews       *store.ReviewCache
@@ -80,6 +82,7 @@ func (s *Service) Server(version string) *server.MCPServer {
 		case "get_motion_catalog", "get_motion_targets", "preflight_motion", "apply_motion":
 			required = motionArgs(name, props)
 		case "get_capabilities":
+			props["detail"] = O{"enum": []string{"summary", "full"}}
 			props["file_protocol"] = str
 		case "history":
 			props["expected_revision"] = O{"type": "integer", "minimum": 0}
@@ -218,6 +221,8 @@ func (s *Service) Server(version string) *server.MCPServer {
 				if p, ok := err.(*store.Problem); ok {
 					raw, _ := json.Marshal(p)
 					json.Unmarshal(raw, &data)
+				} else if detail := scriptError(err); detail != nil {
+					data = detail
 				} else {
 					data = O{"code": err.Error(), "path": ""}
 				}
@@ -267,7 +272,17 @@ func (s *Service) call(ctx context.Context, name string, a O, r store.Snapshot) 
 	}
 	switch name {
 	case "get_capabilities":
-		maps.Copy(out, s.capabilities())
+		if a["detail"] == "summary" {
+			out["schema_version"] = store.PresentationVersion
+			out["export_enabled"] = s.Export != nil
+			out["authoring"] = keys(s.authorCapabilities(), "version tools modes approval preflight_ttl_seconds selection layout isolated_capture")
+			out["schemas_available"] = "get_capabilities with detail=full"
+		} else if a["detail"] == nil || a["detail"] == "full" {
+			maps.Copy(out, s.capabilities())
+		} else {
+			return nil, invalid("detail")
+		}
+		s.addPackageInfo(r, out, "")
 		out["files"] = s.fileCapabilities()
 		return out, nil
 	case "validate_layout":
@@ -309,6 +324,16 @@ func (s *Service) call(ctx context.Context, name string, a O, r store.Snapshot) 
 		preview := store.PreviewAlgorithm
 		if name == "preview_generator" {
 			preview = store.PreviewGenerator
+		} else {
+			options := s.options()
+			if !s.boundTo(r) || !sceneAllowed(s.author.guard, store.Str(request["scene_id"])) {
+				options.Exports = nil
+			}
+			prepared, err := compose.Algorithm(ctx, r.Doc, request, options, false)
+			if err != nil {
+				return nil, err
+			}
+			request = prepared
 		}
 		_, info, err := preview(r.Plan, request)
 		if err != nil {
@@ -323,7 +348,7 @@ func (s *Service) call(ctx context.Context, name string, a O, r store.Snapshot) 
 		if models := store.Algorithms(r.Doc); len(models) > 0 {
 			out["algorithms"] = models
 		}
-		out["document"] = store.WithoutRecordings(r.Doc)
+		out["document"] = safeDocument(store.WithoutRecordings(r.Doc))
 		out["stops"] = r.Stops
 		if r.Book != nil {
 			out["warnings"] = r.Book.Warnings

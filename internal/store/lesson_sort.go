@@ -10,20 +10,31 @@ import (
 func sortID(id string) string   { return "item_" + id }
 func sortStep(id string) string { return "event_" + id }
 
-func (l *lesson) sorting() {
-	input, _, _ := algorithmInput([]any{3., 1., 3., 2.}, nil)
-	model := O{"version": 1., "kind": "insertion", "route": "full", "language": l.tx("zh", "en"), "input": input, "inputDigest": Digest(input), "events": insertionTrace(input)}
-	l.scene["algorithm"] = model
-	l.sortVisuals(model)
-	// Leave individual cards directly editable. This component exposes the
-	// annotation row without making new cards depend on a definition version.
-	l.member(Find(O{"elements": l.elements}, "elements", "title"))
-	l.member(Find(O{"elements": l.elements}, "elements", "explain"))
-	l.params = append(l.params, O{"id": "titleInk", "type": "color", "label": l.tx("标题颜色", "Title color"), "default": "#F3F7FF", "bindings": []any{O{"slot": "title", "property": "style.color"}}})
-	l.finish(l.tx("排序讲解", "Sorting lesson"))
-	Obj(List(l.doc["components"])[0])["atomic"] = false
+// Legacy algorithm frames retain their editable layout. Their inputs are
+// already recorded events, including when an external trace was supplied.
+type lesson struct {
+	doc, page       O
+	tx              func(string, string) string
+	elements, steps []any
 }
 
+func (l *lesson) add(o O) O {
+	l.elements = append(l.elements, o)
+	return o
+}
+func (l *lesson) text(id, body string, x, y, w, h, size float64, color string, weight int) O {
+	return l.add(O{"id": id, "type": "text", "content": body, "x": x, "y": y, "w": w, "h": h, "style": O{"fontSize": size, "color": color, "fontWeight": weight}})
+}
+func (l *lesson) shape(id, shape string, x, y, w, h float64, fill string) O {
+	return l.add(O{"id": id, "type": "shape", "shape": shape, "text": "", "x": x, "y": y, "w": w, "h": h, "style": O{"bg": fill, "borderWidth": 0.}})
+}
+func (l *lesson) head(label, title string) {
+	Obj(l.doc["meta"])["title"] = title
+	l.page["title"] = title
+	l.text("section", label, 68, 42, 1148, 33, 19, "#64E1C8", 650)
+	l.text("title", title, 65, 82, 1152, 67, 41, "#F3F7FF", 710)
+	l.shape("line", "rect", 68, 167, 1144, 2, "#28425D")
+}
 func sortingBaseline(model O) ([]any, []any) {
 	l := lesson{doc: O{"meta": O{}}, page: O{}, tx: func(zh, en string) string {
 		if model["language"] == "en" {

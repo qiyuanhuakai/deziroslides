@@ -100,6 +100,13 @@ type Transaction struct {
 	Commit    Commit
 }
 
+// TryExclusive acquires a process-scoped write lock released on Close.
+// Index writers use a separate stable file because the index is replaced.
+func TryExclusive(f *os.File) bool {
+	st, err := f.Stat()
+	return err == nil && st.Mode().IsRegular() && uniqueFile(f, st) && lockExisting(f)
+}
+
 var publishMu sync.Mutex
 
 func (t Transaction) Run(ctx context.Context) error {

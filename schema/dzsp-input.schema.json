@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DZSP closed input schema",
+  "type": "object",
+  "properties": {
+    "type": {
+      "enum": [
+        "object",
+        "string",
+        "number",
+        "integer",
+        "boolean",
+        "array"
+      ]
+    },
+    "title": {
+      "type": "string",
+      "maxLength": 256
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 4096
+    },
+    "unit": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "default": {},
+    "enum": {
+      "type": "array",
+      "items": {},
+      "maxItems": 256,
+      "minItems": 0,
+      "uniqueItems": true
+    },
+    "minimum": {
+      "type": "number"
+    },
+    "maximum": {
+      "type": "number"
+    },
+    "minLength": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65536
+    },
+    "maxLength": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65536
+    },
+    "uniqueBy": {
+      "type": "string"
+    },
+    "key": {
+      "type": "boolean"
+    },
+    "live": {
+      "type": "boolean"
+    },
+    "minItems": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 250000
+    },
+    "maxItems": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 250000
+    },
+    "items": {
+      "$ref": "#"
+    },
+    "properties": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "maxLength": 127,
+        "pattern": "^(?!.*\\.\\.)(?!.*\\.$)[A-Za-z0-9_][A-Za-z0-9_.-]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#"
+      }
+    },
+    "required": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 127,
+        "pattern": "^(?!.*\\.\\.)(?!.*\\.$)[A-Za-z0-9_][A-Za-z0-9_.-]*$"
+      },
+      "maxItems": 4096,
+      "minItems": 0,
+      "uniqueItems": true
+    },
+    "additionalProperties": {
+      "const": false
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "type"
+  ]
+}

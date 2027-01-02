@@ -27,7 +27,24 @@ func sameJSON(a, b any) bool {
 			}
 		}
 		return true
+	case trajectory.Track:
+		if y, ok := b.(trajectory.Track); ok {
+			return x.EqualTrack(y)
+		}
+		rows, ok := b.([]any)
+		if !ok || x.Len() != len(rows) {
+			return false
+		}
+		for i, row := range rows {
+			if !sameJSON(x.Row(i), row) {
+				return false
+			}
+		}
+		return true
 	case []any:
+		if packed, ok := b.(trajectory.Track); ok {
+			return sameJSON(packed, x)
+		}
 		if packed, ok := b.(*trajectory.Path); ok {
 			return packed.EqualRows(x)
 		}
