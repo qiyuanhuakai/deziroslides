@@ -32,9 +32,7 @@
 go vet ./...
 go test -count=1 ./...
 npm test --prefix frontend
-node scripts/headless.mjs .tmp/dzs
-node scripts/mcp-authoring.mjs .tmp/dzs
-node scripts/mcp-workflows.mjs .tmp/dzs
+DZS_TEST_CLI="$PWD/.tmp/dzs" go test -count=1 ./internal/integration
 python3 scripts/dzs-interop.py .tmp/dzs
 python3 scripts/dzs-delivery.py .tmp/dzs --video
 ```

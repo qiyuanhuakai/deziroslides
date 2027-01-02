@@ -14,12 +14,25 @@
 | `authoring.components.v1` | 组件定义与版本、实例和参数 |
 | `authoring.controls.v1` | 按钮、开关、滑块、选项与拖动手柄 |
 | `authoring.protection.v1` | 作者明确设置的优先保留和锁定规则 |
+| `storage.series.v1` | 大场景内的无损数列与对象表。只影响归档，编辑、导出与 Git 源树仍使用完整对象 |
 | `recording.v1` | 演讲记录、访问片段和旁白资源 |
 
 - `origins` 记录最近的真实修改来源。它本身不要求保护能力。缺失时按未知来源处理，手动编辑不会自动加锁。提案、临时任务约束、回执与预览存放在本机，源文件不含完整审阅历史。
 - 实体和定义在文稿内共享。呈现、图元、操作和步骤按所属场景定位。数据按行键和列键引用。仅修改一个实例时保留其他实例与默认值。精简路线复用底层步骤，跳过的停驻不会额外触发手动交互。
 - `dzs locate src/project.deziro.json --entity ID` 可定位实体。另可查 `--occurrence`、`--control`、`--route`、`--visit`。录制按访问拆分，音频按内容去重。修改备注或替换旁白时，未变且有效的视觉预览可以复用。
 - 观众导出仅使用公开播放所需的数据。DZS、可读 JSON 和 Git 源树仍是创作材料，可能含讲稿与录音。请按原始材料管理访问权限。单文件 JSON 和 Git 源树均保留未知的可选扩展。
+
+### 密集动画的存储与兼容
+
+大场景保存时会比较普通编码和紧凑编码的实际收益。相同字段的对象可共享键表，关键帧和路径可按数列存储。读取时恢复原始顺序和数值，无法无损表示的列保留原编码。图片和视频沿用原始字节。Git 源树和可编辑 JSON 不含归档专用扩展。
+
+```sh
+dzs convert talk.dzs small.dzs --storage compact
+dzs convert small.dzs compatible.dzs --storage legacy
+dzs pack src/ compatible.dzs --storage legacy
+```
+
+需要交给 RC.6 或更早的客户端时，用新版 CLI 输出另一份 `legacy` 文件。它只移除紧凑存储要求，文稿使用的其他能力仍要由接收端支持。接收端仅需放映时也可直接使用新导出的离线 HTML。
 
 ### 沿用的运动与空间能力
 

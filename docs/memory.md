@@ -19,6 +19,18 @@
 
 密集页面按需准备对象的运动轨迹、层级和镜头。可复用的淡入淡出和变形转场会预先解析两侧的对应关系，逐帧只更新变化的属性。遇到交互覆盖、依赖移动端点的连线等情况，自动交回通用求值器。当前步骤的轨迹缓存可以跨过长暂停，仍受原有字节预算约束。退出放映后再等几秒，便于观察回收结果。
 
+## 空闲时的占用
+
+启动、切换文稿或释放一批资源后，编辑器会等到操作停下来再检查一次内存。普通静止画面复用已经显示的批注，只更新时钟、工具栏显隐和未完成的预览。自动翻页、录制、排练、播放视频和视图切换仍需推进各自的时钟。
+
+观察长时间占用时，分别记录新建空白页、打开文稿、反复播放后暂停和关稿回到空白页的状态。让每个状态保持相同的时间。关闭文稿后，字体、图集和下一次绘制可复用的内存仍可能驻留。若同一条播放路线的空闲占用逐轮走高，再对照存活对象和缓存分类。
+
+## 网页播放器
+
+独立播放器选定文件后才启动 WASM。大文稿按区间读取归档，先校验完整性，再向放映窗口提供公开资源。切页后释放视频链接，重新进入该页可再次播放。浏览器的 WASM 线性内存扩容后通常会保留容量，可由后续动画复用。比较浏览器占用时应固定浏览器版本、分辨率和窗口数量，并分开看渲染进程、GPU 进程和编解码器。
+
+120 Hz 对应每帧约 8.33 毫秒。求值和提交绘制所用的时间、相邻画面到达的间隔、实际显示器刷新率应分开记录。
+
 ## English
 
 In **Settings → Performance**, start a trace, reproduce the behavior and reopen the dialog. Stop the trace and copy diagnostics. The last 90 samples at two-second intervals and 240 paint records stay local. The report omits text, asset names, paths and screenshots. Frame timing ends at application paint, before display scanout.
@@ -28,3 +40,7 @@ For dense motion, keep the GPU, resolution and scale fixed. Test the audience wi
 Dense slides can reuse prepared motion, projection and layer data. Supported fades and morphs resolve object correspondence once. Runtime overrides and moving connector endpoints use the general evaluator. Current-step stroke masks can survive a long pause within the existing byte budget.
 
 Resident pages, private commit, the last live Go heap, reserved memory and cache estimates overlap. Do not add these values. The cache distinguishes active, evictable and in-flight resources. The editor shares decoded pixels across windows, protects pending draws and ages out cold entries faster during idle periods. Driver, system surface, native font, JS and codec allocations cannot be fully attributed. Compare repeated runs at the same point in the workflow.
+
+After launch, a document switch or a large resource release, the editor checks for reclaimable memory once work settles. On still slides, clocks and menus remain live while the audience keeps its existing ink. Compare blank, open, paused and closed states after equal idle intervals. Fonts and reusable surfaces can remain resident after closing a document.
+
+The standalone HTML player starts WASM on file selection. It reads large archives in bounded ranges and releases temporary video URLs when leaving a slide. WASM linear memory can retain its high-water capacity for subsequent frames. Compare renderer, GPU and codec memory separately. At 120 Hz a frame has about 8.33 ms. Measure CPU work and observed intervals separately from the physical refresh rate.

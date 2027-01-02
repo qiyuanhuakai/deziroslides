@@ -157,6 +157,7 @@ Section "DeziroSlides"
   Delete "$INSTDIR\bin\deziroslides.exe"
   File "build/windows-${ARCH}/bin/dzs.exe"
   !insertmacro InstallSkill
+  ExecWait '"$INSTDIR\bin\dzs.exe" --reconcile-installed-resources' $0
   SetOutPath "$INSTDIR"
   SetOverwrite ifdiff
   File "build/windows-${ARCH}/DeziroSlides-Thumbnail.dll"
@@ -241,6 +242,7 @@ Section "Uninstall"
   !insertmacro RemoveType dzs Presentation
   !insertmacro RemoveType dzst Template
   !insertmacro RemoveType dzss Scene
+  !insertmacro RemoveType dzsp Extension
   ReadRegStr $0 HKCU "${CLASSES}\CLSID\${THUMB}\InprocServer32" ""
   ${If} $0 == "$INSTDIR\DeziroSlides-Thumbnail.dll"
     DeleteRegKey HKCU "${CLASSES}\CLSID\${THUMB}"

@@ -22,7 +22,7 @@
 - **外观和输入**　[原生控件](../internal/ui/appearance_test.go)与[实际编辑窗口](../internal/app/smoke.go)覆盖简体中文、英文、四套外观、明暗模式与紧凑窗口。本地 Windows 在 1090 × 670 逻辑窗口下检查起始页、版式库和菜单。用实际富文本编辑面测试[跨页独立预览](https://github.com/qiyuanhuakai/deziroslides/blob/v0.1.0/smoke_preview.go)，核对未提交文字、焦点、选区、页步、修订号与截图释放。
 - **演示**　[第 50 步回退](../internal/presenter/replay_test.go)、[跨页循环](../frontend/tests/book.spec.ts)、[空间投影](../frontend/tests/space.spec.ts)和[交互](../frontend/tests/journey.spec.ts)覆盖反放、变向、100 次循环、标签与端点、遮挡命中、两层返回、单列与多列切换、缺失阶段、追踪、重连和减少动态效果。
 - **交付**　[静态交付测试](../internal/exporter/delivery_test.go)检查 PDF、PNG 和备注排除。[普通汇报](../frontend/tests/gallery.spec.ts)验证 5 页全稿、3 页短讲、同源图表与表格，以及防覆盖。离线测试从本地文件启动，检查未请求外部资源。直接运行指南中的命令，生成了 5 页、960 × 540 pt 的 PDF 和 2560 × 1440 的指定阶段四栏 PNG。
-- **自动化**　Windows 和 Ubuntu x64 均运行 Go 静态检查、单元测试、绑定与第三方声明比对、33 个前端单元测试和四套实际 MCP 会话。Ubuntu CI 与本地 Windows 另跑 Go 竞争检测。MCP 覆盖预检、冲突、撤销、布局、数据、交互、捕获与导出。[文档请求也纳入执行](../scripts/mcp-guide.mjs)。
+- **自动化**　Windows 和 Ubuntu x64 均运行 Go 静态检查、单元测试、绑定与第三方声明比对、33 个前端单元测试和四套实际 MCP 会话。Ubuntu CI 与本地 Windows 另跑 Go 竞争检测。MCP 覆盖预检、冲突、撤销、布局、数据、交互、捕获与导出。[文档请求也纳入执行](../internal/integration/author_test.go)。
 
 本地另用三份非公开样稿验证普通汇报、单场景说明和四栏对比。逐页或按关键停驻点核对编辑器、放映与 MCP 预览，分别检查静态交付、嵌套返回与并排比较。公开的可复现示例只使用[普通汇报](../examples/geometry.deziro.json)、[路径遍历](../examples/traversal.deziro.json)、[跨页](../examples/route.deziro.json)和[几何轨道](../examples/explore.deziro.json)。
 

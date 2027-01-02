@@ -2,23 +2,25 @@
 
 # DeziroSlides
 
-[![CI](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml/badge.svg)](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml) · [下载 v0.4.22](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.4.22) · [发行说明](docs/releases/v0.4.22.md) · [English](docs/en.md)
+[![CI](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml/badge.svg)](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml) · [下载 v0.5.0](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.5.0) · [发行说明](docs/releases/v0.5.0.md) · [English](docs/en.md)
 
 **DeziroSlides 是一个 AI 优先、人类拥有完整编辑权、基于 Web 渲染技术的高级交互式演示创作平台。**
 
 你可以让 AI 把一段推导拆成几步，在桌面编辑器里亲手调整每个图形、标注和动画，再把整场演示导出为一个 HTML 文件。听众用浏览器就能离线播放、切换视角、比较不同状态。
 
-[下载五页汇报示例](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.22/DeziroSlides-report.html) · [下载交互演示](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.22/DeziroSlides-demo.html) · [打开示例源文件目录](examples/dzs)
+[下载五页汇报示例](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0/DeziroSlides-report.html) · [下载交互演示](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0/DeziroSlides-demo.html) · [打开示例源文件目录](examples/dzs)
 
-[试用 v0.5.0-rc.6](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.5.0-rc.6) · [下载通用离线播放器](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0-rc.6/DeziroSlides.html) · [12 个可编辑示例的操作指南](docs/interactive.md) · [下载阻尼弹簧演示 HTML](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0-rc.6/DeziroSlides-spring.html)
+[下载通用离线播放器](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0/DeziroSlides.html) · [12 个可编辑示例的操作指南](docs/interactive.md) · [下载阻尼弹簧演示 HTML](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0/DeziroSlides-spring.html)
 
-**预览版更新**　rc.3 至 rc.5 用户可在[设置](docs/settings-zh.png)中选择「预览版」并检查更新。rc.1 和 rc.2 用户需手动安装一次 rc.6。切回「稳定版」后，应用会等待版本号更高的正式版。
+**v0.5.0 正式版**　用 [Lua、CLI 或 MCP](docs/lua.md) 批量编排页面，用[组件包](docs/packages.md)复用模板和交互图形。保存后可在编辑器里继续修改。桌面端和[离线播放器](docs/player.md)共用 Go 播放核心。
+
+**升级与兼容**　在「设置 → 软件更新」检查更新。RC.6 及更早版本无法读取使用紧凑存储的文稿。与旧版用户协作时，可[另存兼容副本](docs/dzs.md#密集动画的存储与兼容)。已有 HTML 需要重新导出才能使用新版播放器。
 
 **五套界面主题**　平白、液态玻璃、科幻、澄湾和折页均支持明暗模式。桌面导出的 HTML 沿用当前主题的控件配色，文稿内容保留原样。
 
 ![稳定分组示例。左侧「对象」列出可编辑的数字，右侧「动画」显示每次移动的起点和时长。](docs/authoring-zh.png)
 
-**v0.4.22**　放映时复用[密集动画的绘制数据](docs/memory.md#密集动画)，在后台生成下一步预览，减少双窗口的重复计算。拖动对象、提交修改和撤销时只重新计算受影响的内容。 **v0.3.1 至 v0.3.6 请用下方安装包升级一次**，之后可在应用内更新。
+**大型文稿**　[密集动画](docs/memory.md#密集动画)可共享轨迹和绘制数据。独立网页播放器等到选中文稿后再启动 WebAssembly，翻页后释放视频链接。
 
 [试用三个示例](skills/deziro-assembly-animator/references/quickstart.zh.md) · [放映和导出能力](docs/delivery.md) · [原生桌面与菜单验证](docs/native.md)
 
@@ -26,14 +28,14 @@
 
 | | x64 | ARM64 |
 | --- | --- | --- |
-| Windows | [Setup ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.22/DeziroSlides-0.4.22-windows-amd64-setup.exe) | [Setup ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.22/DeziroSlides-0.4.22-windows-arm64-setup.exe) |
-| Ubuntu 24.04 | [.deb ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.22/DeziroSlides-0.4.22-linux-amd64.deb) | [.deb ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.22/DeziroSlides-0.4.22-linux-arm64.deb) |
+| Windows | [Setup ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0/DeziroSlides-0.5.0-windows-amd64-setup.exe) | [Setup ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0/DeziroSlides-0.5.0-windows-arm64-setup.exe) |
+| Ubuntu 24.04 | [.deb ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0/DeziroSlides-0.5.0-linux-amd64.deb) | [.deb ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0/DeziroSlides-0.5.0-linux-arm64.deb) |
 
-Windows 运行安装程序，安装后重新打开终端即可使用 `dzs`。Ubuntu 在下载目录执行 `sudo apt install ./DeziroSlides-0.4.22-linux-amd64.deb`，ARM64 设备将文件名中的 `amd64` 换成 `arm64`。
+Windows 运行安装程序，安装后重新打开终端即可使用 `dzs`。Ubuntu 在下载目录执行 `sudo apt install ./DeziroSlides-0.5.0-linux-amd64.deb`，ARM64 设备将文件名中的 `amd64` 换成 `arm64`。
 
-应用内更新同步升级桌面应用、`dzs`、MCP 服务和配套技能。升级后请重启已连接的 MCP 服务。仍在使用 v0.2.5 或更早版本 Debian 包的用户需安装一次新版 Debian 包，才能让系统命令跟随应用更新。
+**v0.3.1 至 v0.3.6 用户请使用安装包升级一次。** 应用内更新同步升级桌面应用、`dzs`、MCP 服务和配套技能。升级后请重启已连接的 MCP 服务。仍在使用 v0.2.5 或更早版本 Debian 包的用户需安装一次新版 Debian 包，才能让系统命令跟随应用更新。
 
-[校验文件摘要](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.22/SHA256SUMS) · [验证 GitHub 构建来源](docs/releasing.md#核对构建来源) · Windows 安装程序未签署 Authenticode。
+[校验文件摘要](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0/SHA256SUMS) · [验证 GitHub 构建来源](docs/releasing.md#核对构建来源) · Windows 安装程序未签署 Authenticode。
 
 ## 直接修改文稿
 
@@ -46,7 +48,7 @@ Windows 运行安装程序，安装后重新打开终端即可使用 `dzs`。Ubu
 
 ## 从编辑到放映
 
-1. **编辑**　在桌面应用中新建文稿，或打开[示例](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.22/geometry.dzs)。用 `.dzs` 保存文字、图片、数据、动画和演讲备注。
+1. **编辑**　在桌面应用中新建文稿，或打开[示例](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0/geometry.dzs)。用 `.dzs` 保存文字、图片、数据、动画和演讲备注。
 2. **编排**　先排好页面，再为需要讲解的对象添加步骤。试播时检查每一步的起点和终点。[动画指南](docs/motion.md)
 3. **放映**　按 F5 从头开始，Shift+F5 从当前页开始。左右方向键切换步骤。右键菜单可打开总览、切换画笔或使用激光笔。按 S 打开演讲者窗口。放映底栏会自动隐藏，将鼠标移到屏幕底边或轻点触屏底边即可唤出。
 4. **分享**　按用途选择交付格式。分发源文件前检查隐藏页、备注和原始媒体。
@@ -89,7 +91,7 @@ dzs --skill-path
 
 `dzs mcp` 默认通过标准输入输出运行。需要与人共享编辑器时使用 `dzs mcp --gui`。技能位置由 `dzs --skill-path` 返回。
 
-[批量编辑与无头校验](docs/cli.md) · [MCP 配置](docs/mcp.md) · [创作技能](skills/deziro-assembly-animator/SKILL.md)
+[Lua 创作](docs/lua.md) · [本地组件包](docs/packages.md) · [放映控件与离线交付](docs/playback-controls.md) · [批量编辑与无头校验](docs/cli.md) · [MCP 配置](docs/mcp.md) · [创作技能](skills/deziro-assembly-animator/SKILL.md)
 
 ## 我们的愿景
 

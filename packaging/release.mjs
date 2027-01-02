@@ -55,6 +55,13 @@ const names = [
 const standalone = "DeziroSlides.html";
 if (mode === "seal" || !/^0\.5\.0-rc\.[123]$/.test(version))
   names.push(standalone);
+// Older releases predate the separate, independently verified package index.
+const withPackages =
+  mode === "seal" || !/^0\.(?:[0-4]\.|5\.0-rc\.(?:[1-9]|1[01])$)/.test(version);
+if (withPackages) {
+  const entries = readFileSync("packaging/packages.txt", "utf8").trim().split(/\r?\n/);
+  names.push("packages.json", ...entries.map((line) => line.trim().split(/\s+/)[1] + ".dzsp"));
+}
 const payload = (target) => `DeziroSlides-${version}-${target}`;
 for (const target of targets) {
   names.push(
@@ -102,6 +109,10 @@ for (const target of targets) {
     { stdio: "inherit", windowsHide: true },
   );
 }
+if (withPackages)
+  execFileSync(resolve(verifier), ["verify-catalog", version, directory], {
+    stdio: "inherit", windowsHide: true,
+  });
 const sums = names
   .sort()
   .map(

@@ -1,8 +1,10 @@
 # 从画面到交互式讲解
 
+先按[离线资源说明](library.md)安装相应示例包。使用 `dzs new blank.dzs` 创建空白文稿无需组件包。
+
 [English](interactive.en.md) · [命令行](cli.md) · [MCP](mcp.md)
 
-以下操作适用于 **v0.5.0-rc.6**。用「插入 → 交互式讲解示例」在当前文稿加入一个可编辑页面。想单独练习时，在空目录执行下面的命令，然后打开生成的文件。
+以下操作适用于 **v0.5.0**。用「插入 → 交互式讲解示例」在当前文稿加入一个可编辑页面。想单独练习时，在空目录执行下面的命令，然后打开生成的文件。
 
 ```sh
 dzs new sine.dzs --example sine --language zh
@@ -71,6 +73,8 @@ dzs new sine.dzs --example sine --language zh
 **公式。** 先标明各项，再配对来源与目标。对于重复符号，逐项核对复制、合并、拆分和淡出。系统只呈现作者给出的推导，代数等价性由作者检查。
 
 ## 交付给听众
+
+[阈值筛选示例](playback-controls.md)说明如何让听众在本机按新输入重新计算、查看上次确认的值、撤销并停用脚本。原生参数与预制状态直接由 Core 支持。
 
 ```sh
 dzs export sine.dzs sine.html --preflight --json

@@ -2,23 +2,25 @@
 
 # DeziroSlides
 
-[![CI](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml/badge.svg)](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml) · [Download v0.4.22](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.4.22) · [Release notes](releases/v0.4.22.md) · [中文](../README.md)
+[![CI](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml/badge.svg)](https://github.com/qiyuanhuakai/deziroslides/actions/workflows/ci.yml) · [Download v0.5.0](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.5.0) · [Release notes](releases/v0.5.0.md) · [中文](../README.md)
 
 **DeziroSlides is an AI-first platform for creating advanced interactive presentations. It uses web rendering technology and gives people full editorial control.**
 
 Ask an agent to break a derivation into steps. Adjust the diagrams, labels and timing in the desktop editor. Share one HTML file that your audience can play and explore offline in a browser.
 
-[Download a five-slide report](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.22/DeziroSlides-report.html) · [Download an interactive demo](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.22/DeziroSlides-demo.html) · [Browse editable samples](../examples/dzs)
+[Download a five-slide report](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0/DeziroSlides-report.html) · [Download an interactive demo](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0/DeziroSlides-demo.html) · [Browse editable samples](../examples/dzs)
 
-[Try v0.5.0-rc.6](https://github.com/qiyuanhuakai/deziroslides/releases/tag/v0.5.0-rc.6) · [Download the offline player](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0-rc.6/DeziroSlides.html) · [12 editable lessons](interactive.en.md) · [Download the spring demo as HTML](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0-rc.6/DeziroSlides-spring.html)
+[Download the offline player](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0/DeziroSlides.html) · [12 editable lessons](interactive.en.md) · [Download the spring demo as HTML](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0/DeziroSlides-spring.html)
 
-**Preview updates** · In rc.3 through rc.5, select **Preview** in [Settings](settings-en.png) and check for updates. If you use rc.1 or rc.2, install rc.6 manually once. Switching to **Stable** waits for a newer final release.
+**New in v0.5.0** · Use [Lua, the CLI or MCP](lua.md) to build slides in batches. Reuse templates and interactive diagrams from [component packages](packages.md), then edit the results on the canvas. The desktop app and the [offline player](player.md) share a Go playback core.
+
+**Upgrading** · Check for updates in Settings → Software updates. RC.6 and earlier cannot open documents that require compact storage. [Save a compatible copy](dzs.md#密集动画的存储与兼容) for older clients. Export existing HTML presentations again to use the new player.
 
 **Five UI themes** · FlatWhite, Liquid Glass, Sci-Fi, Cove and Folio each offer light and dark modes. HTML exported from the desktop app uses the current palette for the player controls and preserves the original slide design.
 
 ![Stable partition in the editor. Objects lists the editable numbers and Animation shows when each move begins and how long it lasts.](authoring-en.png)
 
-**New in v0.4.22** · [Dense animations](memory.md) reuse drawing data across frames. The presenter view prepares its next preview in the background. Dragging, committing and undoing edits reuse unchanged parts of the document. **Users of v0.3.1 through v0.3.6 should upgrade once with the installer below** to restore in-app updates.
+**Large presentations** · [Dense animations](memory.md) can share paths and drawing data. The standalone player starts WebAssembly when you choose a file and releases video URLs when you leave a slide.
 
 [Try three examples](../skills/deziro-assembly-animator/references/quickstart.en.md) · [Playback and exports](delivery.md) · [Native desktop and menu checks (Chinese)](native.md)
 
@@ -26,14 +28,14 @@ Ask an agent to break a derivation into steps. Adjust the diagrams, labels and t
 
 | | x64 | ARM64 |
 | --- | --- | --- |
-| Windows | [Setup ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.22/DeziroSlides-0.4.22-windows-amd64-setup.exe) | [Setup ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.22/DeziroSlides-0.4.22-windows-arm64-setup.exe) |
-| Ubuntu 24.04 | [.deb ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.22/DeziroSlides-0.4.22-linux-amd64.deb) | [.deb ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.22/DeziroSlides-0.4.22-linux-arm64.deb) |
+| Windows | [Setup ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0/DeziroSlides-0.5.0-windows-amd64-setup.exe) | [Setup ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0/DeziroSlides-0.5.0-windows-arm64-setup.exe) |
+| Ubuntu 24.04 | [.deb ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0/DeziroSlides-0.5.0-linux-amd64.deb) | [.deb ↗](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0/DeziroSlides-0.5.0-linux-arm64.deb) |
 
-On Windows, run Setup and open a new terminal to use `dzs`. On Ubuntu, run `sudo apt install ./DeziroSlides-0.4.22-linux-amd64.deb` in your downloads directory. Replace `amd64` with `arm64` on ARM64 devices.
+On Windows, run Setup and open a new terminal to use `dzs`. On Ubuntu, run `sudo apt install ./DeziroSlides-0.5.0-linux-amd64.deb` in your downloads directory. Replace `amd64` with `arm64` on ARM64 devices.
 
-In-app updates include the desktop app, CLI, MCP server and skill resources. Restart connected MCP sessions after upgrading. If your Debian package is v0.2.5 or older, install the new package once to switch the system command to the shared launcher.
+**Users of v0.3.1 through v0.3.6 should upgrade once with an installer.** In-app updates include the desktop app, CLI, MCP server and skill resources. Restart connected MCP sessions after upgrading. If your Debian package is v0.2.5 or older, install the new package once to switch the system command to the shared launcher.
 
-[SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.22/SHA256SUMS) · [Verify GitHub build provenance](releasing.md#核对构建来源) · Windows installers lack Authenticode signatures.
+[SHA256SUMS](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0/SHA256SUMS) · [Verify GitHub build provenance](releasing.md#核对构建来源) · Windows installers lack Authenticode signatures.
 
 ## Edit in place
 
@@ -46,7 +48,7 @@ Click once to select an object, then click a cell or a series to work inside it.
 
 ## Create, present and share
 
-1. **Edit.** Start a new deck or open the [sample](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.4.22/geometry.dzs). Save text, images, data, animation and speaker notes in a `.dzs` file.
+1. **Edit.** Start a new deck or open the [sample](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0/geometry.dzs). Save text, images, data, animation and speaker notes in a `.dzs` file.
 2. **Animate.** Lay out a slide, then add steps to the objects you want to explain. Preview each step to check its start and end states. [Motion guide](motion.md)
 3. **Present.** Press F5 to start at the beginning or Shift+F5 to start here. Use the arrow keys to step through the talk. Right-click for the overview, pen and laser pointer. Press S for the presenter window. The floating toolbar hides automatically. Move the pointer to the bottom edge or tap there to reveal it.
 4. **Share.** Pick an output below. Check hidden slides, notes and original media before sharing editable files.

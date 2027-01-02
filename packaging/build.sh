@@ -48,6 +48,7 @@ install -Dm644 packaging/deziroslides.thumbnailer "$root/usr/share/thumbnailers/
 for entry in "dzs:deziroslides" "dzst:deziroslides-template" "dzss:deziroslides-scene"; do
   install -Dm644 "build/${entry%:*}.png" "$root/usr/share/icons/hicolor/256x256/mimetypes/application-x-${entry#*:}.png"
 done
+install -Dm644 build/icon-256.png "$root/usr/share/icons/hicolor/256x256/mimetypes/application-x-deziroslides-package.png"
 desktop-file-validate packaging/deziroslides.desktop
 install -Dm644 packaging/deziroslides.desktop "$root/usr/share/applications/deziroslides.desktop"
 mkdir -p "$doc" "$root/DEBIAN"

@@ -40,7 +40,7 @@ Linux 的离屏绘制需要 Pango、Cairo 和系统字体。原生版式检查�
 
 ## 回归测试
 
-在仓库根目录安装前端依赖、生成内嵌资源后运行。测试窗口主动声明系统菜单可用，并检查应用仍呈现自己的菜单。`scripts/headless.mjs` 会停用图形会话并指定不存在的浏览器，另测批处理回滚和新生成的预览。
+在仓库根目录安装前端依赖、生成内嵌资源后运行。测试窗口主动声明系统菜单可用，并检查应用仍呈现自己的菜单。`TestInstalledHeadless` 会停用图形会话并指定不存在的浏览器，另测批处理回滚和新生成的预览。
 
 ```sh
 npm ci --prefix frontend
@@ -48,7 +48,8 @@ npm run build --prefix frontend
 go test -tags mygo_nowebview ./... -count=1
 go test -tags mygo_nowebview ./internal/app ./internal/ui -run 'Menu|Popover|Inline|EditingIME|ContextHover' -count=1
 go build -tags mygo_nowebview,mygo_noinspector,dzscli -o .tmp/dzs-test.exe .
-node scripts/headless.mjs .tmp/dzs-test.exe
+$env:DZS_TEST_CLI = (Resolve-Path .tmp/dzs-test.exe).Path
+go test -count=1 ./internal/integration
 ```
 
 本轮在 Windows 11 x64 和同机 WSL 2 的 Ubuntu 24.04 x64 上执行。Linux 桌面使用 Xvfb，另用无显示会话验证命令行和 MCP。浏览器测试覆盖 Edge、Chromium、Firefox。Windows 与 Linux 的 x64、ARM64 安装包均做了本地构建。Linux ARM64 使用 QEMU 验证了命令行、预览和缺库报错，未在 ARM64 真机上测试桌面。

@@ -1,6 +1,6 @@
 # 公式与行内公式 · Math in slides
 
-[阶梯求和示例](../examples/typst.deziro.json)的第一页用两步推导求和公式，第二页在同一段正文里混排 Typst 和 LaTeX。用 DeziroSlides 打开后可直接编辑，也可用 `dzs convert typst.deziro.json sum.dzs` 打包。
+[阶梯求和示例](https://github.com/qiyuanhuakai/deziroslides/blob/main/examples/typst.deziro.json)的第一页用两步推导求和公式，第二页在同一段正文里混排 Typst 和 LaTeX。用 DeziroSlides 打开后可直接编辑，也可用 `dzs convert typst.deziro.json sum.dzs` 打包。
 
 ## 独立公式
 
@@ -28,7 +28,7 @@
 
 ## English
 
-Open the [editable sum example](../examples/typst.deziro.json). Advance twice to complete the rectangle and derive the result. On the next slide, double-click the text to inspect mixed inline math.
+Open the [editable sum example](https://github.com/qiyuanhuakai/deziroslides/blob/main/examples/typst.deziro.json). Advance twice to complete the rectangle and derive the result. On the next slide, double-click the text to inspect mixed inline math.
 
 Use **Insert → Equation** and select Typst or LaTeX. The templates, symbols and recent expressions follow that selection. The syntax switch keeps your source. Check the preview, press Ctrl+Enter to apply or Esc to cancel. Double-click a formula to edit it again.
 
@@ -60,7 +60,7 @@ The desktop and offline players use the same Go parser, [Untie](https://github.c
 
 ### 只改第二步的公式
 
-把[示例源稿](../examples/typst.deziro.json)保存为 `typst.deziro.json`，将以下数组保存为同一目录下的 `changes.json`。这条命令定位到 `halve` 步内的第 180 毫秒，修改当时显示的公式。第一步展示的矩形总点数保持不变。
+把[示例源稿](https://github.com/qiyuanhuakai/deziroslides/blob/main/examples/typst.deziro.json)保存为 `typst.deziro.json`，将以下数组保存为同一目录下的 `changes.json`。这条命令定位到 `halve` 步内的第 180 毫秒，修改当时显示的公式。第一步展示的矩形总点数保持不变。
 
 ```json
 [

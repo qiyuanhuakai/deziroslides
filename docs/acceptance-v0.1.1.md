@@ -30,7 +30,7 @@
 | F09 | 无修改重打包保持正文摘要。仅编辑一页时核对变化范围。改动共享媒体后重算路径和两条逻辑引用，拒绝链接逃逸。 | [CLI](../internal/app/files_cli_test.go) · [解包目录](../internal/dzs/atomic_test.go) |
 | F10 | 离线 HTML、双窗口、倒放、嵌套返回和四视图联动通过。核对 PDF、PNG、公开封面、备注哨兵及无关媒体。整表导出遇私有行列时阻止，单个公开绑定只携带所需单元格。 | [公开投影](../internal/store/public_test.go) · [导出](../internal/exporter) · [离线回归](../frontend/tests) |
 | F11 | Windows、Ubuntu 的 x64 和 ARM64 安装、升级、回退和卸载见下方矩阵。 | [Windows](../packaging/test-windows.ps1) · [Linux](../packaging/test-linux.sh) · [桌面启动](../packaging/test-open.mjs) |
-| F12 | 真实 MCP 客户端与桌面共用修订，验证选择性读取、媒体分块、越权拒绝、预检、插入、过期修订冲突、预览释放、另存及重开。独立预览不改变编辑焦点、选区和修订。 | [MCP 用例](../scripts/mcp-dzs.mjs) · [指南用例](../scripts/mcp-guide.mjs) |
+| F12 | 真实 MCP 客户端与桌面共用修订，验证选择性读取、媒体分块、越权拒绝、预检、插入、过期修订冲突、预览释放、另存及重开。独立预览不改变编辑焦点、选区和修订。 | [MCP 用例](../internal/integration/author_test.go) |
 
 ## 环境与发布验证
 

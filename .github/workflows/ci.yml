@@ -42,11 +42,11 @@ jobs:
       - run: go test -tags mygo_nowebview -count=1 ./...
       - run: node --test packaging/feed.test.mjs
       - run: npm test --prefix frontend
-      - name: Check the public player, timeline and SVG geometry on WebAssembly
+      - name: Check the playback core, browser transport and geometry on WebAssembly
         if: runner.os == 'Linux'
         run: |
           runner="$(go env GOROOT)/lib/wasm/wasm_exec_node.js"
-          for pkg in player internal/engine internal/engine/vector; do
+          for pkg in core core/batch core/reaction player internal/engine internal/engine/vector internal/webplayer; do
             testbin="$RUNNER_TEMP/$(basename "$pkg").test.wasm"
             GOOS=js GOARCH=wasm go test -c -o "$testbin" "./$pkg"
             (cd "$pkg" && env -i HOME="$HOME" PATH="$PATH" node "$runner" "$testbin" -test.v)
@@ -58,9 +58,12 @@ jobs:
           if [[ "$RUNNER_OS" == "Linux" ]]; then
             export DZS_BROWSER="$(command -v google-chrome)"
           fi
-          node scripts/headless.mjs "$cli"
-          node scripts/mcp-authoring.mjs "$cli"
-          node scripts/mcp-workflows.mjs "$cli"
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            cli="$(cygpath -aw "$cli")"
+          else
+            cli="$PWD/$cli"
+          fi
+          DZS_TEST_WEB=1 DZS_TEST_CLI="$cli" go test -count=1 -timeout=6m ./internal/integration
           export DZS_BROWSER="$PWD/.tmp/no-browser"
           if [[ "$RUNNER_OS" == "Linux" ]]; then
             /usr/bin/python3 scripts/dzs-delivery.py "$cli" --video
@@ -104,21 +107,11 @@ jobs:
           go build -trimpath -tags mygo_nowebview,mygo_noinspector,e2e -o .tmp/dev$(go env GOEXE) .
           if [[ "$RUNNER_OS" == "Linux" ]]; then
             timeout 180s xvfb-run -a dbus-run-session -- env SLIDES_SMOKE=.tmp GTK_A11Y=none .tmp/dev
-            timeout 60s xvfb-run -a dbus-run-session -- env GTK_A11Y=none node scripts/mcp-smoke.mjs .tmp/dev
-            timeout 120s xvfb-run -a dbus-run-session -- env GTK_A11Y=none node scripts/mcp-book.mjs .tmp/dev
-            timeout 120s xvfb-run -a dbus-run-session -- env GTK_A11Y=none node scripts/mcp-guide.mjs .tmp/dev
-            timeout 120s xvfb-run -a dbus-run-session -- env GTK_A11Y=none node scripts/mcp-explore.mjs .tmp/dev
-            timeout 180s xvfb-run -a dbus-run-session -- env GTK_A11Y=none node scripts/mcp-dzs.mjs .tmp/dev
-            timeout 150s xvfb-run -a dbus-run-session -- env GTK_A11Y=none node scripts/mcp-motion.mjs .tmp/dev
+            timeout 330s xvfb-run -a dbus-run-session -- env GTK_A11Y=none DZS_TEST_CLI="$PWD/.tmp/dev" go test -count=1 -timeout=5m ./internal/integration
             /usr/bin/python3 scripts/dzs-interop.py .tmp/dev
           else
             SLIDES_SMOKE=.tmp .tmp/dev.exe
-            node scripts/mcp-smoke.mjs .tmp/dev.exe
-            node scripts/mcp-book.mjs .tmp/dev.exe
-            node scripts/mcp-guide.mjs .tmp/dev.exe
-            node scripts/mcp-explore.mjs .tmp/dev.exe
-            node scripts/mcp-dzs.mjs .tmp/dev.exe
-            node scripts/mcp-motion.mjs .tmp/dev.exe
+            DZS_TEST_CLI="$(cygpath -aw .tmp/dev.exe)" go test -count=1 -timeout=5m ./internal/integration
           fi
       - name: Check component previews, partial review, recording and replay
         env:

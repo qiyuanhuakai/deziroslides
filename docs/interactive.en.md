@@ -1,8 +1,10 @@
 # From a slide to an interactive lesson
 
+For offline examples, install the [local packages](library.md) first. Use `dzs new blank.dzs` for a fresh document without packages.
+
 [中文](interactive.md) · [CLI](cli.md) · [MCP](mcp.md)
 
-In **v0.5.0-rc.6**, choose **Insert → Interactive lessons** to add an editable slide to your deck. To try the editor in a separate document, run this command in an empty directory and open the result.
+In **v0.5.0**, choose **Insert → Interactive lessons** to add an editable slide to your deck. To try the editor in a separate document, run this command in an empty directory and open the result.
 
 ```sh
 dzs new sine.dzs --example sine --language en

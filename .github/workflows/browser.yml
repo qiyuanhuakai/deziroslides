@@ -28,6 +28,8 @@ jobs:
         shard: [1, 2]
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    env:
+      DZS_TEST_MIXED: ${{ github.workspace }}/.tmp/mixed
     steps:
       - uses: actions/checkout@v6
         with:
@@ -35,6 +37,11 @@ jobs:
       - uses: ./.github/actions/prepare
       - name: Build the native test client
         run: go build -trimpath -tags mygo_nowebview,mygo_noinspector,e2e -o .tmp/dev .
+      - name: Prepare the mixed documents checked by the native and web readers
+        run: |
+          go test -count=1 -tags mygo_nowebview ./internal/testbook
+          test -s "$DZS_TEST_MIXED/standard.dzs"
+          test -s "$DZS_TEST_MIXED/interactive.dzs"
       - name: Test offline HTML and two-window playback
         working-directory: frontend
         env:

@@ -6,6 +6,8 @@
 
 先运行 `dzs export sine.dzs output.pptx --pptx-mode editable --preflight --json`。查看 `scope.hiddenPages` 和 `scope.notes` 确认公开范围，`linkedScenes`、`embeddedDataTables` 和 `liveControls` 给出随文件交付的数量。`limitedPages` 与 `warnings` 说明哪些页面发生简化。数学图解、排序、公式项和轮廓形变默认按关键停驻画面拆页，`--states final` 可只导出末态。普通页继续优先保留一页和兼容的动画。详见[交互式讲解](interactive.md)。
 
+使用[放映控件](playback-controls.md)时，HTML 仅为可达且通过校验的脚本携带计算模块。`--standard` 可只分发保存的画面和动画。带备注的副本也使用 Standard。
+
 当前源码也能构建[通用离线播放器](player.md)。直接打开 `build/player/DeziroSlides.html` 后拖入一份本地文稿即可试放。要把文稿发给听众，仍建议导出单文件 HTML，听众打开即可播放。
 
 从 v0.5.0-rc.5 起，桌面放映、导出的 HTML 和通用播放器使用同一套底部导航和批注图标。将指针移到底边，或在触屏上轻点底边，唤出控制栏。点击页码定位，点击图钉固定。再次点击图钉可恢复自动隐藏。窗口较窄时，打开「更多」查找隐藏的操作。网页端可以从「更多」进入缩放和放映设置，或右键打开放映菜单。旧 HTML 文件需从原稿重新导出。

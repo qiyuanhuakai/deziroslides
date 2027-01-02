@@ -2,9 +2,13 @@
 
 [主页](../README.md) · [放映与导出](delivery.md) · [Go API](../player/player.go) · [构建](releasing.md)
 
+## 播放配置
+
+v0.5.0 支持[放映时按输入重新计算](playback-controls.md)。普通文稿使用 Standard，随稿附上已审阅控件的文稿可以使用独立的计算 Worker。使用标有同一版本的桌面端和通用播放器。如需打开使用紧凑存储或交互脚本的文稿，请下载 v0.5.0 或更高版本。
+
 ## 离线试放
 
-可直接下载 [DeziroSlides.html](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0-rc.6/DeziroSlides.html)，也可以用 go.mod 指定的 Go 工具链和 Node.js 22 在仓库根目录构建。
+可直接下载 [DeziroSlides.html](https://github.com/qiyuanhuakai/deziroslides/releases/download/v0.5.0/DeziroSlides.html)，也可以用 go.mod 指定的 Go 工具链和 Node.js 22 在仓库根目录构建。
 
 ```sh
 npm ci --prefix frontend
@@ -69,11 +73,24 @@ RC.3 在事件表非空时会从起点重算整段数值积分。对受此问题
 | [内部引擎](../internal/engine) | 时间轴、约束、表达式、相机和图形投影、布局、转场、路线、交互、仿真及绘制指令 |
 | [SVG 变形](../internal/engine/vector) | 提取轮廓、匹配子路径、统一方向和起点、识别需要淡入淡出的图层 |
 | [原生舞台](../internal/stage) | MyGo 字形测量与绘制、媒体、画布、命中测试和可复用的帧数据 |
+| [共享采样](../internal/pose) | 原生和浏览器共用对象变换、轨道、颜色和页面过渡采样。复杂样式、媒体及交互可回退至完整帧 |
 | [WASM 入口](../cmd/dzs-player-wasm) 与 [传输层](../internal/webplayer) | 文稿或播放计划加载、会话隔离、绘制数据与粒子缓冲区传输 |
 | [浏览器](../frontend/engine) | DOM、SVG、Canvas、WebGL、字体、媒体与输入适配 |
 | [公式](../internal/formula) | 两端共用的 TeX 和 Typst 数学表达式解析，输出 MathML |
 
 浏览器和原生宿主可以有不同的字形、换行、图像解码和特效采样。自动布局保留 `dagre`、`force` 接口名，重新执行时使用 Go 的分层或力导向算法，结果可能与旧版建议不同。已保存的对象坐标保持原样。
+
+密集动画在 Go 端只编译活动步骤。浏览器确认已加载的画笔表后，后续帧只传递绘制数据和变更的颜色。文本仍由 DOM 排版，按原始图层顺序穿插绘制。投影、实时交互或画布不可用时，在同一时刻回到完整帧。暂停时可预备紧邻的页面过渡与下一步。跳转不依赖预备结果。
+
+网页只在播放、交互或收到更新时请求绘制，静止时不持续轮询。独立播放器和导出的 HTML 共用以下绘制策略。
+
+- 普通矢量对象使用 Canvas 2D。高分辨率下的连续折线或绘制持续耗时较高的密集路径，可用一个 SVG 保持顶点、变换和图层顺序。
+- 在有硬件加速的大画面上，播放器可在停驻时用当前步骤的 Go 采样器估计轮廓范围，预分配一张 WebGL 2 画布。绘制前仍检查当前帧的全部顶点。半透明折线在自身交叉处只混合一次，各条线按文稿顺序叠加。带填充的轮廓使用非零环绕规则。不同后端的抗锯齿边缘会略有差异。
+- 自动模式跳过已知的软件 WebGL 实现。兼容模式关闭这条加速路径。缺少空闲准备时间、绘制超出支持范围或上下文丢失时，播放器会用 SVG、Canvas 或常规帧绘制当前时刻。没有跳步或降低动画采样精度。换页、切换视图或退出会释放不再使用的画布。
+
+在仓库根目录运行 `npm run build --prefix frontend` 同步构建导出模板和独立播放器。运行 `npm run player:check --prefix frontend` 可核对共享 Go 依赖、前端源码及生成文件。`node scripts/build.mjs` 在打包前自动刷新不匹配的产物。直接使用 `go build` 时请先构建前端。已分发的离线 HTML 固定嵌入导出时的核心，更新播放器后要重新导出才能受益。
+
+[构建目标](../scripts/wasm-targets.mjs)统一定义通用播放器、导出播放器和计算 Worker。检查会分别读取三个目标在实际编译标签下的依赖和嵌入文件，核对两个播放器是否包含同一组核心包。两个 HTML 的 `<meta name="deziroslides-player">` 都会记录应用版本和同一个源码摘要前缀。在浏览器控制台运行 `document.querySelector('meta[name="deziroslides-player"]')?.content` 可以对照。CLI 导出结果的 `delivery.playerSource` 也会给出这一标识。`delivery.playerBuild` 标识具体的导出模板，Standard 和 Interactive 的值会不同。通用版负责读取源文件，导出版读取编译后的计划，因此两份 WASM 的字节摘要不同。
 
 `scripts/wasm.mjs` 使用同一 Go 工具链的 `wasm_exec.js`，将模块压缩后嵌入页面。浏览器用上一帧的序号确认绘制状态。位置、透明度、层级等数值变化可批量传输，显示或隐藏个别对象时按 ID 复用其余几何数据。错过一帧、切换场景或文稿对象顺序改变时，核心会按需返回完整数据。旧脚本求值器只用作测试对照。生产构建会拒绝打入旧引擎或测试模块。
 

@@ -5,6 +5,7 @@ node_modules/
 frontend/dist/
 frontend/generated/
 internal/exporter/player.html
+internal/exporter/worker.bundle
 *.exe
 *.key
 .env*

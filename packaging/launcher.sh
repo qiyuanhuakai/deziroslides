@@ -56,6 +56,7 @@ seed() (
     for file in DeziroSlides-LICENSE.txt DeziroSlides-NOTICES.txt bin/dzs DeziroSlides; do
         copy_file "$file"
     done
+    "$app/bin/dzs" --reconcile-installed-resources
     cp "$base/version" "$staging/version"
     mv -fT "$staging/version" "$app/.package-version"
 )

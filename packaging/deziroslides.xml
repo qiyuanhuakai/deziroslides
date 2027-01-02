@@ -18,4 +18,10 @@
     <sub-class-of type="application/zip"/>
     <glob pattern="*.dzss"/>
   </mime-type>
+  <mime-type type="application/x-deziroslides-package">
+    <comment>DeziroSlides component package</comment>
+    <comment xml:lang="zh_CN">DeziroSlides 组件包</comment>
+    <sub-class-of type="application/zip"/>
+    <glob pattern="*.dzsp"/>
+  </mime-type>
 </mime-info>

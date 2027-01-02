@@ -1,5 +1,11 @@
 # 用 dzs 做批量编辑和版式检查
 
+先按[离线资源说明](library.md)安装相应示例包。使用 `dzs new blank.dzs` 创建空白文稿无需组件包。
+
+## 用脚本创建可编辑对象
+
+使用 `dzs run figure.lua --dry-run --visual --json` 预检，`dzs run figure.lua -o talk.dzs` 生成新文件。修改已有绑定前，先用 `dzs inspect talk.dzs --generators --json` 确认场景、绑定和源码摘要。参见 [Lua 创作](lua.md)、[包管理](packages.md)和 [MCP](mcp.md)。
+
 运行 `dzs --help` 查看命令列表，`dzs apply --help` 和 `dzs mcp --help` 分别显示批处理参数与 MCP 配置。安装后请重新打开终端。
 
 ## 从可编辑示例开始
@@ -12,6 +18,10 @@ dzs export talk.dzs show.html --reading --verify --json
 ```
 
 `--example` 可选 `flow`、`comparison`、`curve`、`matrix`、`camera`、`summary`，也可使用[交互式讲解示例](interactive.md)中的 `sine`、`waves`、`sort`、`sortCompare`、`linear`、`tangent`、`rearrange`、`contours`、`gridRule`、`spring`、`vortex`、`layers`。`--language en` 创建英文内容。示例数据仅用于教学。运行 `dzs --skill-path` 找到配套指南与中英文示例。
+
+## 本地组件包
+
+运行 `dzs package --help` 查看打包、校验、安装、搜索和移除命令。可用 `dzs package search 标签 --json` 查找已安装的组件，`dzs package inspect 包名/导出名 --json` 读取输入定义。生成器需要单独授权。详见[组件包指南](packages.md)。
 
 ## 修改组件参数
 
@@ -40,8 +50,8 @@ dzs export changed.dzs demo.html --preflight --json
 ```sh
 dzs new items.dzs --example sort --language en
 dzs inspect items.dzs --algorithms --json
-dzs algorithm items.dzs --request insert.json --dry-run --json
-dzs algorithm items.dzs next.dzs --request insert.json --json
+dzs algorithm items.dzs --request insert.json --dry-run --json --allow-generator
+dzs algorithm items.dzs next.dzs --request insert.json --json --allow-generator
 ```
 
 `brief` 按轮次停顿，`full` 按事件停顿。可以把第二个 3 写成 `{"id":"C","value":3}`，其中 `C` 来自原记录。`algorithm` 只写新文件。若 `requires_review` 为真，保留原稿，请作者在编辑器中比较候选。外部事件序列使用 `kind: "trace"` 和与输入匹配的 `events`。
