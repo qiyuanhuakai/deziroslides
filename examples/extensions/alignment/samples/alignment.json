@@ -1,0 +1,270 @@
+{
+  "source": "字符卡片 · MOON / MON",
+  "method": "给定评分表",
+  "revision": "cards-r1",
+  "parameters": "相同 +2   不同 −1   空位 −1",
+  "columns": [
+    {
+      "id": "c1",
+      "label": "01"
+    },
+    {
+      "id": "c2",
+      "label": "02"
+    },
+    {
+      "id": "c3",
+      "label": "03"
+    },
+    {
+      "id": "c4",
+      "label": "04"
+    }
+  ],
+  "rows": [
+    {
+      "id": "top",
+      "name": "A",
+      "start": 1,
+      "direction": 1,
+      "symbols": [
+        "M",
+        "O",
+        "O",
+        "N"
+      ]
+    },
+    {
+      "id": "low",
+      "name": "B",
+      "start": 9,
+      "direction": -1,
+      "symbols": [
+        "M",
+        "-",
+        "O",
+        "N"
+      ]
+    }
+  ],
+  "highlights": [
+    {
+      "id": "gap",
+      "first": "c2",
+      "last": "c2",
+      "caption": "第 2 列只有 A 有字符",
+      "detail": "B 的空位不占原坐标。B 的下一个字符 O 对应位置 8。",
+      "note": "先沿 B 看 9、空位、8、7，再对照上方的列号。"
+    },
+    {
+      "id": "pair",
+      "first": "c2",
+      "last": "c3",
+      "caption": "连续两个 O，列号仍各不相同",
+      "detail": "A 的第 2、3 个字符相同。两列的标注分别跟随各自的列标识。"
+    }
+  ],
+  "matrix": {
+    "revision": "cards-r1",
+    "rows": [
+      {
+        "id": "y0",
+        "label": "∅"
+      },
+      {
+        "id": "y1",
+        "label": "M"
+      },
+      {
+        "id": "y2",
+        "label": "O"
+      },
+      {
+        "id": "y3",
+        "label": "N"
+      }
+    ],
+    "columns": [
+      {
+        "id": "x0",
+        "label": "∅"
+      },
+      {
+        "id": "x1",
+        "label": "M"
+      },
+      {
+        "id": "x2",
+        "label": "O"
+      },
+      {
+        "id": "x3",
+        "label": "O"
+      },
+      {
+        "id": "x4",
+        "label": "N"
+      }
+    ],
+    "events": [
+      {
+        "id": "zero",
+        "row": "y0",
+        "column": "x0",
+        "value": 0,
+        "group": "start",
+        "caption": "起点有明确的零值",
+        "detail": "0 是已知数值。圆点表示这份记录没有给出该格。"
+      },
+      {
+        "id": "absent",
+        "row": "y0",
+        "column": "x4",
+        "missing": true,
+        "group": "start",
+        "caption": "零值、缺失值与未记录的格子",
+        "detail": "0 是数值，长横线表示已标记为缺失，圆点表示尚无计算记录。"
+      },
+      {
+        "id": "m",
+        "row": "y1",
+        "column": "x1",
+        "value": 2,
+        "group": "first",
+        "caption": "首列匹配，已有记录为 2",
+        "detail": "A 和 B 的第一个字符都是 M。金色边框标出记录列出的来源。",
+        "sources": [
+          "zero"
+        ],
+        "atColumn": "c1"
+      },
+      {
+        "id": "left",
+        "row": "y1",
+        "column": "x2",
+        "value": 1,
+        "group": "first",
+        "caption": "B 在第 2 列留空",
+        "detail": "这条记录从 2 变为 1，B 的原坐标没有前进。",
+        "sources": [
+          "m"
+        ],
+        "atColumn": "c2"
+      },
+      {
+        "id": "other",
+        "row": "y2",
+        "column": "x1",
+        "value": 1,
+        "group": "both",
+        "caption": "同一位置附近还有另一份记录",
+        "detail": "每个格子由行键和列键确定。读取顺序不会改变位置。",
+        "sources": [
+          "m"
+        ]
+      },
+      {
+        "id": "diag",
+        "row": "y2",
+        "column": "x2",
+        "value": 4,
+        "group": "both",
+        "caption": "连续匹配 M 和 O 得到 4",
+        "detail": "记录同时给出了三个候选来源。",
+        "sources": [
+          "m",
+          "left",
+          "other"
+        ],
+        "atColumn": "c2"
+      },
+      {
+        "id": "tie",
+        "row": "y2",
+        "column": "x3",
+        "value": 3,
+        "group": "decision",
+        "caption": "两条候选路径的得分相同",
+        "detail": "沿对角线为 1 + 2，向右为 4 − 1。两者都得到 3。",
+        "sources": [
+          "left",
+          "diag"
+        ],
+        "atColumn": "c3"
+      },
+      {
+        "id": "near",
+        "row": "y3",
+        "column": "x3",
+        "value": 3,
+        "group": "end",
+        "caption": "相邻格子的值也为 3",
+        "detail": "相同数值可以来自不同的记录，不能只凭分数确定路径。",
+        "sources": [
+          "diag"
+        ]
+      },
+      {
+        "id": "last",
+        "row": "y3",
+        "column": "x4",
+        "value": 5,
+        "group": "end",
+        "caption": "给定终点的分数为 5",
+        "detail": "记录给出的最后一段从 3 到 5，对应两个 N。",
+        "sources": [
+          "tie",
+          "near"
+        ],
+        "atColumn": "c4"
+      }
+    ],
+    "final": {
+      "row": "y3",
+      "column": "x4",
+      "score": 5
+    },
+    "rule": "同分时，示例选择对角线来源",
+    "path": [
+      {
+        "id": "t4",
+        "row": "y3",
+        "column": "x4",
+        "atColumn": "c4",
+        "caption": "从给定终点回看第 4 列",
+        "detail": "路径记录的首格是 5。A 的位置 4 和 B 的位置 7 都是 N。"
+      },
+      {
+        "id": "t3",
+        "row": "y2",
+        "column": "x3",
+        "atColumn": "c3",
+        "caption": "沿记录回到第 3 列",
+        "detail": "这里有两个同分来源。示例选择对角线上的 1。"
+      },
+      {
+        "id": "t2",
+        "row": "y1",
+        "column": "x2",
+        "atColumn": "c2",
+        "caption": "第 2 列是 B 中的空位",
+        "detail": "A 回到位置 2，B 没有对应字符。"
+      },
+      {
+        "id": "t1",
+        "row": "y1",
+        "column": "x1",
+        "atColumn": "c1",
+        "caption": "第 1 列对应两个 M",
+        "detail": "A 从 1 起沿正向读取，B 从 9 起沿反向读取。"
+      },
+      {
+        "id": "t0",
+        "row": "y0",
+        "column": "x0",
+        "caption": "回到起点，给定路径已显示完整",
+        "detail": "两条路径可以同分。图中只显示输入明确记录的一条。"
+      }
+    ]
+  }
+}

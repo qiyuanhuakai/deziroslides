@@ -1,0 +1,187 @@
+{
+  "format": "rules.v1",
+  "result": {
+    "title": "按阈值筛选数据点",
+    "width": 1280,
+    "height": 720,
+    "background": "#0D1E2D",
+    "initial": {
+      "entities": [
+        {
+          "id": "section",
+          "kind": "text",
+          "text": "01    /    DATA    +    FILTER",
+          "x": 88,
+          "y": 60,
+          "width": 550,
+          "height": 36,
+          "fontSize": 21,
+          "fill": "#69E1CC",
+          "bold": true
+        },
+        {
+          "id": "title",
+          "kind": "text",
+          "text": "按阈值筛选数据点",
+          "x": 84,
+          "y": 110,
+          "width": 1000,
+          "height": 84,
+          "fontSize": 52,
+          "fill": "#F2F7FC",
+          "bold": true
+        },
+        {
+          "id": "description",
+          "kind": "text",
+          "text": "保留不小于阈值的点，其他点变淡。",
+          "x": 88,
+          "y": 197,
+          "width": 900,
+          "height": 41,
+          "fontSize": 24,
+          "fill": "#A8BDCF",
+          "bold": false
+        },
+        {
+          "id": "rule",
+          "kind": "rect",
+          "x": 88,
+          "y": 286,
+          "width": 1090,
+          "height": 1,
+          "fill": "#30485C"
+        },
+        {
+          "id": "divider",
+          "kind": "rect",
+          "x": 835,
+          "y": 336,
+          "width": 2,
+          "height": 190,
+          "fill": "#30485C"
+        },
+        {
+          "id": "a",
+          "kind": "circle",
+          "x": 173,
+          "y": 394,
+          "radius": 46,
+          "fill": "#69E1CC",
+          "opacity": 0.2
+        },
+        {
+          "id": "value-a",
+          "kind": "text",
+          "text": "2",
+          "x": 160,
+          "y": 468,
+          "width": 80,
+          "height": 62,
+          "fontSize": 38,
+          "fill": "#F2F7FC",
+          "bold": true
+        },
+        {
+          "id": "b",
+          "kind": "circle",
+          "x": 422,
+          "y": 394,
+          "radius": 46,
+          "fill": "#69E1CC",
+          "opacity": 1
+        },
+        {
+          "id": "value-b",
+          "kind": "text",
+          "text": "5",
+          "x": 409,
+          "y": 468,
+          "width": 80,
+          "height": 62,
+          "fontSize": 38,
+          "fill": "#F2F7FC",
+          "bold": true
+        },
+        {
+          "id": "c",
+          "kind": "circle",
+          "x": 671,
+          "y": 394,
+          "radius": 46,
+          "fill": "#69E1CC",
+          "opacity": 1
+        },
+        {
+          "id": "value-c",
+          "kind": "text",
+          "text": "8",
+          "x": 658,
+          "y": 468,
+          "width": 80,
+          "height": 62,
+          "fontSize": 38,
+          "fill": "#F2F7FC",
+          "bold": true
+        },
+        {
+          "id": "count-title",
+          "kind": "text",
+          "text": "保留点数",
+          "x": 915,
+          "y": 337,
+          "width": 230,
+          "height": 44,
+          "fontSize": 26,
+          "fill": "#A8BDCF",
+          "bold": false
+        },
+        {
+          "id": "total",
+          "kind": "text",
+          "text": "2",
+          "x": 909,
+          "y": 380,
+          "width": 130,
+          "height": 152,
+          "fontSize": 96,
+          "fill": "#F8BD6E",
+          "bold": true
+        },
+        {
+          "id": "denom",
+          "kind": "text",
+          "text": "/  3",
+          "x": 1010,
+          "y": 433,
+          "width": 126,
+          "height": 62,
+          "fontSize": 38,
+          "fill": "#A8BDCF",
+          "bold": false
+        },
+        {
+          "id": "end",
+          "kind": "rect",
+          "x": 88,
+          "y": 570,
+          "width": 1090,
+          "height": 1,
+          "fill": "#30485C"
+        },
+        {
+          "id": "note",
+          "kind": "text",
+          "text": "初始阈值为 5。数值 5 和 8 满足条件。",
+          "x": 88,
+          "y": 602,
+          "width": 960,
+          "height": 41,
+          "fontSize": 24,
+          "fill": "#A8BDCF",
+          "bold": false
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "type": "object",
+  "properties": {
+    "source": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 53
+    },
+    "revision": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 36,
+      "key": true
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "key": true
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4
+          },
+          "x": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "y": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "x"
+        ]
+      },
+      "minItems": 3,
+      "maxItems": 8,
+      "uniqueBy": "id"
+    },
+    "threshold": {
+      "type": "integer",
+      "minimum": 15,
+      "maximum": 85
+    },
+    "choose": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 36,
+      "key": true
+    },
+    "next": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 36,
+      "key": true
+    }
+  },
+  "required": [
+    "source",
+    "revision",
+    "rows",
+    "threshold",
+    "choose",
+    "next"
+  ]
+}

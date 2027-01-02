@@ -1,0 +1,48 @@
+{
+  "format": "dzsp",
+  "format_version": 1,
+  "id": "org.deziro.physics",
+  "version": "1.0.0",
+  "display_name": {
+    "zh": "物理",
+    "en": "Physics"
+  },
+  "license_file": "LICENSE",
+  "requires": {
+    "capabilities": []
+  },
+  "dependencies": [],
+  "exports": [
+    {
+      "id": "spring",
+      "kind": "example",
+      "path": "examples/spring.json",
+      "output": "dzs.example.v1",
+      "display_name": {
+        "zh": "阻尼越强，振幅衰减越快",
+        "en": "Damping sets the rate of decay"
+      },
+      "keywords": [
+        "spring",
+        "physics"
+      ],
+      "portability": "portable"
+    },
+    {
+      "id": "vortex",
+      "kind": "example",
+      "path": "examples/vortex.json",
+      "output": "dzs.example.v1",
+      "display_name": {
+        "zh": "角速度相同时，线速度与半径成正比",
+        "en": "At fixed ω, speed scales with radius"
+      },
+      "keywords": [
+        "vortex",
+        "physics"
+      ],
+      "portability": "portable"
+    }
+  ],
+  "checksums": "checksums.json"
+}

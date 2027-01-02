@@ -1,0 +1,95 @@
+{
+  "capability": "lua.playback.v1",
+  "id": "threshold-view",
+  "instance": "plot",
+  "revision": "r1",
+  "mode": "reactive",
+  "entry": "update",
+  "sha256": "0fa8dfa0061611a41da3327bda8ee9cd6325eac7e5da1488dc21572391c7821d",
+  "public": true,
+  "seed": 41,
+  "input": {
+    "values": [
+      2,
+      5,
+      8
+    ]
+  },
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "values": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        }
+      }
+    },
+    "required": [
+      "values"
+    ]
+  },
+  "stateSchema": {
+    "type": "object",
+    "properties": {
+      "threshold": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 10
+      }
+    },
+    "required": [
+      "threshold"
+    ]
+  },
+  "events": {
+    "threshold.changed": {
+      "label": "阈值 · Threshold",
+      "value": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 10
+      },
+      "initial": 5,
+      "step": 0.1,
+      "kind": "absolute",
+      "latest": true
+    }
+  },
+  "outputs": {
+    "points.opacity": {
+      "property": "opacity",
+      "members": [
+        "a",
+        "b",
+        "c"
+      ],
+      "column": true
+    },
+    "summary.count": {
+      "property": "count",
+      "members": [
+        "total"
+      ],
+      "label": "保留点数 · Count"
+    }
+  },
+  "initial": {
+    "state": {
+      "threshold": 5
+    },
+    "patch": {
+      "points.opacity": [
+        0.2,
+        1,
+        1
+      ],
+      "summary.count": 2
+    }
+  },
+  "fallback": "saved-state"
+}

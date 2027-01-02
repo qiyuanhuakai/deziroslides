@@ -1,0 +1,259 @@
+{
+  "revision": "paths-r1",
+  "source": "合成示意图    /    蓝色 A → C      绿色 B → D      灰色边未选中",
+  "title": "两条已知路径各经过一个中间节点",
+  "caption": "X、Y 带有相同的标记，输入分别记录了 A 到 C 和 B 到 D 的路径。",
+  "nodes": [
+    {
+      "id": "A",
+      "label": "A",
+      "column": 1,
+      "row": 1,
+      "fill": "#A5D6FF"
+    },
+    {
+      "id": "B",
+      "label": "B",
+      "column": 1,
+      "row": 5,
+      "fill": "#91E6CC"
+    },
+    {
+      "id": "X",
+      "label": "X · r",
+      "column": 3,
+      "row": 1,
+      "fill": "#FFD284"
+    },
+    {
+      "id": "Y",
+      "label": "Y · r",
+      "column": 3,
+      "row": 5,
+      "fill": "#FFD284"
+    },
+    {
+      "id": "C",
+      "label": "C",
+      "column": 5,
+      "row": 1,
+      "fill": "#A5D6FF"
+    },
+    {
+      "id": "D",
+      "label": "D",
+      "column": 5,
+      "row": 5,
+      "fill": "#91E6CC"
+    }
+  ],
+  "links": [
+    {
+      "id": "A-X",
+      "a": "A",
+      "b": "X",
+      "color": "#2467AF",
+      "width": 5
+    },
+    {
+      "id": "X-C",
+      "a": "X",
+      "b": "C",
+      "color": "#2467AF",
+      "width": 5
+    },
+    {
+      "id": "B-Y",
+      "a": "B",
+      "b": "Y",
+      "color": "#008569",
+      "width": 5
+    },
+    {
+      "id": "Y-D",
+      "a": "Y",
+      "b": "D",
+      "color": "#008569",
+      "width": 5
+    }
+  ],
+  "stages": [
+    {
+      "id": "align",
+      "title": "将相同标记的两个中间节点移近",
+      "caption": "这一步只调整位置。四个端点和四条连接都保持不变。",
+      "moves": [
+        {
+          "id": "X",
+          "column": 3,
+          "row": 2
+        },
+        {
+          "id": "Y",
+          "column": 3,
+          "row": 4
+        }
+      ]
+    },
+    {
+      "id": "join",
+      "title": "合并 X 和 Y 后，图中出现四种走法",
+      "caption": "R 继承 X 和 Y 的两组连接。沿图可从 A 到 D，但输入没有记录这条路径。",
+      "unlink": [
+        "A-X",
+        "X-C",
+        "B-Y",
+        "Y-D"
+      ],
+      "remove": [
+        "X",
+        "Y"
+      ],
+      "add": [
+        {
+          "id": "R",
+          "label": "R · r",
+          "column": 3,
+          "row": 3,
+          "fill": "#FFD284",
+          "parents": [
+            "X",
+            "Y"
+          ]
+        }
+      ],
+      "links": [
+        {
+          "id": "A-R",
+          "a": "A",
+          "b": "R",
+          "color": "#2467AF",
+          "width": 5
+        },
+        {
+          "id": "R-C",
+          "a": "R",
+          "b": "C",
+          "color": "#2467AF",
+          "width": 5
+        },
+        {
+          "id": "B-R",
+          "a": "B",
+          "b": "R",
+          "color": "#008569",
+          "width": 5
+        },
+        {
+          "id": "R-D",
+          "a": "R",
+          "b": "D",
+          "color": "#008569",
+          "width": 5
+        }
+      ],
+      "note": "区分拓扑可达性与已给定的路径。图中的简化是演示输入明确声明的操作。"
+    },
+    {
+      "id": "route",
+      "title": "只高亮已有记录 A → R → C",
+      "caption": "中间节点可以共享，路径仍要根据独立记录来解释。灰色边暂时淡出。",
+      "links": [
+        {
+          "id": "A-R",
+          "a": "A",
+          "b": "R",
+          "color": "#2467AF",
+          "width": 8
+        },
+        {
+          "id": "R-C",
+          "a": "R",
+          "b": "C",
+          "color": "#2467AF",
+          "width": 8
+        },
+        {
+          "id": "B-R",
+          "a": "B",
+          "b": "R",
+          "color": "#BAC8D9",
+          "width": 3
+        },
+        {
+          "id": "R-D",
+          "a": "R",
+          "b": "D",
+          "color": "#BAC8D9",
+          "width": 3
+        }
+      ]
+    },
+    {
+      "id": "split",
+      "title": "按给定记录拆分 R，恢复两条路径",
+      "caption": "X′ 和 Y′ 都来自 R。四个端点始终留在原位，便于对照。",
+      "unlink": [
+        "A-R",
+        "R-C",
+        "B-R",
+        "R-D"
+      ],
+      "remove": [
+        "R"
+      ],
+      "add": [
+        {
+          "id": "U",
+          "label": "X′ · r",
+          "column": 3,
+          "row": 1,
+          "fill": "#FFD284",
+          "parents": [
+            "R"
+          ]
+        },
+        {
+          "id": "V",
+          "label": "Y′ · r",
+          "column": 3,
+          "row": 5,
+          "fill": "#FFD284",
+          "parents": [
+            "R"
+          ]
+        }
+      ],
+      "links": [
+        {
+          "id": "A-U",
+          "a": "A",
+          "b": "U",
+          "color": "#2467AF",
+          "width": 5
+        },
+        {
+          "id": "U-C",
+          "a": "U",
+          "b": "C",
+          "color": "#2467AF",
+          "width": 5
+        },
+        {
+          "id": "B-V",
+          "a": "B",
+          "b": "V",
+          "color": "#008569",
+          "width": 5
+        },
+        {
+          "id": "V-D",
+          "a": "V",
+          "b": "D",
+          "color": "#008569",
+          "width": 5
+        }
+      ]
+    }
+  ]
+}

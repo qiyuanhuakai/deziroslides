@@ -1,0 +1,76 @@
+{
+  "format": "dzsp",
+  "format_version": 1,
+  "id": "org.deziro.leaves",
+  "version": "1.0.0",
+  "display_name": {
+    "zh": "分步标签",
+    "en": "Label reveals"
+  },
+  "license_file": "LICENSE",
+  "requires": {
+    "capabilities": [
+      "events.v1"
+    ]
+  },
+  "dependencies": [],
+  "exports": [
+    {
+      "id": "list",
+      "display_name": {
+        "en": "Reveal one label at a time",
+        "zh": "逐项显示标签"
+      },
+      "kind": "component",
+      "path": "components/list.json",
+      "schema": "schemas/list.json",
+      "output": "events.v1",
+      "portability": "portable",
+      "keywords": [
+        "标签",
+        "list"
+      ],
+      "guide": "agent/leaves.md",
+      "editable": [
+        "text",
+        "fill",
+        "x",
+        "y"
+      ],
+      "sample": "samples/list.json"
+    },
+    {
+      "id": "leaf-reveal",
+      "display_name": {
+        "en": "Reveal groups of leaf labels",
+        "zh": "分组揭示叶标签"
+      },
+      "kind": "generator",
+      "path": "algorithms/leaf-reveal.lua",
+      "schema": "schemas/leaves.json",
+      "output": "events.v1",
+      "portability": "portable",
+      "keywords": [
+        "分组",
+        "树",
+        "reveal"
+      ],
+      "guide": "agent/leaves.md",
+      "editable": [
+        "text",
+        "fill",
+        "x",
+        "y"
+      ],
+      "entry": "generate",
+      "requires": {
+        "capabilities": [
+          "lua.generator.v1",
+          "events.v1"
+        ]
+      },
+      "sample": "samples/leaf-reveal.json"
+    }
+  ],
+  "checksums": "checksums.json"
+}

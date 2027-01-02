@@ -1,0 +1,7 @@
+{
+  "source": "合成测量表",
+  "revision": "table-r1",
+  "threshold": 50,
+  "choose": "row01",
+  "next": "row04"
+}

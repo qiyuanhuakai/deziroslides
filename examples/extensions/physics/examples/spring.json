@@ -1,0 +1,1081 @@
+{
+  "format": "dzs.example.v1",
+  "locales": {
+    "zh": {
+      "components": [
+        {
+          "atomic": false,
+          "fallback": {
+            "kind": "elements",
+            "stepId": ""
+          },
+          "family": "aliasSlot_model",
+          "id": "aliasSlot_model",
+          "name": "阻尼振动",
+          "parameters": [
+            {
+              "animatable": false,
+              "bindings": [],
+              "default": 4,
+              "group": "参数",
+              "id": "omega",
+              "label": "固有角频率",
+              "max": 8,
+              "min": 0.5,
+              "presenter": true,
+              "step": 0.25,
+              "type": "number",
+              "unit": "rad/s",
+              "variableId": "omega"
+            },
+            {
+              "animatable": false,
+              "bindings": [],
+              "default": 0.075,
+              "group": "参数",
+              "id": "damping",
+              "label": "阻尼比",
+              "max": 0.9,
+              "min": 0,
+              "presenter": true,
+              "step": 0.025,
+              "type": "number",
+              "unit": "",
+              "variableId": "damping"
+            },
+            {
+              "bindings": [
+                {
+                  "property": "style.color",
+                  "slot": "title"
+                }
+              ],
+              "default": "#F3F7FF",
+              "id": "titleInk",
+              "label": "标题颜色",
+              "type": "color"
+            }
+          ],
+          "slots": [
+            "mass",
+            "meter",
+            "title"
+          ],
+          "version": 1
+        }
+      ],
+      "meta": {
+        "themeId": "academic",
+        "title": "阻尼越强，振幅衰减越快",
+        "x-defaultFont": "system-ui"
+      },
+      "scenes": [
+        {
+          "base": {
+            "elements": [
+              {
+                "content": "力学    /    阻尼振动",
+                "h": 33,
+                "id": "section",
+                "style": {
+                  "color": "#64E1C8",
+                  "fontSize": 19,
+                  "fontWeight": 650
+                },
+                "type": "text",
+                "w": 1148,
+                "x": 68,
+                "y": 42
+              },
+              {
+                "content": "阻尼越强，振幅衰减越快",
+                "h": 67,
+                "id": "title",
+                "style": {
+                  "color": "#F3F7FF",
+                  "fontSize": 41,
+                  "fontWeight": 710
+                },
+                "type": "text",
+                "w": 1152,
+                "x": 65,
+                "y": 82
+              },
+              {
+                "h": 2,
+                "id": "line",
+                "shape": "rect",
+                "style": {
+                  "bg": "#28425D",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 1144,
+                "x": 68,
+                "y": 167
+              },
+              {
+                "content": "向右为正，位移从平衡位置量起。",
+                "h": 48,
+                "id": "explain",
+                "style": {
+                  "color": "#AAC1D9",
+                  "fontSize": 22,
+                  "fontWeight": 520
+                },
+                "type": "text",
+                "w": 744,
+                "x": 68,
+                "y": 193
+              },
+              {
+                "h": 2,
+                "id": "rail",
+                "shape": "rect",
+                "style": {
+                  "bg": "#35506A",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 674,
+                "x": 88,
+                "y": 300
+              },
+              {
+                "h": 100,
+                "id": "rest",
+                "shape": "rect",
+                "style": {
+                  "bg": "#FFB85B",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 2,
+                "x": 470,
+                "y": 250
+              },
+              {
+                "h": 88,
+                "id": "anchor",
+                "shape": "rect",
+                "style": {
+                  "bg": "#9EB2CF",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 13,
+                "x": 84,
+                "y": 256
+              },
+              {
+                "h": 32,
+                "id": "coil",
+                "name": "弹簧",
+                "shape": "polyline",
+                "style": {
+                  "bg": "transparent",
+                  "border": "#95C3EE",
+                  "borderWidth": 4
+                },
+                "text": "",
+                "type": "shape",
+                "w": 564,
+                "x": 97,
+                "y": 284
+              },
+              {
+                "h": 54,
+                "id": "mass",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#65E8CE",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 54,
+                "x": 625,
+                "y": 273
+              },
+              {
+                "content": "平衡位置",
+                "h": 36,
+                "id": "label",
+                "style": {
+                  "color": "#FFC06A",
+                  "fontSize": 19,
+                  "fontWeight": 600
+                },
+                "type": "text",
+                "w": 232,
+                "x": 387,
+                "y": 351
+              },
+              {
+                "h": 210,
+                "id": "chart",
+                "shape": "rect",
+                "style": {
+                  "bg": "#11253B",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 709,
+                "x": 68,
+                "y": 412
+              },
+              {
+                "h": 2,
+                "id": "time",
+                "shape": "rect",
+                "style": {
+                  "bg": "#37587B",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 682,
+                "x": 81,
+                "y": 516
+              },
+              {
+                "h": 198,
+                "id": "trace",
+                "name": "x(t)",
+                "shape": "polyline",
+                "style": {
+                  "bg": "transparent",
+                  "border": "#65E8CE",
+                  "borderWidth": 3.5
+                },
+                "text": "",
+                "type": "shape",
+                "w": 680,
+                "x": 82,
+                "y": 418
+              },
+              {
+                "content": "x",
+                "h": 30,
+                "id": "vertical",
+                "style": {
+                  "color": "#B1C8E0",
+                  "fontSize": 19,
+                  "fontWeight": 500
+                },
+                "type": "text",
+                "w": 25,
+                "x": 40,
+                "y": 424
+              },
+              {
+                "content": "位移 x(t)",
+                "h": 38,
+                "id": "measure",
+                "style": {
+                  "color": "#ADC6DE",
+                  "fontSize": 19,
+                  "fontWeight": 500
+                },
+                "type": "text",
+                "w": 311,
+                "x": 70,
+                "y": 360
+              },
+              {
+                "content": "0 – 8 s",
+                "h": 38,
+                "id": "interval",
+                "style": {
+                  "color": "#ADC6DE",
+                  "fontSize": 19,
+                  "fontWeight": 500
+                },
+                "type": "text",
+                "w": 108,
+                "x": 695,
+                "y": 360
+              },
+              {
+                "h": 401,
+                "id": "aside",
+                "shape": "rect",
+                "style": {
+                  "bg": "#28425D",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 2,
+                "x": 808,
+                "y": 219
+              },
+              {
+                "content": "x″ + 2ζω x′ + ω²x = 0",
+                "h": 56,
+                "id": "formula",
+                "style": {
+                  "color": "#FFFFFF",
+                  "fontSize": 29,
+                  "fontWeight": 650
+                },
+                "type": "text",
+                "w": 366,
+                "x": 850,
+                "y": 222
+              },
+              {
+                "content": "初始位移为 180 px，初速度为零。",
+                "h": 96,
+                "id": "init",
+                "style": {
+                  "color": "#C4D7EC",
+                  "fontSize": 23,
+                  "fontWeight": 450
+                },
+                "type": "text",
+                "w": 351,
+                "x": 851,
+                "y": 300
+              },
+              {
+                "content": "调大阻尼比 ζ，观察接下来几个波峰的高度。",
+                "h": 112,
+                "id": "hint",
+                "style": {
+                  "color": "#FFCA7D",
+                  "fontSize": 24,
+                  "fontWeight": 600
+                },
+                "type": "text",
+                "w": 351,
+                "x": 851,
+                "y": 421
+              },
+              {
+                "content": "t = 0.00 s",
+                "h": 67,
+                "id": "meter",
+                "style": {
+                  "color": "#64E1C8",
+                  "fontSize": 18,
+                  "fontWeight": 550
+                },
+                "type": "text",
+                "w": 365,
+                "x": 852,
+                "y": 563
+              }
+            ]
+          },
+          "id": "aliasSlot_scene",
+          "instances": [
+            {
+              "componentId": "aliasSlot_model",
+              "id": "model",
+              "slots": {
+                "mass": "mass",
+                "meter": "meter",
+                "title": "title"
+              }
+            }
+          ],
+          "simulations": [
+            {
+              "anchor": {"x": 96, "y": 300},
+              "coilId": "coil",
+              "controls": [
+                {
+                  "property": "omega",
+                  "variableId": "omega"
+                },
+                {
+                  "property": "damping",
+                  "variableId": "damping"
+                }
+              ],
+              "durationMs": 8000,
+              "id": "oscillator",
+              "initial": {
+                "x": 180
+              },
+              "integrator": "rk4",
+              "kind": "spring",
+              "origin": {"x": 472, "y": 300},
+              "plotId": "trace",
+              "plotRange": 214,
+              "rate": 120,
+              "readoutId": "meter",
+              "seed": 23,
+              "stopsMs": [
+                4000,
+                8000
+              ],
+              "targetId": "mass",
+              "version": 1
+            }
+          ],
+          "steps": [
+            {
+              "id": "release",
+              "minDurationMs": 4000,
+              "ops": [],
+              "title": "释放质量块"
+            },
+            {
+              "id": "decay",
+              "minDurationMs": 4000,
+              "ops": [],
+              "title": "比较后续振幅"
+            }
+          ],
+          "variables": [
+            {
+              "id": "omega",
+              "initial": 4,
+              "type": "number"
+            },
+            {
+              "id": "damping",
+              "initial": 0.075,
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "schemaVersion": "2.0.0",
+      "sections": [
+        {
+          "id": "sec1",
+          "slideIds": [
+            "aliasSlot_page"
+          ],
+          "title": ""
+        }
+      ],
+      "slides": [
+        {
+          "background": "#0B1525",
+          "id": "aliasSlot_page",
+          "sceneId": "aliasSlot_scene",
+          "title": "阻尼越强，振幅衰减越快"
+        }
+      ],
+      "themes": [
+        {
+          "accent": "#2455b5",
+          "background": "#ffffff",
+          "chartColors": [
+            "#2455b5",
+            "#1c9980",
+            "#d88642",
+            "#9474b8",
+            "#629fc7"
+          ],
+          "id": "academic",
+          "radius": 12,
+          "shapeFill": "#D7E4FF",
+          "spacing": 24,
+          "styles": {
+            "*": {
+              "color": "#15273f",
+              "fontFamily": "system-ui",
+              "fontSize": 28,
+              "lineHeight": 1.35
+            },
+            "Annotation": {
+              "color": "#566a80",
+              "fontSize": 18,
+              "italic": true
+            },
+            "Body": {
+              "fontSize": 28
+            },
+            "Caption": {
+              "color": "#566a80",
+              "fontSize": 21
+            },
+            "Citation": {
+              "color": "#566a80",
+              "fontSize": 18
+            },
+            "Code": {
+              "fontFamily": "monospace",
+              "fontSize": 22
+            },
+            "Emphasis": {
+              "color": "#2455b5",
+              "fontSize": 31,
+              "fontWeight": 650
+            },
+            "Equation": {
+              "fontSize": 33
+            },
+            "Heading": {
+              "color": "#2455b5",
+              "fontSize": 35,
+              "fontWeight": 700
+            },
+            "Label": {
+              "color": "#2455b5",
+              "fontSize": 20,
+              "fontWeight": 600
+            },
+            "Subtitle": {
+              "color": "#566a80",
+              "fontSize": 32
+            },
+            "Title": {
+              "fontSize": 52,
+              "fontWeight": 700
+            }
+          },
+          "title": "academic"
+        }
+      ]
+    },
+    "en": {
+      "components": [
+        {
+          "atomic": false,
+          "fallback": {
+            "kind": "elements",
+            "stepId": ""
+          },
+          "family": "aliasSlot_model",
+          "id": "aliasSlot_model",
+          "name": "Damped oscillation",
+          "parameters": [
+            {
+              "animatable": false,
+              "bindings": [],
+              "default": 4,
+              "group": "Parameters",
+              "id": "omega",
+              "label": "Natural frequency",
+              "max": 8,
+              "min": 0.5,
+              "presenter": true,
+              "step": 0.25,
+              "type": "number",
+              "unit": "rad/s",
+              "variableId": "omega"
+            },
+            {
+              "animatable": false,
+              "bindings": [],
+              "default": 0.075,
+              "group": "Parameters",
+              "id": "damping",
+              "label": "Damping ratio",
+              "max": 0.9,
+              "min": 0,
+              "presenter": true,
+              "step": 0.025,
+              "type": "number",
+              "unit": "",
+              "variableId": "damping"
+            },
+            {
+              "bindings": [
+                {
+                  "property": "style.color",
+                  "slot": "title"
+                }
+              ],
+              "default": "#F3F7FF",
+              "id": "titleInk",
+              "label": "Title color",
+              "type": "color"
+            }
+          ],
+          "slots": [
+            "mass",
+            "meter",
+            "title"
+          ],
+          "version": 1
+        }
+      ],
+      "meta": {
+        "themeId": "academic",
+        "title": "Damping sets the rate of decay",
+        "x-defaultFont": "system-ui"
+      },
+      "scenes": [
+        {
+          "base": {
+            "elements": [
+              {
+                "content": "MECHANICS    /    DAMPED OSCILLATION",
+                "h": 33,
+                "id": "section",
+                "style": {
+                  "color": "#64E1C8",
+                  "fontSize": 19,
+                  "fontWeight": 650
+                },
+                "type": "text",
+                "w": 1148,
+                "x": 68,
+                "y": 42
+              },
+              {
+                "content": "Damping sets the rate of decay",
+                "h": 67,
+                "id": "title",
+                "style": {
+                  "color": "#F3F7FF",
+                  "fontSize": 41,
+                  "fontWeight": 710
+                },
+                "type": "text",
+                "w": 1152,
+                "x": 65,
+                "y": 82
+              },
+              {
+                "h": 2,
+                "id": "line",
+                "shape": "rect",
+                "style": {
+                  "bg": "#28425D",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 1144,
+                "x": 68,
+                "y": 167
+              },
+              {
+                "content": "Displacement is measured to the right from equilibrium.",
+                "h": 48,
+                "id": "explain",
+                "style": {
+                  "color": "#AAC1D9",
+                  "fontSize": 22,
+                  "fontWeight": 520
+                },
+                "type": "text",
+                "w": 744,
+                "x": 68,
+                "y": 193
+              },
+              {
+                "h": 2,
+                "id": "rail",
+                "shape": "rect",
+                "style": {
+                  "bg": "#35506A",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 674,
+                "x": 88,
+                "y": 300
+              },
+              {
+                "h": 100,
+                "id": "rest",
+                "shape": "rect",
+                "style": {
+                  "bg": "#FFB85B",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 2,
+                "x": 470,
+                "y": 250
+              },
+              {
+                "h": 88,
+                "id": "anchor",
+                "shape": "rect",
+                "style": {
+                  "bg": "#9EB2CF",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 13,
+                "x": 84,
+                "y": 256
+              },
+              {
+                "h": 32,
+                "id": "coil",
+                "name": "Spring",
+                "shape": "polyline",
+                "style": {
+                  "bg": "transparent",
+                  "border": "#95C3EE",
+                  "borderWidth": 4
+                },
+                "text": "",
+                "type": "shape",
+                "w": 564,
+                "x": 97,
+                "y": 284
+              },
+              {
+                "h": 54,
+                "id": "mass",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#65E8CE",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 54,
+                "x": 625,
+                "y": 273
+              },
+              {
+                "content": "Equilibrium",
+                "h": 36,
+                "id": "label",
+                "style": {
+                  "color": "#FFC06A",
+                  "fontSize": 19,
+                  "fontWeight": 600
+                },
+                "type": "text",
+                "w": 232,
+                "x": 387,
+                "y": 351
+              },
+              {
+                "h": 210,
+                "id": "chart",
+                "shape": "rect",
+                "style": {
+                  "bg": "#11253B",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 709,
+                "x": 68,
+                "y": 412
+              },
+              {
+                "h": 2,
+                "id": "time",
+                "shape": "rect",
+                "style": {
+                  "bg": "#37587B",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 682,
+                "x": 81,
+                "y": 516
+              },
+              {
+                "h": 198,
+                "id": "trace",
+                "name": "x(t)",
+                "shape": "polyline",
+                "style": {
+                  "bg": "transparent",
+                  "border": "#65E8CE",
+                  "borderWidth": 3.5
+                },
+                "text": "",
+                "type": "shape",
+                "w": 680,
+                "x": 82,
+                "y": 418
+              },
+              {
+                "content": "x",
+                "h": 30,
+                "id": "vertical",
+                "style": {
+                  "color": "#B1C8E0",
+                  "fontSize": 19,
+                  "fontWeight": 500
+                },
+                "type": "text",
+                "w": 25,
+                "x": 40,
+                "y": 424
+              },
+              {
+                "content": "Displacement x(t)",
+                "h": 38,
+                "id": "measure",
+                "style": {
+                  "color": "#ADC6DE",
+                  "fontSize": 19,
+                  "fontWeight": 500
+                },
+                "type": "text",
+                "w": 311,
+                "x": 70,
+                "y": 360
+              },
+              {
+                "content": "0 – 8 s",
+                "h": 38,
+                "id": "interval",
+                "style": {
+                  "color": "#ADC6DE",
+                  "fontSize": 19,
+                  "fontWeight": 500
+                },
+                "type": "text",
+                "w": 108,
+                "x": 695,
+                "y": 360
+              },
+              {
+                "h": 401,
+                "id": "aside",
+                "shape": "rect",
+                "style": {
+                  "bg": "#28425D",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 2,
+                "x": 808,
+                "y": 219
+              },
+              {
+                "content": "x″ + 2ζω x′ + ω²x = 0",
+                "h": 56,
+                "id": "formula",
+                "style": {
+                  "color": "#FFFFFF",
+                  "fontSize": 29,
+                  "fontWeight": 650
+                },
+                "type": "text",
+                "w": 366,
+                "x": 850,
+                "y": 222
+              },
+              {
+                "content": "The mass starts 180 px from equilibrium with zero velocity.",
+                "h": 96,
+                "id": "init",
+                "style": {
+                  "color": "#C4D7EC",
+                  "fontSize": 23,
+                  "fontWeight": 450
+                },
+                "type": "text",
+                "w": 351,
+                "x": 851,
+                "y": 300
+              },
+              {
+                "content": "Increase ζ and compare the next few peaks.",
+                "h": 112,
+                "id": "hint",
+                "style": {
+                  "color": "#FFCA7D",
+                  "fontSize": 24,
+                  "fontWeight": 600
+                },
+                "type": "text",
+                "w": 351,
+                "x": 851,
+                "y": 421
+              },
+              {
+                "content": "t = 0.00 s",
+                "h": 67,
+                "id": "meter",
+                "style": {
+                  "color": "#64E1C8",
+                  "fontSize": 18,
+                  "fontWeight": 550
+                },
+                "type": "text",
+                "w": 365,
+                "x": 852,
+                "y": 563
+              }
+            ]
+          },
+          "id": "aliasSlot_scene",
+          "instances": [
+            {
+              "componentId": "aliasSlot_model",
+              "id": "model",
+              "slots": {
+                "mass": "mass",
+                "meter": "meter",
+                "title": "title"
+              }
+            }
+          ],
+          "simulations": [
+            {
+              "anchor": {"x": 96, "y": 300},
+              "coilId": "coil",
+              "controls": [
+                {
+                  "property": "omega",
+                  "variableId": "omega"
+                },
+                {
+                  "property": "damping",
+                  "variableId": "damping"
+                }
+              ],
+              "durationMs": 8000,
+              "id": "oscillator",
+              "initial": {
+                "x": 180
+              },
+              "integrator": "rk4",
+              "kind": "spring",
+              "origin": {"x": 472, "y": 300},
+              "plotId": "trace",
+              "plotRange": 214,
+              "rate": 120,
+              "readoutId": "meter",
+              "seed": 23,
+              "stopsMs": [
+                4000,
+                8000
+              ],
+              "targetId": "mass",
+              "version": 1
+            }
+          ],
+          "steps": [
+            {
+              "id": "release",
+              "minDurationMs": 4000,
+              "ops": [],
+              "title": "Release the mass"
+            },
+            {
+              "id": "decay",
+              "minDurationMs": 4000,
+              "ops": [],
+              "title": "Compare later peaks"
+            }
+          ],
+          "variables": [
+            {
+              "id": "omega",
+              "initial": 4,
+              "type": "number"
+            },
+            {
+              "id": "damping",
+              "initial": 0.075,
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "schemaVersion": "2.0.0",
+      "sections": [
+        {
+          "id": "sec1",
+          "slideIds": [
+            "aliasSlot_page"
+          ],
+          "title": ""
+        }
+      ],
+      "slides": [
+        {
+          "background": "#0B1525",
+          "id": "aliasSlot_page",
+          "sceneId": "aliasSlot_scene",
+          "title": "Damping sets the rate of decay"
+        }
+      ],
+      "themes": [
+        {
+          "accent": "#2455b5",
+          "background": "#ffffff",
+          "chartColors": [
+            "#2455b5",
+            "#1c9980",
+            "#d88642",
+            "#9474b8",
+            "#629fc7"
+          ],
+          "id": "academic",
+          "radius": 12,
+          "shapeFill": "#D7E4FF",
+          "spacing": 24,
+          "styles": {
+            "*": {
+              "color": "#15273f",
+              "fontFamily": "system-ui",
+              "fontSize": 28,
+              "lineHeight": 1.35
+            },
+            "Annotation": {
+              "color": "#566a80",
+              "fontSize": 18,
+              "italic": true
+            },
+            "Body": {
+              "fontSize": 28
+            },
+            "Caption": {
+              "color": "#566a80",
+              "fontSize": 21
+            },
+            "Citation": {
+              "color": "#566a80",
+              "fontSize": 18
+            },
+            "Code": {
+              "fontFamily": "monospace",
+              "fontSize": 22
+            },
+            "Emphasis": {
+              "color": "#2455b5",
+              "fontSize": 31,
+              "fontWeight": 650
+            },
+            "Equation": {
+              "fontSize": 33
+            },
+            "Heading": {
+              "color": "#2455b5",
+              "fontSize": 35,
+              "fontWeight": 700
+            },
+            "Label": {
+              "color": "#2455b5",
+              "fontSize": 20,
+              "fontWeight": 600
+            },
+            "Subtitle": {
+              "color": "#566a80",
+              "fontSize": 32
+            },
+            "Title": {
+              "fontSize": 52,
+              "fontWeight": 700
+            }
+          },
+          "title": "academic"
+        }
+      ]
+    }
+  }
+}

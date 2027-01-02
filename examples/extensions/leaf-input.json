@@ -1,0 +1,18 @@
+{
+  "leaves": [
+    {
+      "id": "A",
+      "label": "A"
+    },
+    {
+      "id": "B",
+      "label": "B"
+    },
+    {
+      "id": "C",
+      "label": "C"
+    }
+  ],
+  "gap": 32,
+  "group_size": 2
+}

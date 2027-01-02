@@ -1,0 +1,80 @@
+{
+  "format": "rules.v1",
+  "result": {
+    "initial": {
+      "labels": [
+        {
+          "$each": "input.leaves",
+          "as": "leaf",
+          "template": {
+            "id": {
+              "$op": "concat",
+              "args": [
+                "leaf/",
+                {
+                  "$field": "leaf.id"
+                }
+              ]
+            },
+            "text": {
+              "$field": "leaf.label"
+            },
+            "x": 0,
+            "y": {
+              "$op": "mul",
+              "args": [
+                {
+                  "$field": "index"
+                },
+                {
+                  "$field": "input.gap"
+                }
+              ]
+            },
+            "visible": false
+          }
+        }
+      ]
+    },
+    "events": [
+      {
+        "$each": "input.leaves",
+        "as": "leaf",
+        "template": {
+          "id": {
+            "$op": "concat",
+            "args": [
+              "show/",
+              {
+                "$field": "leaf.id"
+              }
+            ]
+          },
+          "kind": "value.set",
+          "target": {
+            "entity": {
+              "$op": "concat",
+              "args": [
+                "leaf/",
+                {
+                  "$field": "leaf.id"
+                }
+              ]
+            },
+            "field": "visible"
+          },
+          "value": true,
+          "milestone": {
+            "$op": "concat",
+            "args": [
+              "show/",
+              {
+                "$field": "leaf.id"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

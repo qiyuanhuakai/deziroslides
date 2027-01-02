@@ -1,0 +1,51 @@
+{
+  "type": "object",
+  "properties": {
+    "leaves": {
+      "type": "array",
+      "uniqueBy": "id",
+      "minItems": 1,
+      "maxItems": 5000,
+      "title": "Leaf labels",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "key": true,
+            "maxLength": 84
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 512
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ]
+      }
+    },
+    "gap": {
+      "type": "number",
+      "default": 36,
+      "minimum": 0.1,
+      "maximum": 1500,
+      "unit": "px",
+      "title": "Line spacing"
+    },
+    "group_size": {
+      "type": "integer",
+      "default": 2,
+      "minimum": 1,
+      "maximum": 5000,
+      "title": "Labels per step"
+    }
+  },
+  "required": [
+    "leaves",
+    "gap",
+    "group_size"
+  ]
+}

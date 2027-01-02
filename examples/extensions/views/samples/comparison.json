@@ -1,0 +1,44 @@
+{
+  "source": "合成测量表",
+  "revision": "table-r1",
+  "threshold": 50,
+  "choose": "row01",
+  "next": "row04",
+  "rows": [
+    {
+      "id": "row01",
+      "label": "S1",
+      "x": 63,
+      "y": 34
+    },
+    {
+      "id": "row02",
+      "label": "S2",
+      "x": 22,
+      "y": 44
+    },
+    {
+      "id": "row03",
+      "label": "S3",
+      "x": 71
+    },
+    {
+      "id": "row04",
+      "label": "S4",
+      "x": 84,
+      "y": 79
+    },
+    {
+      "id": "row05",
+      "label": "S5",
+      "x": 38,
+      "y": 21
+    },
+    {
+      "id": "row06",
+      "label": "S6",
+      "x": 63,
+      "y": 66
+    }
+  ]
+}

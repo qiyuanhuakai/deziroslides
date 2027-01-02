@@ -1,0 +1,175 @@
+{
+  "type": "object",
+  "properties": {
+    "source": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 53
+    },
+    "revision": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 36,
+      "key": true
+    },
+    "lo": {
+      "type": "integer",
+      "minimum": -1000000,
+      "maximum": 1000000
+    },
+    "hi": {
+      "type": "integer",
+      "minimum": -1000000,
+      "maximum": 1000000
+    },
+    "from": {
+      "type": "integer",
+      "minimum": -1000000,
+      "maximum": 1000000
+    },
+    "to": {
+      "type": "integer",
+      "minimum": -1000000,
+      "maximum": 1000000
+    },
+    "pin": {
+      "type": "integer",
+      "minimum": -1000000,
+      "maximum": 1000000
+    },
+    "max": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100000000
+    },
+    "unit": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 6
+    },
+    "direction": {
+      "type": "integer",
+      "enum": [
+        -1,
+        1
+      ],
+      "default": 1
+    },
+    "bin": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 256
+    },
+    "lanes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 6
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "intervals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "key": true
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4
+          },
+          "first": {
+            "type": "integer",
+            "minimum": -1000000,
+            "maximum": 1000000
+          },
+          "last": {
+            "type": "integer",
+            "minimum": -1000000,
+            "maximum": 1000000
+          },
+          "direction": {
+            "type": "integer",
+            "enum": [
+              -1,
+              1
+            ],
+            "default": 1
+          },
+          "lane": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "first",
+          "last",
+          "direction",
+          "lane"
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 128,
+      "uniqueBy": "id"
+    },
+    "samples": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "key": true
+          },
+          "pos": {
+            "type": "integer",
+            "minimum": -1000000,
+            "maximum": 1000000
+          },
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000000
+          }
+        },
+        "required": [
+          "id",
+          "pos",
+          "value"
+        ]
+      },
+      "minItems": 8,
+      "maxItems": 8192,
+      "uniqueBy": "id"
+    }
+  },
+  "required": [
+    "source",
+    "revision",
+    "lo",
+    "hi",
+    "from",
+    "to",
+    "pin",
+    "max",
+    "unit",
+    "direction",
+    "bin",
+    "lanes",
+    "intervals",
+    "samples"
+  ]
+}

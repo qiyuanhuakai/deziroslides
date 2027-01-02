@@ -1,0 +1,76 @@
+{
+  "format": "dzsp",
+  "format_version": 1,
+  "id": "org.deziro.data-visualization",
+  "version": "1.1.0",
+  "display_name": {
+    "zh": "数据可视化",
+    "en": "Data visualization"
+  },
+  "license_file": "LICENSE",
+  "requires": {
+    "capabilities": []
+  },
+  "dependencies": [],
+  "exports": [
+    {
+      "id": "gridRule",
+      "kind": "example",
+      "path": "examples/gridRule.json",
+      "output": "dzs.example.v1",
+      "display_name": {
+        "zh": "以 10 为界分组，组内保持输入顺序",
+        "en": "Keep the order within each group"
+      },
+      "keywords": [
+        "gridRule",
+        "data-visualization"
+      ],
+      "portability": "portable"
+    },
+    {
+      "id": "threshold",
+      "kind": "component",
+      "path": "components/threshold.json",
+      "schema": "schemas/threshold.json",
+      "output": "events.v1",
+      "portability": "portable",
+      "playback": "threshold-view",
+      "keywords": [
+        "threshold",
+        "阈值",
+        "interactive"
+      ],
+      "display_name": {
+        "zh": "按阈值筛选数据点",
+        "en": "Filter points by threshold"
+      },
+      "description": "2, 5, 8 · ≥ 5",
+      "editable": [
+        "text",
+        "fill",
+        "x",
+        "y"
+      ]
+    },
+    {
+      "id": "threshold-view",
+      "kind": "handler",
+      "entry": "update",
+      "path": "play/threshold.lua",
+      "definition": "play/definition.json",
+      "output": "lua.playback.v1",
+      "requires": {
+        "capabilities": [
+          "lua.playback.v1"
+        ]
+      },
+      "portability": "portable",
+      "display_name": {
+        "zh": "实时调整筛选阈值",
+        "en": "Adjust the threshold during playback"
+      }
+    }
+  ],
+  "checksums": "checksums.json"
+}

@@ -1,0 +1,56 @@
+{
+  "format": "dzsp",
+  "format_version": 1,
+  "id": "org.deziro.bioinformatics",
+  "version": "1.0.0",
+  "display_name": {
+    "zh": "已有结果讲解",
+    "en": "Recorded results"
+  },
+  "license_file": "LICENSE",
+  "requires": {
+    "capabilities": [
+      "events.v1",
+      "grid.v1"
+    ]
+  },
+  "dependencies": [],
+  "exports": [
+    {
+      "id": "alignment",
+      "display_name": {
+        "zh": "对齐列与给定路径",
+        "en": "Aligned symbols and a recorded path"
+      },
+      "kind": "generator",
+      "path": "algorithms/alignment.lua",
+      "schema": "schemas/alignment.json",
+      "output": "events.v1",
+      "portability": "portable",
+      "keywords": [
+        "比对",
+        "矩阵",
+        "序列",
+        "alignment",
+        "path"
+      ],
+      "guide": "agent/alignment.md",
+      "editable": [
+        "text",
+        "fill",
+        "x",
+        "y"
+      ],
+      "entry": "generate",
+      "requires": {
+        "capabilities": [
+          "lua.generator.v1",
+          "events.v1",
+          "grid.v1"
+        ]
+      },
+      "sample": "samples/alignment.json"
+    }
+  ],
+  "checksums": "checksums.json"
+}

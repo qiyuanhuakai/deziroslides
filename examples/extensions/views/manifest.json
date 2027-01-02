@@ -1,0 +1,159 @@
+{
+  "format": "dzsp",
+  "format_version": 1,
+  "id": "org.deziro.views",
+  "version": "1.0.0",
+  "display_name": {
+    "zh": "图表讲解",
+    "en": "Explaining visuals"
+  },
+  "license_file": "LICENSE",
+  "requires": {
+    "capabilities": [
+      "events.v1"
+    ]
+  },
+  "dependencies": [],
+  "exports": [
+    {
+      "id": "graph",
+      "display_name": {
+        "zh": "路径拆分与合并",
+        "en": "Stable graph edits"
+      },
+      "kind": "generator",
+      "path": "algorithms/graph.lua",
+      "schema": "schemas/graph.json",
+      "output": "events.v1",
+      "portability": "portable",
+      "keywords": [
+        "路径拆分与合并",
+        "graph"
+      ],
+      "guide": "agent/notes.md",
+      "editable": [
+        "text",
+        "fill",
+        "x",
+        "y"
+      ],
+      "entry": "generate",
+      "requires": {
+        "capabilities": [
+          "lua.generator.v1",
+          "events.v1",
+          "relations.v1",
+          "tracks.v1"
+        ]
+      },
+      "sample": "samples/graph.json"
+    },
+    {
+      "id": "intervals",
+      "display_name": {
+        "zh": "区间与信号联动",
+        "en": "Linked intervals"
+      },
+      "kind": "generator",
+      "path": "algorithms/intervals.lua",
+      "schema": "schemas/intervals.json",
+      "output": "events.v1",
+      "portability": "portable",
+      "keywords": [
+        "区间与信号联动",
+        "intervals"
+      ],
+      "guide": "agent/notes.md",
+      "editable": [
+        "text",
+        "fill",
+        "x",
+        "y"
+      ],
+      "entry": "generate",
+      "requires": {
+        "capabilities": [
+          "lua.generator.v1",
+          "events.v1",
+          "batch.v1"
+        ]
+      },
+      "sample": "samples/intervals.json"
+    },
+    {
+      "id": "comparison",
+      "display_name": {
+        "zh": "同一组记录的两种视图",
+        "en": "Linked matrix and plot"
+      },
+      "kind": "generator",
+      "path": "algorithms/comparison.lua",
+      "schema": "schemas/comparison.json",
+      "output": "events.v1",
+      "portability": "portable",
+      "keywords": [
+        "同一组记录的两种视图",
+        "comparison"
+      ],
+      "guide": "agent/notes.md",
+      "editable": [
+        "text",
+        "fill",
+        "x",
+        "y"
+      ],
+      "entry": "generate",
+      "requires": {
+        "capabilities": [
+          "lua.generator.v1",
+          "events.v1",
+          "batch.v1",
+          "grid.v1"
+        ]
+      },
+      "sample": "samples/comparison.json"
+    },
+    {
+      "id": "figure",
+      "display_name": {
+        "zh": "原图与局部标注",
+        "en": "Figure details"
+      },
+      "kind": "generator",
+      "path": "algorithms/figure.lua",
+      "schema": "schemas/figure.json",
+      "output": "events.v1",
+      "portability": "portable",
+      "keywords": [
+        "原图与局部标注",
+        "figure"
+      ],
+      "guide": "agent/notes.md",
+      "editable": [
+        "text",
+        "fill",
+        "x",
+        "y"
+      ],
+      "entry": "generate",
+      "requires": {
+        "capabilities": [
+          "lua.generator.v1",
+          "events.v1",
+          "assets.v1",
+          "tracks.v1"
+        ]
+      },
+      "uses": [
+        {
+          "kind": "asset",
+          "path": "assets/table.png",
+          "license": "LicenseRef-MITNC-1.0",
+          "credit": "DeziroSlides | Original synthetic table-r1, view 0"
+        }
+      ],
+      "sample": "samples/figure.json"
+    }
+  ],
+  "checksums": "checksums.json"
+}
