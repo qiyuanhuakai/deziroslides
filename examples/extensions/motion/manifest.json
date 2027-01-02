@@ -1,0 +1,78 @@
+{
+  "format": "dzsp",
+  "format_version": 1,
+  "id": "org.deziro.motion",
+  "version": "1.0.0",
+  "display_name": {
+    "zh": "动态视觉",
+    "en": "Motion"
+  },
+  "license_file": "LICENSE",
+  "requires": {
+    "capabilities": []
+  },
+  "dependencies": [],
+  "exports": [
+    {
+      "id": "waves",
+      "kind": "example",
+      "path": "examples/waves.json",
+      "output": "dzs.example.v1",
+      "display_name": {
+        "zh": "同一组曲线可以承载不同速度的光流",
+        "en": "The same paths carry light at different speeds"
+      },
+      "keywords": [
+        "waves",
+        "motion"
+      ],
+      "portability": "portable"
+    },
+    {
+      "id": "contours",
+      "kind": "example",
+      "path": "examples/contours.json",
+      "output": "dzs.example.v1",
+      "display_name": {
+        "zh": "孔洞随轮廓变形，标注跟着笔尖移动",
+        "en": "A cutout morphs as a label follows the pen"
+      },
+      "keywords": [
+        "contours",
+        "motion"
+      ],
+      "portability": "portable"
+    },
+    {
+      "id": "layers",
+      "kind": "example",
+      "path": "examples/layers.json",
+      "output": "dzs.example.v1",
+      "display_name": {
+        "zh": "遮罩只限制光晕，保留完整路径",
+        "en": "Mask the glow, keep the path intact"
+      },
+      "keywords": [
+        "layers",
+        "motion"
+      ],
+      "portability": "portable"
+    },
+    {
+      "id": "gallery",
+      "kind": "example",
+      "path": "examples/gallery.json",
+      "output": "dzs.gallery.v1",
+      "display_name": {
+        "zh": "动态演示片段",
+        "en": "Motion examples"
+      },
+      "keywords": [
+        "gallery",
+        "motion"
+      ],
+      "portability": "portable"
+    }
+  ],
+  "checksums": "checksums.json"
+}

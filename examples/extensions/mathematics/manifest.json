@@ -1,0 +1,93 @@
+{
+  "format": "dzsp",
+  "format_version": 1,
+  "id": "org.deziro.mathematics",
+  "version": "1.0.0",
+  "display_name": {
+    "zh": "数学",
+    "en": "Mathematics"
+  },
+  "license_file": "LICENSE",
+  "requires": {
+    "capabilities": []
+  },
+  "dependencies": [],
+  "exports": [
+    {
+      "id": "sine",
+      "kind": "example",
+      "path": "examples/sine.json",
+      "output": "dzs.example.v1",
+      "display_name": {
+        "zh": "振幅决定波峰的高度，角频率决定周期",
+        "en": "Amplitude sets peak height, ω sets the period"
+      },
+      "keywords": [
+        "sine",
+        "mathematics"
+      ],
+      "portability": "portable"
+    },
+    {
+      "id": "linear",
+      "kind": "example",
+      "path": "examples/linear.json",
+      "output": "dzs.example.v1",
+      "display_name": {
+        "zh": "矩阵的两列给出两个基向量的去向",
+        "en": "Matrix columns show the images of e₁ and e₂"
+      },
+      "keywords": [
+        "linear",
+        "mathematics"
+      ],
+      "portability": "portable"
+    },
+    {
+      "id": "tangent",
+      "kind": "example",
+      "path": "examples/tangent.json",
+      "output": "dzs.example.v1",
+      "display_name": {
+        "zh": "两点逐渐靠近，割线趋近切线",
+        "en": "The secant approaches the tangent at P"
+      },
+      "keywords": [
+        "tangent",
+        "mathematics"
+      ],
+      "portability": "portable"
+    },
+    {
+      "id": "rearrange",
+      "kind": "example",
+      "path": "examples/rearrange.json",
+      "output": "dzs.example.v1",
+      "display_name": {
+        "zh": "两边同减常数，再除以系数",
+        "en": "Subtract 3 on both sides, then divide by 2"
+      },
+      "keywords": [
+        "rearrange",
+        "mathematics"
+      ],
+      "portability": "portable"
+    },
+    {
+      "id": "curve",
+      "kind": "example",
+      "path": "examples/curve.json",
+      "output": "dzs.example.v1",
+      "display_name": {
+        "zh": "系数 a 决定抛物线的开口",
+        "en": "The coefficient a changes the parabola"
+      },
+      "keywords": [
+        "curve",
+        "mathematics"
+      ],
+      "portability": "portable"
+    }
+  ],
+  "checksums": "checksums.json"
+}

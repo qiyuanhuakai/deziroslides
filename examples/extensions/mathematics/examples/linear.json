@@ -1,0 +1,2629 @@
+{
+  "format": "dzs.example.v1",
+  "locales": {
+    "zh": {
+      "components": [
+        {
+          "atomic": true,
+          "fallback": {
+            "kind": "elements",
+            "stepId": ""
+          },
+          "family": "aliasSlot_model",
+          "id": "aliasSlot_model",
+          "name": "线性变换",
+          "parameters": [
+            {
+              "animatable": false,
+              "bindings": [],
+              "default": 1.6,
+              "group": "第一列",
+              "id": "a11",
+              "label": "a₁₁",
+              "max": 2,
+              "min": -2,
+              "presenter": true,
+              "step": 0.1,
+              "type": "number",
+              "unit": "",
+              "variableId": "a11"
+            },
+            {
+              "animatable": false,
+              "bindings": [],
+              "default": 0.8,
+              "group": "第二列",
+              "id": "a12",
+              "label": "a₁₂",
+              "max": 2,
+              "min": -2,
+              "presenter": true,
+              "step": 0.1,
+              "type": "number",
+              "unit": "",
+              "variableId": "a12"
+            },
+            {
+              "animatable": false,
+              "bindings": [],
+              "default": 0.5,
+              "group": "第一列",
+              "id": "a21",
+              "label": "a₂₁",
+              "max": 2,
+              "min": -2,
+              "presenter": true,
+              "step": 0.1,
+              "type": "number",
+              "unit": "",
+              "variableId": "a21"
+            },
+            {
+              "animatable": false,
+              "bindings": [],
+              "default": 1.4,
+              "group": "第二列",
+              "id": "a22",
+              "label": "a₂₂",
+              "max": 2,
+              "min": -2,
+              "presenter": true,
+              "step": 0.1,
+              "type": "number",
+              "unit": "",
+              "variableId": "a22"
+            }
+          ],
+          "slots": [
+            "plot",
+            "grid",
+            "axes",
+            "lattice",
+            "u",
+            "uLabel",
+            "v",
+            "vLabel",
+            "a11Value",
+            "a12Value",
+            "a21Value",
+            "a22Value",
+            "e1",
+            "e2",
+            "det"
+          ],
+          "version": 1
+        }
+      ],
+      "meta": {
+        "themeId": "academic",
+        "title": "矩阵的两列给出两个基向量的去向",
+        "x-defaultFont": "system-ui"
+      },
+      "scenes": [
+        {
+          "base": {
+            "elements": [
+              {
+                "content": "线性代数    /    基向量",
+                "h": 33,
+                "id": "section",
+                "style": {
+                  "color": "#64E1C8",
+                  "fontSize": 19,
+                  "fontWeight": 650
+                },
+                "type": "text",
+                "w": 1148,
+                "x": 68,
+                "y": 42
+              },
+              {
+                "content": "矩阵的两列给出两个基向量的去向",
+                "h": 67,
+                "id": "title",
+                "style": {
+                  "color": "#F3F7FF",
+                  "fontSize": 41,
+                  "fontWeight": 710
+                },
+                "type": "text",
+                "w": 1152,
+                "x": 65,
+                "y": 82
+              },
+              {
+                "h": 2,
+                "id": "line",
+                "shape": "rect",
+                "style": {
+                  "bg": "#28425D",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 1144,
+                "x": 68,
+                "y": 167
+              },
+              {
+                "h": 437,
+                "id": "plot",
+                "name": "绘图区",
+                "shape": "rect",
+                "style": {
+                  "bg": "#101F34",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 665,
+                "x": 66,
+                "y": 209
+              },
+              {
+                "content": "部分区间无法可靠计算，已留空",
+                "h": 33,
+                "id": "unresolved",
+                "style": {
+                  "color": "#FFC169",
+                  "fontSize": 17,
+                  "fontWeight": 520
+                },
+                "type": "text",
+                "visible": false,
+                "w": 577,
+                "x": 640,
+                "y": 42
+              },
+              {
+                "h": 437,
+                "id": "grid",
+                "name": "网格",
+                "shape": "polyline",
+                "style": {
+                  "bg": "transparent",
+                  "border": "#223C58",
+                  "borderWidth": 1
+                },
+                "text": "",
+                "type": "shape",
+                "w": 665,
+                "x": 66,
+                "y": 209
+              },
+              {
+                "h": 437,
+                "id": "axes",
+                "name": "坐标轴",
+                "shape": "polyline",
+                "style": {
+                  "bg": "transparent",
+                  "border": "#6685A3",
+                  "borderWidth": 1.6
+                },
+                "text": "",
+                "type": "shape",
+                "w": 665,
+                "x": 66,
+                "y": 209
+              },
+              {
+                "h": 437,
+                "id": "lattice",
+                "name": "变换后的网格",
+                "shape": "polyline",
+                "style": {
+                  "bg": "transparent",
+                  "border": "#3D718C",
+                  "borderWidth": 1.75
+                },
+                "text": "",
+                "type": "shape",
+                "w": 665,
+                "x": 66,
+                "y": 209
+              },
+              {
+                "h": 437,
+                "id": "u",
+                "name": "e₁",
+                "shape": "polyline",
+                "style": {
+                  "bg": "transparent",
+                  "border": "#56E3C6",
+                  "borderWidth": 5
+                },
+                "text": "",
+                "type": "shape",
+                "w": 665,
+                "x": 66,
+                "y": 209
+              },
+              {
+                "content": "Ae₁",
+                "h": 36,
+                "id": "uLabel",
+                "style": {
+                  "color": "#56E3C6",
+                  "fontSize": 23,
+                  "fontWeight": 620
+                },
+                "type": "text",
+                "w": 70,
+                "x": 0,
+                "y": 0
+              },
+              {
+                "h": 437,
+                "id": "v",
+                "name": "e₂",
+                "shape": "polyline",
+                "style": {
+                  "bg": "transparent",
+                  "border": "#FFBF73",
+                  "borderWidth": 5
+                },
+                "text": "",
+                "type": "shape",
+                "w": 665,
+                "x": 66,
+                "y": 209
+              },
+              {
+                "content": "Ae₂",
+                "h": 36,
+                "id": "vLabel",
+                "style": {
+                  "color": "#FFBF73",
+                  "fontSize": 23,
+                  "fontWeight": 620
+                },
+                "type": "text",
+                "w": 70,
+                "x": 0,
+                "y": 0
+              },
+              {
+                "content": "当前变换",
+                "h": 44,
+                "id": "subtitle",
+                "style": {
+                  "color": "#AEC7DF",
+                  "fontSize": 23,
+                  "fontWeight": 570
+                },
+                "type": "text",
+                "w": 409,
+                "x": 803,
+                "y": 205
+              },
+              {
+                "content": "A  =",
+                "h": 68,
+                "id": "operator",
+                "style": {
+                  "color": "#F3F7FF",
+                  "fontSize": 39,
+                  "fontWeight": 630
+                },
+                "type": "text",
+                "w": 126,
+                "x": 802,
+                "y": 306
+              },
+              {
+                "h": 155,
+                "id": "bracket0",
+                "shape": "rect",
+                "style": {
+                  "bg": "#AEC7DF",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 4,
+                "x": 926,
+                "y": 262
+              },
+              {
+                "h": 4,
+                "id": "bar00",
+                "shape": "rect",
+                "style": {
+                  "bg": "#AEC7DF",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 18,
+                "x": 926,
+                "y": 262
+              },
+              {
+                "h": 4,
+                "id": "bar01",
+                "shape": "rect",
+                "style": {
+                  "bg": "#AEC7DF",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 18,
+                "x": 926,
+                "y": 413
+              },
+              {
+                "h": 142,
+                "id": "column0",
+                "opacity": 0.09,
+                "shape": "rect",
+                "style": {
+                  "bg": "#56E3C6",
+                  "borderWidth": 0,
+                  "radius": 8
+                },
+                "text": "",
+                "type": "shape",
+                "w": 107,
+                "x": 943,
+                "y": 269
+              },
+              {
+                "h": 155,
+                "id": "bracket1",
+                "shape": "rect",
+                "style": {
+                  "bg": "#AEC7DF",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 4,
+                "x": 1180,
+                "y": 262
+              },
+              {
+                "h": 4,
+                "id": "bar10",
+                "shape": "rect",
+                "style": {
+                  "bg": "#AEC7DF",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 18,
+                "x": 1166,
+                "y": 262
+              },
+              {
+                "h": 4,
+                "id": "bar11",
+                "shape": "rect",
+                "style": {
+                  "bg": "#AEC7DF",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 18,
+                "x": 1166,
+                "y": 413
+              },
+              {
+                "h": 142,
+                "id": "column1",
+                "opacity": 0.09,
+                "shape": "rect",
+                "style": {
+                  "bg": "#FFBF73",
+                  "borderWidth": 0,
+                  "radius": 8
+                },
+                "text": "",
+                "type": "shape",
+                "w": 107,
+                "x": 1058,
+                "y": 269
+              },
+              {
+                "content": "0.0",
+                "h": 58,
+                "id": "a11Value",
+                "style": {
+                  "color": "#56E3C6",
+                  "fontSize": 33,
+                  "fontWeight": 620,
+                  "textAlign": "center"
+                },
+                "type": "text",
+                "w": 101,
+                "x": 946,
+                "y": 278
+              },
+              {
+                "content": "0.0",
+                "h": 58,
+                "id": "a12Value",
+                "style": {
+                  "color": "#FFBF73",
+                  "fontSize": 33,
+                  "fontWeight": 620,
+                  "textAlign": "center"
+                },
+                "type": "text",
+                "w": 101,
+                "x": 1061,
+                "y": 278
+              },
+              {
+                "content": "0.0",
+                "h": 58,
+                "id": "a21Value",
+                "style": {
+                  "color": "#56E3C6",
+                  "fontSize": 33,
+                  "fontWeight": 620,
+                  "textAlign": "center"
+                },
+                "type": "text",
+                "w": 101,
+                "x": 946,
+                "y": 345
+              },
+              {
+                "content": "0.0",
+                "h": 58,
+                "id": "a22Value",
+                "style": {
+                  "color": "#FFBF73",
+                  "fontSize": 33,
+                  "fontWeight": 620,
+                  "textAlign": "center"
+                },
+                "type": "text",
+                "w": 101,
+                "x": 1061,
+                "y": 345
+              },
+              {
+                "h": 2,
+                "id": "divider",
+                "shape": "rect",
+                "style": {
+                  "bg": "#2B425F",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 394,
+                "x": 805,
+                "y": 454
+              },
+              {
+                "content": "Ae₁",
+                "h": 50,
+                "id": "e1",
+                "style": {
+                  "color": "#56E3C6",
+                  "fontSize": 27,
+                  "fontWeight": 620
+                },
+                "type": "text",
+                "w": 408,
+                "x": 804,
+                "y": 476
+              },
+              {
+                "content": "Ae₂",
+                "h": 50,
+                "id": "e2",
+                "style": {
+                  "color": "#FFBF73",
+                  "fontSize": 27,
+                  "fontWeight": 620
+                },
+                "type": "text",
+                "w": 408,
+                "x": 804,
+                "y": 531
+              },
+              {
+                "content": "det A = 1.00",
+                "h": 48,
+                "id": "det",
+                "style": {
+                  "color": "#AEC7DF",
+                  "fontSize": 23,
+                  "fontWeight": 620
+                },
+                "type": "text",
+                "w": 419,
+                "x": 804,
+                "y": 598
+              }
+            ]
+          },
+          "bindings": [
+            {
+              "expr": {
+                "args": [
+                  {
+                    "args": [
+                      {
+                        "args": [
+                          {
+                            "var": "a11"
+                          },
+                          1.6
+                        ],
+                        "op": "ne"
+                      },
+                      {
+                        "args": [
+                          {
+                            "var": "a21"
+                          },
+                          0.5
+                        ],
+                        "op": "ne"
+                      }
+                    ],
+                    "op": "or"
+                  },
+                  0.26,
+                  0.09
+                ],
+                "op": "if"
+              },
+              "property": "opacity",
+              "targetId": "column0"
+            },
+            {
+              "expr": {
+                "args": [
+                  {
+                    "args": [
+                      {
+                        "args": [
+                          {
+                            "var": "a12"
+                          },
+                          0.8
+                        ],
+                        "op": "ne"
+                      },
+                      {
+                        "args": [
+                          {
+                            "var": "a22"
+                          },
+                          1.4
+                        ],
+                        "op": "ne"
+                      }
+                    ],
+                    "op": "or"
+                  },
+                  0.26,
+                  0.09
+                ],
+                "op": "if"
+              },
+              "property": "opacity",
+              "targetId": "column1"
+            }
+          ],
+          "diagrams": [
+            {
+              "frameId": "plot",
+              "id": "figure",
+              "items": [
+                {
+                  "id": "grid",
+                  "kind": "grid",
+                  "targetId": "grid",
+                  "transform": false,
+                  "xStep": 1,
+                  "yStep": 1
+                },
+                {
+                  "id": "axes",
+                  "kind": "axes",
+                  "targetId": "axes",
+                  "transform": false,
+                  "xStep": 1,
+                  "yStep": 1
+                },
+                {
+                  "id": "lattice",
+                  "kind": "grid",
+                  "targetId": "lattice",
+                  "xStep": 1,
+                  "yStep": 1
+                },
+                {
+                  "id": "u",
+                  "kind": "vector",
+                  "targetId": "u",
+                  "x": 1,
+                  "y": 0
+                },
+                {
+                  "anchorId": "u",
+                  "id": "uLabel",
+                  "kind": "readout",
+                  "offsetX": 14,
+                  "offsetY": -18,
+                  "slots": [],
+                  "targetId": "uLabel",
+                  "template": "Ae₁"
+                },
+                {
+                  "id": "v",
+                  "kind": "vector",
+                  "targetId": "v",
+                  "x": 0,
+                  "y": 1
+                },
+                {
+                  "anchorId": "v",
+                  "id": "vLabel",
+                  "kind": "readout",
+                  "offsetX": -23,
+                  "offsetY": -46,
+                  "slots": [],
+                  "targetId": "vLabel",
+                  "template": "Ae₂"
+                },
+                {
+                  "id": "a11Value",
+                  "kind": "readout",
+                  "slots": [
+                    {
+                      "digits": 2,
+                      "expr": {
+                        "args": [
+                          1,
+                          {
+                            "args": [
+                              {
+                                "time": "progress"
+                              },
+                              {
+                                "args": [
+                                  {
+                                    "var": "a11"
+                                  },
+                                  1
+                                ],
+                                "op": "sub"
+                              }
+                            ],
+                            "op": "mul"
+                          }
+                        ],
+                        "op": "add"
+                      },
+                      "name": "value"
+                    }
+                  ],
+                  "targetId": "a11Value",
+                  "template": "{{value}}"
+                },
+                {
+                  "id": "a12Value",
+                  "kind": "readout",
+                  "slots": [
+                    {
+                      "digits": 2,
+                      "expr": {
+                        "args": [
+                          0,
+                          {
+                            "args": [
+                              {
+                                "time": "progress"
+                              },
+                              {
+                                "args": [
+                                  {
+                                    "var": "a12"
+                                  },
+                                  0
+                                ],
+                                "op": "sub"
+                              }
+                            ],
+                            "op": "mul"
+                          }
+                        ],
+                        "op": "add"
+                      },
+                      "name": "value"
+                    }
+                  ],
+                  "targetId": "a12Value",
+                  "template": "{{value}}"
+                },
+                {
+                  "id": "a21Value",
+                  "kind": "readout",
+                  "slots": [
+                    {
+                      "digits": 2,
+                      "expr": {
+                        "args": [
+                          0,
+                          {
+                            "args": [
+                              {
+                                "time": "progress"
+                              },
+                              {
+                                "args": [
+                                  {
+                                    "var": "a21"
+                                  },
+                                  0
+                                ],
+                                "op": "sub"
+                              }
+                            ],
+                            "op": "mul"
+                          }
+                        ],
+                        "op": "add"
+                      },
+                      "name": "value"
+                    }
+                  ],
+                  "targetId": "a21Value",
+                  "template": "{{value}}"
+                },
+                {
+                  "id": "a22Value",
+                  "kind": "readout",
+                  "slots": [
+                    {
+                      "digits": 2,
+                      "expr": {
+                        "args": [
+                          1,
+                          {
+                            "args": [
+                              {
+                                "time": "progress"
+                              },
+                              {
+                                "args": [
+                                  {
+                                    "var": "a22"
+                                  },
+                                  1
+                                ],
+                                "op": "sub"
+                              }
+                            ],
+                            "op": "mul"
+                          }
+                        ],
+                        "op": "add"
+                      },
+                      "name": "value"
+                    }
+                  ],
+                  "targetId": "a22Value",
+                  "template": "{{value}}"
+                },
+                {
+                  "id": "e1",
+                  "kind": "readout",
+                  "slots": [
+                    {
+                      "digits": 2,
+                      "expr": {
+                        "args": [
+                          1,
+                          {
+                            "args": [
+                              {
+                                "time": "progress"
+                              },
+                              {
+                                "args": [
+                                  {
+                                    "var": "a11"
+                                  },
+                                  1
+                                ],
+                                "op": "sub"
+                              }
+                            ],
+                            "op": "mul"
+                          }
+                        ],
+                        "op": "add"
+                      },
+                      "name": "x"
+                    },
+                    {
+                      "digits": 2,
+                      "expr": {
+                        "args": [
+                          0,
+                          {
+                            "args": [
+                              {
+                                "time": "progress"
+                              },
+                              {
+                                "args": [
+                                  {
+                                    "var": "a21"
+                                  },
+                                  0
+                                ],
+                                "op": "sub"
+                              }
+                            ],
+                            "op": "mul"
+                          }
+                        ],
+                        "op": "add"
+                      },
+                      "name": "y"
+                    }
+                  ],
+                  "targetId": "e1",
+                  "template": "Ae₁  =  ({{x}},  {{y}})"
+                },
+                {
+                  "id": "e2",
+                  "kind": "readout",
+                  "slots": [
+                    {
+                      "digits": 2,
+                      "expr": {
+                        "args": [
+                          0,
+                          {
+                            "args": [
+                              {
+                                "time": "progress"
+                              },
+                              {
+                                "args": [
+                                  {
+                                    "var": "a12"
+                                  },
+                                  0
+                                ],
+                                "op": "sub"
+                              }
+                            ],
+                            "op": "mul"
+                          }
+                        ],
+                        "op": "add"
+                      },
+                      "name": "x"
+                    },
+                    {
+                      "digits": 2,
+                      "expr": {
+                        "args": [
+                          1,
+                          {
+                            "args": [
+                              {
+                                "time": "progress"
+                              },
+                              {
+                                "args": [
+                                  {
+                                    "var": "a22"
+                                  },
+                                  1
+                                ],
+                                "op": "sub"
+                              }
+                            ],
+                            "op": "mul"
+                          }
+                        ],
+                        "op": "add"
+                      },
+                      "name": "y"
+                    }
+                  ],
+                  "targetId": "e2",
+                  "template": "Ae₂  =  ({{x}},  {{y}})"
+                },
+                {
+                  "id": "det",
+                  "kind": "readout",
+                  "slots": [
+                    {
+                      "digits": 2,
+                      "expr": {
+                        "args": [
+                          {
+                            "args": [
+                              {
+                                "args": [
+                                  1,
+                                  {
+                                    "args": [
+                                      {
+                                        "time": "progress"
+                                      },
+                                      {
+                                        "args": [
+                                          {
+                                            "var": "a11"
+                                          },
+                                          1
+                                        ],
+                                        "op": "sub"
+                                      }
+                                    ],
+                                    "op": "mul"
+                                  }
+                                ],
+                                "op": "add"
+                              },
+                              {
+                                "args": [
+                                  1,
+                                  {
+                                    "args": [
+                                      {
+                                        "time": "progress"
+                                      },
+                                      {
+                                        "args": [
+                                          {
+                                            "var": "a22"
+                                          },
+                                          1
+                                        ],
+                                        "op": "sub"
+                                      }
+                                    ],
+                                    "op": "mul"
+                                  }
+                                ],
+                                "op": "add"
+                              }
+                            ],
+                            "op": "mul"
+                          },
+                          {
+                            "args": [
+                              {
+                                "args": [
+                                  0,
+                                  {
+                                    "args": [
+                                      {
+                                        "time": "progress"
+                                      },
+                                      {
+                                        "args": [
+                                          {
+                                            "var": "a12"
+                                          },
+                                          0
+                                        ],
+                                        "op": "sub"
+                                      }
+                                    ],
+                                    "op": "mul"
+                                  }
+                                ],
+                                "op": "add"
+                              },
+                              {
+                                "args": [
+                                  0,
+                                  {
+                                    "args": [
+                                      {
+                                        "time": "progress"
+                                      },
+                                      {
+                                        "args": [
+                                          {
+                                            "var": "a21"
+                                          },
+                                          0
+                                        ],
+                                        "op": "sub"
+                                      }
+                                    ],
+                                    "op": "mul"
+                                  }
+                                ],
+                                "op": "add"
+                              }
+                            ],
+                            "op": "mul"
+                          }
+                        ],
+                        "op": "sub"
+                      },
+                      "name": "det"
+                    }
+                  ],
+                  "targetId": "det",
+                  "template": "det A  =  {{det}}"
+                }
+              ],
+              "matrix": [
+                {
+                  "args": [
+                    1,
+                    {
+                      "args": [
+                        {
+                          "time": "progress"
+                        },
+                        {
+                          "args": [
+                            {
+                              "var": "a11"
+                            },
+                            1
+                          ],
+                          "op": "sub"
+                        }
+                      ],
+                      "op": "mul"
+                    }
+                  ],
+                  "op": "add"
+                },
+                {
+                  "args": [
+                    0,
+                    {
+                      "args": [
+                        {
+                          "time": "progress"
+                        },
+                        {
+                          "args": [
+                            {
+                              "var": "a12"
+                            },
+                            0
+                          ],
+                          "op": "sub"
+                        }
+                      ],
+                      "op": "mul"
+                    }
+                  ],
+                  "op": "add"
+                },
+                {
+                  "args": [
+                    0,
+                    {
+                      "args": [
+                        {
+                          "time": "progress"
+                        },
+                        {
+                          "args": [
+                            {
+                              "var": "a21"
+                            },
+                            0
+                          ],
+                          "op": "sub"
+                        }
+                      ],
+                      "op": "mul"
+                    }
+                  ],
+                  "op": "add"
+                },
+                {
+                  "args": [
+                    1,
+                    {
+                      "args": [
+                        {
+                          "time": "progress"
+                        },
+                        {
+                          "args": [
+                            {
+                              "var": "a22"
+                            },
+                            1
+                          ],
+                          "op": "sub"
+                        }
+                      ],
+                      "op": "mul"
+                    }
+                  ],
+                  "op": "add"
+                }
+              ],
+              "warningId": "unresolved",
+              "xRange": [
+                -3.5,
+                3.5
+              ],
+              "yRange": [
+                -2.3,
+                2.3
+              ]
+            }
+          ],
+          "id": "aliasSlot_scene",
+          "instances": [
+            {
+              "componentId": "aliasSlot_model",
+              "id": "model",
+              "slots": {
+                "a11Value": "a11Value",
+                "a12Value": "a12Value",
+                "a21Value": "a21Value",
+                "a22Value": "a22Value",
+                "axes": "axes",
+                "det": "det",
+                "e1": "e1",
+                "e2": "e2",
+                "grid": "grid",
+                "lattice": "lattice",
+                "plot": "plot",
+                "u": "u",
+                "uLabel": "uLabel",
+                "v": "v",
+                "vLabel": "vLabel"
+              }
+            }
+          ],
+          "steps": [
+            {
+              "id": "transform",
+              "minDurationMs": 3600,
+              "ops": [],
+              "title": "从单位矩阵变换到目标矩阵"
+            }
+          ],
+          "variables": [
+            {
+              "id": "a11",
+              "initial": 1.6,
+              "type": "number"
+            },
+            {
+              "id": "a12",
+              "initial": 0.8,
+              "type": "number"
+            },
+            {
+              "id": "a21",
+              "initial": 0.5,
+              "type": "number"
+            },
+            {
+              "id": "a22",
+              "initial": 1.4,
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "schemaVersion": "2.0.0",
+      "sections": [
+        {
+          "id": "sec1",
+          "slideIds": [
+            "aliasSlot_page"
+          ],
+          "title": ""
+        }
+      ],
+      "slides": [
+        {
+          "background": "#0B1525",
+          "id": "aliasSlot_page",
+          "sceneId": "aliasSlot_scene",
+          "title": "矩阵的两列给出两个基向量的去向"
+        }
+      ],
+      "themes": [
+        {
+          "accent": "#2455b5",
+          "background": "#ffffff",
+          "chartColors": [
+            "#2455b5",
+            "#1c9980",
+            "#d88642",
+            "#9474b8",
+            "#629fc7"
+          ],
+          "id": "academic",
+          "radius": 12,
+          "shapeFill": "#D7E4FF",
+          "spacing": 24,
+          "styles": {
+            "*": {
+              "color": "#15273f",
+              "fontFamily": "system-ui",
+              "fontSize": 28,
+              "lineHeight": 1.35
+            },
+            "Annotation": {
+              "color": "#566a80",
+              "fontSize": 18,
+              "italic": true
+            },
+            "Body": {
+              "fontSize": 28
+            },
+            "Caption": {
+              "color": "#566a80",
+              "fontSize": 21
+            },
+            "Citation": {
+              "color": "#566a80",
+              "fontSize": 18
+            },
+            "Code": {
+              "fontFamily": "monospace",
+              "fontSize": 22
+            },
+            "Emphasis": {
+              "color": "#2455b5",
+              "fontSize": 31,
+              "fontWeight": 650
+            },
+            "Equation": {
+              "fontSize": 33
+            },
+            "Heading": {
+              "color": "#2455b5",
+              "fontSize": 35,
+              "fontWeight": 700
+            },
+            "Label": {
+              "color": "#2455b5",
+              "fontSize": 20,
+              "fontWeight": 600
+            },
+            "Subtitle": {
+              "color": "#566a80",
+              "fontSize": 32
+            },
+            "Title": {
+              "fontSize": 52,
+              "fontWeight": 700
+            }
+          },
+          "title": "academic"
+        }
+      ]
+    },
+    "en": {
+      "components": [
+        {
+          "atomic": true,
+          "fallback": {
+            "kind": "elements",
+            "stepId": ""
+          },
+          "family": "aliasSlot_model",
+          "id": "aliasSlot_model",
+          "name": "Linear transformation",
+          "parameters": [
+            {
+              "animatable": false,
+              "bindings": [],
+              "default": 1.6,
+              "group": "First column",
+              "id": "a11",
+              "label": "a₁₁",
+              "max": 2,
+              "min": -2,
+              "presenter": true,
+              "step": 0.1,
+              "type": "number",
+              "unit": "",
+              "variableId": "a11"
+            },
+            {
+              "animatable": false,
+              "bindings": [],
+              "default": 0.8,
+              "group": "Second column",
+              "id": "a12",
+              "label": "a₁₂",
+              "max": 2,
+              "min": -2,
+              "presenter": true,
+              "step": 0.1,
+              "type": "number",
+              "unit": "",
+              "variableId": "a12"
+            },
+            {
+              "animatable": false,
+              "bindings": [],
+              "default": 0.5,
+              "group": "First column",
+              "id": "a21",
+              "label": "a₂₁",
+              "max": 2,
+              "min": -2,
+              "presenter": true,
+              "step": 0.1,
+              "type": "number",
+              "unit": "",
+              "variableId": "a21"
+            },
+            {
+              "animatable": false,
+              "bindings": [],
+              "default": 1.4,
+              "group": "Second column",
+              "id": "a22",
+              "label": "a₂₂",
+              "max": 2,
+              "min": -2,
+              "presenter": true,
+              "step": 0.1,
+              "type": "number",
+              "unit": "",
+              "variableId": "a22"
+            }
+          ],
+          "slots": [
+            "plot",
+            "grid",
+            "axes",
+            "lattice",
+            "u",
+            "uLabel",
+            "v",
+            "vLabel",
+            "a11Value",
+            "a12Value",
+            "a21Value",
+            "a22Value",
+            "e1",
+            "e2",
+            "det"
+          ],
+          "version": 1
+        }
+      ],
+      "meta": {
+        "themeId": "academic",
+        "title": "Matrix columns show the images of e₁ and e₂",
+        "x-defaultFont": "system-ui"
+      },
+      "scenes": [
+        {
+          "base": {
+            "elements": [
+              {
+                "content": "LINEAR ALGEBRA    /    BASIS VECTORS",
+                "h": 33,
+                "id": "section",
+                "style": {
+                  "color": "#64E1C8",
+                  "fontSize": 19,
+                  "fontWeight": 650
+                },
+                "type": "text",
+                "w": 1148,
+                "x": 68,
+                "y": 42
+              },
+              {
+                "content": "Matrix columns show the images of e₁ and e₂",
+                "h": 67,
+                "id": "title",
+                "style": {
+                  "color": "#F3F7FF",
+                  "fontSize": 41,
+                  "fontWeight": 710
+                },
+                "type": "text",
+                "w": 1152,
+                "x": 65,
+                "y": 82
+              },
+              {
+                "h": 2,
+                "id": "line",
+                "shape": "rect",
+                "style": {
+                  "bg": "#28425D",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 1144,
+                "x": 68,
+                "y": 167
+              },
+              {
+                "h": 437,
+                "id": "plot",
+                "name": "Plot region",
+                "shape": "rect",
+                "style": {
+                  "bg": "#101F34",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 665,
+                "x": 66,
+                "y": 209
+              },
+              {
+                "content": "Uncertain or undefined intervals are omitted",
+                "h": 33,
+                "id": "unresolved",
+                "style": {
+                  "color": "#FFC169",
+                  "fontSize": 17,
+                  "fontWeight": 520
+                },
+                "type": "text",
+                "visible": false,
+                "w": 577,
+                "x": 640,
+                "y": 42
+              },
+              {
+                "h": 437,
+                "id": "grid",
+                "name": "Grid",
+                "shape": "polyline",
+                "style": {
+                  "bg": "transparent",
+                  "border": "#223C58",
+                  "borderWidth": 1
+                },
+                "text": "",
+                "type": "shape",
+                "w": 665,
+                "x": 66,
+                "y": 209
+              },
+              {
+                "h": 437,
+                "id": "axes",
+                "name": "Axes",
+                "shape": "polyline",
+                "style": {
+                  "bg": "transparent",
+                  "border": "#6685A3",
+                  "borderWidth": 1.6
+                },
+                "text": "",
+                "type": "shape",
+                "w": 665,
+                "x": 66,
+                "y": 209
+              },
+              {
+                "h": 437,
+                "id": "lattice",
+                "name": "Transformed grid",
+                "shape": "polyline",
+                "style": {
+                  "bg": "transparent",
+                  "border": "#3D718C",
+                  "borderWidth": 1.75
+                },
+                "text": "",
+                "type": "shape",
+                "w": 665,
+                "x": 66,
+                "y": 209
+              },
+              {
+                "h": 437,
+                "id": "u",
+                "name": "e₁",
+                "shape": "polyline",
+                "style": {
+                  "bg": "transparent",
+                  "border": "#56E3C6",
+                  "borderWidth": 5
+                },
+                "text": "",
+                "type": "shape",
+                "w": 665,
+                "x": 66,
+                "y": 209
+              },
+              {
+                "content": "Ae₁",
+                "h": 36,
+                "id": "uLabel",
+                "style": {
+                  "color": "#56E3C6",
+                  "fontSize": 23,
+                  "fontWeight": 620
+                },
+                "type": "text",
+                "w": 70,
+                "x": 0,
+                "y": 0
+              },
+              {
+                "h": 437,
+                "id": "v",
+                "name": "e₂",
+                "shape": "polyline",
+                "style": {
+                  "bg": "transparent",
+                  "border": "#FFBF73",
+                  "borderWidth": 5
+                },
+                "text": "",
+                "type": "shape",
+                "w": 665,
+                "x": 66,
+                "y": 209
+              },
+              {
+                "content": "Ae₂",
+                "h": 36,
+                "id": "vLabel",
+                "style": {
+                  "color": "#FFBF73",
+                  "fontSize": 23,
+                  "fontWeight": 620
+                },
+                "type": "text",
+                "w": 70,
+                "x": 0,
+                "y": 0
+              },
+              {
+                "content": "Current transform",
+                "h": 44,
+                "id": "subtitle",
+                "style": {
+                  "color": "#AEC7DF",
+                  "fontSize": 23,
+                  "fontWeight": 570
+                },
+                "type": "text",
+                "w": 409,
+                "x": 803,
+                "y": 205
+              },
+              {
+                "content": "A  =",
+                "h": 68,
+                "id": "operator",
+                "style": {
+                  "color": "#F3F7FF",
+                  "fontSize": 39,
+                  "fontWeight": 630
+                },
+                "type": "text",
+                "w": 126,
+                "x": 802,
+                "y": 306
+              },
+              {
+                "h": 155,
+                "id": "bracket0",
+                "shape": "rect",
+                "style": {
+                  "bg": "#AEC7DF",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 4,
+                "x": 926,
+                "y": 262
+              },
+              {
+                "h": 4,
+                "id": "bar00",
+                "shape": "rect",
+                "style": {
+                  "bg": "#AEC7DF",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 18,
+                "x": 926,
+                "y": 262
+              },
+              {
+                "h": 4,
+                "id": "bar01",
+                "shape": "rect",
+                "style": {
+                  "bg": "#AEC7DF",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 18,
+                "x": 926,
+                "y": 413
+              },
+              {
+                "h": 142,
+                "id": "column0",
+                "opacity": 0.09,
+                "shape": "rect",
+                "style": {
+                  "bg": "#56E3C6",
+                  "borderWidth": 0,
+                  "radius": 8
+                },
+                "text": "",
+                "type": "shape",
+                "w": 107,
+                "x": 943,
+                "y": 269
+              },
+              {
+                "h": 155,
+                "id": "bracket1",
+                "shape": "rect",
+                "style": {
+                  "bg": "#AEC7DF",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 4,
+                "x": 1180,
+                "y": 262
+              },
+              {
+                "h": 4,
+                "id": "bar10",
+                "shape": "rect",
+                "style": {
+                  "bg": "#AEC7DF",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 18,
+                "x": 1166,
+                "y": 262
+              },
+              {
+                "h": 4,
+                "id": "bar11",
+                "shape": "rect",
+                "style": {
+                  "bg": "#AEC7DF",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 18,
+                "x": 1166,
+                "y": 413
+              },
+              {
+                "h": 142,
+                "id": "column1",
+                "opacity": 0.09,
+                "shape": "rect",
+                "style": {
+                  "bg": "#FFBF73",
+                  "borderWidth": 0,
+                  "radius": 8
+                },
+                "text": "",
+                "type": "shape",
+                "w": 107,
+                "x": 1058,
+                "y": 269
+              },
+              {
+                "content": "0.0",
+                "h": 58,
+                "id": "a11Value",
+                "style": {
+                  "color": "#56E3C6",
+                  "fontSize": 33,
+                  "fontWeight": 620,
+                  "textAlign": "center"
+                },
+                "type": "text",
+                "w": 101,
+                "x": 946,
+                "y": 278
+              },
+              {
+                "content": "0.0",
+                "h": 58,
+                "id": "a12Value",
+                "style": {
+                  "color": "#FFBF73",
+                  "fontSize": 33,
+                  "fontWeight": 620,
+                  "textAlign": "center"
+                },
+                "type": "text",
+                "w": 101,
+                "x": 1061,
+                "y": 278
+              },
+              {
+                "content": "0.0",
+                "h": 58,
+                "id": "a21Value",
+                "style": {
+                  "color": "#56E3C6",
+                  "fontSize": 33,
+                  "fontWeight": 620,
+                  "textAlign": "center"
+                },
+                "type": "text",
+                "w": 101,
+                "x": 946,
+                "y": 345
+              },
+              {
+                "content": "0.0",
+                "h": 58,
+                "id": "a22Value",
+                "style": {
+                  "color": "#FFBF73",
+                  "fontSize": 33,
+                  "fontWeight": 620,
+                  "textAlign": "center"
+                },
+                "type": "text",
+                "w": 101,
+                "x": 1061,
+                "y": 345
+              },
+              {
+                "h": 2,
+                "id": "divider",
+                "shape": "rect",
+                "style": {
+                  "bg": "#2B425F",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 394,
+                "x": 805,
+                "y": 454
+              },
+              {
+                "content": "Ae₁",
+                "h": 50,
+                "id": "e1",
+                "style": {
+                  "color": "#56E3C6",
+                  "fontSize": 27,
+                  "fontWeight": 620
+                },
+                "type": "text",
+                "w": 408,
+                "x": 804,
+                "y": 476
+              },
+              {
+                "content": "Ae₂",
+                "h": 50,
+                "id": "e2",
+                "style": {
+                  "color": "#FFBF73",
+                  "fontSize": 27,
+                  "fontWeight": 620
+                },
+                "type": "text",
+                "w": 408,
+                "x": 804,
+                "y": 531
+              },
+              {
+                "content": "det A = 1.00",
+                "h": 48,
+                "id": "det",
+                "style": {
+                  "color": "#AEC7DF",
+                  "fontSize": 23,
+                  "fontWeight": 620
+                },
+                "type": "text",
+                "w": 419,
+                "x": 804,
+                "y": 598
+              }
+            ]
+          },
+          "bindings": [
+            {
+              "expr": {
+                "args": [
+                  {
+                    "args": [
+                      {
+                        "args": [
+                          {
+                            "var": "a11"
+                          },
+                          1.6
+                        ],
+                        "op": "ne"
+                      },
+                      {
+                        "args": [
+                          {
+                            "var": "a21"
+                          },
+                          0.5
+                        ],
+                        "op": "ne"
+                      }
+                    ],
+                    "op": "or"
+                  },
+                  0.26,
+                  0.09
+                ],
+                "op": "if"
+              },
+              "property": "opacity",
+              "targetId": "column0"
+            },
+            {
+              "expr": {
+                "args": [
+                  {
+                    "args": [
+                      {
+                        "args": [
+                          {
+                            "var": "a12"
+                          },
+                          0.8
+                        ],
+                        "op": "ne"
+                      },
+                      {
+                        "args": [
+                          {
+                            "var": "a22"
+                          },
+                          1.4
+                        ],
+                        "op": "ne"
+                      }
+                    ],
+                    "op": "or"
+                  },
+                  0.26,
+                  0.09
+                ],
+                "op": "if"
+              },
+              "property": "opacity",
+              "targetId": "column1"
+            }
+          ],
+          "diagrams": [
+            {
+              "frameId": "plot",
+              "id": "figure",
+              "items": [
+                {
+                  "id": "grid",
+                  "kind": "grid",
+                  "targetId": "grid",
+                  "transform": false,
+                  "xStep": 1,
+                  "yStep": 1
+                },
+                {
+                  "id": "axes",
+                  "kind": "axes",
+                  "targetId": "axes",
+                  "transform": false,
+                  "xStep": 1,
+                  "yStep": 1
+                },
+                {
+                  "id": "lattice",
+                  "kind": "grid",
+                  "targetId": "lattice",
+                  "xStep": 1,
+                  "yStep": 1
+                },
+                {
+                  "id": "u",
+                  "kind": "vector",
+                  "targetId": "u",
+                  "x": 1,
+                  "y": 0
+                },
+                {
+                  "anchorId": "u",
+                  "id": "uLabel",
+                  "kind": "readout",
+                  "offsetX": 14,
+                  "offsetY": -18,
+                  "slots": [],
+                  "targetId": "uLabel",
+                  "template": "Ae₁"
+                },
+                {
+                  "id": "v",
+                  "kind": "vector",
+                  "targetId": "v",
+                  "x": 0,
+                  "y": 1
+                },
+                {
+                  "anchorId": "v",
+                  "id": "vLabel",
+                  "kind": "readout",
+                  "offsetX": -23,
+                  "offsetY": -46,
+                  "slots": [],
+                  "targetId": "vLabel",
+                  "template": "Ae₂"
+                },
+                {
+                  "id": "a11Value",
+                  "kind": "readout",
+                  "slots": [
+                    {
+                      "digits": 2,
+                      "expr": {
+                        "args": [
+                          1,
+                          {
+                            "args": [
+                              {
+                                "time": "progress"
+                              },
+                              {
+                                "args": [
+                                  {
+                                    "var": "a11"
+                                  },
+                                  1
+                                ],
+                                "op": "sub"
+                              }
+                            ],
+                            "op": "mul"
+                          }
+                        ],
+                        "op": "add"
+                      },
+                      "name": "value"
+                    }
+                  ],
+                  "targetId": "a11Value",
+                  "template": "{{value}}"
+                },
+                {
+                  "id": "a12Value",
+                  "kind": "readout",
+                  "slots": [
+                    {
+                      "digits": 2,
+                      "expr": {
+                        "args": [
+                          0,
+                          {
+                            "args": [
+                              {
+                                "time": "progress"
+                              },
+                              {
+                                "args": [
+                                  {
+                                    "var": "a12"
+                                  },
+                                  0
+                                ],
+                                "op": "sub"
+                              }
+                            ],
+                            "op": "mul"
+                          }
+                        ],
+                        "op": "add"
+                      },
+                      "name": "value"
+                    }
+                  ],
+                  "targetId": "a12Value",
+                  "template": "{{value}}"
+                },
+                {
+                  "id": "a21Value",
+                  "kind": "readout",
+                  "slots": [
+                    {
+                      "digits": 2,
+                      "expr": {
+                        "args": [
+                          0,
+                          {
+                            "args": [
+                              {
+                                "time": "progress"
+                              },
+                              {
+                                "args": [
+                                  {
+                                    "var": "a21"
+                                  },
+                                  0
+                                ],
+                                "op": "sub"
+                              }
+                            ],
+                            "op": "mul"
+                          }
+                        ],
+                        "op": "add"
+                      },
+                      "name": "value"
+                    }
+                  ],
+                  "targetId": "a21Value",
+                  "template": "{{value}}"
+                },
+                {
+                  "id": "a22Value",
+                  "kind": "readout",
+                  "slots": [
+                    {
+                      "digits": 2,
+                      "expr": {
+                        "args": [
+                          1,
+                          {
+                            "args": [
+                              {
+                                "time": "progress"
+                              },
+                              {
+                                "args": [
+                                  {
+                                    "var": "a22"
+                                  },
+                                  1
+                                ],
+                                "op": "sub"
+                              }
+                            ],
+                            "op": "mul"
+                          }
+                        ],
+                        "op": "add"
+                      },
+                      "name": "value"
+                    }
+                  ],
+                  "targetId": "a22Value",
+                  "template": "{{value}}"
+                },
+                {
+                  "id": "e1",
+                  "kind": "readout",
+                  "slots": [
+                    {
+                      "digits": 2,
+                      "expr": {
+                        "args": [
+                          1,
+                          {
+                            "args": [
+                              {
+                                "time": "progress"
+                              },
+                              {
+                                "args": [
+                                  {
+                                    "var": "a11"
+                                  },
+                                  1
+                                ],
+                                "op": "sub"
+                              }
+                            ],
+                            "op": "mul"
+                          }
+                        ],
+                        "op": "add"
+                      },
+                      "name": "x"
+                    },
+                    {
+                      "digits": 2,
+                      "expr": {
+                        "args": [
+                          0,
+                          {
+                            "args": [
+                              {
+                                "time": "progress"
+                              },
+                              {
+                                "args": [
+                                  {
+                                    "var": "a21"
+                                  },
+                                  0
+                                ],
+                                "op": "sub"
+                              }
+                            ],
+                            "op": "mul"
+                          }
+                        ],
+                        "op": "add"
+                      },
+                      "name": "y"
+                    }
+                  ],
+                  "targetId": "e1",
+                  "template": "Ae₁  =  ({{x}},  {{y}})"
+                },
+                {
+                  "id": "e2",
+                  "kind": "readout",
+                  "slots": [
+                    {
+                      "digits": 2,
+                      "expr": {
+                        "args": [
+                          0,
+                          {
+                            "args": [
+                              {
+                                "time": "progress"
+                              },
+                              {
+                                "args": [
+                                  {
+                                    "var": "a12"
+                                  },
+                                  0
+                                ],
+                                "op": "sub"
+                              }
+                            ],
+                            "op": "mul"
+                          }
+                        ],
+                        "op": "add"
+                      },
+                      "name": "x"
+                    },
+                    {
+                      "digits": 2,
+                      "expr": {
+                        "args": [
+                          1,
+                          {
+                            "args": [
+                              {
+                                "time": "progress"
+                              },
+                              {
+                                "args": [
+                                  {
+                                    "var": "a22"
+                                  },
+                                  1
+                                ],
+                                "op": "sub"
+                              }
+                            ],
+                            "op": "mul"
+                          }
+                        ],
+                        "op": "add"
+                      },
+                      "name": "y"
+                    }
+                  ],
+                  "targetId": "e2",
+                  "template": "Ae₂  =  ({{x}},  {{y}})"
+                },
+                {
+                  "id": "det",
+                  "kind": "readout",
+                  "slots": [
+                    {
+                      "digits": 2,
+                      "expr": {
+                        "args": [
+                          {
+                            "args": [
+                              {
+                                "args": [
+                                  1,
+                                  {
+                                    "args": [
+                                      {
+                                        "time": "progress"
+                                      },
+                                      {
+                                        "args": [
+                                          {
+                                            "var": "a11"
+                                          },
+                                          1
+                                        ],
+                                        "op": "sub"
+                                      }
+                                    ],
+                                    "op": "mul"
+                                  }
+                                ],
+                                "op": "add"
+                              },
+                              {
+                                "args": [
+                                  1,
+                                  {
+                                    "args": [
+                                      {
+                                        "time": "progress"
+                                      },
+                                      {
+                                        "args": [
+                                          {
+                                            "var": "a22"
+                                          },
+                                          1
+                                        ],
+                                        "op": "sub"
+                                      }
+                                    ],
+                                    "op": "mul"
+                                  }
+                                ],
+                                "op": "add"
+                              }
+                            ],
+                            "op": "mul"
+                          },
+                          {
+                            "args": [
+                              {
+                                "args": [
+                                  0,
+                                  {
+                                    "args": [
+                                      {
+                                        "time": "progress"
+                                      },
+                                      {
+                                        "args": [
+                                          {
+                                            "var": "a12"
+                                          },
+                                          0
+                                        ],
+                                        "op": "sub"
+                                      }
+                                    ],
+                                    "op": "mul"
+                                  }
+                                ],
+                                "op": "add"
+                              },
+                              {
+                                "args": [
+                                  0,
+                                  {
+                                    "args": [
+                                      {
+                                        "time": "progress"
+                                      },
+                                      {
+                                        "args": [
+                                          {
+                                            "var": "a21"
+                                          },
+                                          0
+                                        ],
+                                        "op": "sub"
+                                      }
+                                    ],
+                                    "op": "mul"
+                                  }
+                                ],
+                                "op": "add"
+                              }
+                            ],
+                            "op": "mul"
+                          }
+                        ],
+                        "op": "sub"
+                      },
+                      "name": "det"
+                    }
+                  ],
+                  "targetId": "det",
+                  "template": "det A  =  {{det}}"
+                }
+              ],
+              "matrix": [
+                {
+                  "args": [
+                    1,
+                    {
+                      "args": [
+                        {
+                          "time": "progress"
+                        },
+                        {
+                          "args": [
+                            {
+                              "var": "a11"
+                            },
+                            1
+                          ],
+                          "op": "sub"
+                        }
+                      ],
+                      "op": "mul"
+                    }
+                  ],
+                  "op": "add"
+                },
+                {
+                  "args": [
+                    0,
+                    {
+                      "args": [
+                        {
+                          "time": "progress"
+                        },
+                        {
+                          "args": [
+                            {
+                              "var": "a12"
+                            },
+                            0
+                          ],
+                          "op": "sub"
+                        }
+                      ],
+                      "op": "mul"
+                    }
+                  ],
+                  "op": "add"
+                },
+                {
+                  "args": [
+                    0,
+                    {
+                      "args": [
+                        {
+                          "time": "progress"
+                        },
+                        {
+                          "args": [
+                            {
+                              "var": "a21"
+                            },
+                            0
+                          ],
+                          "op": "sub"
+                        }
+                      ],
+                      "op": "mul"
+                    }
+                  ],
+                  "op": "add"
+                },
+                {
+                  "args": [
+                    1,
+                    {
+                      "args": [
+                        {
+                          "time": "progress"
+                        },
+                        {
+                          "args": [
+                            {
+                              "var": "a22"
+                            },
+                            1
+                          ],
+                          "op": "sub"
+                        }
+                      ],
+                      "op": "mul"
+                    }
+                  ],
+                  "op": "add"
+                }
+              ],
+              "warningId": "unresolved",
+              "xRange": [
+                -3.5,
+                3.5
+              ],
+              "yRange": [
+                -2.3,
+                2.3
+              ]
+            }
+          ],
+          "id": "aliasSlot_scene",
+          "instances": [
+            {
+              "componentId": "aliasSlot_model",
+              "id": "model",
+              "slots": {
+                "a11Value": "a11Value",
+                "a12Value": "a12Value",
+                "a21Value": "a21Value",
+                "a22Value": "a22Value",
+                "axes": "axes",
+                "det": "det",
+                "e1": "e1",
+                "e2": "e2",
+                "grid": "grid",
+                "lattice": "lattice",
+                "plot": "plot",
+                "u": "u",
+                "uLabel": "uLabel",
+                "v": "v",
+                "vLabel": "vLabel"
+              }
+            }
+          ],
+          "steps": [
+            {
+              "id": "transform",
+              "minDurationMs": 3600,
+              "ops": [],
+              "title": "Transform the identity into the target matrix"
+            }
+          ],
+          "variables": [
+            {
+              "id": "a11",
+              "initial": 1.6,
+              "type": "number"
+            },
+            {
+              "id": "a12",
+              "initial": 0.8,
+              "type": "number"
+            },
+            {
+              "id": "a21",
+              "initial": 0.5,
+              "type": "number"
+            },
+            {
+              "id": "a22",
+              "initial": 1.4,
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "schemaVersion": "2.0.0",
+      "sections": [
+        {
+          "id": "sec1",
+          "slideIds": [
+            "aliasSlot_page"
+          ],
+          "title": ""
+        }
+      ],
+      "slides": [
+        {
+          "background": "#0B1525",
+          "id": "aliasSlot_page",
+          "sceneId": "aliasSlot_scene",
+          "title": "Matrix columns show the images of e₁ and e₂"
+        }
+      ],
+      "themes": [
+        {
+          "accent": "#2455b5",
+          "background": "#ffffff",
+          "chartColors": [
+            "#2455b5",
+            "#1c9980",
+            "#d88642",
+            "#9474b8",
+            "#629fc7"
+          ],
+          "id": "academic",
+          "radius": 12,
+          "shapeFill": "#D7E4FF",
+          "spacing": 24,
+          "styles": {
+            "*": {
+              "color": "#15273f",
+              "fontFamily": "system-ui",
+              "fontSize": 28,
+              "lineHeight": 1.35
+            },
+            "Annotation": {
+              "color": "#566a80",
+              "fontSize": 18,
+              "italic": true
+            },
+            "Body": {
+              "fontSize": 28
+            },
+            "Caption": {
+              "color": "#566a80",
+              "fontSize": 21
+            },
+            "Citation": {
+              "color": "#566a80",
+              "fontSize": 18
+            },
+            "Code": {
+              "fontFamily": "monospace",
+              "fontSize": 22
+            },
+            "Emphasis": {
+              "color": "#2455b5",
+              "fontSize": 31,
+              "fontWeight": 650
+            },
+            "Equation": {
+              "fontSize": 33
+            },
+            "Heading": {
+              "color": "#2455b5",
+              "fontSize": 35,
+              "fontWeight": 700
+            },
+            "Label": {
+              "color": "#2455b5",
+              "fontSize": 20,
+              "fontWeight": 600
+            },
+            "Subtitle": {
+              "color": "#566a80",
+              "fontSize": 32
+            },
+            "Title": {
+              "fontSize": 52,
+              "fontWeight": 700
+            }
+          },
+          "title": "academic"
+        }
+      ]
+    }
+  }
+}

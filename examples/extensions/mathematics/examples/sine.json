@@ -1,0 +1,1585 @@
+{
+  "format": "dzs.example.v1",
+  "locales": {
+    "zh": {
+      "components": [
+        {
+          "atomic": true,
+          "fallback": {
+            "kind": "elements",
+            "stepId": ""
+          },
+          "family": "aliasSlot_model",
+          "id": "aliasSlot_model",
+          "name": "正弦曲线",
+          "parameters": [
+            {
+              "animatable": false,
+              "bindings": [],
+              "default": 1,
+              "group": "参数",
+              "id": "amplitude",
+              "label": "振幅 A",
+              "max": 2,
+              "min": 0.1,
+              "presenter": true,
+              "step": 0.1,
+              "type": "number",
+              "unit": "",
+              "variableId": "amplitude"
+            },
+            {
+              "animatable": false,
+              "bindings": [],
+              "default": 1,
+              "group": "参数",
+              "id": "omega",
+              "label": "角频率 ω",
+              "max": 4,
+              "min": 0.25,
+              "presenter": true,
+              "step": 0.25,
+              "type": "number",
+              "unit": "rad/s",
+              "variableId": "omega"
+            }
+          ],
+          "slots": [
+            "plot",
+            "grid",
+            "axes",
+            "wave",
+            "probe",
+            "mark",
+            "values",
+            "period",
+            "seconds",
+            "height"
+          ],
+          "version": 1
+        }
+      ],
+      "meta": {
+        "themeId": "academic",
+        "title": "振幅决定波峰的高度，角频率决定周期",
+        "x-defaultFont": "system-ui"
+      },
+      "scenes": [
+        {
+          "base": {
+            "elements": [
+              {
+                "content": "函数    /    正弦曲线",
+                "h": 33,
+                "id": "section",
+                "style": {
+                  "color": "#64E1C8",
+                  "fontSize": 19,
+                  "fontWeight": 650
+                },
+                "type": "text",
+                "w": 1148,
+                "x": 68,
+                "y": 42
+              },
+              {
+                "content": "振幅决定波峰的高度，角频率决定周期",
+                "h": 67,
+                "id": "title",
+                "style": {
+                  "color": "#F3F7FF",
+                  "fontSize": 41,
+                  "fontWeight": 710
+                },
+                "type": "text",
+                "w": 1152,
+                "x": 65,
+                "y": 82
+              },
+              {
+                "h": 2,
+                "id": "line",
+                "shape": "rect",
+                "style": {
+                  "bg": "#28425D",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 1144,
+                "x": 68,
+                "y": 167
+              },
+              {
+                "h": 337,
+                "id": "plot",
+                "name": "绘图区",
+                "shape": "rect",
+                "style": {
+                  "bg": "#101F34",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 744,
+                "x": 75,
+                "y": 233
+              },
+              {
+                "content": "部分区间无法可靠计算，已留空",
+                "h": 33,
+                "id": "unresolved",
+                "style": {
+                  "color": "#FFC169",
+                  "fontSize": 17,
+                  "fontWeight": 520
+                },
+                "type": "text",
+                "visible": false,
+                "w": 577,
+                "x": 640,
+                "y": 42
+              },
+              {
+                "h": 337,
+                "id": "grid",
+                "name": "网格",
+                "shape": "polyline",
+                "style": {
+                  "bg": "transparent",
+                  "border": "#223C58",
+                  "borderWidth": 1
+                },
+                "text": "",
+                "type": "shape",
+                "w": 744,
+                "x": 75,
+                "y": 233
+              },
+              {
+                "h": 337,
+                "id": "axes",
+                "name": "坐标轴",
+                "shape": "polyline",
+                "style": {
+                  "bg": "transparent",
+                  "border": "#6685A3",
+                  "borderWidth": 1.6
+                },
+                "text": "",
+                "type": "shape",
+                "w": 744,
+                "x": 75,
+                "y": 233
+              },
+              {
+                "content": "y",
+                "h": 35,
+                "id": "axisY",
+                "style": {
+                  "color": "#92B1CF",
+                  "fontSize": 21,
+                  "fontWeight": 620
+                },
+                "type": "text",
+                "w": 64,
+                "x": 68,
+                "y": 188
+              },
+              {
+                "content": "2",
+                "h": 32,
+                "id": "level0",
+                "style": {
+                  "color": "#A7BCD5",
+                  "fontSize": 18,
+                  "fontWeight": 540,
+                  "textAlign": "right"
+                },
+                "type": "text",
+                "w": 40,
+                "x": 20,
+                "y": 235.72222222222223
+              },
+              {
+                "content": "1",
+                "h": 32,
+                "id": "level1",
+                "style": {
+                  "color": "#A7BCD5",
+                  "fontSize": 18,
+                  "fontWeight": 540,
+                  "textAlign": "right"
+                },
+                "type": "text",
+                "w": 40,
+                "x": 20,
+                "y": 310.6111111111111
+              },
+              {
+                "content": "0",
+                "h": 32,
+                "id": "level2",
+                "style": {
+                  "color": "#A7BCD5",
+                  "fontSize": 18,
+                  "fontWeight": 540,
+                  "textAlign": "right"
+                },
+                "type": "text",
+                "w": 40,
+                "x": 20,
+                "y": 385.5
+              },
+              {
+                "content": "−1",
+                "h": 32,
+                "id": "level3",
+                "style": {
+                  "color": "#A7BCD5",
+                  "fontSize": 18,
+                  "fontWeight": 540,
+                  "textAlign": "right"
+                },
+                "type": "text",
+                "w": 40,
+                "x": 20,
+                "y": 460.3888888888889
+              },
+              {
+                "content": "−2",
+                "h": 32,
+                "id": "level4",
+                "style": {
+                  "color": "#A7BCD5",
+                  "fontSize": 18,
+                  "fontWeight": 540,
+                  "textAlign": "right"
+                },
+                "type": "text",
+                "w": 40,
+                "x": 20,
+                "y": 535.2777777777778
+              },
+              {
+                "content": "0",
+                "h": 34,
+                "id": "tick0",
+                "style": {
+                  "color": "#A7BCD5",
+                  "fontSize": 19,
+                  "fontWeight": 540,
+                  "textAlign": "center"
+                },
+                "type": "text",
+                "w": 56,
+                "x": 47,
+                "y": 576
+              },
+              {
+                "content": "π",
+                "h": 34,
+                "id": "tick1",
+                "style": {
+                  "color": "#A7BCD5",
+                  "fontSize": 19,
+                  "fontWeight": 540,
+                  "textAlign": "center"
+                },
+                "type": "text",
+                "w": 56,
+                "x": 233,
+                "y": 576
+              },
+              {
+                "content": "2π",
+                "h": 34,
+                "id": "tick2",
+                "style": {
+                  "color": "#A7BCD5",
+                  "fontSize": 19,
+                  "fontWeight": 540,
+                  "textAlign": "center"
+                },
+                "type": "text",
+                "w": 56,
+                "x": 419,
+                "y": 576
+              },
+              {
+                "content": "3π",
+                "h": 34,
+                "id": "tick3",
+                "style": {
+                  "color": "#A7BCD5",
+                  "fontSize": 19,
+                  "fontWeight": 540,
+                  "textAlign": "center"
+                },
+                "type": "text",
+                "w": 56,
+                "x": 605,
+                "y": 576
+              },
+              {
+                "content": "4π",
+                "h": 34,
+                "id": "tick4",
+                "style": {
+                  "color": "#A7BCD5",
+                  "fontSize": 19,
+                  "fontWeight": 540,
+                  "textAlign": "center"
+                },
+                "type": "text",
+                "w": 56,
+                "x": 791,
+                "y": 576
+              },
+              {
+                "content": "时间 t (s)",
+                "h": 35,
+                "id": "time",
+                "style": {
+                  "color": "#A7BCD5",
+                  "fontSize": 18,
+                  "fontWeight": 470
+                },
+                "type": "text",
+                "w": 183,
+                "x": 655,
+                "y": 617
+              },
+              {
+                "h": 337,
+                "id": "wave",
+                "name": "正弦函数",
+                "shape": "polyline",
+                "style": {
+                  "bg": "transparent",
+                  "border": "#50E8CE",
+                  "borderWidth": 4
+                },
+                "text": "",
+                "type": "shape",
+                "w": 744,
+                "x": 75,
+                "y": 233
+              },
+              {
+                "h": 17,
+                "id": "probe",
+                "name": "采样点 P",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#FFB762",
+                  "border": "#F4FCFF",
+                  "borderWidth": 2.2
+                },
+                "text": "",
+                "type": "shape",
+                "w": 17,
+                "x": 75,
+                "y": 233
+              },
+              {
+                "content": "P",
+                "h": 35,
+                "id": "mark",
+                "style": {
+                  "color": "#FFD495",
+                  "fontSize": 22,
+                  "fontWeight": 620
+                },
+                "type": "text",
+                "w": 40,
+                "x": 0,
+                "y": 0
+              },
+              {
+                "h": 377,
+                "id": "sideRule",
+                "shape": "rect",
+                "style": {
+                  "bg": "#304964",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 2,
+                "x": 868,
+                "y": 222
+              },
+              {
+                "content": "y = A sin(ωt)",
+                "h": 64,
+                "id": "formula",
+                "style": {
+                  "color": "#F1F6FF",
+                  "fontSize": 34,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 304,
+                "x": 914,
+                "y": 225
+              },
+              {
+                "content": "A = 1.0     ω = 1.00",
+                "h": 46,
+                "id": "values",
+                "style": {
+                  "color": "#50E8CE",
+                  "fontSize": 24,
+                  "fontWeight": 620
+                },
+                "type": "text",
+                "w": 290,
+                "x": 916,
+                "y": 306
+              },
+              {
+                "content": "T = 6.28 s",
+                "h": 46,
+                "id": "period",
+                "style": {
+                  "color": "#B8CCE6",
+                  "fontSize": 24,
+                  "fontWeight": 620
+                },
+                "type": "text",
+                "w": 290,
+                "x": 916,
+                "y": 363
+              },
+              {
+                "h": 2,
+                "id": "aside",
+                "shape": "rect",
+                "style": {
+                  "bg": "#304964",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 287,
+                "x": 915,
+                "y": 438
+              },
+              {
+                "content": "t = 0.00 s",
+                "h": 45,
+                "id": "seconds",
+                "style": {
+                  "color": "#F4F7FF",
+                  "fontSize": 24,
+                  "fontWeight": 620
+                },
+                "type": "text",
+                "w": 290,
+                "x": 916,
+                "y": 470
+              },
+              {
+                "content": "y = 0.00",
+                "h": 66,
+                "id": "height",
+                "style": {
+                  "color": "#FFCB85",
+                  "fontSize": 37,
+                  "fontWeight": 620
+                },
+                "type": "text",
+                "w": 290,
+                "x": 914,
+                "y": 520
+              }
+            ]
+          },
+          "diagrams": [
+            {
+              "frameId": "plot",
+              "id": "figure",
+              "items": [
+                {
+                  "id": "grid",
+                  "kind": "grid",
+                  "targetId": "grid",
+                  "transform": false,
+                  "xStep": 3.141592653589793,
+                  "yStep": 1
+                },
+                {
+                  "id": "axes",
+                  "kind": "axes",
+                  "targetId": "axes",
+                  "transform": false,
+                  "xStep": 3.141592653589793,
+                  "yStep": 1
+                },
+                {
+                  "errorPx": 0.55,
+                  "expr": {
+                    "args": [
+                      {
+                        "var": "amplitude"
+                      },
+                      {
+                        "args": [
+                          {
+                            "args": [
+                              {
+                                "var": "omega"
+                              },
+                              {
+                                "input": "x"
+                              }
+                            ],
+                            "op": "mul"
+                          }
+                        ],
+                        "op": "sinRad"
+                      }
+                    ],
+                    "op": "mul"
+                  },
+                  "id": "wave",
+                  "kind": "curve",
+                  "targetId": "wave"
+                },
+                {
+                  "curveId": "wave",
+                  "id": "probe",
+                  "kind": "point",
+                  "targetId": "probe",
+                  "x": {
+                    "args": [
+                      {
+                        "time": "progress"
+                      },
+                      12.566370614359172
+                    ],
+                    "op": "mul"
+                  }
+                },
+                {
+                  "anchorId": "probe",
+                  "id": "mark",
+                  "kind": "readout",
+                  "offsetX": -7,
+                  "offsetY": -47,
+                  "slots": [],
+                  "targetId": "mark",
+                  "template": "P"
+                },
+                {
+                  "id": "values",
+                  "kind": "readout",
+                  "slots": [
+                    {
+                      "digits": 1,
+                      "expr": {
+                        "var": "amplitude"
+                      },
+                      "name": "a"
+                    },
+                    {
+                      "digits": 2,
+                      "expr": {
+                        "var": "omega"
+                      },
+                      "name": "w"
+                    }
+                  ],
+                  "targetId": "values",
+                  "template": "A = {{a}}     ω = {{w}}"
+                },
+                {
+                  "id": "period",
+                  "kind": "readout",
+                  "slots": [
+                    {
+                      "digits": 2,
+                      "expr": {
+                        "args": [
+                          6.283185307179586,
+                          {
+                            "var": "omega"
+                          }
+                        ],
+                        "op": "div"
+                      },
+                      "name": "period"
+                    }
+                  ],
+                  "targetId": "period",
+                  "template": "T = {{period}} s"
+                },
+                {
+                  "id": "seconds",
+                  "kind": "readout",
+                  "slots": [
+                    {
+                      "digits": 2,
+                      "expr": {
+                        "coordinate": "x",
+                        "pointId": "probe"
+                      },
+                      "name": "t"
+                    }
+                  ],
+                  "targetId": "seconds",
+                  "template": "t = {{t}} s"
+                },
+                {
+                  "id": "height",
+                  "kind": "readout",
+                  "slots": [
+                    {
+                      "digits": 2,
+                      "expr": {
+                        "coordinate": "y",
+                        "pointId": "probe"
+                      },
+                      "name": "y"
+                    }
+                  ],
+                  "targetId": "height",
+                  "template": "y = {{y}}"
+                }
+              ],
+              "warningId": "unresolved",
+              "xRange": [
+                0,
+                12.566370614359172
+              ],
+              "yRange": [
+                -2.25,
+                2.25
+              ]
+            }
+          ],
+          "id": "aliasSlot_scene",
+          "instances": [
+            {
+              "componentId": "aliasSlot_model",
+              "id": "model",
+              "slots": {
+                "axes": "axes",
+                "grid": "grid",
+                "height": "height",
+                "mark": "mark",
+                "period": "period",
+                "plot": "plot",
+                "probe": "probe",
+                "seconds": "seconds",
+                "values": "values",
+                "wave": "wave"
+              }
+            }
+          ],
+          "steps": [
+            {
+              "id": "sample",
+              "minDurationMs": 12000,
+              "ops": [],
+              "title": "沿曲线读数"
+            }
+          ],
+          "variables": [
+            {
+              "id": "amplitude",
+              "initial": 1,
+              "type": "number"
+            },
+            {
+              "id": "omega",
+              "initial": 1,
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "schemaVersion": "2.0.0",
+      "sections": [
+        {
+          "id": "sec1",
+          "slideIds": [
+            "aliasSlot_page"
+          ],
+          "title": ""
+        }
+      ],
+      "slides": [
+        {
+          "background": "#0B1525",
+          "id": "aliasSlot_page",
+          "sceneId": "aliasSlot_scene",
+          "title": "振幅决定波峰的高度，角频率决定周期"
+        }
+      ],
+      "themes": [
+        {
+          "accent": "#2455b5",
+          "background": "#ffffff",
+          "chartColors": [
+            "#2455b5",
+            "#1c9980",
+            "#d88642",
+            "#9474b8",
+            "#629fc7"
+          ],
+          "id": "academic",
+          "radius": 12,
+          "shapeFill": "#D7E4FF",
+          "spacing": 24,
+          "styles": {
+            "*": {
+              "color": "#15273f",
+              "fontFamily": "system-ui",
+              "fontSize": 28,
+              "lineHeight": 1.35
+            },
+            "Annotation": {
+              "color": "#566a80",
+              "fontSize": 18,
+              "italic": true
+            },
+            "Body": {
+              "fontSize": 28
+            },
+            "Caption": {
+              "color": "#566a80",
+              "fontSize": 21
+            },
+            "Citation": {
+              "color": "#566a80",
+              "fontSize": 18
+            },
+            "Code": {
+              "fontFamily": "monospace",
+              "fontSize": 22
+            },
+            "Emphasis": {
+              "color": "#2455b5",
+              "fontSize": 31,
+              "fontWeight": 650
+            },
+            "Equation": {
+              "fontSize": 33
+            },
+            "Heading": {
+              "color": "#2455b5",
+              "fontSize": 35,
+              "fontWeight": 700
+            },
+            "Label": {
+              "color": "#2455b5",
+              "fontSize": 20,
+              "fontWeight": 600
+            },
+            "Subtitle": {
+              "color": "#566a80",
+              "fontSize": 32
+            },
+            "Title": {
+              "fontSize": 52,
+              "fontWeight": 700
+            }
+          },
+          "title": "academic"
+        }
+      ]
+    },
+    "en": {
+      "components": [
+        {
+          "atomic": true,
+          "fallback": {
+            "kind": "elements",
+            "stepId": ""
+          },
+          "family": "aliasSlot_model",
+          "id": "aliasSlot_model",
+          "name": "Sine wave",
+          "parameters": [
+            {
+              "animatable": false,
+              "bindings": [],
+              "default": 1,
+              "group": "Parameters",
+              "id": "amplitude",
+              "label": "Amplitude A",
+              "max": 2,
+              "min": 0.1,
+              "presenter": true,
+              "step": 0.1,
+              "type": "number",
+              "unit": "",
+              "variableId": "amplitude"
+            },
+            {
+              "animatable": false,
+              "bindings": [],
+              "default": 1,
+              "group": "Parameters",
+              "id": "omega",
+              "label": "Angular frequency ω",
+              "max": 4,
+              "min": 0.25,
+              "presenter": true,
+              "step": 0.25,
+              "type": "number",
+              "unit": "rad/s",
+              "variableId": "omega"
+            }
+          ],
+          "slots": [
+            "plot",
+            "grid",
+            "axes",
+            "wave",
+            "probe",
+            "mark",
+            "values",
+            "period",
+            "seconds",
+            "height"
+          ],
+          "version": 1
+        }
+      ],
+      "meta": {
+        "themeId": "academic",
+        "title": "Amplitude sets peak height, ω sets the period",
+        "x-defaultFont": "system-ui"
+      },
+      "scenes": [
+        {
+          "base": {
+            "elements": [
+              {
+                "content": "FUNCTIONS    /    SINE WAVE",
+                "h": 33,
+                "id": "section",
+                "style": {
+                  "color": "#64E1C8",
+                  "fontSize": 19,
+                  "fontWeight": 650
+                },
+                "type": "text",
+                "w": 1148,
+                "x": 68,
+                "y": 42
+              },
+              {
+                "content": "Amplitude sets peak height, ω sets the period",
+                "h": 67,
+                "id": "title",
+                "style": {
+                  "color": "#F3F7FF",
+                  "fontSize": 41,
+                  "fontWeight": 710
+                },
+                "type": "text",
+                "w": 1152,
+                "x": 65,
+                "y": 82
+              },
+              {
+                "h": 2,
+                "id": "line",
+                "shape": "rect",
+                "style": {
+                  "bg": "#28425D",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 1144,
+                "x": 68,
+                "y": 167
+              },
+              {
+                "h": 337,
+                "id": "plot",
+                "name": "Plot region",
+                "shape": "rect",
+                "style": {
+                  "bg": "#101F34",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 744,
+                "x": 75,
+                "y": 233
+              },
+              {
+                "content": "Uncertain or undefined intervals are omitted",
+                "h": 33,
+                "id": "unresolved",
+                "style": {
+                  "color": "#FFC169",
+                  "fontSize": 17,
+                  "fontWeight": 520
+                },
+                "type": "text",
+                "visible": false,
+                "w": 577,
+                "x": 640,
+                "y": 42
+              },
+              {
+                "h": 337,
+                "id": "grid",
+                "name": "Grid",
+                "shape": "polyline",
+                "style": {
+                  "bg": "transparent",
+                  "border": "#223C58",
+                  "borderWidth": 1
+                },
+                "text": "",
+                "type": "shape",
+                "w": 744,
+                "x": 75,
+                "y": 233
+              },
+              {
+                "h": 337,
+                "id": "axes",
+                "name": "Axes",
+                "shape": "polyline",
+                "style": {
+                  "bg": "transparent",
+                  "border": "#6685A3",
+                  "borderWidth": 1.6
+                },
+                "text": "",
+                "type": "shape",
+                "w": 744,
+                "x": 75,
+                "y": 233
+              },
+              {
+                "content": "y",
+                "h": 35,
+                "id": "axisY",
+                "style": {
+                  "color": "#92B1CF",
+                  "fontSize": 21,
+                  "fontWeight": 620
+                },
+                "type": "text",
+                "w": 64,
+                "x": 68,
+                "y": 188
+              },
+              {
+                "content": "2",
+                "h": 32,
+                "id": "level0",
+                "style": {
+                  "color": "#A7BCD5",
+                  "fontSize": 18,
+                  "fontWeight": 540,
+                  "textAlign": "right"
+                },
+                "type": "text",
+                "w": 40,
+                "x": 20,
+                "y": 235.72222222222223
+              },
+              {
+                "content": "1",
+                "h": 32,
+                "id": "level1",
+                "style": {
+                  "color": "#A7BCD5",
+                  "fontSize": 18,
+                  "fontWeight": 540,
+                  "textAlign": "right"
+                },
+                "type": "text",
+                "w": 40,
+                "x": 20,
+                "y": 310.6111111111111
+              },
+              {
+                "content": "0",
+                "h": 32,
+                "id": "level2",
+                "style": {
+                  "color": "#A7BCD5",
+                  "fontSize": 18,
+                  "fontWeight": 540,
+                  "textAlign": "right"
+                },
+                "type": "text",
+                "w": 40,
+                "x": 20,
+                "y": 385.5
+              },
+              {
+                "content": "−1",
+                "h": 32,
+                "id": "level3",
+                "style": {
+                  "color": "#A7BCD5",
+                  "fontSize": 18,
+                  "fontWeight": 540,
+                  "textAlign": "right"
+                },
+                "type": "text",
+                "w": 40,
+                "x": 20,
+                "y": 460.3888888888889
+              },
+              {
+                "content": "−2",
+                "h": 32,
+                "id": "level4",
+                "style": {
+                  "color": "#A7BCD5",
+                  "fontSize": 18,
+                  "fontWeight": 540,
+                  "textAlign": "right"
+                },
+                "type": "text",
+                "w": 40,
+                "x": 20,
+                "y": 535.2777777777778
+              },
+              {
+                "content": "0",
+                "h": 34,
+                "id": "tick0",
+                "style": {
+                  "color": "#A7BCD5",
+                  "fontSize": 19,
+                  "fontWeight": 540,
+                  "textAlign": "center"
+                },
+                "type": "text",
+                "w": 56,
+                "x": 47,
+                "y": 576
+              },
+              {
+                "content": "π",
+                "h": 34,
+                "id": "tick1",
+                "style": {
+                  "color": "#A7BCD5",
+                  "fontSize": 19,
+                  "fontWeight": 540,
+                  "textAlign": "center"
+                },
+                "type": "text",
+                "w": 56,
+                "x": 233,
+                "y": 576
+              },
+              {
+                "content": "2π",
+                "h": 34,
+                "id": "tick2",
+                "style": {
+                  "color": "#A7BCD5",
+                  "fontSize": 19,
+                  "fontWeight": 540,
+                  "textAlign": "center"
+                },
+                "type": "text",
+                "w": 56,
+                "x": 419,
+                "y": 576
+              },
+              {
+                "content": "3π",
+                "h": 34,
+                "id": "tick3",
+                "style": {
+                  "color": "#A7BCD5",
+                  "fontSize": 19,
+                  "fontWeight": 540,
+                  "textAlign": "center"
+                },
+                "type": "text",
+                "w": 56,
+                "x": 605,
+                "y": 576
+              },
+              {
+                "content": "4π",
+                "h": 34,
+                "id": "tick4",
+                "style": {
+                  "color": "#A7BCD5",
+                  "fontSize": 19,
+                  "fontWeight": 540,
+                  "textAlign": "center"
+                },
+                "type": "text",
+                "w": 56,
+                "x": 791,
+                "y": 576
+              },
+              {
+                "content": "Time t (s)",
+                "h": 35,
+                "id": "time",
+                "style": {
+                  "color": "#A7BCD5",
+                  "fontSize": 18,
+                  "fontWeight": 470
+                },
+                "type": "text",
+                "w": 183,
+                "x": 655,
+                "y": 617
+              },
+              {
+                "h": 337,
+                "id": "wave",
+                "name": "Sine wave",
+                "shape": "polyline",
+                "style": {
+                  "bg": "transparent",
+                  "border": "#50E8CE",
+                  "borderWidth": 4
+                },
+                "text": "",
+                "type": "shape",
+                "w": 744,
+                "x": 75,
+                "y": 233
+              },
+              {
+                "h": 17,
+                "id": "probe",
+                "name": "Sample P",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#FFB762",
+                  "border": "#F4FCFF",
+                  "borderWidth": 2.2
+                },
+                "text": "",
+                "type": "shape",
+                "w": 17,
+                "x": 75,
+                "y": 233
+              },
+              {
+                "content": "P",
+                "h": 35,
+                "id": "mark",
+                "style": {
+                  "color": "#FFD495",
+                  "fontSize": 22,
+                  "fontWeight": 620
+                },
+                "type": "text",
+                "w": 40,
+                "x": 0,
+                "y": 0
+              },
+              {
+                "h": 377,
+                "id": "sideRule",
+                "shape": "rect",
+                "style": {
+                  "bg": "#304964",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 2,
+                "x": 868,
+                "y": 222
+              },
+              {
+                "content": "y = A sin(ωt)",
+                "h": 64,
+                "id": "formula",
+                "style": {
+                  "color": "#F1F6FF",
+                  "fontSize": 34,
+                  "fontWeight": 680
+                },
+                "type": "text",
+                "w": 304,
+                "x": 914,
+                "y": 225
+              },
+              {
+                "content": "A = 1.0     ω = 1.00",
+                "h": 46,
+                "id": "values",
+                "style": {
+                  "color": "#50E8CE",
+                  "fontSize": 24,
+                  "fontWeight": 620
+                },
+                "type": "text",
+                "w": 290,
+                "x": 916,
+                "y": 306
+              },
+              {
+                "content": "T = 6.28 s",
+                "h": 46,
+                "id": "period",
+                "style": {
+                  "color": "#B8CCE6",
+                  "fontSize": 24,
+                  "fontWeight": 620
+                },
+                "type": "text",
+                "w": 290,
+                "x": 916,
+                "y": 363
+              },
+              {
+                "h": 2,
+                "id": "aside",
+                "shape": "rect",
+                "style": {
+                  "bg": "#304964",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 287,
+                "x": 915,
+                "y": 438
+              },
+              {
+                "content": "t = 0.00 s",
+                "h": 45,
+                "id": "seconds",
+                "style": {
+                  "color": "#F4F7FF",
+                  "fontSize": 24,
+                  "fontWeight": 620
+                },
+                "type": "text",
+                "w": 290,
+                "x": 916,
+                "y": 470
+              },
+              {
+                "content": "y = 0.00",
+                "h": 66,
+                "id": "height",
+                "style": {
+                  "color": "#FFCB85",
+                  "fontSize": 37,
+                  "fontWeight": 620
+                },
+                "type": "text",
+                "w": 290,
+                "x": 914,
+                "y": 520
+              }
+            ]
+          },
+          "diagrams": [
+            {
+              "frameId": "plot",
+              "id": "figure",
+              "items": [
+                {
+                  "id": "grid",
+                  "kind": "grid",
+                  "targetId": "grid",
+                  "transform": false,
+                  "xStep": 3.141592653589793,
+                  "yStep": 1
+                },
+                {
+                  "id": "axes",
+                  "kind": "axes",
+                  "targetId": "axes",
+                  "transform": false,
+                  "xStep": 3.141592653589793,
+                  "yStep": 1
+                },
+                {
+                  "errorPx": 0.55,
+                  "expr": {
+                    "args": [
+                      {
+                        "var": "amplitude"
+                      },
+                      {
+                        "args": [
+                          {
+                            "args": [
+                              {
+                                "var": "omega"
+                              },
+                              {
+                                "input": "x"
+                              }
+                            ],
+                            "op": "mul"
+                          }
+                        ],
+                        "op": "sinRad"
+                      }
+                    ],
+                    "op": "mul"
+                  },
+                  "id": "wave",
+                  "kind": "curve",
+                  "targetId": "wave"
+                },
+                {
+                  "curveId": "wave",
+                  "id": "probe",
+                  "kind": "point",
+                  "targetId": "probe",
+                  "x": {
+                    "args": [
+                      {
+                        "time": "progress"
+                      },
+                      12.566370614359172
+                    ],
+                    "op": "mul"
+                  }
+                },
+                {
+                  "anchorId": "probe",
+                  "id": "mark",
+                  "kind": "readout",
+                  "offsetX": -7,
+                  "offsetY": -47,
+                  "slots": [],
+                  "targetId": "mark",
+                  "template": "P"
+                },
+                {
+                  "id": "values",
+                  "kind": "readout",
+                  "slots": [
+                    {
+                      "digits": 1,
+                      "expr": {
+                        "var": "amplitude"
+                      },
+                      "name": "a"
+                    },
+                    {
+                      "digits": 2,
+                      "expr": {
+                        "var": "omega"
+                      },
+                      "name": "w"
+                    }
+                  ],
+                  "targetId": "values",
+                  "template": "A = {{a}}     ω = {{w}}"
+                },
+                {
+                  "id": "period",
+                  "kind": "readout",
+                  "slots": [
+                    {
+                      "digits": 2,
+                      "expr": {
+                        "args": [
+                          6.283185307179586,
+                          {
+                            "var": "omega"
+                          }
+                        ],
+                        "op": "div"
+                      },
+                      "name": "period"
+                    }
+                  ],
+                  "targetId": "period",
+                  "template": "T = {{period}} s"
+                },
+                {
+                  "id": "seconds",
+                  "kind": "readout",
+                  "slots": [
+                    {
+                      "digits": 2,
+                      "expr": {
+                        "coordinate": "x",
+                        "pointId": "probe"
+                      },
+                      "name": "t"
+                    }
+                  ],
+                  "targetId": "seconds",
+                  "template": "t = {{t}} s"
+                },
+                {
+                  "id": "height",
+                  "kind": "readout",
+                  "slots": [
+                    {
+                      "digits": 2,
+                      "expr": {
+                        "coordinate": "y",
+                        "pointId": "probe"
+                      },
+                      "name": "y"
+                    }
+                  ],
+                  "targetId": "height",
+                  "template": "y = {{y}}"
+                }
+              ],
+              "warningId": "unresolved",
+              "xRange": [
+                0,
+                12.566370614359172
+              ],
+              "yRange": [
+                -2.25,
+                2.25
+              ]
+            }
+          ],
+          "id": "aliasSlot_scene",
+          "instances": [
+            {
+              "componentId": "aliasSlot_model",
+              "id": "model",
+              "slots": {
+                "axes": "axes",
+                "grid": "grid",
+                "height": "height",
+                "mark": "mark",
+                "period": "period",
+                "plot": "plot",
+                "probe": "probe",
+                "seconds": "seconds",
+                "values": "values",
+                "wave": "wave"
+              }
+            }
+          ],
+          "steps": [
+            {
+              "id": "sample",
+              "minDurationMs": 12000,
+              "ops": [],
+              "title": "Trace the wave"
+            }
+          ],
+          "variables": [
+            {
+              "id": "amplitude",
+              "initial": 1,
+              "type": "number"
+            },
+            {
+              "id": "omega",
+              "initial": 1,
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "schemaVersion": "2.0.0",
+      "sections": [
+        {
+          "id": "sec1",
+          "slideIds": [
+            "aliasSlot_page"
+          ],
+          "title": ""
+        }
+      ],
+      "slides": [
+        {
+          "background": "#0B1525",
+          "id": "aliasSlot_page",
+          "sceneId": "aliasSlot_scene",
+          "title": "Amplitude sets peak height, ω sets the period"
+        }
+      ],
+      "themes": [
+        {
+          "accent": "#2455b5",
+          "background": "#ffffff",
+          "chartColors": [
+            "#2455b5",
+            "#1c9980",
+            "#d88642",
+            "#9474b8",
+            "#629fc7"
+          ],
+          "id": "academic",
+          "radius": 12,
+          "shapeFill": "#D7E4FF",
+          "spacing": 24,
+          "styles": {
+            "*": {
+              "color": "#15273f",
+              "fontFamily": "system-ui",
+              "fontSize": 28,
+              "lineHeight": 1.35
+            },
+            "Annotation": {
+              "color": "#566a80",
+              "fontSize": 18,
+              "italic": true
+            },
+            "Body": {
+              "fontSize": 28
+            },
+            "Caption": {
+              "color": "#566a80",
+              "fontSize": 21
+            },
+            "Citation": {
+              "color": "#566a80",
+              "fontSize": 18
+            },
+            "Code": {
+              "fontFamily": "monospace",
+              "fontSize": 22
+            },
+            "Emphasis": {
+              "color": "#2455b5",
+              "fontSize": 31,
+              "fontWeight": 650
+            },
+            "Equation": {
+              "fontSize": 33
+            },
+            "Heading": {
+              "color": "#2455b5",
+              "fontSize": 35,
+              "fontWeight": 700
+            },
+            "Label": {
+              "color": "#2455b5",
+              "fontSize": 20,
+              "fontWeight": 600
+            },
+            "Subtitle": {
+              "color": "#566a80",
+              "fontSize": 32
+            },
+            "Title": {
+              "fontSize": 52,
+              "fontWeight": 700
+            }
+          },
+          "title": "academic"
+        }
+      ]
+    }
+  }
+}

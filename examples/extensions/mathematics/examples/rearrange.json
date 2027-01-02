@@ -1,0 +1,1797 @@
+{
+  "format": "dzs.example.v1",
+  "locales": {
+    "zh": {
+      "components": [
+        {
+          "atomic": false,
+          "fallback": {
+            "kind": "elements",
+            "stepId": ""
+          },
+          "family": "aliasSlot_model",
+          "id": "aliasSlot_model",
+          "name": "方程推导",
+          "parameters": [
+            {
+              "bindings": [
+                {
+                  "property": "style.color",
+                  "slot": "reason"
+                }
+              ],
+              "default": "#E0EAF9",
+              "id": "reasonInk",
+              "label": "讲解文字",
+              "type": "color"
+            }
+          ],
+          "slots": [
+            "given",
+            "result",
+            "reason"
+          ],
+          "version": 1
+        }
+      ],
+      "meta": {
+        "themeId": "academic",
+        "title": "两边同减常数，再除以系数",
+        "x-defaultFont": "system-ui"
+      },
+      "scenes": [
+        {
+          "base": {
+            "elements": [
+              {
+                "content": "代数    /    方程变形",
+                "h": 33,
+                "id": "section",
+                "style": {
+                  "color": "#64E1C8",
+                  "fontSize": 19,
+                  "fontWeight": 650
+                },
+                "type": "text",
+                "w": 1148,
+                "x": 68,
+                "y": 42
+              },
+              {
+                "content": "两边同减常数，再除以系数",
+                "h": 67,
+                "id": "title",
+                "style": {
+                  "color": "#F3F7FF",
+                  "fontSize": 41,
+                  "fontWeight": 710
+                },
+                "type": "text",
+                "w": 1152,
+                "x": 65,
+                "y": 82
+              },
+              {
+                "h": 2,
+                "id": "line",
+                "shape": "rect",
+                "style": {
+                  "bg": "#28425D",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 1144,
+                "x": 68,
+                "y": 167
+              },
+              {
+                "content": "原式",
+                "h": 53,
+                "id": "given",
+                "style": {
+                  "color": "#A7C4DF",
+                  "fontSize": 25,
+                  "fontWeight": 540
+                },
+                "type": "text",
+                "w": 200,
+                "x": 76,
+                "y": 245
+              },
+              {
+                "h": 2,
+                "id": "divider",
+                "shape": "rect",
+                "style": {
+                  "bg": "#28425D",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 1130,
+                "x": 74,
+                "y": 352
+              },
+              {
+                "content": "变形",
+                "h": 53,
+                "id": "result",
+                "style": {
+                  "color": "#A7C4DF",
+                  "fontSize": 25,
+                  "fontWeight": 540
+                },
+                "type": "text",
+                "w": 200,
+                "x": 76,
+                "y": 430
+              },
+              {
+                "content": "两个 x 分别标记，便于追踪每一项。",
+                "h": 84,
+                "id": "reason",
+                "style": {
+                  "color": "#E0EAF9",
+                  "fontSize": 29,
+                  "fontWeight": 530
+                },
+                "type": "text",
+                "w": 1120,
+                "x": 76,
+                "y": 558
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "left-x"
+                },
+                "h": 97,
+                "id": "xFirst",
+                "name": "xFirst  ·  x",
+                "source": "x",
+                "style": {
+                  "color": "#64E1C8",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 88,
+                "x": 305,
+                "y": 220
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "constant"
+                },
+                "h": 97,
+                "id": "addThree",
+                "name": "addThree  ·  +3",
+                "source": "+3",
+                "style": {
+                  "color": "#FFBB70",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 140,
+                "x": 407,
+                "y": 220
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "plus"
+                },
+                "h": 97,
+                "id": "plus",
+                "name": "plus  ·  +",
+                "source": "+",
+                "style": {
+                  "color": "#E9F3FF",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 84,
+                "x": 561,
+                "y": 220
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "right-x"
+                },
+                "h": 97,
+                "id": "xSecond",
+                "name": "xSecond  ·  x",
+                "source": "x",
+                "style": {
+                  "color": "#91B7FE",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 88,
+                "x": 661,
+                "y": 220
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "equals"
+                },
+                "h": 97,
+                "id": "equals",
+                "name": "equals  ·  =",
+                "source": "=",
+                "style": {
+                  "color": "#E9F3FF",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 90,
+                "x": 765,
+                "y": 220
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "nine"
+                },
+                "h": 97,
+                "id": "nine",
+                "name": "nine  ·  9",
+                "source": "9",
+                "style": {
+                  "color": "#E9F3FF",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 80,
+                "x": 874,
+                "y": 220
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "left-x"
+                },
+                "h": 97,
+                "id": "first",
+                "name": "first  ·  x",
+                "source": "x",
+                "style": {
+                  "color": "#64E1C8",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 88,
+                "x": 305,
+                "y": 406
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "plus"
+                },
+                "h": 97,
+                "id": "combine",
+                "name": "combine  ·  +",
+                "source": "+",
+                "style": {
+                  "color": "#E9F3FF",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 84,
+                "x": 411,
+                "y": 406
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "right-x"
+                },
+                "h": 97,
+                "id": "second",
+                "name": "second  ·  x",
+                "source": "x",
+                "style": {
+                  "color": "#91B7FE",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 88,
+                "x": 517,
+                "y": 406
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "equals"
+                },
+                "h": 97,
+                "id": "eqNext",
+                "name": "eqNext  ·  =",
+                "source": "=",
+                "style": {
+                  "color": "#E9F3FF",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 90,
+                "x": 626,
+                "y": 406
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "nine"
+                },
+                "h": 97,
+                "id": "total",
+                "name": "total  ·  9",
+                "source": "9",
+                "style": {
+                  "color": "#E9F3FF",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 80,
+                "x": 740,
+                "y": 406
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "constant"
+                },
+                "h": 97,
+                "id": "minusThree",
+                "name": "minusThree  ·  -3",
+                "source": "-3",
+                "style": {
+                  "color": "#FFBB70",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 140,
+                "x": 845,
+                "y": 406
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "twice"
+                },
+                "h": 97,
+                "id": "twice",
+                "name": "twice  ·  2x",
+                "source": "2x",
+                "style": {
+                  "color": "#64E1C8",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 150,
+                "x": 445,
+                "y": 406
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "equals"
+                },
+                "h": 97,
+                "id": "eqMerged",
+                "name": "eqMerged  ·  =",
+                "source": "=",
+                "style": {
+                  "color": "#E9F3FF",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 90,
+                "x": 626,
+                "y": 406
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "six"
+                },
+                "h": 97,
+                "id": "six",
+                "name": "six  ·  6",
+                "source": "6",
+                "style": {
+                  "color": "#E9F3FF",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 80,
+                "x": 740,
+                "y": 406
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "twice"
+                },
+                "h": 97,
+                "id": "solution",
+                "name": "solution  ·  x",
+                "source": "x",
+                "style": {
+                  "color": "#64E1C8",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 88,
+                "x": 508,
+                "y": 406
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "equals"
+                },
+                "h": 97,
+                "id": "eqFinal",
+                "name": "eqFinal  ·  =",
+                "source": "=",
+                "style": {
+                  "color": "#E9F3FF",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 90,
+                "x": 626,
+                "y": 406
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "six"
+                },
+                "h": 97,
+                "id": "answer",
+                "name": "answer  ·  3",
+                "source": "3",
+                "style": {
+                  "color": "#FFBB70",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 80,
+                "x": 740,
+                "y": 406
+              }
+            ]
+          },
+          "id": "aliasSlot_scene",
+          "instances": [
+            {
+              "componentId": "aliasSlot_model",
+              "id": "model",
+              "slots": {
+                "given": "given",
+                "reason": "reason",
+                "result": "result"
+              }
+            }
+          ],
+          "steps": [
+            {
+              "id": "subtract",
+              "motion": [
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "id": "term_6b82b277a866ecabd56a",
+                  "kind": "copyTransform",
+                  "targets": [
+                    "xFirst"
+                  ],
+                  "to": [
+                    "first"
+                  ],
+                  "version": 1,
+                  "x-formula": "key"
+                },
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "id": "term_dc34d1bd3e79f392b490",
+                  "kind": "copyTransform",
+                  "targets": [
+                    "addThree"
+                  ],
+                  "to": [
+                    "minusThree"
+                  ],
+                  "version": 1,
+                  "x-formula": "key"
+                },
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "id": "term_e592e5e9a4b3fa1ae259",
+                  "kind": "copyTransform",
+                  "targets": [
+                    "plus"
+                  ],
+                  "to": [
+                    "combine"
+                  ],
+                  "version": 1,
+                  "x-formula": "key"
+                },
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "id": "term_01477493c3539d92441e",
+                  "kind": "copyTransform",
+                  "targets": [
+                    "xSecond"
+                  ],
+                  "to": [
+                    "second"
+                  ],
+                  "version": 1,
+                  "x-formula": "key"
+                },
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "id": "term_b85fa2275be966d5f554",
+                  "kind": "copyTransform",
+                  "targets": [
+                    "equals"
+                  ],
+                  "to": [
+                    "eqNext"
+                  ],
+                  "version": 1,
+                  "x-formula": "key"
+                },
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "id": "term_a41d28d3656fbcdb4d11",
+                  "kind": "copyTransform",
+                  "targets": [
+                    "nine"
+                  ],
+                  "to": [
+                    "total"
+                  ],
+                  "version": 1,
+                  "x-formula": "key"
+                },
+                {
+                  "at": 950,
+                  "color": "#FFBD75",
+                  "durationMs": 420,
+                  "id": "term_528901ae238a29e8359c",
+                  "kind": "surround",
+                  "targets": [
+                    "minusThree"
+                  ],
+                  "version": 1,
+                  "x-formula": "emphasis"
+                },
+                {
+                  "at": 0,
+                  "durationMs": 350,
+                  "ease": "linear",
+                  "id": "showResult",
+                  "kind": "fade",
+                  "targets": [
+                    "result"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "subtract_caption",
+                  "set": {
+                    "content": "两边同时减去 3，左边的常数项抵消。"
+                  },
+                  "targetId": "reason"
+                }
+              ],
+              "title": "两边同时减去 3，左边的常数项抵消。"
+            },
+            {
+              "id": "simplify",
+              "motion": [
+                {
+                  "at": 0,
+                  "durationMs": 750,
+                  "id": "term_7dae1b0abb2c98f031bd",
+                  "kind": "merge",
+                  "targets": [
+                    "first",
+                    "combine",
+                    "second"
+                  ],
+                  "to": [
+                    "twice"
+                  ],
+                  "version": 1,
+                  "x-formula": "manual"
+                },
+                {
+                  "at": 0,
+                  "durationMs": 750,
+                  "id": "term_e095f4c2de755c6517d2",
+                  "kind": "merge",
+                  "targets": [
+                    "total",
+                    "minusThree"
+                  ],
+                  "to": [
+                    "six"
+                  ],
+                  "version": 1,
+                  "x-formula": "manual"
+                },
+                {
+                  "at": 0,
+                  "durationMs": 750,
+                  "id": "term_3c64fe418a6c57887411",
+                  "kind": "match",
+                  "targets": [
+                    "eqNext"
+                  ],
+                  "to": [
+                    "eqMerged"
+                  ],
+                  "version": 1,
+                  "x-formula": "key"
+                }
+              ],
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "simplify_caption",
+                  "set": {
+                    "content": "左边合并同类项，右边计算 9 − 3。"
+                  },
+                  "targetId": "reason"
+                }
+              ],
+              "title": "左边合并同类项，右边计算 9 − 3。"
+            },
+            {
+              "id": "divide",
+              "motion": [
+                {
+                  "at": 0,
+                  "durationMs": 750,
+                  "id": "term_d0957ac645e13b26c8c3",
+                  "kind": "match",
+                  "targets": [
+                    "twice"
+                  ],
+                  "to": [
+                    "solution"
+                  ],
+                  "version": 1,
+                  "x-formula": "key"
+                },
+                {
+                  "at": 0,
+                  "durationMs": 750,
+                  "id": "term_fb797562c12b802c3d09",
+                  "kind": "match",
+                  "targets": [
+                    "eqMerged"
+                  ],
+                  "to": [
+                    "eqFinal"
+                  ],
+                  "version": 1,
+                  "x-formula": "key"
+                },
+                {
+                  "at": 0,
+                  "durationMs": 750,
+                  "id": "term_bc2c263b301c99c0d4af",
+                  "kind": "match",
+                  "targets": [
+                    "six"
+                  ],
+                  "to": [
+                    "answer"
+                  ],
+                  "version": 1,
+                  "x-formula": "key"
+                },
+                {
+                  "at": 750,
+                  "color": "#FFBD75",
+                  "durationMs": 420,
+                  "id": "term_bcc246e9c3cfdfa274d7",
+                  "kind": "surround",
+                  "targets": [
+                    "answer"
+                  ],
+                  "version": 1,
+                  "x-formula": "emphasis"
+                }
+              ],
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "divide_caption",
+                  "set": {
+                    "content": "两边同时除以 2，得到 x = 3。"
+                  },
+                  "targetId": "reason"
+                }
+              ],
+              "title": "两边同时除以 2，得到 x = 3。"
+            }
+          ]
+        }
+      ],
+      "schemaVersion": "2.0.0",
+      "sections": [
+        {
+          "id": "sec1",
+          "slideIds": [
+            "aliasSlot_page"
+          ],
+          "title": ""
+        }
+      ],
+      "slides": [
+        {
+          "background": "#0B1525",
+          "id": "aliasSlot_page",
+          "sceneId": "aliasSlot_scene",
+          "title": "两边同减常数，再除以系数"
+        }
+      ],
+      "themes": [
+        {
+          "accent": "#2455b5",
+          "background": "#ffffff",
+          "chartColors": [
+            "#2455b5",
+            "#1c9980",
+            "#d88642",
+            "#9474b8",
+            "#629fc7"
+          ],
+          "id": "academic",
+          "radius": 12,
+          "shapeFill": "#D7E4FF",
+          "spacing": 24,
+          "styles": {
+            "*": {
+              "color": "#15273f",
+              "fontFamily": "system-ui",
+              "fontSize": 28,
+              "lineHeight": 1.35
+            },
+            "Annotation": {
+              "color": "#566a80",
+              "fontSize": 18,
+              "italic": true
+            },
+            "Body": {
+              "fontSize": 28
+            },
+            "Caption": {
+              "color": "#566a80",
+              "fontSize": 21
+            },
+            "Citation": {
+              "color": "#566a80",
+              "fontSize": 18
+            },
+            "Code": {
+              "fontFamily": "monospace",
+              "fontSize": 22
+            },
+            "Emphasis": {
+              "color": "#2455b5",
+              "fontSize": 31,
+              "fontWeight": 650
+            },
+            "Equation": {
+              "fontSize": 33
+            },
+            "Heading": {
+              "color": "#2455b5",
+              "fontSize": 35,
+              "fontWeight": 700
+            },
+            "Label": {
+              "color": "#2455b5",
+              "fontSize": 20,
+              "fontWeight": 600
+            },
+            "Subtitle": {
+              "color": "#566a80",
+              "fontSize": 32
+            },
+            "Title": {
+              "fontSize": 52,
+              "fontWeight": 700
+            }
+          },
+          "title": "academic"
+        }
+      ]
+    },
+    "en": {
+      "components": [
+        {
+          "atomic": false,
+          "fallback": {
+            "kind": "elements",
+            "stepId": ""
+          },
+          "family": "aliasSlot_model",
+          "id": "aliasSlot_model",
+          "name": "Equation steps",
+          "parameters": [
+            {
+              "bindings": [
+                {
+                  "property": "style.color",
+                  "slot": "reason"
+                }
+              ],
+              "default": "#E0EAF9",
+              "id": "reasonInk",
+              "label": "Explanation color",
+              "type": "color"
+            }
+          ],
+          "slots": [
+            "given",
+            "result",
+            "reason"
+          ],
+          "version": 1
+        }
+      ],
+      "meta": {
+        "themeId": "academic",
+        "title": "Subtract 3 on both sides, then divide by 2",
+        "x-defaultFont": "system-ui"
+      },
+      "scenes": [
+        {
+          "base": {
+            "elements": [
+              {
+                "content": "ALGEBRA    /    REARRANGING AN EQUATION",
+                "h": 33,
+                "id": "section",
+                "style": {
+                  "color": "#64E1C8",
+                  "fontSize": 19,
+                  "fontWeight": 650
+                },
+                "type": "text",
+                "w": 1148,
+                "x": 68,
+                "y": 42
+              },
+              {
+                "content": "Subtract 3 on both sides, then divide by 2",
+                "h": 67,
+                "id": "title",
+                "style": {
+                  "color": "#F3F7FF",
+                  "fontSize": 41,
+                  "fontWeight": 710
+                },
+                "type": "text",
+                "w": 1152,
+                "x": 65,
+                "y": 82
+              },
+              {
+                "h": 2,
+                "id": "line",
+                "shape": "rect",
+                "style": {
+                  "bg": "#28425D",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 1144,
+                "x": 68,
+                "y": 167
+              },
+              {
+                "content": "Given",
+                "h": 53,
+                "id": "given",
+                "style": {
+                  "color": "#A7C4DF",
+                  "fontSize": 25,
+                  "fontWeight": 540
+                },
+                "type": "text",
+                "w": 200,
+                "x": 76,
+                "y": 245
+              },
+              {
+                "h": 2,
+                "id": "divider",
+                "shape": "rect",
+                "style": {
+                  "bg": "#28425D",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 1130,
+                "x": 74,
+                "y": 352
+              },
+              {
+                "content": "Result",
+                "h": 53,
+                "id": "result",
+                "style": {
+                  "color": "#A7C4DF",
+                  "fontSize": 25,
+                  "fontWeight": 540
+                },
+                "type": "text",
+                "w": 200,
+                "x": 76,
+                "y": 430
+              },
+              {
+                "content": "The two occurrences of x have distinct identities.",
+                "h": 84,
+                "id": "reason",
+                "style": {
+                  "color": "#E0EAF9",
+                  "fontSize": 29,
+                  "fontWeight": 530
+                },
+                "type": "text",
+                "w": 1120,
+                "x": 76,
+                "y": 558
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "left-x"
+                },
+                "h": 97,
+                "id": "xFirst",
+                "name": "xFirst  ·  x",
+                "source": "x",
+                "style": {
+                  "color": "#64E1C8",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 88,
+                "x": 305,
+                "y": 220
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "constant"
+                },
+                "h": 97,
+                "id": "addThree",
+                "name": "addThree  ·  +3",
+                "source": "+3",
+                "style": {
+                  "color": "#FFBB70",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 140,
+                "x": 407,
+                "y": 220
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "plus"
+                },
+                "h": 97,
+                "id": "plus",
+                "name": "plus  ·  +",
+                "source": "+",
+                "style": {
+                  "color": "#E9F3FF",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 84,
+                "x": 561,
+                "y": 220
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "right-x"
+                },
+                "h": 97,
+                "id": "xSecond",
+                "name": "xSecond  ·  x",
+                "source": "x",
+                "style": {
+                  "color": "#91B7FE",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 88,
+                "x": 661,
+                "y": 220
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "equals"
+                },
+                "h": 97,
+                "id": "equals",
+                "name": "equals  ·  =",
+                "source": "=",
+                "style": {
+                  "color": "#E9F3FF",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 90,
+                "x": 765,
+                "y": 220
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "nine"
+                },
+                "h": 97,
+                "id": "nine",
+                "name": "nine  ·  9",
+                "source": "9",
+                "style": {
+                  "color": "#E9F3FF",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 80,
+                "x": 874,
+                "y": 220
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "left-x"
+                },
+                "h": 97,
+                "id": "first",
+                "name": "first  ·  x",
+                "source": "x",
+                "style": {
+                  "color": "#64E1C8",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 88,
+                "x": 305,
+                "y": 406
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "plus"
+                },
+                "h": 97,
+                "id": "combine",
+                "name": "combine  ·  +",
+                "source": "+",
+                "style": {
+                  "color": "#E9F3FF",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 84,
+                "x": 411,
+                "y": 406
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "right-x"
+                },
+                "h": 97,
+                "id": "second",
+                "name": "second  ·  x",
+                "source": "x",
+                "style": {
+                  "color": "#91B7FE",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 88,
+                "x": 517,
+                "y": 406
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "equals"
+                },
+                "h": 97,
+                "id": "eqNext",
+                "name": "eqNext  ·  =",
+                "source": "=",
+                "style": {
+                  "color": "#E9F3FF",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 90,
+                "x": 626,
+                "y": 406
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "nine"
+                },
+                "h": 97,
+                "id": "total",
+                "name": "total  ·  9",
+                "source": "9",
+                "style": {
+                  "color": "#E9F3FF",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 80,
+                "x": 740,
+                "y": 406
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "constant"
+                },
+                "h": 97,
+                "id": "minusThree",
+                "name": "minusThree  ·  -3",
+                "source": "-3",
+                "style": {
+                  "color": "#FFBB70",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 140,
+                "x": 845,
+                "y": 406
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "twice"
+                },
+                "h": 97,
+                "id": "twice",
+                "name": "twice  ·  2x",
+                "source": "2x",
+                "style": {
+                  "color": "#64E1C8",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 150,
+                "x": 445,
+                "y": 406
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "equals"
+                },
+                "h": 97,
+                "id": "eqMerged",
+                "name": "eqMerged  ·  =",
+                "source": "=",
+                "style": {
+                  "color": "#E9F3FF",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 90,
+                "x": 626,
+                "y": 406
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "six"
+                },
+                "h": 97,
+                "id": "six",
+                "name": "six  ·  6",
+                "source": "6",
+                "style": {
+                  "color": "#E9F3FF",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 80,
+                "x": 740,
+                "y": 406
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "twice"
+                },
+                "h": 97,
+                "id": "solution",
+                "name": "solution  ·  x",
+                "source": "x",
+                "style": {
+                  "color": "#64E1C8",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 88,
+                "x": 508,
+                "y": 406
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "equals"
+                },
+                "h": 97,
+                "id": "eqFinal",
+                "name": "eqFinal  ·  =",
+                "source": "=",
+                "style": {
+                  "color": "#E9F3FF",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 90,
+                "x": 626,
+                "y": 406
+              },
+              {
+                "data": {
+                  "display": true,
+                  "syntax": "latex",
+                  "termKey": "six"
+                },
+                "h": 97,
+                "id": "answer",
+                "name": "answer  ·  3",
+                "source": "3",
+                "style": {
+                  "color": "#FFBB70",
+                  "fontSize": 55,
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                "type": "equation",
+                "w": 80,
+                "x": 740,
+                "y": 406
+              }
+            ]
+          },
+          "id": "aliasSlot_scene",
+          "instances": [
+            {
+              "componentId": "aliasSlot_model",
+              "id": "model",
+              "slots": {
+                "given": "given",
+                "reason": "reason",
+                "result": "result"
+              }
+            }
+          ],
+          "steps": [
+            {
+              "id": "subtract",
+              "motion": [
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "id": "term_6b82b277a866ecabd56a",
+                  "kind": "copyTransform",
+                  "targets": [
+                    "xFirst"
+                  ],
+                  "to": [
+                    "first"
+                  ],
+                  "version": 1,
+                  "x-formula": "key"
+                },
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "id": "term_dc34d1bd3e79f392b490",
+                  "kind": "copyTransform",
+                  "targets": [
+                    "addThree"
+                  ],
+                  "to": [
+                    "minusThree"
+                  ],
+                  "version": 1,
+                  "x-formula": "key"
+                },
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "id": "term_e592e5e9a4b3fa1ae259",
+                  "kind": "copyTransform",
+                  "targets": [
+                    "plus"
+                  ],
+                  "to": [
+                    "combine"
+                  ],
+                  "version": 1,
+                  "x-formula": "key"
+                },
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "id": "term_01477493c3539d92441e",
+                  "kind": "copyTransform",
+                  "targets": [
+                    "xSecond"
+                  ],
+                  "to": [
+                    "second"
+                  ],
+                  "version": 1,
+                  "x-formula": "key"
+                },
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "id": "term_b85fa2275be966d5f554",
+                  "kind": "copyTransform",
+                  "targets": [
+                    "equals"
+                  ],
+                  "to": [
+                    "eqNext"
+                  ],
+                  "version": 1,
+                  "x-formula": "key"
+                },
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "id": "term_a41d28d3656fbcdb4d11",
+                  "kind": "copyTransform",
+                  "targets": [
+                    "nine"
+                  ],
+                  "to": [
+                    "total"
+                  ],
+                  "version": 1,
+                  "x-formula": "key"
+                },
+                {
+                  "at": 950,
+                  "color": "#FFBD75",
+                  "durationMs": 420,
+                  "id": "term_528901ae238a29e8359c",
+                  "kind": "surround",
+                  "targets": [
+                    "minusThree"
+                  ],
+                  "version": 1,
+                  "x-formula": "emphasis"
+                },
+                {
+                  "at": 0,
+                  "durationMs": 350,
+                  "ease": "linear",
+                  "id": "showResult",
+                  "kind": "fade",
+                  "targets": [
+                    "result"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "subtract_caption",
+                  "set": {
+                    "content": "Subtract 3 from both sides to cancel the constant on the left."
+                  },
+                  "targetId": "reason"
+                }
+              ],
+              "title": "Subtract 3 from both sides to cancel the constant on the left."
+            },
+            {
+              "id": "simplify",
+              "motion": [
+                {
+                  "at": 0,
+                  "durationMs": 750,
+                  "id": "term_7dae1b0abb2c98f031bd",
+                  "kind": "merge",
+                  "targets": [
+                    "first",
+                    "combine",
+                    "second"
+                  ],
+                  "to": [
+                    "twice"
+                  ],
+                  "version": 1,
+                  "x-formula": "manual"
+                },
+                {
+                  "at": 0,
+                  "durationMs": 750,
+                  "id": "term_e095f4c2de755c6517d2",
+                  "kind": "merge",
+                  "targets": [
+                    "total",
+                    "minusThree"
+                  ],
+                  "to": [
+                    "six"
+                  ],
+                  "version": 1,
+                  "x-formula": "manual"
+                },
+                {
+                  "at": 0,
+                  "durationMs": 750,
+                  "id": "term_3c64fe418a6c57887411",
+                  "kind": "match",
+                  "targets": [
+                    "eqNext"
+                  ],
+                  "to": [
+                    "eqMerged"
+                  ],
+                  "version": 1,
+                  "x-formula": "key"
+                }
+              ],
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "simplify_caption",
+                  "set": {
+                    "content": "Combine like terms on the left. Evaluate 9 − 3 on the right."
+                  },
+                  "targetId": "reason"
+                }
+              ],
+              "title": "Combine like terms on the left. Evaluate 9 − 3 on the right."
+            },
+            {
+              "id": "divide",
+              "motion": [
+                {
+                  "at": 0,
+                  "durationMs": 750,
+                  "id": "term_d0957ac645e13b26c8c3",
+                  "kind": "match",
+                  "targets": [
+                    "twice"
+                  ],
+                  "to": [
+                    "solution"
+                  ],
+                  "version": 1,
+                  "x-formula": "key"
+                },
+                {
+                  "at": 0,
+                  "durationMs": 750,
+                  "id": "term_fb797562c12b802c3d09",
+                  "kind": "match",
+                  "targets": [
+                    "eqMerged"
+                  ],
+                  "to": [
+                    "eqFinal"
+                  ],
+                  "version": 1,
+                  "x-formula": "key"
+                },
+                {
+                  "at": 0,
+                  "durationMs": 750,
+                  "id": "term_bc2c263b301c99c0d4af",
+                  "kind": "match",
+                  "targets": [
+                    "six"
+                  ],
+                  "to": [
+                    "answer"
+                  ],
+                  "version": 1,
+                  "x-formula": "key"
+                },
+                {
+                  "at": 750,
+                  "color": "#FFBD75",
+                  "durationMs": 420,
+                  "id": "term_bcc246e9c3cfdfa274d7",
+                  "kind": "surround",
+                  "targets": [
+                    "answer"
+                  ],
+                  "version": 1,
+                  "x-formula": "emphasis"
+                }
+              ],
+              "ops": [
+                {
+                  "action": "update",
+                  "anim": {
+                    "duration": 0,
+                    "type": "morph"
+                  },
+                  "at": 0,
+                  "op_id": "divide_caption",
+                  "set": {
+                    "content": "Divide both sides by 2 to obtain x = 3."
+                  },
+                  "targetId": "reason"
+                }
+              ],
+              "title": "Divide both sides by 2 to obtain x = 3."
+            }
+          ]
+        }
+      ],
+      "schemaVersion": "2.0.0",
+      "sections": [
+        {
+          "id": "sec1",
+          "slideIds": [
+            "aliasSlot_page"
+          ],
+          "title": ""
+        }
+      ],
+      "slides": [
+        {
+          "background": "#0B1525",
+          "id": "aliasSlot_page",
+          "sceneId": "aliasSlot_scene",
+          "title": "Subtract 3 on both sides, then divide by 2"
+        }
+      ],
+      "themes": [
+        {
+          "accent": "#2455b5",
+          "background": "#ffffff",
+          "chartColors": [
+            "#2455b5",
+            "#1c9980",
+            "#d88642",
+            "#9474b8",
+            "#629fc7"
+          ],
+          "id": "academic",
+          "radius": 12,
+          "shapeFill": "#D7E4FF",
+          "spacing": 24,
+          "styles": {
+            "*": {
+              "color": "#15273f",
+              "fontFamily": "system-ui",
+              "fontSize": 28,
+              "lineHeight": 1.35
+            },
+            "Annotation": {
+              "color": "#566a80",
+              "fontSize": 18,
+              "italic": true
+            },
+            "Body": {
+              "fontSize": 28
+            },
+            "Caption": {
+              "color": "#566a80",
+              "fontSize": 21
+            },
+            "Citation": {
+              "color": "#566a80",
+              "fontSize": 18
+            },
+            "Code": {
+              "fontFamily": "monospace",
+              "fontSize": 22
+            },
+            "Emphasis": {
+              "color": "#2455b5",
+              "fontSize": 31,
+              "fontWeight": 650
+            },
+            "Equation": {
+              "fontSize": 33
+            },
+            "Heading": {
+              "color": "#2455b5",
+              "fontSize": 35,
+              "fontWeight": 700
+            },
+            "Label": {
+              "color": "#2455b5",
+              "fontSize": 20,
+              "fontWeight": 600
+            },
+            "Subtitle": {
+              "color": "#566a80",
+              "fontSize": 32
+            },
+            "Title": {
+              "fontSize": 52,
+              "fontWeight": 700
+            }
+          },
+          "title": "academic"
+        }
+      ]
+    }
+  }
+}

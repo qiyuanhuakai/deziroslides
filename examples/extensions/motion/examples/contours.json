@@ -1,0 +1,1061 @@
+{
+  "format": "dzs.example.v1",
+  "locales": {
+    "zh": {
+      "components": [
+        {
+          "atomic": false,
+          "fallback": {
+            "kind": "elements",
+            "stepId": ""
+          },
+          "family": "aliasSlot_model",
+          "id": "aliasSlot_model",
+          "name": "轮廓说明",
+          "parameters": [
+            {
+              "bindings": [
+                {
+                  "property": "style.color",
+                  "slot": "explain"
+                }
+              ],
+              "default": "#C7D8EB",
+              "id": "explainInk",
+              "label": "讲解文字",
+              "type": "color"
+            }
+          ],
+          "slots": [
+            "explain"
+          ],
+          "version": 1
+        }
+      ],
+      "meta": {
+        "themeId": "academic",
+        "title": "孔洞随轮廓变形，标注跟着笔尖移动",
+        "x-defaultFont": "system-ui"
+      },
+      "scenes": [
+        {
+          "base": {
+            "elements": [
+              {
+                "content": "矢量图形    /    轮廓与弧长",
+                "h": 33,
+                "id": "section",
+                "style": {
+                  "color": "#64E1C8",
+                  "fontSize": 19,
+                  "fontWeight": 650
+                },
+                "type": "text",
+                "w": 1148,
+                "x": 68,
+                "y": 42
+              },
+              {
+                "content": "孔洞随轮廓变形，标注跟着笔尖移动",
+                "h": 67,
+                "id": "title",
+                "style": {
+                  "color": "#F3F7FF",
+                  "fontSize": 41,
+                  "fontWeight": 710
+                },
+                "type": "text",
+                "w": 1152,
+                "x": 65,
+                "y": 82
+              },
+              {
+                "h": 2,
+                "id": "line",
+                "shape": "rect",
+                "style": {
+                  "bg": "#28425D",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 1144,
+                "x": 68,
+                "y": 167
+              },
+              {
+                "content": "内外轮廓",
+                "h": 45,
+                "id": "cutLabel",
+                "style": {
+                  "color": "#B6CAE3",
+                  "fontSize": 25,
+                  "fontWeight": 560
+                },
+                "type": "text",
+                "w": 456,
+                "x": 90,
+                "y": 213
+              },
+              {
+                "content": "沿弧长绘制",
+                "h": 45,
+                "id": "lengthLabel",
+                "style": {
+                  "color": "#B6CAE3",
+                  "fontSize": 25,
+                  "fontWeight": 560
+                },
+                "type": "text",
+                "w": 490,
+                "x": 706,
+                "y": 213
+              },
+              {
+                "h": 387,
+                "id": "divider",
+                "shape": "rect",
+                "style": {
+                  "bg": "#28425D",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 2,
+                "x": 630,
+                "y": 211
+              },
+              {
+                "appearance": {
+                  "geometry": {
+                    "closed": true,
+                    "points": [
+                      {"x": 0.04, "y": 0.08},
+                      {"x": 0.96, "y": 0.08},
+                      {"x": 0.96, "y": 0.92},
+                      {"x": 0.04, "y": 0.92},
+                      {
+                        "move": true,
+                        "x": 0.2,
+                        "y": 0.31
+                      },
+                      {"x": 0.2, "y": 0.72},
+                      {"x": 0.6, "y": 0.72},
+                      {"x": 0.6, "y": 0.31}
+                    ]
+                  }
+                },
+                "h": 305,
+                "id": "ring",
+                "shape": "freeform",
+                "style": {
+                  "bg": "#53DBC2",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 404,
+                "x": 113,
+                "y": 275
+              },
+              {
+                "appearance": {
+                  "geometry": {
+                    "points": [
+                      {"x": 0, "y": 0.8},
+                      {"x": 0.0001, "y": 0.7994}
+                    ]
+                  }
+                },
+                "h": 216,
+                "id": "curve",
+                "shape": "freeform",
+                "style": {
+                  "bg": "transparent",
+                  "border": "#FFBA6B",
+                  "borderWidth": 5
+                },
+                "text": "",
+                "type": "shape",
+                "w": 434,
+                "x": 716,
+                "y": 314
+              },
+              {
+                "h": 20,
+                "id": "pen",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#FFBA6B",
+                  "border": "#FFFFFF",
+                  "borderWidth": 2
+                },
+                "text": "",
+                "type": "shape",
+                "w": 20,
+                "x": 706,
+                "y": 476
+              },
+              {
+                "content": "P",
+                "h": 45,
+                "id": "pointLabel",
+                "style": {
+                  "color": "#FFCB8E",
+                  "fontSize": 25,
+                  "fontWeight": 630
+                },
+                "type": "text",
+                "w": 50,
+                "x": 722,
+                "y": 435
+              },
+              {
+                "content": "内外轮廓分别配对。曲线按经过的长度逐渐显现。",
+                "h": 49,
+                "id": "explain",
+                "style": {
+                  "color": "#C7D8EB",
+                  "fontSize": 24,
+                  "fontWeight": 540
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 90,
+                "y": 600
+              }
+            ]
+          },
+          "id": "aliasSlot_scene",
+          "instances": [
+            {
+              "componentId": "aliasSlot_model",
+              "id": "model",
+              "slots": {
+                "explain": "explain"
+              }
+            }
+          ],
+          "relations": [
+            {
+              "id": "trackPen",
+              "params": {
+                "port": -1
+              },
+              "sourceId": "curve",
+              "targetId": "pen",
+              "type": "follow"
+            },
+            {
+              "id": "labelPen",
+              "params": {
+                "dx": 20,
+                "dy": -36,
+                "port": -1
+              },
+              "sourceId": "curve",
+              "targetId": "pointLabel",
+              "type": "anchor"
+            }
+          ],
+          "steps": [
+            {
+              "id": "move",
+              "motion": [
+                {
+                  "at": 0,
+                  "durationMs": 3600,
+                  "ease": "linear",
+                  "id": "cutout",
+                  "kind": "shapePath",
+                  "shapeKeys": [
+                    {
+                      "closed": true,
+                      "points": [
+                        {"x": 0.04, "y": 0.08},
+                        {"x": 0.96, "y": 0.08},
+                        {"x": 0.96, "y": 0.92},
+                        {"x": 0.04, "y": 0.92},
+                        {
+                          "move": true,
+                          "x": 0.2,
+                          "y": 0.31
+                        },
+                        {"x": 0.2, "y": 0.72},
+                        {"x": 0.6, "y": 0.72},
+                        {"x": 0.6, "y": 0.31}
+                      ],
+                      "t": 0
+                    },
+                    {
+                      "closed": true,
+                      "points": [
+                        {
+                          "inX": 0.79,
+                          "inY": 0.3619288125,
+                          "outX": 0.79,
+                          "outY": 0.6380711875,
+                          "x": 0.79,
+                          "y": 0.5
+                        },
+                        {
+                          "inX": 0.709411255,
+                          "inY": 0.75,
+                          "outX": 0.510588745,
+                          "outY": 0.75,
+                          "x": 0.61,
+                          "y": 0.75
+                        },
+                        {
+                          "inX": 0.43,
+                          "inY": 0.6380711875,
+                          "outX": 0.43,
+                          "outY": 0.3619288125,
+                          "x": 0.43,
+                          "y": 0.5
+                        },
+                        {
+                          "inX": 0.510588745,
+                          "inY": 0.25,
+                          "outX": 0.709411255,
+                          "outY": 0.25,
+                          "x": 0.61,
+                          "y": 0.25
+                        },
+                        {
+                          "inX": 0.76509668,
+                          "inY": 0.020000000000000018,
+                          "move": true,
+                          "outX": 0.23490332000000003,
+                          "outY": 0.020000000000000018,
+                          "x": 0.5,
+                          "y": 0.020000000000000018
+                        },
+                        {
+                          "inX": 0.020000000000000018,
+                          "inY": 0.23490332000000003,
+                          "outX": 0.020000000000000018,
+                          "outY": 0.76509668,
+                          "x": 0.020000000000000018,
+                          "y": 0.5
+                        },
+                        {
+                          "inX": 0.23490332000000003,
+                          "inY": 0.98,
+                          "outX": 0.76509668,
+                          "outY": 0.98,
+                          "x": 0.5,
+                          "y": 0.98
+                        },
+                        {
+                          "inX": 0.98,
+                          "inY": 0.76509668,
+                          "outX": 0.98,
+                          "outY": 0.23490332000000003,
+                          "x": 0.98,
+                          "y": 0.5
+                        }
+                      ],
+                      "t": 1
+                    }
+                  ],
+                  "targets": [
+                    "ring"
+                  ],
+                  "version": 1
+                },
+                {
+                  "at": 0,
+                  "durationMs": 3600,
+                  "ease": "linear",
+                  "id": "drawing",
+                  "kind": "shapePath",
+                  "shapeKeys": [
+                    {
+                      "points": [
+                        {
+                          "outX": 0.22,
+                          "outY": -0.62,
+                          "x": 0,
+                          "y": 0.8
+                        },
+                        {
+                          "inX": 0.35,
+                          "inY": 1.3,
+                          "outX": 0.73,
+                          "outY": 0.43,
+                          "x": 0.62,
+                          "y": 0.64
+                        },
+                        {
+                          "inX": 0.92,
+                          "inY": 0.65,
+                          "x": 1,
+                          "y": 0.1
+                        }
+                      ],
+                      "t": 0,
+                      "trim": [
+                        0,
+                        0.0002
+                      ]
+                    },
+                    {
+                      "points": [
+                        {
+                          "outX": 0.22,
+                          "outY": -0.62,
+                          "x": 0,
+                          "y": 0.8
+                        },
+                        {
+                          "inX": 0.35,
+                          "inY": 1.3,
+                          "outX": 0.73,
+                          "outY": 0.43,
+                          "x": 0.62,
+                          "y": 0.64
+                        },
+                        {
+                          "inX": 0.92,
+                          "inY": 0.65,
+                          "x": 1,
+                          "y": 0.1
+                        }
+                      ],
+                      "t": 1
+                    }
+                  ],
+                  "targets": [
+                    "curve"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "轮廓形变与路径裁切"
+            }
+          ]
+        }
+      ],
+      "schemaVersion": "2.0.0",
+      "sections": [
+        {
+          "id": "sec1",
+          "slideIds": [
+            "aliasSlot_page"
+          ],
+          "title": ""
+        }
+      ],
+      "slides": [
+        {
+          "background": "#0B1525",
+          "id": "aliasSlot_page",
+          "sceneId": "aliasSlot_scene",
+          "title": "孔洞随轮廓变形，标注跟着笔尖移动"
+        }
+      ],
+      "themes": [
+        {
+          "accent": "#2455b5",
+          "background": "#ffffff",
+          "chartColors": [
+            "#2455b5",
+            "#1c9980",
+            "#d88642",
+            "#9474b8",
+            "#629fc7"
+          ],
+          "id": "academic",
+          "radius": 12,
+          "shapeFill": "#D7E4FF",
+          "spacing": 24,
+          "styles": {
+            "*": {
+              "color": "#15273f",
+              "fontFamily": "system-ui",
+              "fontSize": 28,
+              "lineHeight": 1.35
+            },
+            "Annotation": {
+              "color": "#566a80",
+              "fontSize": 18,
+              "italic": true
+            },
+            "Body": {
+              "fontSize": 28
+            },
+            "Caption": {
+              "color": "#566a80",
+              "fontSize": 21
+            },
+            "Citation": {
+              "color": "#566a80",
+              "fontSize": 18
+            },
+            "Code": {
+              "fontFamily": "monospace",
+              "fontSize": 22
+            },
+            "Emphasis": {
+              "color": "#2455b5",
+              "fontSize": 31,
+              "fontWeight": 650
+            },
+            "Equation": {
+              "fontSize": 33
+            },
+            "Heading": {
+              "color": "#2455b5",
+              "fontSize": 35,
+              "fontWeight": 700
+            },
+            "Label": {
+              "color": "#2455b5",
+              "fontSize": 20,
+              "fontWeight": 600
+            },
+            "Subtitle": {
+              "color": "#566a80",
+              "fontSize": 32
+            },
+            "Title": {
+              "fontSize": 52,
+              "fontWeight": 700
+            }
+          },
+          "title": "academic"
+        }
+      ]
+    },
+    "en": {
+      "components": [
+        {
+          "atomic": false,
+          "fallback": {
+            "kind": "elements",
+            "stepId": ""
+          },
+          "family": "aliasSlot_model",
+          "id": "aliasSlot_model",
+          "name": "Contour caption",
+          "parameters": [
+            {
+              "bindings": [
+                {
+                  "property": "style.color",
+                  "slot": "explain"
+                }
+              ],
+              "default": "#C7D8EB",
+              "id": "explainInk",
+              "label": "Explanation",
+              "type": "color"
+            }
+          ],
+          "slots": [
+            "explain"
+          ],
+          "version": 1
+        }
+      ],
+      "meta": {
+        "themeId": "academic",
+        "title": "A cutout morphs as a label follows the pen",
+        "x-defaultFont": "system-ui"
+      },
+      "scenes": [
+        {
+          "base": {
+            "elements": [
+              {
+                "content": "VECTOR PATHS    /    CONTOURS AND ARC LENGTH",
+                "h": 33,
+                "id": "section",
+                "style": {
+                  "color": "#64E1C8",
+                  "fontSize": 19,
+                  "fontWeight": 650
+                },
+                "type": "text",
+                "w": 1148,
+                "x": 68,
+                "y": 42
+              },
+              {
+                "content": "A cutout morphs as a label follows the pen",
+                "h": 67,
+                "id": "title",
+                "style": {
+                  "color": "#F3F7FF",
+                  "fontSize": 41,
+                  "fontWeight": 710
+                },
+                "type": "text",
+                "w": 1152,
+                "x": 65,
+                "y": 82
+              },
+              {
+                "h": 2,
+                "id": "line",
+                "shape": "rect",
+                "style": {
+                  "bg": "#28425D",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 1144,
+                "x": 68,
+                "y": 167
+              },
+              {
+                "content": "Outer and inner paths",
+                "h": 45,
+                "id": "cutLabel",
+                "style": {
+                  "color": "#B6CAE3",
+                  "fontSize": 25,
+                  "fontWeight": 560
+                },
+                "type": "text",
+                "w": 456,
+                "x": 90,
+                "y": 213
+              },
+              {
+                "content": "Trace by arc length",
+                "h": 45,
+                "id": "lengthLabel",
+                "style": {
+                  "color": "#B6CAE3",
+                  "fontSize": 25,
+                  "fontWeight": 560
+                },
+                "type": "text",
+                "w": 490,
+                "x": 706,
+                "y": 213
+              },
+              {
+                "h": 387,
+                "id": "divider",
+                "shape": "rect",
+                "style": {
+                  "bg": "#28425D",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 2,
+                "x": 630,
+                "y": 211
+              },
+              {
+                "appearance": {
+                  "geometry": {
+                    "closed": true,
+                    "points": [
+                      {"x": 0.04, "y": 0.08},
+                      {"x": 0.96, "y": 0.08},
+                      {"x": 0.96, "y": 0.92},
+                      {"x": 0.04, "y": 0.92},
+                      {
+                        "move": true,
+                        "x": 0.2,
+                        "y": 0.31
+                      },
+                      {"x": 0.2, "y": 0.72},
+                      {"x": 0.6, "y": 0.72},
+                      {"x": 0.6, "y": 0.31}
+                    ]
+                  }
+                },
+                "h": 305,
+                "id": "ring",
+                "shape": "freeform",
+                "style": {
+                  "bg": "#53DBC2",
+                  "borderWidth": 0
+                },
+                "text": "",
+                "type": "shape",
+                "w": 404,
+                "x": 113,
+                "y": 275
+              },
+              {
+                "appearance": {
+                  "geometry": {
+                    "points": [
+                      {"x": 0, "y": 0.8},
+                      {"x": 0.0001, "y": 0.7994}
+                    ]
+                  }
+                },
+                "h": 216,
+                "id": "curve",
+                "shape": "freeform",
+                "style": {
+                  "bg": "transparent",
+                  "border": "#FFBA6B",
+                  "borderWidth": 5
+                },
+                "text": "",
+                "type": "shape",
+                "w": 434,
+                "x": 716,
+                "y": 314
+              },
+              {
+                "h": 20,
+                "id": "pen",
+                "shape": "ellipse",
+                "style": {
+                  "bg": "#FFBA6B",
+                  "border": "#FFFFFF",
+                  "borderWidth": 2
+                },
+                "text": "",
+                "type": "shape",
+                "w": 20,
+                "x": 706,
+                "y": 476
+              },
+              {
+                "content": "P",
+                "h": 45,
+                "id": "pointLabel",
+                "style": {
+                  "color": "#FFCB8E",
+                  "fontSize": 25,
+                  "fontWeight": 630
+                },
+                "type": "text",
+                "w": 50,
+                "x": 722,
+                "y": 435
+              },
+              {
+                "content": "The contours pair separately. The stroke advances by distance along the curve.",
+                "h": 49,
+                "id": "explain",
+                "style": {
+                  "color": "#C7D8EB",
+                  "fontSize": 24,
+                  "fontWeight": 540
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 90,
+                "y": 600
+              }
+            ]
+          },
+          "id": "aliasSlot_scene",
+          "instances": [
+            {
+              "componentId": "aliasSlot_model",
+              "id": "model",
+              "slots": {
+                "explain": "explain"
+              }
+            }
+          ],
+          "relations": [
+            {
+              "id": "trackPen",
+              "params": {
+                "port": -1
+              },
+              "sourceId": "curve",
+              "targetId": "pen",
+              "type": "follow"
+            },
+            {
+              "id": "labelPen",
+              "params": {
+                "dx": 20,
+                "dy": -36,
+                "port": -1
+              },
+              "sourceId": "curve",
+              "targetId": "pointLabel",
+              "type": "anchor"
+            }
+          ],
+          "steps": [
+            {
+              "id": "move",
+              "motion": [
+                {
+                  "at": 0,
+                  "durationMs": 3600,
+                  "ease": "linear",
+                  "id": "cutout",
+                  "kind": "shapePath",
+                  "shapeKeys": [
+                    {
+                      "closed": true,
+                      "points": [
+                        {"x": 0.04, "y": 0.08},
+                        {"x": 0.96, "y": 0.08},
+                        {"x": 0.96, "y": 0.92},
+                        {"x": 0.04, "y": 0.92},
+                        {
+                          "move": true,
+                          "x": 0.2,
+                          "y": 0.31
+                        },
+                        {"x": 0.2, "y": 0.72},
+                        {"x": 0.6, "y": 0.72},
+                        {"x": 0.6, "y": 0.31}
+                      ],
+                      "t": 0
+                    },
+                    {
+                      "closed": true,
+                      "points": [
+                        {
+                          "inX": 0.79,
+                          "inY": 0.3619288125,
+                          "outX": 0.79,
+                          "outY": 0.6380711875,
+                          "x": 0.79,
+                          "y": 0.5
+                        },
+                        {
+                          "inX": 0.709411255,
+                          "inY": 0.75,
+                          "outX": 0.510588745,
+                          "outY": 0.75,
+                          "x": 0.61,
+                          "y": 0.75
+                        },
+                        {
+                          "inX": 0.43,
+                          "inY": 0.6380711875,
+                          "outX": 0.43,
+                          "outY": 0.3619288125,
+                          "x": 0.43,
+                          "y": 0.5
+                        },
+                        {
+                          "inX": 0.510588745,
+                          "inY": 0.25,
+                          "outX": 0.709411255,
+                          "outY": 0.25,
+                          "x": 0.61,
+                          "y": 0.25
+                        },
+                        {
+                          "inX": 0.76509668,
+                          "inY": 0.020000000000000018,
+                          "move": true,
+                          "outX": 0.23490332000000003,
+                          "outY": 0.020000000000000018,
+                          "x": 0.5,
+                          "y": 0.020000000000000018
+                        },
+                        {
+                          "inX": 0.020000000000000018,
+                          "inY": 0.23490332000000003,
+                          "outX": 0.020000000000000018,
+                          "outY": 0.76509668,
+                          "x": 0.020000000000000018,
+                          "y": 0.5
+                        },
+                        {
+                          "inX": 0.23490332000000003,
+                          "inY": 0.98,
+                          "outX": 0.76509668,
+                          "outY": 0.98,
+                          "x": 0.5,
+                          "y": 0.98
+                        },
+                        {
+                          "inX": 0.98,
+                          "inY": 0.76509668,
+                          "outX": 0.98,
+                          "outY": 0.23490332000000003,
+                          "x": 0.98,
+                          "y": 0.5
+                        }
+                      ],
+                      "t": 1
+                    }
+                  ],
+                  "targets": [
+                    "ring"
+                  ],
+                  "version": 1
+                },
+                {
+                  "at": 0,
+                  "durationMs": 3600,
+                  "ease": "linear",
+                  "id": "drawing",
+                  "kind": "shapePath",
+                  "shapeKeys": [
+                    {
+                      "points": [
+                        {
+                          "outX": 0.22,
+                          "outY": -0.62,
+                          "x": 0,
+                          "y": 0.8
+                        },
+                        {
+                          "inX": 0.35,
+                          "inY": 1.3,
+                          "outX": 0.73,
+                          "outY": 0.43,
+                          "x": 0.62,
+                          "y": 0.64
+                        },
+                        {
+                          "inX": 0.92,
+                          "inY": 0.65,
+                          "x": 1,
+                          "y": 0.1
+                        }
+                      ],
+                      "t": 0,
+                      "trim": [
+                        0,
+                        0.0002
+                      ]
+                    },
+                    {
+                      "points": [
+                        {
+                          "outX": 0.22,
+                          "outY": -0.62,
+                          "x": 0,
+                          "y": 0.8
+                        },
+                        {
+                          "inX": 0.35,
+                          "inY": 1.3,
+                          "outX": 0.73,
+                          "outY": 0.43,
+                          "x": 0.62,
+                          "y": 0.64
+                        },
+                        {
+                          "inX": 0.92,
+                          "inY": 0.65,
+                          "x": 1,
+                          "y": 0.1
+                        }
+                      ],
+                      "t": 1
+                    }
+                  ],
+                  "targets": [
+                    "curve"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "Morph contours and trim the path"
+            }
+          ]
+        }
+      ],
+      "schemaVersion": "2.0.0",
+      "sections": [
+        {
+          "id": "sec1",
+          "slideIds": [
+            "aliasSlot_page"
+          ],
+          "title": ""
+        }
+      ],
+      "slides": [
+        {
+          "background": "#0B1525",
+          "id": "aliasSlot_page",
+          "sceneId": "aliasSlot_scene",
+          "title": "A cutout morphs as a label follows the pen"
+        }
+      ],
+      "themes": [
+        {
+          "accent": "#2455b5",
+          "background": "#ffffff",
+          "chartColors": [
+            "#2455b5",
+            "#1c9980",
+            "#d88642",
+            "#9474b8",
+            "#629fc7"
+          ],
+          "id": "academic",
+          "radius": 12,
+          "shapeFill": "#D7E4FF",
+          "spacing": 24,
+          "styles": {
+            "*": {
+              "color": "#15273f",
+              "fontFamily": "system-ui",
+              "fontSize": 28,
+              "lineHeight": 1.35
+            },
+            "Annotation": {
+              "color": "#566a80",
+              "fontSize": 18,
+              "italic": true
+            },
+            "Body": {
+              "fontSize": 28
+            },
+            "Caption": {
+              "color": "#566a80",
+              "fontSize": 21
+            },
+            "Citation": {
+              "color": "#566a80",
+              "fontSize": 18
+            },
+            "Code": {
+              "fontFamily": "monospace",
+              "fontSize": 22
+            },
+            "Emphasis": {
+              "color": "#2455b5",
+              "fontSize": 31,
+              "fontWeight": 650
+            },
+            "Equation": {
+              "fontSize": 33
+            },
+            "Heading": {
+              "color": "#2455b5",
+              "fontSize": 35,
+              "fontWeight": 700
+            },
+            "Label": {
+              "color": "#2455b5",
+              "fontSize": 20,
+              "fontWeight": 600
+            },
+            "Subtitle": {
+              "color": "#566a80",
+              "fontSize": 32
+            },
+            "Title": {
+              "fontSize": 52,
+              "fontWeight": 700
+            }
+          },
+          "title": "academic"
+        }
+      ]
+    }
+  }
+}

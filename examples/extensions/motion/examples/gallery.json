@@ -1,0 +1,4371 @@
+{
+  "format": "dzs.gallery.v1",
+  "locales": {
+    "zh": [
+      {
+        "kind": "points",
+        "use": "每次前进一步，只出现一个要点。",
+        "style": "Academic",
+        "page": {
+          "background": "#0E2134",
+          "hideMaster": true,
+          "id": "aliasSlot_page1",
+          "sceneId": "aliasSlot_scene2",
+          "title": "讲解顺序"
+        },
+        "scene": {
+          "background": "#0E2134",
+          "base": {
+            "elements": [
+              {
+                "content": "01    /    ACADEMIC",
+                "h": 35,
+                "id": "index",
+                "screenFixed": true,
+                "style": {
+                  "color": "#63DEC4",
+                  "fontSize": 18,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 72,
+                "y": 25
+              },
+              {
+                "content": "讲解顺序",
+                "h": 65,
+                "id": "title",
+                "screenFixed": true,
+                "style": {
+                  "color": "#F2F6FF",
+                  "fontSize": 44,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1110,
+                "x": 70,
+                "y": 68
+              },
+              {
+                "h": 2,
+                "id": "rule",
+                "screenFixed": true,
+                "shape": "rect",
+                "style": {
+                  "bg": "#32516B",
+                  "radius": 1
+                },
+                "type": "shape",
+                "w": 1138,
+                "x": 71,
+                "y": 148
+              },
+              {
+                "content": "01",
+                "h": 108,
+                "id": "item1N",
+                "style": {
+                  "color": "#63DEC4",
+                  "fontSize": 36,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 102,
+                "x": 92,
+                "y": 197
+              },
+              {
+                "content": "提出问题",
+                "h": 108,
+                "id": "item1",
+                "style": {
+                  "color": "#F2F6FF",
+                  "fontSize": 42,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 890,
+                "x": 228,
+                "y": 197
+              },
+              {
+                "content": "02",
+                "h": 108,
+                "id": "item2N",
+                "style": {
+                  "color": "#F1AB72",
+                  "fontSize": 36,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 102,
+                "x": 92,
+                "y": 345
+              },
+              {
+                "content": "展示证据",
+                "h": 108,
+                "id": "item2",
+                "style": {
+                  "color": "#F2F6FF",
+                  "fontSize": 42,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 890,
+                "x": 228,
+                "y": 345
+              },
+              {
+                "content": "03",
+                "h": 108,
+                "id": "item3N",
+                "style": {
+                  "color": "#8FB5FF",
+                  "fontSize": 36,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 102,
+                "x": 92,
+                "y": 493
+              },
+              {
+                "content": "说明局限",
+                "h": 108,
+                "id": "item3",
+                "style": {
+                  "color": "#F2F6FF",
+                  "fontSize": 42,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 890,
+                "x": 228,
+                "y": 493
+              }
+            ]
+          },
+          "id": "aliasSlot_scene2",
+          "motionStyle": {
+            "style": "Academic"
+          },
+          "steps": [
+            {
+              "id": "step1",
+              "motion": [
+                {
+                  "amount": 14,
+                  "at": 0,
+                  "durationMs": 310,
+                  "ease": "smoother",
+                  "id": "action1",
+                  "kind": "float",
+                  "staggerMs": 65,
+                  "targets": [
+                    "item1N",
+                    "item1"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "提出问题"
+            },
+            {
+              "id": "step2",
+              "motion": [
+                {
+                  "amount": 14,
+                  "at": 0,
+                  "durationMs": 310,
+                  "ease": "smoother",
+                  "id": "action2",
+                  "kind": "float",
+                  "staggerMs": 65,
+                  "targets": [
+                    "item2N",
+                    "item2"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "展示证据"
+            },
+            {
+              "id": "step3",
+              "motion": [
+                {
+                  "amount": 14,
+                  "at": 0,
+                  "durationMs": 310,
+                  "ease": "smoother",
+                  "id": "action3",
+                  "kind": "float",
+                  "staggerMs": 65,
+                  "targets": [
+                    "item3N",
+                    "item3"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "说明局限"
+            }
+          ],
+          "title": "讲解顺序"
+        }
+      },
+      {
+        "kind": "zoom",
+        "use": "放大一处界面细节，再回到原图。",
+        "style": "Elegant",
+        "page": {
+          "background": "#0E2134",
+          "hideMaster": true,
+          "id": "aliasSlot_page3",
+          "sceneId": "aliasSlot_scene4",
+          "title": "界面细节"
+        },
+        "scene": {
+          "background": "#0E2134",
+          "base": {
+            "elements": [
+              {
+                "content": "02    /    ELEGANT",
+                "h": 35,
+                "id": "index",
+                "screenFixed": true,
+                "style": {
+                  "color": "#F1AB72",
+                  "fontSize": 18,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 72,
+                "y": 25
+              },
+              {
+                "content": "界面细节",
+                "h": 65,
+                "id": "title",
+                "screenFixed": true,
+                "style": {
+                  "color": "#F2F6FF",
+                  "fontSize": 44,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1110,
+                "x": 70,
+                "y": 68
+              },
+              {
+                "h": 2,
+                "id": "rule",
+                "screenFixed": true,
+                "shape": "rect",
+                "style": {
+                  "bg": "#32516B",
+                  "radius": 1
+                },
+                "type": "shape",
+                "w": 1138,
+                "x": 71,
+                "y": 148
+              },
+              {
+                "appearance": {
+                  "radius": 15,
+                  "shadow": 10
+                },
+                "assetId": "a_d7ccc89851107da3fcf238b4f82638be885fb6b13f09ede9a42eabf9f4cd4686",
+                "fit": "contain",
+                "h": 465,
+                "id": "screen",
+                "type": "image",
+                "w": 1076,
+                "x": 102,
+                "y": 185
+              }
+            ]
+          },
+          "id": "aliasSlot_scene4",
+          "motionStyle": {
+            "style": "Elegant"
+          },
+          "steps": [
+            {
+              "id": "step1",
+              "motion": [
+                {
+                  "amount": 2.4,
+                  "at": 0,
+                  "durationMs": 1800,
+                  "ease": "smoother",
+                  "id": "action1",
+                  "kind": "magnify",
+                  "rect": {
+                    "h": 210,
+                    "w": 394,
+                    "x": 585,
+                    "y": 85
+                  },
+                  "targets": [
+                    "screen"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "界面细节"
+            }
+          ],
+          "title": "界面细节"
+        },
+        "assets": [
+          {
+            "alt": "日程示例",
+            "data": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDc2IDQ2NSIgd2lkdGg9IjEwNzYiIGhlaWdodD0iNDY1Ij4KPHJlY3Qgd2lkdGg9IjEwNzYiIGhlaWdodD0iNDY1IiByeD0iMTkiIGZpbGw9IiNmMWY2ZmMiPjwvcmVjdD4KPHJlY3Qgd2lkdGg9IjIxNCIgaGVpZ2h0PSI0NjUiIGZpbGw9IiNjOGU0ZWQiPjwvcmVjdD4KPGcgZmlsbD0iIzFkNDU2MyI+PHJlY3QgeD0iMzMiIHk9IjM4IiB3aWR0aD0iMTEzIiBoZWlnaHQ9IjE3IiByeD0iNyI+PC9yZWN0PjxyZWN0IHg9IjM4IiB5PSIxMjIiIHdpZHRoPSIxMjQiIGhlaWdodD0iMTIiIHJ4PSI1Ij48L3JlY3Q+PHJlY3QgeD0iMzgiIHk9IjE3MiIgd2lkdGg9Ijg5IiBoZWlnaHQ9IjEyIiByeD0iNSI+PC9yZWN0PjxyZWN0IHg9IjM4IiB5PSIyMjIiIHdpZHRoPSIxMDEiIGhlaWdodD0iMTIiIHJ4PSI1Ij48L3JlY3Q+PC9nPgo8ZyBzdHJva2U9IiNjMWQwZGUiIHN0cm9rZS13aWR0aD0iMiI+PHBhdGggZD0iTTI0OCAxMDhIMTA0ME0yNDggMjAwSDEwNDBNMjQ4IDI5MkgxMDQwTTI0OCAzODRIMTA0MCI+PC9wYXRoPjxwYXRoIGQ9Ik0zNzggNjhWNDI1TTUxMCA2OFY0MjVNNjQyIDY4VjQyNU03NzQgNjhWNDI1TTkwNiA2OFY0MjUiPjwvcGF0aD48L2c+CjxyZWN0IHg9IjI1NSIgeT0iMTI5IiB3aWR0aD0iMjM0IiBoZWlnaHQ9IjQzIiByeD0iMTAiIGZpbGw9IiM1NDg5ZGQiPjwvcmVjdD4KPHJlY3QgeD0iNDA2IiB5PSIyMTciIHdpZHRoPSIyMTYiIGhlaWdodD0iNTMiIHJ4PSIxMCIgZmlsbD0iIzQxOTk4YyI+PC9yZWN0Pgo8cmVjdCB4PSI2NzciIHk9IjEyNiIgd2lkdGg9IjIwOSIgaGVpZ2h0PSI1NSIgcng9IjEwIiBmaWxsPSIjZjRhNzU1Ij48L3JlY3Q+CjxyZWN0IHg9Ijc5MiIgeT0iMzE5IiB3aWR0aD0iMjEyIiBoZWlnaHQ9IjQ3IiByeD0iMTAiIGZpbGw9IiM1NDg5ZGQiPjwvcmVjdD4KPGNpcmNsZSBjeD0iODYxIiBjeT0iMTUxIiByPSIxNCIgZmlsbD0iIzE5Mzg1MCI+PC9jaXJjbGU+CjxwYXRoIGQ9Ik04NTUgMTUxTDg2MCAxNTZMODY3IDE0NiIgc3Ryb2tlPSIjZmZmZmZmIiBmaWxsPSJub25lIiBzdHJva2Utd2lkdGg9IjMiPjwvcGF0aD4KPC9zdmc+",
+            "digest": "d7ccc89851107da3fcf238b4f82638be885fb6b13f09ede9a42eabf9f4cd4686",
+            "filename": "calendar.svg",
+            "id": "a_d7ccc89851107da3fcf238b4f82638be885fb6b13f09ede9a42eabf9f4cd4686",
+            "mediaType": "image/svg+xml"
+          }
+        ]
+      },
+      {
+        "kind": "series",
+        "use": "按行键绑定数据，在卡片、柱形和径向图之间转换。",
+        "style": "Technical",
+        "page": {
+          "background": "#0E2134",
+          "hideMaster": true,
+          "id": "aliasSlot_page5",
+          "sceneId": "aliasSlot_scene6",
+          "title": "同一组数据"
+        },
+        "scene": {
+          "background": "#0E2134",
+          "base": {
+            "elements": [
+              {
+                "content": "03    /    TECHNICAL",
+                "h": 35,
+                "id": "index",
+                "screenFixed": true,
+                "style": {
+                  "color": "#8FB5FF",
+                  "fontSize": 18,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 72,
+                "y": 25
+              },
+              {
+                "content": "同一组数据",
+                "h": 65,
+                "id": "title",
+                "screenFixed": true,
+                "style": {
+                  "color": "#F2F6FF",
+                  "fontSize": 44,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1110,
+                "x": 70,
+                "y": 68
+              },
+              {
+                "h": 2,
+                "id": "rule",
+                "screenFixed": true,
+                "shape": "rect",
+                "style": {
+                  "bg": "#32516B",
+                  "radius": 1
+                },
+                "type": "shape",
+                "w": 1138,
+                "x": 71,
+                "y": 148
+              },
+              {
+                "data": {
+                  "chartType": "bar",
+                  "series": [
+                    "value"
+                  ],
+                  "x": "key"
+                },
+                "datasetId": "aliasSlot_table7",
+                "h": 478,
+                "id": "chart",
+                "style": {
+                  "color": "#F2F6FF"
+                },
+                "type": "chart",
+                "w": 1170,
+                "x": 55,
+                "y": 188
+              }
+            ]
+          },
+          "id": "aliasSlot_scene6",
+          "motionStyle": {
+            "style": "Technical"
+          },
+          "steps": [
+            {
+              "id": "step1",
+              "motion": [
+                {
+                  "at": 0,
+                  "color": "#63DEC4",
+                  "durationMs": 1260,
+                  "ease": "smoother",
+                  "endColor": "#F1AB72",
+                  "form": "bars",
+                  "fromForm": "cards",
+                  "id": "action1",
+                  "kind": "dataMorph",
+                  "staggerMs": 65,
+                  "targets": [
+                    "chart"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "柱形"
+            },
+            {
+              "id": "step2",
+              "motion": [
+                {
+                  "at": 0,
+                  "color": "#63DEC4",
+                  "durationMs": 1260,
+                  "ease": "smoother",
+                  "endColor": "#F1AB72",
+                  "form": "radial",
+                  "fromForm": "bars",
+                  "id": "action2",
+                  "kind": "dataMorph",
+                  "staggerMs": 0,
+                  "targets": [
+                    "chart"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "径向"
+            },
+            {
+              "id": "step3",
+              "motion": [
+                {
+                  "at": 0,
+                  "color": "#63DEC4",
+                  "durationMs": 1260,
+                  "ease": "smoother",
+                  "endColor": "#F1AB72",
+                  "form": "bars",
+                  "fromForm": "radial",
+                  "id": "action3",
+                  "kind": "dataMorph",
+                  "staggerMs": 0,
+                  "targets": [
+                    "chart"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "回到基线"
+            }
+          ],
+          "title": "同一组数据"
+        },
+        "datasets": [
+          {
+            "columns": [
+              {
+                "id": "key",
+                "title": "类别"
+              },
+              {
+                "id": "value",
+                "title": "数值"
+              }
+            ],
+            "id": "aliasSlot_table7",
+            "rows": [
+              {
+                "id": "r0",
+                "values": {
+                  "key": "A",
+                  "value": 24
+                }
+              },
+              {
+                "id": "r1",
+                "values": {
+                  "key": "B",
+                  "value": 48
+                }
+              },
+              {
+                "id": "r2",
+                "values": {
+                  "key": "C",
+                  "value": 32
+                }
+              },
+              {
+                "id": "r3",
+                "values": {
+                  "key": "D",
+                  "value": 69
+                }
+              },
+              {
+                "id": "r4",
+                "values": {
+                  "key": "E",
+                  "value": 51
+                }
+              },
+              {
+                "id": "r5",
+                "values": {
+                  "key": "F",
+                  "value": 18
+                }
+              },
+              {
+                "id": "r6",
+                "values": {
+                  "key": "G",
+                  "value": 33
+                }
+              },
+              {
+                "id": "r7",
+                "values": {
+                  "key": "H",
+                  "value": 60
+                }
+              }
+            ],
+            "title": "同一组数据"
+          }
+        ]
+      },
+      {
+        "kind": "trace",
+        "use": "描出路线并让标记沿曲线移动。",
+        "style": "Technical",
+        "page": {
+          "background": "#0E2134",
+          "hideMaster": true,
+          "id": "aliasSlot_page8",
+          "sceneId": "aliasSlot_scene9",
+          "title": "路径与方向"
+        },
+        "scene": {
+          "background": "#0E2134",
+          "base": {
+            "elements": [
+              {
+                "content": "04    /    TECHNICAL",
+                "h": 35,
+                "id": "index",
+                "screenFixed": true,
+                "style": {
+                  "color": "#DF9ED0",
+                  "fontSize": 18,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 72,
+                "y": 25
+              },
+              {
+                "content": "路径与方向",
+                "h": 65,
+                "id": "title",
+                "screenFixed": true,
+                "style": {
+                  "color": "#F2F6FF",
+                  "fontSize": 44,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1110,
+                "x": 70,
+                "y": 68
+              },
+              {
+                "h": 2,
+                "id": "rule",
+                "screenFixed": true,
+                "shape": "rect",
+                "style": {
+                  "bg": "#32516B",
+                  "radius": 1
+                },
+                "type": "shape",
+                "w": 1138,
+                "x": 71,
+                "y": 148
+              },
+              {
+                "h": 42,
+                "id": "left",
+                "shape": "rect",
+                "style": {
+                  "bg": "#63DEC4",
+                  "radius": 21
+                },
+                "type": "shape",
+                "w": 42,
+                "x": 132,
+                "y": 462
+              },
+              {
+                "h": 42,
+                "id": "right",
+                "shape": "rect",
+                "style": {
+                  "bg": "#F1AB72",
+                  "radius": 21
+                },
+                "type": "shape",
+                "w": 42,
+                "x": 1106,
+                "y": 316
+              },
+              {
+                "content": "A",
+                "h": 74,
+                "id": "from",
+                "style": {
+                  "color": "#F2F6FF",
+                  "fontSize": 35,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 95,
+                "x": 136,
+                "y": 504
+              },
+              {
+                "content": "B",
+                "h": 74,
+                "id": "to",
+                "style": {
+                  "color": "#F2F6FF",
+                  "fontSize": 35,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 95,
+                "x": 1112,
+                "y": 358
+              },
+              {
+                "anchor": {
+                  "arrow": true,
+                  "behind": true
+                },
+                "appearance": {
+                  "color": "#63DEC4",
+                  "gradient": "#F1AB72"
+                },
+                "curve": -220,
+                "from": "left",
+                "id": "route",
+                "style": {
+                  "color": "#63DEC4",
+                  "strokeWidth": 6
+                },
+                "to": "right",
+                "type": "edge"
+              }
+            ]
+          },
+          "id": "aliasSlot_scene9",
+          "motionStyle": {
+            "style": "Technical"
+          },
+          "steps": [
+            {
+              "id": "step1",
+              "motion": [
+                {
+                  "at": 0,
+                  "durationMs": 1080,
+                  "ease": "smoother",
+                  "id": "action1",
+                  "kind": "trace",
+                  "targets": [
+                    "route"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "绘制曲线"
+            },
+            {
+              "id": "step2",
+              "motion": [
+                {
+                  "at": 0,
+                  "dash": 14,
+                  "durationMs": 1400,
+                  "ease": "smoother",
+                  "id": "action2",
+                  "kind": "flow",
+                  "rate": 0.4,
+                  "targets": [
+                    "route"
+                  ],
+                  "version": 1
+                },
+                {
+                  "at": 0,
+                  "color": "#F1AB72",
+                  "count": 18,
+                  "durationMs": 1400,
+                  "ease": "smoother",
+                  "effect": "trail",
+                  "id": "action3",
+                  "kind": "particles",
+                  "rate": 0.6,
+                  "seed": 218,
+                  "targets": [
+                    "route"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "流动方向"
+            }
+          ],
+          "title": "路径与方向"
+        }
+      },
+      {
+        "kind": "layers",
+        "use": "沿深度轴展开三个平面，用侧视图查看间距。",
+        "style": "Cinematic",
+        "page": {
+          "background": "#0E2134",
+          "hideMaster": true,
+          "id": "aliasSlot_page10",
+          "sceneId": "aliasSlot_scene11",
+          "title": "分层结构"
+        },
+        "scene": {
+          "background": "#0E2134",
+          "base": {
+            "elements": [
+              {
+                "content": "05    /    CINEMATIC",
+                "h": 35,
+                "id": "index",
+                "screenFixed": true,
+                "style": {
+                  "color": "#63DEC4",
+                  "fontSize": 18,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 72,
+                "y": 25
+              },
+              {
+                "content": "分层结构",
+                "h": 65,
+                "id": "title",
+                "screenFixed": true,
+                "style": {
+                  "color": "#F2F6FF",
+                  "fontSize": 44,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1110,
+                "x": 70,
+                "y": 68
+              },
+              {
+                "h": 2,
+                "id": "rule",
+                "screenFixed": true,
+                "shape": "rect",
+                "style": {
+                  "bg": "#32516B",
+                  "radius": 1
+                },
+                "type": "shape",
+                "w": 1138,
+                "x": 71,
+                "y": 148
+              },
+              {
+                "h": 253,
+                "id": "tilepanel1",
+                "opacity": 0.93,
+                "planeId": "panel1",
+                "shape": "rect",
+                "style": {
+                  "bg": "#63DEC4",
+                  "color": "#0E2134",
+                  "fontSize": 48,
+                  "radius": 19
+                },
+                "text": "A",
+                "type": "shape",
+                "w": 470,
+                "x": 374,
+                "y": 219
+              },
+              {
+                "h": 253,
+                "id": "tilepanel2",
+                "opacity": 0.93,
+                "planeId": "panel2",
+                "shape": "rect",
+                "style": {
+                  "bg": "#F1AB72",
+                  "color": "#0E2134",
+                  "fontSize": 48,
+                  "radius": 19
+                },
+                "text": "B",
+                "type": "shape",
+                "w": 470,
+                "x": 432,
+                "y": 277
+              },
+              {
+                "h": 253,
+                "id": "tilepanel3",
+                "opacity": 0.93,
+                "planeId": "panel3",
+                "shape": "rect",
+                "style": {
+                  "bg": "#8FB5FF",
+                  "color": "#0E2134",
+                  "fontSize": 48,
+                  "radius": 19
+                },
+                "text": "C",
+                "type": "shape",
+                "w": 470,
+                "x": 490,
+                "y": 335
+              }
+            ]
+          },
+          "id": "aliasSlot_scene11",
+          "motionStyle": {
+            "style": "Cinematic"
+          },
+          "planes": [
+            {
+              "id": "panel1",
+              "title": "A"
+            },
+            {
+              "id": "panel2",
+              "title": "B"
+            },
+            {
+              "id": "panel3",
+              "title": "C"
+            }
+          ],
+          "steps": [
+            {
+              "id": "step1",
+              "motion": [
+                {
+                  "at": 0,
+                  "axis": "z",
+                  "durationMs": 1200,
+                  "ease": "smoother",
+                  "id": "action1",
+                  "kind": "unfold",
+                  "spacing": 244,
+                  "targets": [
+                    "panel1",
+                    "panel2",
+                    "panel3"
+                  ],
+                  "version": 1
+                },
+                {
+                  "angle": -43,
+                  "at": 0,
+                  "durationMs": 1200,
+                  "ease": "smoother",
+                  "id": "action2",
+                  "kind": "camera.orbit",
+                  "targets": [],
+                  "tilt": 17,
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "沿深度轴展开"
+            },
+            {
+              "id": "step2",
+              "motion": [
+                {
+                  "at": 0,
+                  "axis": "z",
+                  "durationMs": 950,
+                  "ease": "smoother",
+                  "id": "action3",
+                  "kind": "unfold",
+                  "spacing": 244,
+                  "targets": [
+                    "panel3",
+                    "panel2",
+                    "panel1"
+                  ],
+                  "version": 1
+                },
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "ease": "smoother",
+                  "id": "action4",
+                  "kind": "camera.restore",
+                  "targets": [],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "收拢"
+            }
+          ],
+          "title": "分层结构"
+        }
+      },
+      {
+        "kind": "detail",
+        "use": "进入命名视角，检查局部差异后回到全景。",
+        "style": "Cinematic",
+        "page": {
+          "background": "#0E2134",
+          "hideMaster": true,
+          "id": "aliasSlot_page12",
+          "sceneId": "aliasSlot_scene13",
+          "title": "局部特写"
+        },
+        "scene": {
+          "background": "#0E2134",
+          "base": {
+            "elements": [
+              {
+                "content": "06    /    CINEMATIC",
+                "h": 35,
+                "id": "index",
+                "screenFixed": true,
+                "style": {
+                  "color": "#F1AB72",
+                  "fontSize": 18,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 72,
+                "y": 25
+              },
+              {
+                "content": "局部特写",
+                "h": 65,
+                "id": "title",
+                "screenFixed": true,
+                "style": {
+                  "color": "#F2F6FF",
+                  "fontSize": 44,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1110,
+                "x": 70,
+                "y": 68
+              },
+              {
+                "h": 2,
+                "id": "rule",
+                "screenFixed": true,
+                "shape": "rect",
+                "style": {
+                  "bg": "#32516B",
+                  "radius": 1
+                },
+                "type": "shape",
+                "w": 1138,
+                "x": 71,
+                "y": 148
+              },
+              {
+                "continuityId": "aliasSlot_scene13-chapter1",
+                "h": 307,
+                "id": "chapter1",
+                "name": "背景",
+                "shape": "rect",
+                "style": {
+                  "bg": "#1B394F",
+                  "color": "#F2F6FF",
+                  "fontSize": 31,
+                  "radius": 15
+                },
+                "text": "背景",
+                "type": "shape",
+                "w": 354,
+                "x": 75,
+                "y": 241
+              },
+              {
+                "h": 8,
+                "id": "chapter1band",
+                "shape": "rect",
+                "style": {
+                  "bg": "#63DEC4",
+                  "radius": 4
+                },
+                "type": "shape",
+                "w": 62,
+                "x": 105,
+                "y": 273
+              },
+              {
+                "content": "01",
+                "h": 45,
+                "id": "chapter1No",
+                "style": {
+                  "color": "#63DEC4",
+                  "fontSize": 22,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 250,
+                "x": 102,
+                "y": 470
+              },
+              {
+                "continuityId": "aliasSlot_scene13-chapter2",
+                "h": 307,
+                "id": "chapter2",
+                "name": "观察",
+                "shape": "rect",
+                "style": {
+                  "bg": "#1B394F",
+                  "color": "#F2F6FF",
+                  "fontSize": 31,
+                  "radius": 15
+                },
+                "text": "观察",
+                "type": "shape",
+                "w": 354,
+                "x": 462,
+                "y": 241
+              },
+              {
+                "h": 8,
+                "id": "chapter2band",
+                "shape": "rect",
+                "style": {
+                  "bg": "#F1AB72",
+                  "radius": 4
+                },
+                "type": "shape",
+                "w": 62,
+                "x": 492,
+                "y": 273
+              },
+              {
+                "content": "02",
+                "h": 45,
+                "id": "chapter2No",
+                "style": {
+                  "color": "#F1AB72",
+                  "fontSize": 22,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 250,
+                "x": 489,
+                "y": 470
+              },
+              {
+                "continuityId": "aliasSlot_scene13-chapter3",
+                "h": 307,
+                "id": "chapter3",
+                "name": "结论",
+                "shape": "rect",
+                "style": {
+                  "bg": "#1B394F",
+                  "color": "#F2F6FF",
+                  "fontSize": 31,
+                  "radius": 15
+                },
+                "text": "结论",
+                "type": "shape",
+                "w": 354,
+                "x": 849,
+                "y": 241
+              },
+              {
+                "h": 8,
+                "id": "chapter3band",
+                "shape": "rect",
+                "style": {
+                  "bg": "#8FB5FF",
+                  "radius": 4
+                },
+                "type": "shape",
+                "w": 62,
+                "x": 879,
+                "y": 273
+              },
+              {
+                "content": "03",
+                "h": 45,
+                "id": "chapter3No",
+                "style": {
+                  "color": "#8FB5FF",
+                  "fontSize": 22,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 250,
+                "x": 876,
+                "y": 470
+              }
+            ]
+          },
+          "id": "aliasSlot_scene13",
+          "motionStyle": {
+            "style": "Cinematic"
+          },
+          "namedViews": [
+            {
+              "camera": {
+                "perspective": 2800,
+                "x": 252,
+                "y": 360,
+                "zoom": 1.76
+              },
+              "id": "vchapter1",
+              "title": "背景"
+            },
+            {
+              "camera": {
+                "perspective": 2800,
+                "x": 639,
+                "y": 360,
+                "zoom": 1.76
+              },
+              "id": "vchapter2",
+              "title": "观察"
+            },
+            {
+              "camera": {
+                "perspective": 2800,
+                "x": 1026,
+                "y": 360,
+                "zoom": 1.76
+              },
+              "id": "vchapter3",
+              "title": "结论"
+            }
+          ],
+          "steps": [
+            {
+              "id": "step1",
+              "motion": [
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "ease": "smoother",
+                  "id": "action1",
+                  "kind": "camera.move",
+                  "targets": [],
+                  "version": 1,
+                  "viewId": "vchapter2"
+                },
+                {
+                  "at": 690,
+                  "color": "#63DEC4",
+                  "durationMs": 580,
+                  "ease": "smoother",
+                  "effect": "rect",
+                  "id": "action2",
+                  "kind": "surround",
+                  "padding": 7,
+                  "targets": [
+                    "chapter2"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "chapter2"
+            },
+            {
+              "id": "step2",
+              "motion": [
+                {
+                  "at": 0,
+                  "camera": {
+                    "roll": 0,
+                    "tiltX": 0,
+                    "tiltY": 0,
+                    "x": 640,
+                    "y": 360,
+                    "zoom": 1
+                  },
+                  "durationMs": 880,
+                  "ease": "smoother",
+                  "id": "action3",
+                  "kind": "camera.move",
+                  "targets": [],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "返回全景"
+            }
+          ],
+          "title": "局部特写"
+        }
+      },
+      {
+        "kind": "panes",
+        "use": "从四图切到重点和双图对照，最后收拢为摘要。",
+        "style": "Elegant",
+        "page": {
+          "background": "#0E2134",
+          "hideMaster": true,
+          "id": "aliasSlot_page14",
+          "sceneId": "aliasSlot_scene15",
+          "title": "四图对照"
+        },
+        "scene": {
+          "arrangement": "grid",
+          "background": "#0E2134",
+          "base": {
+            "elements": [
+              {
+                "content": "07    /    ELEGANT",
+                "h": 35,
+                "id": "index",
+                "screenFixed": true,
+                "style": {
+                  "color": "#8FB5FF",
+                  "fontSize": 18,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 72,
+                "y": 25
+              },
+              {
+                "content": "四图对照",
+                "h": 65,
+                "id": "title",
+                "screenFixed": true,
+                "style": {
+                  "color": "#F2F6FF",
+                  "fontSize": 44,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1110,
+                "x": 70,
+                "y": 68
+              },
+              {
+                "h": 2,
+                "id": "rule",
+                "screenFixed": true,
+                "shape": "rect",
+                "style": {
+                  "bg": "#32516B",
+                  "radius": 1
+                },
+                "type": "shape",
+                "w": 1138,
+                "x": 71,
+                "y": 148
+              }
+            ]
+          },
+          "id": "aliasSlot_scene15",
+          "mode": "four",
+          "motionStyle": {
+            "style": "Elegant"
+          },
+          "steps": [
+            {
+              "id": "step1",
+              "motion": [
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "ease": "smoother",
+                  "id": "action1",
+                  "kind": "layout",
+                  "layout": "focus",
+                  "targets": [],
+                  "version": 1,
+                  "viewIds": [
+                    "v0",
+                    "v1",
+                    "v2",
+                    "v3"
+                  ]
+                }
+              ],
+              "ops": [],
+              "title": "聚焦"
+            },
+            {
+              "id": "step2",
+              "motion": [
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "ease": "smoother",
+                  "id": "action2",
+                  "kind": "layout",
+                  "layout": "pair",
+                  "targets": [],
+                  "version": 1,
+                  "viewIds": [
+                    "v0",
+                    "v1",
+                    "v2",
+                    "v3"
+                  ]
+                }
+              ],
+              "ops": [],
+              "title": "并排"
+            },
+            {
+              "id": "step3",
+              "motion": [
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "ease": "smoother",
+                  "id": "action3",
+                  "kind": "layout",
+                  "layout": "summary",
+                  "targets": [],
+                  "version": 1,
+                  "viewIds": [
+                    "v0",
+                    "v1",
+                    "v2",
+                    "v3"
+                  ]
+                }
+              ],
+              "ops": [],
+              "title": "汇总"
+            },
+            {
+              "id": "step4",
+              "motion": [
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "ease": "smoother",
+                  "id": "action4",
+                  "kind": "layout",
+                  "layout": "grid",
+                  "targets": [],
+                  "version": 1,
+                  "viewIds": [
+                    "v0",
+                    "v1",
+                    "v2",
+                    "v3"
+                  ]
+                }
+              ],
+              "ops": [],
+              "title": "四图"
+            }
+          ],
+          "title": "四图对照",
+          "viewLayout": {
+            "gap": 19,
+            "head": 35,
+            "layout": "grid",
+            "region": {
+              "h": 493,
+              "w": 1140,
+              "x": 70,
+              "y": 176
+            },
+            "showStage": false
+          },
+          "views": [
+            {
+              "accent": "#63DEC4",
+              "id": "v0",
+              "region": {
+                "h": 308,
+                "w": 984,
+                "x": 148,
+                "y": 210
+              },
+              "sceneId": "aliasSlot_inset16",
+              "summary": "递增",
+              "title": "A"
+            },
+            {
+              "accent": "#F1AB72",
+              "id": "v1",
+              "region": {
+                "h": 308,
+                "w": 984,
+                "x": 148,
+                "y": 210
+              },
+              "sceneId": "aliasSlot_inset17",
+              "summary": "递减",
+              "title": "B"
+            },
+            {
+              "accent": "#8FB5FF",
+              "id": "v2",
+              "region": {
+                "h": 308,
+                "w": 984,
+                "x": 148,
+                "y": 210
+              },
+              "sceneId": "aliasSlot_inset18",
+              "summary": "中部最高",
+              "title": "C"
+            },
+            {
+              "accent": "#DF9ED0",
+              "id": "v3",
+              "region": {
+                "h": 308,
+                "w": 984,
+                "x": 148,
+                "y": 210
+              },
+              "sceneId": "aliasSlot_inset19",
+              "summary": "保持不变",
+              "title": "D"
+            }
+          ]
+        },
+        "scenes": [
+          {
+            "background": "#0E2134",
+            "base": {
+              "elements": [
+                {
+                  "h": 49,
+                  "id": "bar1",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#63DEC4",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 230,
+                  "y": 436
+                },
+                {
+                  "h": 98,
+                  "id": "bar2",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#63DEC4",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 405,
+                  "y": 387
+                },
+                {
+                  "h": 147,
+                  "id": "bar3",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#63DEC4",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 580,
+                  "y": 338
+                },
+                {
+                  "h": 196,
+                  "id": "bar4",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#63DEC4",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 755,
+                  "y": 289
+                },
+                {
+                  "h": 245,
+                  "id": "bar5",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#63DEC4",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 930,
+                  "y": 240
+                }
+              ]
+            },
+            "id": "aliasSlot_inset16",
+            "steps": [],
+            "title": "A"
+          },
+          {
+            "background": "#0E2134",
+            "base": {
+              "elements": [
+                {
+                  "h": 245,
+                  "id": "bar1",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#F1AB72",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 230,
+                  "y": 240
+                },
+                {
+                  "h": 196,
+                  "id": "bar2",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#F1AB72",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 405,
+                  "y": 289
+                },
+                {
+                  "h": 147,
+                  "id": "bar3",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#F1AB72",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 580,
+                  "y": 338
+                },
+                {
+                  "h": 98,
+                  "id": "bar4",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#F1AB72",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 755,
+                  "y": 387
+                },
+                {
+                  "h": 49,
+                  "id": "bar5",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#F1AB72",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 930,
+                  "y": 436
+                }
+              ]
+            },
+            "id": "aliasSlot_inset17",
+            "steps": [],
+            "title": "B"
+          },
+          {
+            "background": "#0E2134",
+            "base": {
+              "elements": [
+                {
+                  "h": 73.5,
+                  "id": "bar1",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#8FB5FF",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 230,
+                  "y": 411.5
+                },
+                {
+                  "h": 147,
+                  "id": "bar2",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#8FB5FF",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 405,
+                  "y": 338
+                },
+                {
+                  "h": 245,
+                  "id": "bar3",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#8FB5FF",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 580,
+                  "y": 240
+                },
+                {
+                  "h": 147,
+                  "id": "bar4",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#8FB5FF",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 755,
+                  "y": 338
+                },
+                {
+                  "h": 73.5,
+                  "id": "bar5",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#8FB5FF",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 930,
+                  "y": 411.5
+                }
+              ]
+            },
+            "id": "aliasSlot_inset18",
+            "steps": [],
+            "title": "C"
+          },
+          {
+            "background": "#0E2134",
+            "base": {
+              "elements": [
+                {
+                  "h": 166.60000000000002,
+                  "id": "bar1",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#DF9ED0",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 230,
+                  "y": 318.4
+                },
+                {
+                  "h": 166.60000000000002,
+                  "id": "bar2",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#DF9ED0",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 405,
+                  "y": 318.4
+                },
+                {
+                  "h": 166.60000000000002,
+                  "id": "bar3",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#DF9ED0",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 580,
+                  "y": 318.4
+                },
+                {
+                  "h": 166.60000000000002,
+                  "id": "bar4",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#DF9ED0",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 755,
+                  "y": 318.4
+                },
+                {
+                  "h": 166.60000000000002,
+                  "id": "bar5",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#DF9ED0",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 930,
+                  "y": 318.4
+                }
+              ]
+            },
+            "id": "aliasSlot_inset19",
+            "steps": [],
+            "title": "D"
+          }
+        ]
+      },
+      {
+        "kind": "map",
+        "use": "将三个章节画框摆放在画布上，分别推进并回到全景。",
+        "style": "Elegant",
+        "page": {
+          "background": "#0E2134",
+          "frame": {
+            "h": 720,
+            "w": 1280,
+            "x": 0,
+            "y": 0
+          },
+          "hideMaster": true,
+          "id": "aliasSlot_page20",
+          "sceneId": "aliasSlot_scene21",
+          "title": "章节地图"
+        },
+        "scene": {
+          "background": "#0E2134",
+          "base": {
+            "elements": [
+              {
+                "content": "08    /    ELEGANT",
+                "h": 35,
+                "id": "index",
+                "screenFixed": true,
+                "style": {
+                  "color": "#DF9ED0",
+                  "fontSize": 18,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 72,
+                "y": 25
+              },
+              {
+                "content": "章节地图",
+                "h": 65,
+                "id": "title",
+                "screenFixed": true,
+                "style": {
+                  "color": "#F2F6FF",
+                  "fontSize": 44,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1110,
+                "x": 70,
+                "y": 68
+              },
+              {
+                "h": 2,
+                "id": "rule",
+                "screenFixed": true,
+                "shape": "rect",
+                "style": {
+                  "bg": "#32516B",
+                  "radius": 1
+                },
+                "type": "shape",
+                "w": 1138,
+                "x": 71,
+                "y": 148
+              },
+              {
+                "continuityId": "aliasSlot_scene21-chapter1",
+                "h": 307,
+                "id": "chapter1",
+                "name": "背景",
+                "shape": "rect",
+                "style": {
+                  "bg": "#1B394F",
+                  "color": "#F2F6FF",
+                  "fontSize": 31,
+                  "radius": 15
+                },
+                "text": "背景",
+                "type": "shape",
+                "w": 354,
+                "x": 75,
+                "y": 241
+              },
+              {
+                "h": 8,
+                "id": "chapter1band",
+                "shape": "rect",
+                "style": {
+                  "bg": "#63DEC4",
+                  "radius": 4
+                },
+                "type": "shape",
+                "w": 62,
+                "x": 105,
+                "y": 273
+              },
+              {
+                "content": "01",
+                "h": 45,
+                "id": "chapter1No",
+                "style": {
+                  "color": "#63DEC4",
+                  "fontSize": 22,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 250,
+                "x": 102,
+                "y": 470
+              },
+              {
+                "continuityId": "aliasSlot_scene21-chapter2",
+                "h": 307,
+                "id": "chapter2",
+                "name": "观察",
+                "shape": "rect",
+                "style": {
+                  "bg": "#1B394F",
+                  "color": "#F2F6FF",
+                  "fontSize": 31,
+                  "radius": 15
+                },
+                "text": "观察",
+                "type": "shape",
+                "w": 354,
+                "x": 462,
+                "y": 241
+              },
+              {
+                "h": 8,
+                "id": "chapter2band",
+                "shape": "rect",
+                "style": {
+                  "bg": "#F1AB72",
+                  "radius": 4
+                },
+                "type": "shape",
+                "w": 62,
+                "x": 492,
+                "y": 273
+              },
+              {
+                "content": "02",
+                "h": 45,
+                "id": "chapter2No",
+                "style": {
+                  "color": "#F1AB72",
+                  "fontSize": 22,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 250,
+                "x": 489,
+                "y": 470
+              },
+              {
+                "continuityId": "aliasSlot_scene21-chapter3",
+                "h": 307,
+                "id": "chapter3",
+                "name": "结论",
+                "shape": "rect",
+                "style": {
+                  "bg": "#1B394F",
+                  "color": "#F2F6FF",
+                  "fontSize": 31,
+                  "radius": 15
+                },
+                "text": "结论",
+                "type": "shape",
+                "w": 354,
+                "x": 849,
+                "y": 241
+              },
+              {
+                "h": 8,
+                "id": "chapter3band",
+                "shape": "rect",
+                "style": {
+                  "bg": "#8FB5FF",
+                  "radius": 4
+                },
+                "type": "shape",
+                "w": 62,
+                "x": 879,
+                "y": 273
+              },
+              {
+                "content": "03",
+                "h": 45,
+                "id": "chapter3No",
+                "style": {
+                  "color": "#8FB5FF",
+                  "fontSize": 22,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 250,
+                "x": 876,
+                "y": 470
+              }
+            ]
+          },
+          "id": "aliasSlot_scene21",
+          "motionStyle": {
+            "style": "Elegant"
+          },
+          "namedViews": [
+            {
+              "camera": {
+                "perspective": 2800,
+                "x": 252,
+                "y": 360,
+                "zoom": 1.76
+              },
+              "id": "vchapter1",
+              "title": "背景"
+            },
+            {
+              "camera": {
+                "perspective": 2800,
+                "x": 639,
+                "y": 360,
+                "zoom": 1.76
+              },
+              "id": "vchapter2",
+              "title": "观察"
+            },
+            {
+              "camera": {
+                "perspective": 2800,
+                "x": 1026,
+                "y": 360,
+                "zoom": 1.76
+              },
+              "id": "vchapter3",
+              "title": "结论"
+            }
+          ],
+          "steps": [
+            {
+              "id": "step1",
+              "motion": [
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "ease": "smoother",
+                  "id": "action1",
+                  "kind": "camera.move",
+                  "targets": [],
+                  "version": 1,
+                  "viewId": "vchapter1"
+                },
+                {
+                  "at": 690,
+                  "color": "#63DEC4",
+                  "durationMs": 580,
+                  "ease": "smoother",
+                  "effect": "rect",
+                  "id": "action2",
+                  "kind": "surround",
+                  "padding": 7,
+                  "targets": [
+                    "chapter1"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "chapter1"
+            },
+            {
+              "id": "step2",
+              "motion": [
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "ease": "smoother",
+                  "id": "action3",
+                  "kind": "camera.move",
+                  "targets": [],
+                  "version": 1,
+                  "viewId": "vchapter2"
+                },
+                {
+                  "at": 690,
+                  "color": "#63DEC4",
+                  "durationMs": 580,
+                  "ease": "smoother",
+                  "effect": "rect",
+                  "id": "action4",
+                  "kind": "surround",
+                  "padding": 7,
+                  "targets": [
+                    "chapter2"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "chapter2"
+            },
+            {
+              "id": "step3",
+              "motion": [
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "ease": "smoother",
+                  "id": "action5",
+                  "kind": "camera.move",
+                  "targets": [],
+                  "version": 1,
+                  "viewId": "vchapter3"
+                },
+                {
+                  "at": 690,
+                  "color": "#63DEC4",
+                  "durationMs": 580,
+                  "ease": "smoother",
+                  "effect": "rect",
+                  "id": "action6",
+                  "kind": "surround",
+                  "padding": 7,
+                  "targets": [
+                    "chapter3"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "chapter3"
+            },
+            {
+              "id": "step4",
+              "motion": [
+                {
+                  "at": 0,
+                  "camera": {
+                    "roll": 0,
+                    "tiltX": 0,
+                    "tiltY": 0,
+                    "x": 640,
+                    "y": 360,
+                    "zoom": 1
+                  },
+                  "durationMs": 880,
+                  "ease": "smoother",
+                  "id": "action7",
+                  "kind": "camera.move",
+                  "targets": [],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "返回全景"
+            }
+          ],
+          "title": "章节地图"
+        }
+      }
+    ],
+    "en": [
+      {
+        "kind": "points",
+        "use": "Advance once to reveal each point.",
+        "style": "Academic",
+        "page": {
+          "background": "#0E2134",
+          "hideMaster": true,
+          "id": "aliasSlot_page1",
+          "sceneId": "aliasSlot_scene2",
+          "title": "Talking points"
+        },
+        "scene": {
+          "background": "#0E2134",
+          "base": {
+            "elements": [
+              {
+                "content": "01    /    ACADEMIC",
+                "h": 35,
+                "id": "index",
+                "screenFixed": true,
+                "style": {
+                  "color": "#63DEC4",
+                  "fontSize": 18,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 72,
+                "y": 25
+              },
+              {
+                "content": "Talking points",
+                "h": 65,
+                "id": "title",
+                "screenFixed": true,
+                "style": {
+                  "color": "#F2F6FF",
+                  "fontSize": 44,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1110,
+                "x": 70,
+                "y": 68
+              },
+              {
+                "h": 2,
+                "id": "rule",
+                "screenFixed": true,
+                "shape": "rect",
+                "style": {
+                  "bg": "#32516B",
+                  "radius": 1
+                },
+                "type": "shape",
+                "w": 1138,
+                "x": 71,
+                "y": 148
+              },
+              {
+                "content": "01",
+                "h": 108,
+                "id": "item1N",
+                "style": {
+                  "color": "#63DEC4",
+                  "fontSize": 36,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 102,
+                "x": 92,
+                "y": 197
+              },
+              {
+                "content": "Ask a question",
+                "h": 108,
+                "id": "item1",
+                "style": {
+                  "color": "#F2F6FF",
+                  "fontSize": 42,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 890,
+                "x": 228,
+                "y": 197
+              },
+              {
+                "content": "02",
+                "h": 108,
+                "id": "item2N",
+                "style": {
+                  "color": "#F1AB72",
+                  "fontSize": 36,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 102,
+                "x": 92,
+                "y": 345
+              },
+              {
+                "content": "Show the evidence",
+                "h": 108,
+                "id": "item2",
+                "style": {
+                  "color": "#F2F6FF",
+                  "fontSize": 42,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 890,
+                "x": 228,
+                "y": 345
+              },
+              {
+                "content": "03",
+                "h": 108,
+                "id": "item3N",
+                "style": {
+                  "color": "#8FB5FF",
+                  "fontSize": 36,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 102,
+                "x": 92,
+                "y": 493
+              },
+              {
+                "content": "Explain the limits",
+                "h": 108,
+                "id": "item3",
+                "style": {
+                  "color": "#F2F6FF",
+                  "fontSize": 42,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 890,
+                "x": 228,
+                "y": 493
+              }
+            ]
+          },
+          "id": "aliasSlot_scene2",
+          "motionStyle": {
+            "style": "Academic"
+          },
+          "steps": [
+            {
+              "id": "step1",
+              "motion": [
+                {
+                  "amount": 14,
+                  "at": 0,
+                  "durationMs": 310,
+                  "ease": "smoother",
+                  "id": "action1",
+                  "kind": "float",
+                  "staggerMs": 65,
+                  "targets": [
+                    "item1N",
+                    "item1"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "Ask a question"
+            },
+            {
+              "id": "step2",
+              "motion": [
+                {
+                  "amount": 14,
+                  "at": 0,
+                  "durationMs": 310,
+                  "ease": "smoother",
+                  "id": "action2",
+                  "kind": "float",
+                  "staggerMs": 65,
+                  "targets": [
+                    "item2N",
+                    "item2"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "Show the evidence"
+            },
+            {
+              "id": "step3",
+              "motion": [
+                {
+                  "amount": 14,
+                  "at": 0,
+                  "durationMs": 310,
+                  "ease": "smoother",
+                  "id": "action3",
+                  "kind": "float",
+                  "staggerMs": 65,
+                  "targets": [
+                    "item3N",
+                    "item3"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "Explain the limits"
+            }
+          ],
+          "title": "Talking points"
+        }
+      },
+      {
+        "kind": "zoom",
+        "use": "Enlarge one detail, then return to the original image.",
+        "style": "Elegant",
+        "page": {
+          "background": "#0E2134",
+          "hideMaster": true,
+          "id": "aliasSlot_page3",
+          "sceneId": "aliasSlot_scene4",
+          "title": "A closer look"
+        },
+        "scene": {
+          "background": "#0E2134",
+          "base": {
+            "elements": [
+              {
+                "content": "02    /    ELEGANT",
+                "h": 35,
+                "id": "index",
+                "screenFixed": true,
+                "style": {
+                  "color": "#F1AB72",
+                  "fontSize": 18,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 72,
+                "y": 25
+              },
+              {
+                "content": "A closer look",
+                "h": 65,
+                "id": "title",
+                "screenFixed": true,
+                "style": {
+                  "color": "#F2F6FF",
+                  "fontSize": 44,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1110,
+                "x": 70,
+                "y": 68
+              },
+              {
+                "h": 2,
+                "id": "rule",
+                "screenFixed": true,
+                "shape": "rect",
+                "style": {
+                  "bg": "#32516B",
+                  "radius": 1
+                },
+                "type": "shape",
+                "w": 1138,
+                "x": 71,
+                "y": 148
+              },
+              {
+                "appearance": {
+                  "radius": 15,
+                  "shadow": 10
+                },
+                "assetId": "a_d7ccc89851107da3fcf238b4f82638be885fb6b13f09ede9a42eabf9f4cd4686",
+                "fit": "contain",
+                "h": 465,
+                "id": "screen",
+                "type": "image",
+                "w": 1076,
+                "x": 102,
+                "y": 185
+              }
+            ]
+          },
+          "id": "aliasSlot_scene4",
+          "motionStyle": {
+            "style": "Elegant"
+          },
+          "steps": [
+            {
+              "id": "step1",
+              "motion": [
+                {
+                  "amount": 2.4,
+                  "at": 0,
+                  "durationMs": 1800,
+                  "ease": "smoother",
+                  "id": "action1",
+                  "kind": "magnify",
+                  "rect": {
+                    "h": 210,
+                    "w": 394,
+                    "x": 585,
+                    "y": 85
+                  },
+                  "targets": [
+                    "screen"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "A closer look"
+            }
+          ],
+          "title": "A closer look"
+        },
+        "assets": [
+          {
+            "alt": "Calendar example",
+            "data": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDc2IDQ2NSIgd2lkdGg9IjEwNzYiIGhlaWdodD0iNDY1Ij4KPHJlY3Qgd2lkdGg9IjEwNzYiIGhlaWdodD0iNDY1IiByeD0iMTkiIGZpbGw9IiNmMWY2ZmMiPjwvcmVjdD4KPHJlY3Qgd2lkdGg9IjIxNCIgaGVpZ2h0PSI0NjUiIGZpbGw9IiNjOGU0ZWQiPjwvcmVjdD4KPGcgZmlsbD0iIzFkNDU2MyI+PHJlY3QgeD0iMzMiIHk9IjM4IiB3aWR0aD0iMTEzIiBoZWlnaHQ9IjE3IiByeD0iNyI+PC9yZWN0PjxyZWN0IHg9IjM4IiB5PSIxMjIiIHdpZHRoPSIxMjQiIGhlaWdodD0iMTIiIHJ4PSI1Ij48L3JlY3Q+PHJlY3QgeD0iMzgiIHk9IjE3MiIgd2lkdGg9Ijg5IiBoZWlnaHQ9IjEyIiByeD0iNSI+PC9yZWN0PjxyZWN0IHg9IjM4IiB5PSIyMjIiIHdpZHRoPSIxMDEiIGhlaWdodD0iMTIiIHJ4PSI1Ij48L3JlY3Q+PC9nPgo8ZyBzdHJva2U9IiNjMWQwZGUiIHN0cm9rZS13aWR0aD0iMiI+PHBhdGggZD0iTTI0OCAxMDhIMTA0ME0yNDggMjAwSDEwNDBNMjQ4IDI5MkgxMDQwTTI0OCAzODRIMTA0MCI+PC9wYXRoPjxwYXRoIGQ9Ik0zNzggNjhWNDI1TTUxMCA2OFY0MjVNNjQyIDY4VjQyNU03NzQgNjhWNDI1TTkwNiA2OFY0MjUiPjwvcGF0aD48L2c+CjxyZWN0IHg9IjI1NSIgeT0iMTI5IiB3aWR0aD0iMjM0IiBoZWlnaHQ9IjQzIiByeD0iMTAiIGZpbGw9IiM1NDg5ZGQiPjwvcmVjdD4KPHJlY3QgeD0iNDA2IiB5PSIyMTciIHdpZHRoPSIyMTYiIGhlaWdodD0iNTMiIHJ4PSIxMCIgZmlsbD0iIzQxOTk4YyI+PC9yZWN0Pgo8cmVjdCB4PSI2NzciIHk9IjEyNiIgd2lkdGg9IjIwOSIgaGVpZ2h0PSI1NSIgcng9IjEwIiBmaWxsPSIjZjRhNzU1Ij48L3JlY3Q+CjxyZWN0IHg9Ijc5MiIgeT0iMzE5IiB3aWR0aD0iMjEyIiBoZWlnaHQ9IjQ3IiByeD0iMTAiIGZpbGw9IiM1NDg5ZGQiPjwvcmVjdD4KPGNpcmNsZSBjeD0iODYxIiBjeT0iMTUxIiByPSIxNCIgZmlsbD0iIzE5Mzg1MCI+PC9jaXJjbGU+CjxwYXRoIGQ9Ik04NTUgMTUxTDg2MCAxNTZMODY3IDE0NiIgc3Ryb2tlPSIjZmZmZmZmIiBmaWxsPSJub25lIiBzdHJva2Utd2lkdGg9IjMiPjwvcGF0aD4KPC9zdmc+",
+            "digest": "d7ccc89851107da3fcf238b4f82638be885fb6b13f09ede9a42eabf9f4cd4686",
+            "filename": "calendar.svg",
+            "id": "a_d7ccc89851107da3fcf238b4f82638be885fb6b13f09ede9a42eabf9f4cd4686",
+            "mediaType": "image/svg+xml"
+          }
+        ]
+      },
+      {
+        "kind": "series",
+        "use": "Keep each row linked across cards, bars and a radial view.",
+        "style": "Technical",
+        "page": {
+          "background": "#0E2134",
+          "hideMaster": true,
+          "id": "aliasSlot_page5",
+          "sceneId": "aliasSlot_scene6",
+          "title": "One series"
+        },
+        "scene": {
+          "background": "#0E2134",
+          "base": {
+            "elements": [
+              {
+                "content": "03    /    TECHNICAL",
+                "h": 35,
+                "id": "index",
+                "screenFixed": true,
+                "style": {
+                  "color": "#8FB5FF",
+                  "fontSize": 18,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 72,
+                "y": 25
+              },
+              {
+                "content": "One series",
+                "h": 65,
+                "id": "title",
+                "screenFixed": true,
+                "style": {
+                  "color": "#F2F6FF",
+                  "fontSize": 44,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1110,
+                "x": 70,
+                "y": 68
+              },
+              {
+                "h": 2,
+                "id": "rule",
+                "screenFixed": true,
+                "shape": "rect",
+                "style": {
+                  "bg": "#32516B",
+                  "radius": 1
+                },
+                "type": "shape",
+                "w": 1138,
+                "x": 71,
+                "y": 148
+              },
+              {
+                "data": {
+                  "chartType": "bar",
+                  "series": [
+                    "value"
+                  ],
+                  "x": "key"
+                },
+                "datasetId": "aliasSlot_table7",
+                "h": 478,
+                "id": "chart",
+                "style": {
+                  "color": "#F2F6FF"
+                },
+                "type": "chart",
+                "w": 1170,
+                "x": 55,
+                "y": 188
+              }
+            ]
+          },
+          "id": "aliasSlot_scene6",
+          "motionStyle": {
+            "style": "Technical"
+          },
+          "steps": [
+            {
+              "id": "step1",
+              "motion": [
+                {
+                  "at": 0,
+                  "color": "#63DEC4",
+                  "durationMs": 1260,
+                  "ease": "smoother",
+                  "endColor": "#F1AB72",
+                  "form": "bars",
+                  "fromForm": "cards",
+                  "id": "action1",
+                  "kind": "dataMorph",
+                  "staggerMs": 65,
+                  "targets": [
+                    "chart"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "Bars"
+            },
+            {
+              "id": "step2",
+              "motion": [
+                {
+                  "at": 0,
+                  "color": "#63DEC4",
+                  "durationMs": 1260,
+                  "ease": "smoother",
+                  "endColor": "#F1AB72",
+                  "form": "radial",
+                  "fromForm": "bars",
+                  "id": "action2",
+                  "kind": "dataMorph",
+                  "staggerMs": 0,
+                  "targets": [
+                    "chart"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "Radial"
+            },
+            {
+              "id": "step3",
+              "motion": [
+                {
+                  "at": 0,
+                  "color": "#63DEC4",
+                  "durationMs": 1260,
+                  "ease": "smoother",
+                  "endColor": "#F1AB72",
+                  "form": "bars",
+                  "fromForm": "radial",
+                  "id": "action3",
+                  "kind": "dataMorph",
+                  "staggerMs": 0,
+                  "targets": [
+                    "chart"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "Return to baseline"
+            }
+          ],
+          "title": "One series"
+        },
+        "datasets": [
+          {
+            "columns": [
+              {
+                "id": "key",
+                "title": "Category"
+              },
+              {
+                "id": "value",
+                "title": "Value"
+              }
+            ],
+            "id": "aliasSlot_table7",
+            "rows": [
+              {
+                "id": "r0",
+                "values": {
+                  "key": "A",
+                  "value": 24
+                }
+              },
+              {
+                "id": "r1",
+                "values": {
+                  "key": "B",
+                  "value": 48
+                }
+              },
+              {
+                "id": "r2",
+                "values": {
+                  "key": "C",
+                  "value": 32
+                }
+              },
+              {
+                "id": "r3",
+                "values": {
+                  "key": "D",
+                  "value": 69
+                }
+              },
+              {
+                "id": "r4",
+                "values": {
+                  "key": "E",
+                  "value": 51
+                }
+              },
+              {
+                "id": "r5",
+                "values": {
+                  "key": "F",
+                  "value": 18
+                }
+              },
+              {
+                "id": "r6",
+                "values": {
+                  "key": "G",
+                  "value": 33
+                }
+              },
+              {
+                "id": "r7",
+                "values": {
+                  "key": "H",
+                  "value": 60
+                }
+              }
+            ],
+            "title": "One series"
+          }
+        ]
+      },
+      {
+        "kind": "trace",
+        "use": "Trace a route and move a marker along its curve.",
+        "style": "Technical",
+        "page": {
+          "background": "#0E2134",
+          "hideMaster": true,
+          "id": "aliasSlot_page8",
+          "sceneId": "aliasSlot_scene9",
+          "title": "Along a path"
+        },
+        "scene": {
+          "background": "#0E2134",
+          "base": {
+            "elements": [
+              {
+                "content": "04    /    TECHNICAL",
+                "h": 35,
+                "id": "index",
+                "screenFixed": true,
+                "style": {
+                  "color": "#DF9ED0",
+                  "fontSize": 18,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 72,
+                "y": 25
+              },
+              {
+                "content": "Along a path",
+                "h": 65,
+                "id": "title",
+                "screenFixed": true,
+                "style": {
+                  "color": "#F2F6FF",
+                  "fontSize": 44,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1110,
+                "x": 70,
+                "y": 68
+              },
+              {
+                "h": 2,
+                "id": "rule",
+                "screenFixed": true,
+                "shape": "rect",
+                "style": {
+                  "bg": "#32516B",
+                  "radius": 1
+                },
+                "type": "shape",
+                "w": 1138,
+                "x": 71,
+                "y": 148
+              },
+              {
+                "h": 42,
+                "id": "left",
+                "shape": "rect",
+                "style": {
+                  "bg": "#63DEC4",
+                  "radius": 21
+                },
+                "type": "shape",
+                "w": 42,
+                "x": 132,
+                "y": 462
+              },
+              {
+                "h": 42,
+                "id": "right",
+                "shape": "rect",
+                "style": {
+                  "bg": "#F1AB72",
+                  "radius": 21
+                },
+                "type": "shape",
+                "w": 42,
+                "x": 1106,
+                "y": 316
+              },
+              {
+                "content": "A",
+                "h": 74,
+                "id": "from",
+                "style": {
+                  "color": "#F2F6FF",
+                  "fontSize": 35,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 95,
+                "x": 136,
+                "y": 504
+              },
+              {
+                "content": "B",
+                "h": 74,
+                "id": "to",
+                "style": {
+                  "color": "#F2F6FF",
+                  "fontSize": 35,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 95,
+                "x": 1112,
+                "y": 358
+              },
+              {
+                "anchor": {
+                  "arrow": true,
+                  "behind": true
+                },
+                "appearance": {
+                  "color": "#63DEC4",
+                  "gradient": "#F1AB72"
+                },
+                "curve": -220,
+                "from": "left",
+                "id": "route",
+                "style": {
+                  "color": "#63DEC4",
+                  "strokeWidth": 6
+                },
+                "to": "right",
+                "type": "edge"
+              }
+            ]
+          },
+          "id": "aliasSlot_scene9",
+          "motionStyle": {
+            "style": "Technical"
+          },
+          "steps": [
+            {
+              "id": "step1",
+              "motion": [
+                {
+                  "at": 0,
+                  "durationMs": 1080,
+                  "ease": "smoother",
+                  "id": "action1",
+                  "kind": "trace",
+                  "targets": [
+                    "route"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "Trace the curve"
+            },
+            {
+              "id": "step2",
+              "motion": [
+                {
+                  "at": 0,
+                  "dash": 14,
+                  "durationMs": 1400,
+                  "ease": "smoother",
+                  "id": "action2",
+                  "kind": "flow",
+                  "rate": 0.4,
+                  "targets": [
+                    "route"
+                  ],
+                  "version": 1
+                },
+                {
+                  "at": 0,
+                  "color": "#F1AB72",
+                  "count": 18,
+                  "durationMs": 1400,
+                  "ease": "smoother",
+                  "effect": "trail",
+                  "id": "action3",
+                  "kind": "particles",
+                  "rate": 0.6,
+                  "seed": 218,
+                  "targets": [
+                    "route"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "Direction of travel"
+            }
+          ],
+          "title": "Along a path"
+        }
+      },
+      {
+        "kind": "layers",
+        "use": "Separate three planes and inspect them from the side.",
+        "style": "Cinematic",
+        "page": {
+          "background": "#0E2134",
+          "hideMaster": true,
+          "id": "aliasSlot_page10",
+          "sceneId": "aliasSlot_scene11",
+          "title": "Layers"
+        },
+        "scene": {
+          "background": "#0E2134",
+          "base": {
+            "elements": [
+              {
+                "content": "05    /    CINEMATIC",
+                "h": 35,
+                "id": "index",
+                "screenFixed": true,
+                "style": {
+                  "color": "#63DEC4",
+                  "fontSize": 18,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 72,
+                "y": 25
+              },
+              {
+                "content": "Layers",
+                "h": 65,
+                "id": "title",
+                "screenFixed": true,
+                "style": {
+                  "color": "#F2F6FF",
+                  "fontSize": 44,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1110,
+                "x": 70,
+                "y": 68
+              },
+              {
+                "h": 2,
+                "id": "rule",
+                "screenFixed": true,
+                "shape": "rect",
+                "style": {
+                  "bg": "#32516B",
+                  "radius": 1
+                },
+                "type": "shape",
+                "w": 1138,
+                "x": 71,
+                "y": 148
+              },
+              {
+                "h": 253,
+                "id": "tilepanel1",
+                "opacity": 0.93,
+                "planeId": "panel1",
+                "shape": "rect",
+                "style": {
+                  "bg": "#63DEC4",
+                  "color": "#0E2134",
+                  "fontSize": 48,
+                  "radius": 19
+                },
+                "text": "A",
+                "type": "shape",
+                "w": 470,
+                "x": 374,
+                "y": 219
+              },
+              {
+                "h": 253,
+                "id": "tilepanel2",
+                "opacity": 0.93,
+                "planeId": "panel2",
+                "shape": "rect",
+                "style": {
+                  "bg": "#F1AB72",
+                  "color": "#0E2134",
+                  "fontSize": 48,
+                  "radius": 19
+                },
+                "text": "B",
+                "type": "shape",
+                "w": 470,
+                "x": 432,
+                "y": 277
+              },
+              {
+                "h": 253,
+                "id": "tilepanel3",
+                "opacity": 0.93,
+                "planeId": "panel3",
+                "shape": "rect",
+                "style": {
+                  "bg": "#8FB5FF",
+                  "color": "#0E2134",
+                  "fontSize": 48,
+                  "radius": 19
+                },
+                "text": "C",
+                "type": "shape",
+                "w": 470,
+                "x": 490,
+                "y": 335
+              }
+            ]
+          },
+          "id": "aliasSlot_scene11",
+          "motionStyle": {
+            "style": "Cinematic"
+          },
+          "planes": [
+            {
+              "id": "panel1",
+              "title": "A"
+            },
+            {
+              "id": "panel2",
+              "title": "B"
+            },
+            {
+              "id": "panel3",
+              "title": "C"
+            }
+          ],
+          "steps": [
+            {
+              "id": "step1",
+              "motion": [
+                {
+                  "at": 0,
+                  "axis": "z",
+                  "durationMs": 1200,
+                  "ease": "smoother",
+                  "id": "action1",
+                  "kind": "unfold",
+                  "spacing": 244,
+                  "targets": [
+                    "panel1",
+                    "panel2",
+                    "panel3"
+                  ],
+                  "version": 1
+                },
+                {
+                  "angle": -43,
+                  "at": 0,
+                  "durationMs": 1200,
+                  "ease": "smoother",
+                  "id": "action2",
+                  "kind": "camera.orbit",
+                  "targets": [],
+                  "tilt": 17,
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "Separate planes"
+            },
+            {
+              "id": "step2",
+              "motion": [
+                {
+                  "at": 0,
+                  "axis": "z",
+                  "durationMs": 950,
+                  "ease": "smoother",
+                  "id": "action3",
+                  "kind": "unfold",
+                  "spacing": 244,
+                  "targets": [
+                    "panel3",
+                    "panel2",
+                    "panel1"
+                  ],
+                  "version": 1
+                },
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "ease": "smoother",
+                  "id": "action4",
+                  "kind": "camera.restore",
+                  "targets": [],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "Fold"
+            }
+          ],
+          "title": "Layers"
+        }
+      },
+      {
+        "kind": "detail",
+        "use": "Inspect a group from a named view and return to the overview.",
+        "style": "Cinematic",
+        "page": {
+          "background": "#0E2134",
+          "hideMaster": true,
+          "id": "aliasSlot_page12",
+          "sceneId": "aliasSlot_scene13",
+          "title": "Local detail"
+        },
+        "scene": {
+          "background": "#0E2134",
+          "base": {
+            "elements": [
+              {
+                "content": "06    /    CINEMATIC",
+                "h": 35,
+                "id": "index",
+                "screenFixed": true,
+                "style": {
+                  "color": "#F1AB72",
+                  "fontSize": 18,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 72,
+                "y": 25
+              },
+              {
+                "content": "Local detail",
+                "h": 65,
+                "id": "title",
+                "screenFixed": true,
+                "style": {
+                  "color": "#F2F6FF",
+                  "fontSize": 44,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1110,
+                "x": 70,
+                "y": 68
+              },
+              {
+                "h": 2,
+                "id": "rule",
+                "screenFixed": true,
+                "shape": "rect",
+                "style": {
+                  "bg": "#32516B",
+                  "radius": 1
+                },
+                "type": "shape",
+                "w": 1138,
+                "x": 71,
+                "y": 148
+              },
+              {
+                "continuityId": "aliasSlot_scene13-chapter1",
+                "h": 307,
+                "id": "chapter1",
+                "name": "Context",
+                "shape": "rect",
+                "style": {
+                  "bg": "#1B394F",
+                  "color": "#F2F6FF",
+                  "fontSize": 31,
+                  "radius": 15
+                },
+                "text": "Context",
+                "type": "shape",
+                "w": 354,
+                "x": 75,
+                "y": 241
+              },
+              {
+                "h": 8,
+                "id": "chapter1band",
+                "shape": "rect",
+                "style": {
+                  "bg": "#63DEC4",
+                  "radius": 4
+                },
+                "type": "shape",
+                "w": 62,
+                "x": 105,
+                "y": 273
+              },
+              {
+                "content": "01",
+                "h": 45,
+                "id": "chapter1No",
+                "style": {
+                  "color": "#63DEC4",
+                  "fontSize": 22,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 250,
+                "x": 102,
+                "y": 470
+              },
+              {
+                "continuityId": "aliasSlot_scene13-chapter2",
+                "h": 307,
+                "id": "chapter2",
+                "name": "Observations",
+                "shape": "rect",
+                "style": {
+                  "bg": "#1B394F",
+                  "color": "#F2F6FF",
+                  "fontSize": 31,
+                  "radius": 15
+                },
+                "text": "Observations",
+                "type": "shape",
+                "w": 354,
+                "x": 462,
+                "y": 241
+              },
+              {
+                "h": 8,
+                "id": "chapter2band",
+                "shape": "rect",
+                "style": {
+                  "bg": "#F1AB72",
+                  "radius": 4
+                },
+                "type": "shape",
+                "w": 62,
+                "x": 492,
+                "y": 273
+              },
+              {
+                "content": "02",
+                "h": 45,
+                "id": "chapter2No",
+                "style": {
+                  "color": "#F1AB72",
+                  "fontSize": 22,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 250,
+                "x": 489,
+                "y": 470
+              },
+              {
+                "continuityId": "aliasSlot_scene13-chapter3",
+                "h": 307,
+                "id": "chapter3",
+                "name": "Conclusion",
+                "shape": "rect",
+                "style": {
+                  "bg": "#1B394F",
+                  "color": "#F2F6FF",
+                  "fontSize": 31,
+                  "radius": 15
+                },
+                "text": "Conclusion",
+                "type": "shape",
+                "w": 354,
+                "x": 849,
+                "y": 241
+              },
+              {
+                "h": 8,
+                "id": "chapter3band",
+                "shape": "rect",
+                "style": {
+                  "bg": "#8FB5FF",
+                  "radius": 4
+                },
+                "type": "shape",
+                "w": 62,
+                "x": 879,
+                "y": 273
+              },
+              {
+                "content": "03",
+                "h": 45,
+                "id": "chapter3No",
+                "style": {
+                  "color": "#8FB5FF",
+                  "fontSize": 22,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 250,
+                "x": 876,
+                "y": 470
+              }
+            ]
+          },
+          "id": "aliasSlot_scene13",
+          "motionStyle": {
+            "style": "Cinematic"
+          },
+          "namedViews": [
+            {
+              "camera": {
+                "perspective": 2800,
+                "x": 252,
+                "y": 360,
+                "zoom": 1.76
+              },
+              "id": "vchapter1",
+              "title": "Context"
+            },
+            {
+              "camera": {
+                "perspective": 2800,
+                "x": 639,
+                "y": 360,
+                "zoom": 1.76
+              },
+              "id": "vchapter2",
+              "title": "Observations"
+            },
+            {
+              "camera": {
+                "perspective": 2800,
+                "x": 1026,
+                "y": 360,
+                "zoom": 1.76
+              },
+              "id": "vchapter3",
+              "title": "Conclusion"
+            }
+          ],
+          "steps": [
+            {
+              "id": "step1",
+              "motion": [
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "ease": "smoother",
+                  "id": "action1",
+                  "kind": "camera.move",
+                  "targets": [],
+                  "version": 1,
+                  "viewId": "vchapter2"
+                },
+                {
+                  "at": 690,
+                  "color": "#63DEC4",
+                  "durationMs": 580,
+                  "ease": "smoother",
+                  "effect": "rect",
+                  "id": "action2",
+                  "kind": "surround",
+                  "padding": 7,
+                  "targets": [
+                    "chapter2"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "chapter2"
+            },
+            {
+              "id": "step2",
+              "motion": [
+                {
+                  "at": 0,
+                  "camera": {
+                    "roll": 0,
+                    "tiltX": 0,
+                    "tiltY": 0,
+                    "x": 640,
+                    "y": 360,
+                    "zoom": 1
+                  },
+                  "durationMs": 880,
+                  "ease": "smoother",
+                  "id": "action3",
+                  "kind": "camera.move",
+                  "targets": [],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "Back to overview"
+            }
+          ],
+          "title": "Local detail"
+        }
+      },
+      {
+        "kind": "panes",
+        "use": "Focus on a view, compare a pair and finish with a summary.",
+        "style": "Elegant",
+        "page": {
+          "background": "#0E2134",
+          "hideMaster": true,
+          "id": "aliasSlot_page14",
+          "sceneId": "aliasSlot_scene15",
+          "title": "Four views"
+        },
+        "scene": {
+          "arrangement": "grid",
+          "background": "#0E2134",
+          "base": {
+            "elements": [
+              {
+                "content": "07    /    ELEGANT",
+                "h": 35,
+                "id": "index",
+                "screenFixed": true,
+                "style": {
+                  "color": "#8FB5FF",
+                  "fontSize": 18,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 72,
+                "y": 25
+              },
+              {
+                "content": "Four views",
+                "h": 65,
+                "id": "title",
+                "screenFixed": true,
+                "style": {
+                  "color": "#F2F6FF",
+                  "fontSize": 44,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1110,
+                "x": 70,
+                "y": 68
+              },
+              {
+                "h": 2,
+                "id": "rule",
+                "screenFixed": true,
+                "shape": "rect",
+                "style": {
+                  "bg": "#32516B",
+                  "radius": 1
+                },
+                "type": "shape",
+                "w": 1138,
+                "x": 71,
+                "y": 148
+              }
+            ]
+          },
+          "id": "aliasSlot_scene15",
+          "mode": "four",
+          "motionStyle": {
+            "style": "Elegant"
+          },
+          "steps": [
+            {
+              "id": "step1",
+              "motion": [
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "ease": "smoother",
+                  "id": "action1",
+                  "kind": "layout",
+                  "layout": "focus",
+                  "targets": [],
+                  "version": 1,
+                  "viewIds": [
+                    "v0",
+                    "v1",
+                    "v2",
+                    "v3"
+                  ]
+                }
+              ],
+              "ops": [],
+              "title": "Focus"
+            },
+            {
+              "id": "step2",
+              "motion": [
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "ease": "smoother",
+                  "id": "action2",
+                  "kind": "layout",
+                  "layout": "pair",
+                  "targets": [],
+                  "version": 1,
+                  "viewIds": [
+                    "v0",
+                    "v1",
+                    "v2",
+                    "v3"
+                  ]
+                }
+              ],
+              "ops": [],
+              "title": "Pair"
+            },
+            {
+              "id": "step3",
+              "motion": [
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "ease": "smoother",
+                  "id": "action3",
+                  "kind": "layout",
+                  "layout": "summary",
+                  "targets": [],
+                  "version": 1,
+                  "viewIds": [
+                    "v0",
+                    "v1",
+                    "v2",
+                    "v3"
+                  ]
+                }
+              ],
+              "ops": [],
+              "title": "Summary"
+            },
+            {
+              "id": "step4",
+              "motion": [
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "ease": "smoother",
+                  "id": "action4",
+                  "kind": "layout",
+                  "layout": "grid",
+                  "targets": [],
+                  "version": 1,
+                  "viewIds": [
+                    "v0",
+                    "v1",
+                    "v2",
+                    "v3"
+                  ]
+                }
+              ],
+              "ops": [],
+              "title": "Grid"
+            }
+          ],
+          "title": "Four views",
+          "viewLayout": {
+            "gap": 19,
+            "head": 35,
+            "layout": "grid",
+            "region": {
+              "h": 493,
+              "w": 1140,
+              "x": 70,
+              "y": 176
+            },
+            "showStage": false
+          },
+          "views": [
+            {
+              "accent": "#63DEC4",
+              "id": "v0",
+              "region": {
+                "h": 308,
+                "w": 984,
+                "x": 148,
+                "y": 210
+              },
+              "sceneId": "aliasSlot_inset16",
+              "summary": "Rising",
+              "title": "A"
+            },
+            {
+              "accent": "#F1AB72",
+              "id": "v1",
+              "region": {
+                "h": 308,
+                "w": 984,
+                "x": 148,
+                "y": 210
+              },
+              "sceneId": "aliasSlot_inset17",
+              "summary": "Falling",
+              "title": "B"
+            },
+            {
+              "accent": "#8FB5FF",
+              "id": "v2",
+              "region": {
+                "h": 308,
+                "w": 984,
+                "x": 148,
+                "y": 210
+              },
+              "sceneId": "aliasSlot_inset18",
+              "summary": "Middle peak",
+              "title": "C"
+            },
+            {
+              "accent": "#DF9ED0",
+              "id": "v3",
+              "region": {
+                "h": 308,
+                "w": 984,
+                "x": 148,
+                "y": 210
+              },
+              "sceneId": "aliasSlot_inset19",
+              "summary": "Constant",
+              "title": "D"
+            }
+          ]
+        },
+        "scenes": [
+          {
+            "background": "#0E2134",
+            "base": {
+              "elements": [
+                {
+                  "h": 49,
+                  "id": "bar1",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#63DEC4",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 230,
+                  "y": 436
+                },
+                {
+                  "h": 98,
+                  "id": "bar2",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#63DEC4",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 405,
+                  "y": 387
+                },
+                {
+                  "h": 147,
+                  "id": "bar3",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#63DEC4",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 580,
+                  "y": 338
+                },
+                {
+                  "h": 196,
+                  "id": "bar4",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#63DEC4",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 755,
+                  "y": 289
+                },
+                {
+                  "h": 245,
+                  "id": "bar5",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#63DEC4",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 930,
+                  "y": 240
+                }
+              ]
+            },
+            "id": "aliasSlot_inset16",
+            "steps": [],
+            "title": "A"
+          },
+          {
+            "background": "#0E2134",
+            "base": {
+              "elements": [
+                {
+                  "h": 245,
+                  "id": "bar1",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#F1AB72",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 230,
+                  "y": 240
+                },
+                {
+                  "h": 196,
+                  "id": "bar2",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#F1AB72",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 405,
+                  "y": 289
+                },
+                {
+                  "h": 147,
+                  "id": "bar3",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#F1AB72",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 580,
+                  "y": 338
+                },
+                {
+                  "h": 98,
+                  "id": "bar4",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#F1AB72",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 755,
+                  "y": 387
+                },
+                {
+                  "h": 49,
+                  "id": "bar5",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#F1AB72",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 930,
+                  "y": 436
+                }
+              ]
+            },
+            "id": "aliasSlot_inset17",
+            "steps": [],
+            "title": "B"
+          },
+          {
+            "background": "#0E2134",
+            "base": {
+              "elements": [
+                {
+                  "h": 73.5,
+                  "id": "bar1",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#8FB5FF",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 230,
+                  "y": 411.5
+                },
+                {
+                  "h": 147,
+                  "id": "bar2",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#8FB5FF",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 405,
+                  "y": 338
+                },
+                {
+                  "h": 245,
+                  "id": "bar3",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#8FB5FF",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 580,
+                  "y": 240
+                },
+                {
+                  "h": 147,
+                  "id": "bar4",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#8FB5FF",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 755,
+                  "y": 338
+                },
+                {
+                  "h": 73.5,
+                  "id": "bar5",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#8FB5FF",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 930,
+                  "y": 411.5
+                }
+              ]
+            },
+            "id": "aliasSlot_inset18",
+            "steps": [],
+            "title": "C"
+          },
+          {
+            "background": "#0E2134",
+            "base": {
+              "elements": [
+                {
+                  "h": 166.60000000000002,
+                  "id": "bar1",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#DF9ED0",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 230,
+                  "y": 318.4
+                },
+                {
+                  "h": 166.60000000000002,
+                  "id": "bar2",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#DF9ED0",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 405,
+                  "y": 318.4
+                },
+                {
+                  "h": 166.60000000000002,
+                  "id": "bar3",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#DF9ED0",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 580,
+                  "y": 318.4
+                },
+                {
+                  "h": 166.60000000000002,
+                  "id": "bar4",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#DF9ED0",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 755,
+                  "y": 318.4
+                },
+                {
+                  "h": 166.60000000000002,
+                  "id": "bar5",
+                  "shape": "rect",
+                  "style": {
+                    "bg": "#DF9ED0",
+                    "radius": 9
+                  },
+                  "type": "shape",
+                  "w": 108,
+                  "x": 930,
+                  "y": 318.4
+                }
+              ]
+            },
+            "id": "aliasSlot_inset19",
+            "steps": [],
+            "title": "D"
+          }
+        ]
+      },
+      {
+        "kind": "map",
+        "use": "Visit three chapter frames and return to an overview.",
+        "style": "Elegant",
+        "page": {
+          "background": "#0E2134",
+          "frame": {
+            "h": 720,
+            "w": 1280,
+            "x": 0,
+            "y": 0
+          },
+          "hideMaster": true,
+          "id": "aliasSlot_page20",
+          "sceneId": "aliasSlot_scene21",
+          "title": "Chapter map"
+        },
+        "scene": {
+          "background": "#0E2134",
+          "base": {
+            "elements": [
+              {
+                "content": "08    /    ELEGANT",
+                "h": 35,
+                "id": "index",
+                "screenFixed": true,
+                "style": {
+                  "color": "#DF9ED0",
+                  "fontSize": 18,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1100,
+                "x": 72,
+                "y": 25
+              },
+              {
+                "content": "Chapter map",
+                "h": 65,
+                "id": "title",
+                "screenFixed": true,
+                "style": {
+                  "color": "#F2F6FF",
+                  "fontSize": 44,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 1110,
+                "x": 70,
+                "y": 68
+              },
+              {
+                "h": 2,
+                "id": "rule",
+                "screenFixed": true,
+                "shape": "rect",
+                "style": {
+                  "bg": "#32516B",
+                  "radius": 1
+                },
+                "type": "shape",
+                "w": 1138,
+                "x": 71,
+                "y": 148
+              },
+              {
+                "continuityId": "aliasSlot_scene21-chapter1",
+                "h": 307,
+                "id": "chapter1",
+                "name": "Context",
+                "shape": "rect",
+                "style": {
+                  "bg": "#1B394F",
+                  "color": "#F2F6FF",
+                  "fontSize": 31,
+                  "radius": 15
+                },
+                "text": "Context",
+                "type": "shape",
+                "w": 354,
+                "x": 75,
+                "y": 241
+              },
+              {
+                "h": 8,
+                "id": "chapter1band",
+                "shape": "rect",
+                "style": {
+                  "bg": "#63DEC4",
+                  "radius": 4
+                },
+                "type": "shape",
+                "w": 62,
+                "x": 105,
+                "y": 273
+              },
+              {
+                "content": "01",
+                "h": 45,
+                "id": "chapter1No",
+                "style": {
+                  "color": "#63DEC4",
+                  "fontSize": 22,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 250,
+                "x": 102,
+                "y": 470
+              },
+              {
+                "continuityId": "aliasSlot_scene21-chapter2",
+                "h": 307,
+                "id": "chapter2",
+                "name": "Observations",
+                "shape": "rect",
+                "style": {
+                  "bg": "#1B394F",
+                  "color": "#F2F6FF",
+                  "fontSize": 31,
+                  "radius": 15
+                },
+                "text": "Observations",
+                "type": "shape",
+                "w": 354,
+                "x": 462,
+                "y": 241
+              },
+              {
+                "h": 8,
+                "id": "chapter2band",
+                "shape": "rect",
+                "style": {
+                  "bg": "#F1AB72",
+                  "radius": 4
+                },
+                "type": "shape",
+                "w": 62,
+                "x": 492,
+                "y": 273
+              },
+              {
+                "content": "02",
+                "h": 45,
+                "id": "chapter2No",
+                "style": {
+                  "color": "#F1AB72",
+                  "fontSize": 22,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 250,
+                "x": 489,
+                "y": 470
+              },
+              {
+                "continuityId": "aliasSlot_scene21-chapter3",
+                "h": 307,
+                "id": "chapter3",
+                "name": "Conclusion",
+                "shape": "rect",
+                "style": {
+                  "bg": "#1B394F",
+                  "color": "#F2F6FF",
+                  "fontSize": 31,
+                  "radius": 15
+                },
+                "text": "Conclusion",
+                "type": "shape",
+                "w": 354,
+                "x": 849,
+                "y": 241
+              },
+              {
+                "h": 8,
+                "id": "chapter3band",
+                "shape": "rect",
+                "style": {
+                  "bg": "#8FB5FF",
+                  "radius": 4
+                },
+                "type": "shape",
+                "w": 62,
+                "x": 879,
+                "y": 273
+              },
+              {
+                "content": "03",
+                "h": 45,
+                "id": "chapter3No",
+                "style": {
+                  "color": "#8FB5FF",
+                  "fontSize": 22,
+                  "fontWeight": 600,
+                  "textAlign": "left"
+                },
+                "type": "text",
+                "w": 250,
+                "x": 876,
+                "y": 470
+              }
+            ]
+          },
+          "id": "aliasSlot_scene21",
+          "motionStyle": {
+            "style": "Elegant"
+          },
+          "namedViews": [
+            {
+              "camera": {
+                "perspective": 2800,
+                "x": 252,
+                "y": 360,
+                "zoom": 1.76
+              },
+              "id": "vchapter1",
+              "title": "Context"
+            },
+            {
+              "camera": {
+                "perspective": 2800,
+                "x": 639,
+                "y": 360,
+                "zoom": 1.76
+              },
+              "id": "vchapter2",
+              "title": "Observations"
+            },
+            {
+              "camera": {
+                "perspective": 2800,
+                "x": 1026,
+                "y": 360,
+                "zoom": 1.76
+              },
+              "id": "vchapter3",
+              "title": "Conclusion"
+            }
+          ],
+          "steps": [
+            {
+              "id": "step1",
+              "motion": [
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "ease": "smoother",
+                  "id": "action1",
+                  "kind": "camera.move",
+                  "targets": [],
+                  "version": 1,
+                  "viewId": "vchapter1"
+                },
+                {
+                  "at": 690,
+                  "color": "#63DEC4",
+                  "durationMs": 580,
+                  "ease": "smoother",
+                  "effect": "rect",
+                  "id": "action2",
+                  "kind": "surround",
+                  "padding": 7,
+                  "targets": [
+                    "chapter1"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "chapter1"
+            },
+            {
+              "id": "step2",
+              "motion": [
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "ease": "smoother",
+                  "id": "action3",
+                  "kind": "camera.move",
+                  "targets": [],
+                  "version": 1,
+                  "viewId": "vchapter2"
+                },
+                {
+                  "at": 690,
+                  "color": "#63DEC4",
+                  "durationMs": 580,
+                  "ease": "smoother",
+                  "effect": "rect",
+                  "id": "action4",
+                  "kind": "surround",
+                  "padding": 7,
+                  "targets": [
+                    "chapter2"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "chapter2"
+            },
+            {
+              "id": "step3",
+              "motion": [
+                {
+                  "at": 0,
+                  "durationMs": 950,
+                  "ease": "smoother",
+                  "id": "action5",
+                  "kind": "camera.move",
+                  "targets": [],
+                  "version": 1,
+                  "viewId": "vchapter3"
+                },
+                {
+                  "at": 690,
+                  "color": "#63DEC4",
+                  "durationMs": 580,
+                  "ease": "smoother",
+                  "effect": "rect",
+                  "id": "action6",
+                  "kind": "surround",
+                  "padding": 7,
+                  "targets": [
+                    "chapter3"
+                  ],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "chapter3"
+            },
+            {
+              "id": "step4",
+              "motion": [
+                {
+                  "at": 0,
+                  "camera": {
+                    "roll": 0,
+                    "tiltX": 0,
+                    "tiltY": 0,
+                    "x": 640,
+                    "y": 360,
+                    "zoom": 1
+                  },
+                  "durationMs": 880,
+                  "ease": "smoother",
+                  "id": "action7",
+                  "kind": "camera.move",
+                  "targets": [],
+                  "version": 1
+                }
+              ],
+              "ops": [],
+              "title": "Back to overview"
+            }
+          ],
+          "title": "Chapter map"
+        }
+      }
+    ]
+  }
+}
